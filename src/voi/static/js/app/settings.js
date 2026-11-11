@@ -1,0 +1,179 @@
+// app/settings
+import {
+  h,
+  $,
+  clear,
+  fill,
+  api,
+  post,
+  patch,
+  store,
+  bus,
+  disconnect,
+  toast,
+  fail,
+  sheet,
+  confirmBox,
+  formSheet,
+  initial,
+} from "../core.js";
+import { THEMES } from "../data.js";
+import { authScreen, logout, pairScreen, refreshMe } from "./session.js";
+import { themeGet, themeSet } from "./theme.js";
+import { rerender, updatePill } from "./router.js";
+import { stopDevice, syncGeo } from "./device.js";
+import { fxGet, fxSet, startCats, stopCats, COATS, confetti } from "../fx/index.js";
+
+// ── sharing ────────────────────────────────────────────────────────────────
+export async function saveSharing(patchData) {
+  const r = await patch("/api/me", { sharing: patchData });
+  store.sharing = r.sharing;
+  syncGeo();
+  updatePill();
+  bus.emit("sharing");
+}
+
+export function sharingSheet() {
+  sheet("What you share", (close) => {
+    const s = store.sharing;
+    const paused = s.paused_until > Date.now() / 1000;
+    const row = (key, icon, label, desc) => {
+      const inp = h("input", { type: "checkbox", checked: !!s[key] });
+      inp.addEventListener("change", async () => {
+        try {
+          if (key === "location" && inp.checked && navigator.geolocation) {
+            await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 15000 })).catch(() => {
+              toast("Allow location in your browser to share it"); throw new Error("Location permission denied");
+            });
+          }
+          await saveSharing({ [key]: inp.checked });
+        } catch (e) { inp.checked = !inp.checked; fail(e); }
+      });
+      return h("li", h("span", { style: { fontSize: "1.4rem" } }, icon), h("div.grow", h("b", label), h("br"), h("small", desc)), h("label.switch", inp, h("span")));
+    };
+    const pause = async (secs) => { try { await saveSharing({ paused_until: secs ? Date.now() / 1000 + secs : 0 }); close(); sharingSheet(); } catch (e) { fail(e); } };
+    return h("div",
+      h("p.muted", `${store.partner?.display_name || "Your partner"} only sees what you switch on here. You can change it any time.`),
+      h("ul.list",
+        row("location", "📍", "Live location", "Your position on their map, and arrivals at saved places"),
+        row("battery", "🔋", "Battery", "Level and whether you're charging"),
+        row("activity", "✨", "Activity & status", "In the app / away, your status, workouts, sleep mode"),
+        row("last_seen", "🕒", "Online & last seen", "Whether you're online and when you were last active")),
+      h("h3", { style: { marginTop: "14px" } }, paused ? `⏸ Paused until ${new Date(s.paused_until * 1000).toLocaleString([], { hour: "2-digit", minute: "2-digit", weekday: "short" })}` : "Need a break?"),
+      h("small", "Pausing hides everything above until the time is up."),
+      h("div.chips", { style: { marginTop: "8px" } },
+        paused ? h("button.chip.on", { onclick: () => pause(0) }, "Resume sharing") : null,
+        h("button.chip", { onclick: () => pause(3600) }, "1 hour"), h("button.chip", { onclick: () => pause(4 * 3600) }, "4 hours"),
+        h("button.chip", { onclick: () => pause(12 * 3600) }, "12 hours"), h("button.chip", { onclick: () => pause(24 * 3600) }, "1 day")),
+    );
+  });
+}
+
+// ── settings ───────────────────────────────────────────────────────────────
+export function renderSettings(view) {
+  clear(view);
+  const me = store.me, prof = me.profile || {}, t = themeGet();
+  const current = THEMES.some((x) => x[0] === t.theme) ? t.theme : THEMES[0][0];
+  const themeBox = h("div.theme-swatches", THEMES.map(([k, l, a, b]) => h("button" + (current === k ? ".on" : ""), {
+    onclick: async () => { themeSet({ theme: k }); renderSettings(clear(view)); patch("/api/me", { profile: { theme: k } }).catch(() => {}); },
+  }, h("i.venn", h("b", { style: { background: a } }), h("b", { style: { background: b } })), l)));
+  const modeChips = h("div.chips", [["auto", "🌓 Auto"], ["light", "☀️ Light"], ["dark", "🌙 Dark"]].map(([k, l]) =>
+    h("button.chip" + ((t.mode || "auto") === k ? ".on" : ""), { onclick: () => { themeSet({ mode: k }); renderSettings(clear(view)); } }, l)));
+  const notifState = !("Notification" in window) ? "Not supported on this browser" : Notification.permission;
+  fill(view,
+    h("div.card", h("div.row",
+      h("div.avatar.lg", prof.emoji || initial(me)),
+      h("div.grow", h("h2", me.display_name), h("small", `@${me.username}`)),
+      h("button.btn.small.ghost", { onclick: profileSheet }, "Edit"))),
+    h("div.card", h("h3", "🔒 Sharing"), h("p.muted", "Choose exactly what your partner can see."), h("button.btn.ghost.block", { onclick: sharingSheet }, "Manage sharing"),
+      h("label.field", { style: { marginTop: "10px" } }, h("span", "Keep my location history for"),
+        (() => {
+          const sel = h("select", [0, 1, 3, 7, 14, 30, 90].map((d) => h("option", { value: d, selected: store.sharing.history_days === d }, d ? `${d} day${d > 1 ? "s" : ""}` : "Don't keep history")));
+          sel.addEventListener("change", () => saveSharing({ history_days: Number(sel.value) }).then(() => toast("Saved")).catch(fail));
+          return sel;
+        })())),
+    h("div.card", h("h3", "🎨 Flavour"), themeBox, h("div.spacer"), modeChips),
+    effectsCard(view),
+    h("div.card", h("h3", "💞 Us"),
+      h("p", `Paired with ${store.partner?.display_name}`),
+      h("button.btn.ghost.block", { onclick: coupleSheet }, "Couple name & anniversary"),
+      h("div.spacer"),
+      h("label.field", h("span", "Currency"), (() => {
+        const sel = h("select", ["USD", "EUR", "GBP", "MYR", "SGD", "IDR", "PHP", "THB", "JPY", "KRW", "CNY", "HKD", "TWD", "AUD", "INR", "VND", "CAD"].map((c) =>
+          h("option", { selected: (localStorage.getItem("voi.currency") || "USD") === c }, c)));
+        sel.addEventListener("change", () => { try { localStorage.setItem("voi.currency", sel.value); } catch {} toast("Currency set"); });
+        return sel;
+      })())),
+    h("div.card", h("h3", "🔔 Notifications"), h("p.muted", `Status: ${notifState}. Alerts show while voi is open in the background.`),
+      "Notification" in window && Notification.permission !== "granted"
+        ? h("button.btn.ghost.block", { onclick: () => Notification.requestPermission().then(() => renderSettings(clear(view))) }, "Turn on notifications") : null),
+    h("div.card", h("h3", "📲 Install"), h("p.muted", "Add voi to your home screen: in Chrome tap ⋮ → “Install app”; in Safari tap Share → “Add to Home Screen”.")),
+    h("div.card", h("h3", "Account"),
+      h("div.stack",
+        h("button.btn.ghost.block", { onclick: passwordSheet }, "Change password"),
+        h("a.btn.ghost.block", { href: "/api/export", download: "voi-export.json" }, "Download my data"),
+        h("button.btn.ghost.block", { onclick: logout }, "Sign out"),
+        h("button.btn.line.block", { onclick: async () => { if (await confirmBox(`Unpair from ${store.partner?.display_name}? Live sharing stops immediately.`, { ok: "Unpair", danger: true })) { try { await post("/api/couple/leave"); await refreshMe(); stopDevice(); pairScreen(); } catch (e) { fail(e); } } } }, "Unpair"),
+        h("button.btn.danger.block", { onclick: async () => { if (await confirmBox("Delete your account and everything you've added? This can't be undone.", { ok: "Delete forever", danger: true })) { try { await api("/api/me", { method: "DELETE" }); disconnect(); stopDevice(); authScreen("register"); } catch (e) { fail(e); } } } }, "Delete account"))),
+    h("p.center.muted", h("small", "voi · your data stays on your own server")),
+  );
+}
+
+export function profileSheet() {
+  const p = store.me.profile || {};
+  formSheet("Your profile", [
+    { name: "display_name", label: "Name", value: store.me.display_name, required: true },
+    { name: "emoji", label: "Avatar emoji (optional)", value: p.emoji || "", placeholder: "e.g. 🐻" },
+    { name: "birthday", label: "Birthday", type: "date", value: p.birthday || "" },
+    { type: "section", label: "For calorie goals (optional)" },
+    { name: "sex", label: "Body", type: "select", value: p.sex || "", options: [["", "Prefer not to say"], ["f", "Female"], ["m", "Male"]] },
+    { name: "age", label: "Age", type: "number", value: p.age ?? "" },
+    { name: "height", label: "Height (cm)", type: "number", value: p.height ?? "" },
+    { name: "weight", label: "Weight (kg)", type: "number", value: p.weight ?? "" },
+    { name: "activity", label: "Usual activity", type: "select", value: p.activity || "1.375", options: [["1.2", "Mostly sitting"], ["1.375", "Lightly active"], ["1.55", "Active"], ["1.725", "Very active"]] },
+    { name: "goal", label: "Goal", type: "select", value: p.goal || "keep", options: [["lose", "Lose weight"], ["keep", "Stay the same"], ["gain", "Gain weight"]] },
+    { name: "kcal", label: "Daily calorie goal (blank = calculate)", type: "number", value: p.kcal ?? "" },
+    { name: "water", label: "Daily water goal (glasses)", type: "number", value: p.water ?? 8 },
+    { name: "sleep", label: "Sleep goal (hours)", type: "number", value: p.sleep ?? 8 },
+    { type: "section", label: "Your cat 🐾 (your partner sees it too)" },
+    { name: "cat_name", label: "Cat's name", value: p.cat_name || "", placeholder: "Mochi" },
+    { name: "cat_coat", label: "Coat", type: "chips", value: p.cat_coat || "", options: [["", "Surprise me"], ...Object.entries(COATS).map(([k, c]) => [k, c.name])] },
+  ], async (d) => {
+    const { display_name, ...profile } = d;
+    const r = await patch("/api/me", { display_name, profile });
+    store.me = r.user;
+    startCats();
+    rerender();
+  });
+}
+
+export function coupleSheet() {
+  const c = store.couple || {};
+  formSheet("Us", [
+    { name: "name", label: "Couple name", value: c.name || "", placeholder: "e.g. Bean & Bun" },
+    { name: "anniversary", label: "Anniversary (the day you got together)", type: "date", value: c.anniversary || "" },
+  ], async (d) => { const r = await patch("/api/couple", d); store.couple = r.couple; rerender(); });
+}
+
+export function passwordSheet() {
+  formSheet("Change password", [
+    { name: "old_password", label: "Current password", type: "password", required: true },
+    { name: "password", label: "New password (8+)", type: "password", required: true },
+  ], async (d) => { await patch("/api/me", d); toast("Password changed"); });
+}
+
+function effectsCard(view) {
+  const fx = fxGet();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const levels = [["full", "✨ Full café"], ["gentle", "🌸 Gentle"], ["off", "🍃 Still"]];
+  const cats = h("input", { type: "checkbox", checked: fx.cats });
+  cats.addEventListener("change", () => { fxSet({ cats: cats.checked }); cats.checked ? startCats() : stopCats(); });
+  return h("div.card", h("h3", "✨ Effects"),
+    reduced ? h("p.muted", "Your phone asks apps to reduce motion, so effects are off.") : h("div.chips", levels.map(([k, l]) =>
+      h("button.chip" + (fx.level === k ? ".on" : ""), { onclick: () => { fxSet({ level: k }); if (k === "full") confetti(60); renderSettings(view); } }, l))),
+    h("small", "Full adds the 3D café, drifting petals and a sparkle trail. Gentle keeps tap effects and the cats. Still turns motion off."),
+    h("ul.list", { style: { marginTop: "8px" } }, h("li",
+      h("span", { style: { fontSize: "1.5rem" } }, "🐈"),
+      h("div.grow", h("b", "Cats on screen"), h("br"), h("small", "Drag one to carry it, flick to throw, tap to pet")),
+      h("label.switch", cats, h("span")))));
+}

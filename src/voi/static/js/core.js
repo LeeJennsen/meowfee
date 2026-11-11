@@ -1,0 +1,10 @@
+// Shared helpers — re-exported from small modules in ./core/.
+export * from "./core/dom.js";
+export * from "./core/events.js";
+export * from "./core/api.js";
+export * from "./core/store.js";
+export * from "./core/socket.js";
+export * from "./core/ui.js";
+export * from "./core/format.js";
+export * from "./core/effects.js";
+export * from "./core/charts.js";

@@ -1,0 +1,77 @@
+// fx/interact — feedback for every press, 3D tilt toward the finger, and
+// the staggered 3D entrance when a screen opens. All by event delegation, so
+// every screen (and anything added later) gets it automatically.
+import { burstAt } from "./particles.js";
+import { fxGet } from "./state.js";
+
+const PRESSABLE = "button, .btn, .chip, .tile, .icon-btn, .nav a, a.card, .stamp, .fab, .theme-swatches button, .cal .d";
+const TILTABLE = ".card, .tile, .slip, .memo, .gallery button, .stamp span";
+
+function ripple(el, x, y) {
+  const r = el.getBoundingClientRect();
+  if (getComputedStyle(el).position === "static") el.style.position = "relative";
+  if (getComputedStyle(el).overflow !== "hidden") return; // only where it can be clipped
+  const d = Math.max(r.width, r.height);
+  const s = document.createElement("span");
+  s.className = "ripple";
+  Object.assign(s.style, { width: `${d}px`, height: `${d}px`, left: `${x - r.left - d / 2}px`, top: `${y - r.top - d / 2}px` });
+  el.append(s);
+  setTimeout(() => s.remove(), 650);
+}
+
+function pop(el) {
+  el.classList.remove("pop");
+  void el.offsetWidth; // restart the animation
+  el.classList.add("pop");
+  setTimeout(() => el.classList.remove("pop"), 500);
+}
+
+function onPress(e) {
+  const el = e.target.closest(PRESSABLE);
+  if (!el || el.disabled || el.closest(".cat")) return;
+  const level = fxGet().level;
+  if (level === "off") return;
+  ripple(el, e.clientX, e.clientY);
+  if (!el.matches(".btn, .icon-btn, .fab, .tile, .ttt button, .c4 button, .memory button")) pop(el);
+  navigator.vibrate?.(6);
+  // Small burst; bigger and pinker for the important buttons.
+  const strong = el.matches(".btn:not(.ghost):not(.line), .fab, .stamp, .nav a");
+  if (level === "full" || strong) {
+    burstAt(e.clientX, e.clientY, {
+      kind: el.matches(".stamp") ? "heart" : strong ? "mix" : "star",
+      n: el.matches(".stamp") ? 18 : strong ? 10 : 5, power: strong ? 0.8 : 0.45, size: strong ? 13 : 9,
+    });
+  }
+}
+
+let tilted = null;
+function onMove(e) {
+  if (fxGet().level === "off" || e.pointerType === "touch" && !e.buttons) return;
+  const el = e.target.closest?.(TILTABLE);
+  if (tilted && tilted !== el) reset(tilted);
+  if (!el || el.closest(".sheet, .cat")) return;
+  const r = el.getBoundingClientRect();
+  const px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5;
+  const max = r.width > 260 ? 5 : 12; // big cards tilt less
+  el.style.setProperty("--rx", `${(-py * max).toFixed(2)}deg`);
+  el.style.setProperty("--ry", `${(px * max).toFixed(2)}deg`);
+  tilted = el;
+}
+function reset(el) { el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); if (tilted === el) tilted = null; }
+
+// Called by the router after a screen renders.
+export function enter(view) {
+  if (fxGet().level === "off") return;
+  [...view.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 12)));
+  view.classList.remove("enter");
+  void view.offsetWidth;
+  view.classList.add("enter");
+  setTimeout(() => view.classList.remove("enter"), 1600);
+}
+
+export function initInteract() {
+  document.addEventListener("pointerdown", onPress, { passive: true });
+  document.addEventListener("pointermove", onMove, { passive: true });
+  document.addEventListener("pointerup", () => tilted && reset(tilted), { passive: true });
+  document.addEventListener("pointerleave", () => tilted && reset(tilted), { passive: true });
+}

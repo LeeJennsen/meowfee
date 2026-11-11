@@ -1,0 +1,11 @@
+{
+  "name": "voi — just us two",
+  "short_name": "voi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fff6f8",
+  "theme_color": "#f0679a",
+  "icons": [
+    { "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

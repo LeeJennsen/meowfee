@@ -1,0 +1,111 @@
+// Built-in content: themes, moods, foods, exercises, questions, prompts.
+
+export const THEMES = [
+  ["strawberry", "Strawberry milk", "#f0679a", "#e8a25e"], ["sakura", "Sakura", "#f58fb3", "#b28ee0"],
+  ["peach", "Peach soda", "#ff8a7a", "#ffb74d"], ["matcha", "Matcha latte", "#6fb886", "#f0679a"],
+  ["blueberry", "Blueberry", "#7c9cf0", "#f0679a"], ["mocha", "Mocha", "#c08562", "#f0679a"],
+];
+
+export const NUDGES = [
+  ["❤️", "Love you"], ["🤗", "Hug"], ["😘", "Kiss"], ["💭", "Thinking of you"],
+  ["🥺", "Miss you"], ["☕", "Coffee?"], ["🍜", "Hungry"], ["🌙", "Good night"],
+];
+
+export const STATUSES = [
+  ["💼", "Working"], ["📚", "Studying"], ["🚗", "Driving"], ["🍳", "Cooking"], ["🍽️", "Eating"],
+  ["🏋️", "Working out"], ["🛍️", "Shopping"], ["🎮", "Gaming"], ["📺", "Watching"], ["😴", "Sleeping"],
+  ["🚿", "Showering"], ["👯", "With friends"], ["✈️", "Travelling"], ["🤒", "Not feeling well"], ["🔕", "Busy — text later"],
+];
+
+export const MOODS = [
+  ["🤩", "Amazing", 5], ["😊", "Good", 4], ["😐", "Okay", 3], ["😔", "Down", 2], ["😢", "Sad", 1],
+  ["😡", "Angry", 1], ["😰", "Anxious", 2], ["😴", "Tired", 2], ["🥰", "Loved", 5], ["🤒", "Sick", 1],
+];
+
+export const EXPENSE_CATS = [
+  ["🍔", "Food"], ["🛒", "Groceries"], ["🏠", "Rent"], ["💡", "Bills"], ["🚌", "Transport"], ["🎬", "Fun"],
+  ["🛍️", "Shopping"], ["💊", "Health"], ["✈️", "Travel"], ["🎁", "Gifts"], ["💕", "Dates"], ["📦", "Other"],
+];
+export const INCOME_CATS = [["💰", "Salary"], ["💸", "Side income"], ["🎁", "Gift"], ["↩️", "Refund"], ["📦", "Other"]];
+
+export const EVENT_COLORS = ["#f0679a", "#e8a25e", "#6fb886", "#7c9cf0", "#b28ee0", "#8b5e4a"];
+
+// kcal per serving. [name, serving, kcal, protein g, carbs g, fat g]
+export const FOODS = [
+  ["Apple", "1 medium", 95, 0.5, 25, 0.3], ["Banana", "1 medium", 105, 1.3, 27, 0.4], ["Orange", "1 medium", 62, 1.2, 15, 0.2],
+  ["Grapes", "1 cup", 104, 1.1, 27, 0.2], ["Strawberries", "1 cup", 49, 1, 12, 0.5], ["Avocado", "½ fruit", 120, 1.5, 6, 11],
+  ["Mango", "1 cup", 99, 1.4, 25, 0.6], ["Watermelon", "1 cup", 46, 0.9, 12, 0.2],
+  ["White rice", "1 cup cooked", 205, 4.3, 45, 0.4], ["Brown rice", "1 cup cooked", 216, 5, 45, 1.8], ["Fried rice", "1 plate", 520, 12, 70, 20],
+  ["Nasi lemak", "1 plate", 644, 18, 80, 28], ["Chicken rice", "1 plate", 607, 30, 75, 20], ["Bread (white)", "1 slice", 79, 2.7, 15, 1],
+  ["Wholemeal bread", "1 slice", 81, 4, 14, 1.1], ["Oatmeal", "1 cup cooked", 158, 6, 27, 3.2], ["Pasta", "1 cup cooked", 221, 8, 43, 1.3],
+  ["Noodles (fried)", "1 plate", 550, 13, 75, 22], ["Instant noodles", "1 pack", 380, 8, 52, 14], ["Potato (baked)", "1 medium", 161, 4.3, 37, 0.2],
+  ["French fries", "medium", 365, 4, 48, 17], ["Egg (boiled)", "1 large", 78, 6, 0.6, 5], ["Egg (fried)", "1 large", 90, 6, 0.4, 7],
+  ["Chicken breast", "100 g", 165, 31, 0, 3.6], ["Fried chicken", "1 piece", 320, 22, 11, 20], ["Beef steak", "150 g", 375, 39, 0, 24],
+  ["Salmon", "100 g", 208, 20, 0, 13], ["Tuna (canned)", "100 g", 116, 26, 0, 1], ["Tofu", "100 g", 76, 8, 1.9, 4.8],
+  ["Prawns", "100 g", 99, 24, 0.2, 0.3], ["Pork chop", "150 g", 340, 38, 0, 20], ["Sausage", "1 link", 180, 7, 2, 16],
+  ["Milk", "1 cup", 122, 8, 12, 4.8], ["Greek yogurt", "170 g", 100, 17, 6, 0.7], ["Cheese", "1 slice", 113, 7, 0.4, 9],
+  ["Almonds", "28 g", 164, 6, 6, 14], ["Peanut butter", "2 tbsp", 188, 8, 6, 16], ["Salad (no dressing)", "1 bowl", 35, 2, 7, 0.3],
+  ["Broccoli", "1 cup", 31, 2.5, 6, 0.3], ["Pizza", "1 slice", 285, 12, 36, 10], ["Burger", "1", 540, 25, 40, 29],
+  ["Sandwich", "1", 350, 17, 40, 12], ["Sushi", "6 pieces", 300, 12, 50, 5], ["Dumplings", "6 pieces", 330, 14, 36, 14],
+  ["Ramen", "1 bowl", 450, 18, 60, 15], ["Burrito", "1", 650, 28, 75, 25], ["Chocolate", "1 bar (45 g)", 235, 3, 26, 13],
+  ["Ice cream", "1 scoop", 137, 2.3, 16, 7], ["Cake", "1 slice", 350, 4, 50, 15], ["Cookies", "2", 160, 2, 22, 8],
+  ["Chips / crisps", "1 small bag", 150, 2, 15, 10], ["Coffee (black)", "1 cup", 2, 0.3, 0, 0], ["Latte", "1 medium", 190, 10, 18, 7],
+  ["Bubble tea", "1 medium", 350, 2, 70, 7], ["Soft drink", "1 can", 140, 0, 39, 0], ["Orange juice", "1 cup", 112, 1.7, 26, 0.5],
+  ["Beer", "1 can", 153, 1.6, 13, 0], ["Wine", "1 glass", 125, 0.1, 4, 0], ["Protein shake", "1 scoop", 120, 24, 3, 1.5],
+  ["Roti canai", "1 piece", 300, 6, 40, 12], ["Satay", "5 sticks", 350, 25, 10, 22], ["Curry chicken", "1 bowl", 400, 28, 12, 26],
+];
+
+// MET values → kcal/min ≈ MET × 3.5 × kg / 200
+export const EXERCISES = [
+  ["🚶", "Walking", 3.5], ["🏃", "Running", 9.8], ["🚴", "Cycling", 7.5], ["🏊", "Swimming", 7], ["🏋️", "Weights", 5],
+  ["🧘", "Yoga", 2.5], ["🤸", "HIIT", 8], ["💃", "Dancing", 5.5], ["🧗", "Climbing", 8], ["🏸", "Badminton", 5.5],
+  ["⚽", "Football", 7], ["🏀", "Basketball", 6.5], ["🎾", "Tennis", 7.3], ["🥾", "Hiking", 6], ["🪢", "Skipping", 11],
+  ["🧹", "Housework", 3.3], ["🤾", "Other sport", 6],
+];
+
+export const DAILY_QUESTIONS = [
+  "What's a small thing I do that makes you happy?", "Where would you go if we could fly anywhere tomorrow?",
+  "What's your favourite memory of us so far?", "What song reminds you of me?", "What's something you want us to try together?",
+  "What made you smile today?", "What's one thing you're proud of this week?", "What's your ideal lazy Sunday with me?",
+  "If we had a theme song, what would it be?", "What's a habit of mine you secretly love?", "What's your dream home like?",
+  "What's one thing you'd like to learn this year?", "What's the best meal we've had together?", "When did you first know you liked me?",
+  "What's a movie we should watch together next?", "Which of our dates was the most fun?", "What do you want to do on our next holiday?",
+  "What's something that's been on your mind lately?", "How can I support you better this week?", "What's a goal we should set together?",
+  "What's your love language?", "What's a tradition you'd like us to start?", "What would your perfect day look like?",
+  "What's something new you learned recently?", "What are you most grateful for today?", "What's your comfort food?",
+  "If we opened a café, what would we call it?", "What's a skill you think I'd be great at?", "Which fictional couple are we most like?",
+  "What's one thing you want to do before next year?", "What's your favourite photo of us?", "What's a compliment you've never told me?",
+  "Morning person or night owl — and why?", "What's the bravest thing you've done?", "If you could relive one day, which one?",
+  "What's your favourite way to spend money?", "What's a place you'd love to show me?", "What do you dream about most often?",
+  "What's something you wish more people knew about you?", "Which season suits us best?", "What's a silly fear you have?",
+  "What's the best gift you ever received?", "What would you name our pet?", "What's a song you can't stop playing?",
+  "What's your favourite thing about our relationship?", "What should we cook together this week?", "What made you laugh the hardest recently?",
+  "What's a small luxury you love?", "Where do you see us in five years?", "What's one way we could make our weekends better?",
+];
+
+export const WOULD_YOU_RATHER = [
+  ["Beach holiday", "Mountain cabin"], ["Breakfast in bed", "Dinner by candlelight"], ["Read each other's minds", "Teleport to each other"],
+  ["Live in the city", "Live in the countryside"], ["Movie night in", "Night out dancing"], ["Have a dog", "Have a cat"],
+  ["Travel the world for a year", "Buy a dream home"], ["Cook together", "Order in"], ["Sunrise date", "Sunset date"],
+  ["Road trip", "Plane trip"], ["Big wedding", "Tiny elopement"], ["Always hot", "Always cold"], ["Coffee", "Tea"],
+  ["Live without music", "Live without movies"], ["Know the future", "Change the past"], ["Rainy day in", "Sunny day out"],
+  ["Matching outfits", "Matching tattoos"], ["Camping", "Glamping"], ["Sweet snacks", "Salty snacks"],
+  ["Surprise party", "Quiet dinner"], ["Be famous", "Be rich"], ["Theme park", "Museum"], ["Morning cuddles", "Midnight talks"],
+  ["Handwritten letters", "Voice notes"], ["Karaoke night", "Board game night"], ["Snow holiday", "Tropical island"],
+  ["Fly", "Be invisible"], ["Never use social media", "Never watch TV"], ["Spicy food", "No spicy food ever"], ["Pizza forever", "Sushi forever"],
+];
+
+export const MEMORY_EMOJI = ["🍓", "🌸", "🐶", "🐱", "🌙", "⭐", "🍩", "🎈", "🦄", "🍕", "🌈", "🐼", "🎵", "🍦", "🌻", "🐧"];
+
+// "Open when…" letter prompts
+export const LETTER_PROMPTS = [
+  "Open when you miss me", "Open when you can't sleep", "Open when you're having a bad day", "Open when you need a laugh",
+  "Open on our anniversary", "Open when you're proud of yourself", "Open when we've had a fight", "Open on your birthday",
+];
+
+export const DATE_IDEAS = [
+  "Picnic in the park 🧺", "Cook a new recipe together 🍝", "Stargazing night 🌌", "Build a blanket fort and watch movies 🎬",
+  "Try a new café ☕", "Sunrise walk 🌅", "Game night 🎲", "Visit a museum 🖼️", "Karaoke 🎤", "Bake cookies 🍪",
+  "Bike ride 🚲", "Thrift-shop challenge 👗", "Go to a night market 🏮", "Paint each other 🎨", "Beach day 🏖️",
+  "Write love letters and swap 💌", "Spa night at home 🛁", "Take a dance class 💃", "Go bowling 🎳", "Plan a dream trip 🗺️",
+];

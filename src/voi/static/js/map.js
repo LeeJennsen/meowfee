@@ -1,0 +1,151 @@
+// Map: both of you live, partner's trail, saved places (arrive/leave alerts).
+import {
+  h,
+  clear,
+  api,
+  store,
+  bus,
+  toast,
+  fail,
+  formSheet,
+  confirmBox,
+  loadItems,
+  addItem,
+  removeItem,
+  ago,
+  initial,
+} from "./core.js";
+
+export const mapRoutes = { map: { title: () => "Map", render: renderMap } };
+
+const accent = () => getComputedStyle(document.documentElement).getPropertyValue("--you").trim() || "#ff6c5f";
+
+export function distanceKm(a, b) {
+  const R = 6371, rad = (x) => (x * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+function tiles() {
+  // Dark mode inverts these same tiles in CSS, so no tile API key is needed.
+  return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+}
+
+function pin(user, color) {
+  return L.divIcon({ className: "", iconSize: [42, 42], iconAnchor: [21, 21],
+    html: `<div class="map-pin" style="background:${color}">${(user?.profile?.emoji || initial(user)).replace(/[<>&]/g, "")}</div>` });
+}
+
+export function miniMap(el) {
+  if (!window.L) return;
+  const p = store.live.partner?.location;
+  if (!p) return;
+  const m = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false }).setView([p.lat, p.lng], 15);
+  tiles().addTo(m);
+  L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)") }).addTo(m);
+  const me = store.live.me?.location;
+  if (me) {
+    L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).addTo(m);
+    if (distanceKm(p, me) < 30) m.fitBounds([[p.lat, p.lng], [me.lat, me.lng]], { padding: [30, 30], maxZoom: 16 });
+  }
+}
+
+async function renderMap(view) {
+  if (!window.L) { view.append(h("p", "The map library didn't load — check your connection.")); return; }
+  try { const lv = await api("/api/live"); store.live.me = { ...store.live.me, ...lv.me }; store.live.partner = lv.partner; } catch {}
+  const box = h("div.map-full");
+  const info = h("div.card", { style: { marginTop: "12px" } });
+  let showTrail = false;
+  view.append(
+    h("div.chips", { style: { marginBottom: "10px" } },
+      h("button.chip", { onclick: () => focus("partner") }, `📍 ${store.partner.display_name}`),
+      h("button.chip", { onclick: () => focus("me") }, "🙋 Me"),
+      h("button.chip", { onclick: () => focus("both") }, "💞 Both"),
+      h("button.chip", { id: "trail-chip", onclick: async (e) => { showTrail = !showTrail; e.target.classList.toggle("on", showTrail); await drawTrail(); } }, "〰️ Their day"),
+      h("button.chip", { onclick: () => addPlace() }, "➕ Save place")),
+    box, info);
+
+  const map = L.map(box, { zoomControl: true }).setView([20, 0], 2);
+  tiles().addTo(map);
+  const layers = { partner: null, partnerAcc: null, me: null, trail: null, places: L.layerGroup().addTo(map) };
+
+  function drawPins() {
+    const p = store.live.partner?.location, me = store.live.me?.location;
+    for (const k of ["partner", "partnerAcc", "me"]) if (layers[k]) { map.removeLayer(layers[k]); layers[k] = null; }
+    if (p) {
+      layers.partnerAcc = L.circle([p.lat, p.lng], { radius: Math.min(p.acc || 0, 500), color: accent(), weight: 1, fillOpacity: 0.08 }).addTo(map);
+      layers.partner = L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)"), zIndexOffset: 1000 }).addTo(map)
+        .bindPopup(`<b>${store.partner.display_name}</b><br>${store.live.partner.place ? "At " + store.live.partner.place + "<br>" : ""}Updated ${ago(p.at)}`);
+    }
+    if (me) layers.me = L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).addTo(map).bindPopup("You");
+    drawInfo();
+  }
+  function drawInfo() {
+    const l = store.live.partner || {}, p = l.location, me = store.live.me?.location;
+    clear(info);
+    if (l.paused_until > Date.now() / 1000) { info.append(h("p", `⏸ ${store.partner.display_name} paused sharing.`)); return; }
+    if (!p) {
+      info.append(h("p", l.sharing?.location ? `Waiting for ${store.partner.display_name}'s location…` : `${store.partner.display_name} isn't sharing their location.`));
+    } else {
+      info.append(h("div.row",
+        h("div.grow", h("b", store.partner.display_name), h("br"), h("small", `${l.place ? `At ${l.place} · ` : ""}updated ${ago(p.at)} · ±${Math.round(p.acc || 0)} m`),
+          me ? h("div", h("small", `${distanceKm(p, me).toFixed(2)} km from you`)) : null),
+        h("a.btn.small", { href: `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`, target: "_blank", rel: "noopener" }, "Directions")));
+    }
+    if (!store.sharing?.location) info.append(h("p.muted", h("small", "You're not sharing your location. Turn it on from the sharing button at the top.")));
+  }
+  function focus(which) {
+    const p = store.live.partner?.location, me = store.live.me?.location;
+    if (which === "partner" && p) map.setView([p.lat, p.lng], 16);
+    else if (which === "me" && me) map.setView([me.lat, me.lng], 16);
+    else if (which === "both" && p && me) map.fitBounds([[p.lat, p.lng], [me.lat, me.lng]], { padding: [40, 40], maxZoom: 16 });
+    else if (which === "me" && navigator.geolocation) navigator.geolocation.getCurrentPosition((pos) => map.setView([pos.coords.latitude, pos.coords.longitude], 15), () => toast("Couldn't get your location"));
+    else toast("No location yet");
+  }
+  async function drawTrail() {
+    if (layers.trail) { map.removeLayer(layers.trail); layers.trail = null; }
+    if (!showTrail) return;
+    const pts = await api("/api/locations?who=partner&hours=24");
+    if (pts.length < 2) { toast("No trail for today yet"); return; }
+    layers.trail = L.layerGroup([
+      L.polyline(pts.map((x) => [x.lat, x.lng]), { color: accent(), weight: 4, opacity: .7 }),
+      ...pts.filter((_, i) => i % Math.ceil(pts.length / 12) === 0).map((x) => L.circleMarker([x.lat, x.lng], { radius: 4, color: accent() }).bindTooltip(new Date(x.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))),
+    ]).addTo(map);
+    map.fitBounds(L.latLngBounds(pts.map((x) => [x.lat, x.lng])), { padding: [30, 30] });
+  }
+  async function drawPlaces() {
+    layers.places.clearLayers();
+    const places = await loadItems("place");
+    for (const pl of places) {
+      L.circle([pl.lat, pl.lng], { radius: pl.radius || 150, color: "#8b5cf6", weight: 1, fillOpacity: 0.1 }).addTo(layers.places);
+      L.marker([pl.lat, pl.lng], { icon: L.divIcon({ className: "", html: `<div style="font-size:22px">${pl.emoji || "⭐"}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }) })
+        .addTo(layers.places).bindPopup(h("div", h("b", pl.name), h("br"), h("small", `${pl.radius || 150} m · arrival alerts on`), h("br"),
+          h("button.btn.small.line", { style: { marginTop: "6px" }, onclick: async () => { if (await confirmBox(`Remove “${pl.name}”?`)) { await removeItem("place", pl.id).catch(fail); drawPlaces(); } } }, "Remove")));
+    }
+  }
+  function addPlace() {
+    const c = map.getCenter();
+    formSheet("Save a place", [
+      { name: "name", label: "Name", placeholder: "Home, Work, Gym…", required: true },
+      { name: "emoji", label: "Icon", type: "chips", value: "🏠", options: ["🏠", "🏢", "🏫", "🏋️", "☕", "🛒", "🏥", "⭐"] },
+      { name: "radius", label: "Radius (metres)", type: "number", value: 150 },
+      { name: "where", label: "Location", type: "select", value: "center", options: [["center", "Centre of the map now"], ["me", "Where I am now"]] },
+    ], async (d) => {
+      let lat = c.lat, lng = c.lng;
+      if (d.where === "me") {
+        const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 15000 }));
+        lat = pos.coords.latitude; lng = pos.coords.longitude;
+      }
+      await addItem("place", { name: d.name, emoji: d.emoji, radius: d.radius || 150, lat, lng });
+      toast(`Saved — you'll both get a note when someone arrives or leaves ${d.name}`);
+      drawPlaces();
+    }, { submit: "Save place" });
+  }
+
+  drawPins(); drawPlaces();
+  focus(store.live.partner?.location && store.live.me?.location ? "both" : store.live.partner?.location ? "partner" : "me");
+  setTimeout(() => map.invalidateSize(), 200);
+  const offs = [bus.on("live", drawPins), bus.on("mylocation", drawPins), bus.on("items", ({ kind }) => kind === "place" && drawPlaces())];
+  return () => { offs.forEach((o) => o()); map.remove(); };
+}

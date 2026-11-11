@@ -1,0 +1,130 @@
+"""Application factory: builds the FastAPI app and its shared resources."""
+
+from __future__ import annotations
+
+import logging
+import time
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from voi import __version__
+from voi.api.routes import auth, couple, items, live, media, messages, system, ws
+from voi.config import Settings, get_settings
+from voi.core.errors import AppError
+from voi.core.logging import request_id, setup_logging
+from voi.core.ratelimit import MemoryRateLimiter, RedisRateLimiter
+from voi.db import Database
+from voi.realtime.hub import build_hub
+from voi.storage import LocalStorage
+
+log = logging.getLogger("voi")
+STATIC = Path(__file__).parent / "static"
+
+# Tiles come from OpenStreetMap; fonts from Google Fonts; everything else is local.
+CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org",
+    "media-src 'self' blob:",
+    "connect-src 'self' ws: wss:",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+])  # fmt: skip
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    setup_logging(settings.log_level, settings.log_json)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        db = Database(settings.database_url)
+        if settings.auto_migrate:
+            await db.migrate()
+        redis = None
+        if settings.redis_url:
+            from redis.asyncio import from_url
+
+            redis = from_url(settings.redis_url, decode_responses=True)
+            await redis.ping()
+        hub = build_hub(redis)
+        await hub.start()
+        app.state.settings = settings
+        app.state.db = db
+        app.state.redis = redis
+        app.state.hub = hub
+        app.state.storage = LocalStorage(settings.media_dir)
+        app.state.limiter = RedisRateLimiter(redis) if redis else MemoryRateLimiter()
+        log.info(
+            "voi %s started (db=%s, realtime=%s)",
+            __version__, db.engine.dialect.name, "redis" if redis else "memory",
+        )  # fmt: skip
+        try:
+            yield
+        finally:
+            await hub.stop()
+            if redis is not None:
+                await redis.aclose()
+            await db.dispose()
+
+    app = FastAPI(
+        title="voi",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url="/api/docs" if settings.env != "prod" else None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json" if settings.env != "prod" else None,
+    )
+
+    @app.exception_handler(AppError)
+    async def _app_error(_: Request, exc: AppError):
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation(_: Request, exc: RequestValidationError):
+        first = exc.errors()[0] if exc.errors() else {"loc": [], "msg": "Invalid request"}
+        field = ".".join(str(p) for p in first["loc"] if p not in ("body", "query"))
+        return JSONResponse({"detail": f"{field}: {first['msg']}" if field else first["msg"]}, 422)
+
+    @app.middleware("http")
+    async def _request_context(request: Request, call_next):
+        rid = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
+        token = request_id.set(rid)
+        start = time.perf_counter()
+        try:
+            resp = await call_next(request)
+        except Exception:
+            log.exception("unhandled error on %s %s", request.method, request.url.path)
+            resp = JSONResponse({"detail": "Something went wrong"}, status_code=500)
+        finally:
+            request_id.reset(token)
+        ms = (time.perf_counter() - start) * 1000
+        if request.url.path.startswith("/api"):
+            log.info("%s %s %s %.0fms", request.method, request.url.path, resp.status_code, ms)
+        h = resp.headers
+        h["X-Request-ID"] = rid
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("Referrer-Policy", "same-origin")
+        h.setdefault("Permissions-Policy", "geolocation=(self), camera=(self), microphone=(self)")
+        h.setdefault("Content-Security-Policy", CSP)
+        if request.url.path in ("/", "/sw.js") or request.url.path.endswith((".js", ".css", ".html")):
+            h["Cache-Control"] = "no-cache"
+        elif request.url.path.startswith("/api"):
+            h.setdefault("Cache-Control", "no-store")
+        return resp
+
+    for r in (auth, couple, live, items, messages, media, system, ws):
+        app.include_router(r.router)
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    return app

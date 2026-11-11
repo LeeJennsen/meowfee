@@ -1,0 +1,86 @@
+# voi with PostgreSQL, Redis and Caddy (automatic HTTPS).
+#   cp .env.example .env   # set POSTGRES_PASSWORD (and VOI_DOMAIN for a public site)
+#   docker compose up -d --build
+#   docker compose up -d --scale app=3   # more app instances behind Caddy
+name: voi
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  caddy:
+    <<: *restart
+    image: caddy:2.10-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      VOI_DOMAIN: ${VOI_DOMAIN:-localhost}
+      CADDY_TLS: ${CADDY_TLS:-internal}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  app:
+    <<: *restart
+    build:
+      context: .
+      args:
+        VERSION: ${VOI_VERSION:-dev}
+    image: voi:${VOI_VERSION:-latest}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      VOI_DATABASE_URL: postgresql+asyncpg://voi:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/voi
+      VOI_REDIS_URL: redis://redis:6379/0
+      VOI_COOKIE_SECURE: "true"
+      VOI_LOG_LEVEL: ${VOI_LOG_LEVEL:-INFO}
+      VOI_MAX_UPLOAD_MB: ${VOI_MAX_UPLOAD_MB:-8}
+    volumes:
+      - media:/data/media  # shared by every app instance
+    expose:
+      - "8000"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  db:
+    <<: *restart
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: voi
+      POSTGRES_USER: voi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U voi -d voi"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *restart
+    image: redis:7.4-alpine
+    # Only live events, presence and rate limits live here — nothing to persist.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:

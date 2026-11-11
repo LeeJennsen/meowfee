@@ -1,0 +1,65 @@
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+from voi.app import create_app
+from voi.config import Settings
+
+
+@pytest.fixture(scope="session")
+def client(tmp_path_factory):
+    """One client (one event loop) for the whole run, like one real server."""
+    tmp = tmp_path_factory.mktemp("voi")
+    settings = Settings(
+        env="test",
+        # Set VOI_TEST_DATABASE_URL to run the suite against PostgreSQL.
+        database_url=os.environ.get("VOI_TEST_DATABASE_URL", f"sqlite+aiosqlite:///{tmp}/test.db"),
+        media_dir=tmp / "media",
+        log_level="WARNING",
+    )
+    with TestClient(create_app(settings)) as c:  # runs startup: migrations, hub, storage
+        yield c
+
+
+class UserClient:
+    """A signed-in person. Shares the app's client but keeps its own session cookie."""
+
+    def __init__(self, shared: TestClient) -> None:
+        self._c = shared
+        self.token: str | None = None
+
+    def _headers(self, headers: dict | None) -> dict:
+        h = dict(headers or {})
+        if self.token:
+            h["cookie"] = f"voi_session={self.token}"
+        return h
+
+    def request(self, method: str, url: str, headers: dict | None = None, **kw):
+        self._c.cookies.clear()
+        r = self._c.request(method, url, headers=self._headers(headers), **kw)
+        if "voi_session" in r.cookies:
+            self.token = r.cookies["voi_session"]
+        self._c.cookies.clear()
+        return r
+
+    def get(self, url, **kw):
+        return self.request("GET", url, **kw)
+
+    def post(self, url, **kw):
+        return self.request("POST", url, **kw)
+
+    def patch(self, url, **kw):
+        return self.request("PATCH", url, **kw)
+
+    def delete(self, url, **kw):
+        return self.request("DELETE", url, **kw)
+
+    def websocket_connect(self, url):
+        self._c.cookies.clear()
+        return self._c.websocket_connect(url, headers=self._headers(None))
+
+
+@pytest.fixture
+def new_client(client):
+    return lambda: UserClient(client)

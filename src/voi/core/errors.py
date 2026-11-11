@@ -1,0 +1,41 @@
+"""Domain errors. Services raise these; the API layer turns them into HTTP responses."""
+
+
+class AppError(Exception):
+    status = 400
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
+
+
+class BadRequest(AppError):
+    status = 400
+
+
+class Unauthorized(AppError):
+    status = 401
+
+
+class Forbidden(AppError):
+    status = 403
+
+
+class NotFound(AppError):
+    status = 404
+
+
+class Conflict(AppError):
+    status = 409
+
+
+class TooLarge(AppError):
+    status = 413
+
+
+class Unsupported(AppError):
+    status = 415
+
+
+class TooMany(AppError):
+    status = 429

@@ -1,0 +1,56 @@
+// core/store
+import { bus } from "./events.js";
+import { api, del, patch, post } from "./api.js";
+
+// ── store ──────────────────────────────────────────────────────────────────
+export const store = {
+  me: null, partner: null, couple: null, sharing: null,
+  live: { me: {}, partner: null },
+  items: {},       // kind -> array (newest first)
+  unread: 0,
+};
+export const myId = () => store.me?.id;
+export const nameOf = (uid) => uid === myId() ? "You" : (store.partner?.display_name || "Partner");
+export const initial = (u) => (u?.display_name || "?").trim()[0]?.toUpperCase() || "?";
+
+export async function loadItems(kind, force = false) {
+  if (!force && store.items[kind]) return store.items[kind];
+  store.items[kind] = await api(`/api/items/${kind}`);
+  return store.items[kind];
+}
+// Insert or replace by id. Every path that adds an item to a cached list goes
+// through here: the live socket often delivers our own new item *before* the
+// HTTP response does, and both must end up as one entry.
+export function upsertItem(kind, item) {
+  const list = (store.items[kind] ||= []);
+  const i = list.findIndex((x) => x.id === item.id);
+  if (i >= 0) list[i] = item;
+  else list.unshift(item);
+}
+export async function addItem(kind, data) {
+  const item = await post(`/api/items/${kind}`, data);
+  upsertItem(kind, item);
+  bus.emit("items", { kind });
+  return item;
+}
+export async function saveItem(kind, id, data) {
+  const item = await patch(`/api/items/${kind}/${id}`, data);
+  const list = store.items[kind] || [];
+  const i = list.findIndex((x) => x.id === id);
+  if (i >= 0) list[i] = item;
+  bus.emit("items", { kind });
+  return item;
+}
+export async function removeItem(kind, id) {
+  await del(`/api/items/${kind}/${id}`);
+  store.items[kind] = (store.items[kind] || []).filter((x) => x.id !== id);
+  bus.emit("items", { kind });
+}
+// Apply an item change pushed by the partner.
+export function applyRemoteItem({ kind, action, item, id }) {
+  const list = store.items[kind];
+  if (!list) { bus.emit("items", { kind, remote: true }); return; }
+  if ((action === "create" || action === "update") && item) upsertItem(kind, item);
+  else if (action === "update" || action === "delete") store.items[kind] = list.filter((x) => x.id !== (item?.id ?? id));
+  bus.emit("items", { kind, remote: true });
+}

@@ -1,0 +1,42 @@
+# syntax=docker/dockerfile:1.7
+# ── build: install dependencies + the app into a self-contained virtualenv ────
+FROM python:3.12-slim AS build
+COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/app/.venv
+WORKDIR /app
+# Dependencies first: this layer is cached until uv.lock changes.
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
+COPY README.md alembic.ini ./
+COPY src ./src
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-editable
+
+# ── runtime: just Python + the virtualenv, running as a non-root user ─────────
+FROM python:3.12-slim AS runtime
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="voi" \
+      org.opencontainers.image.description="A private app for two" \
+      org.opencontainers.image.version="${VERSION}"
+RUN groupadd --system --gid 10001 voi \
+ && useradd --system --uid 10001 --gid voi --home /app --shell /usr/sbin/nologin voi \
+ && mkdir -p /data/media && chown -R voi:voi /data
+COPY --from=build --chown=voi:voi /app/.venv /app/.venv
+ENV PATH=/app/.venv/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    VOI_ENV=prod \
+    VOI_HOST=0.0.0.0 \
+    VOI_PORT=8000 \
+    VOI_MEDIA_DIR=/data/media \
+    VOI_DATABASE_URL=sqlite+aiosqlite:////data/voi.db \
+    VOI_LOG_JSON=true
+WORKDIR /app
+USER voi
+VOLUME ["/data"]
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
+  CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).status == 200 else 1)"]
+ENTRYPOINT ["voi"]
+CMD ["serve"]

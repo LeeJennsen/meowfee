@@ -1,0 +1,248 @@
+// app/home — the two of you at a glance.
+import {
+  h,
+  fill,
+  store,
+  bus,
+  toast,
+  fail,
+  sheet,
+  formSheet,
+  ago,
+  initial,
+  loadItems,
+  addItem,
+  saveItem,
+  dayKey,
+  fromKey,
+  daysBetween,
+  money,
+  tsDay,
+} from "../core.js";
+import { NUDGES, STATUSES, MOODS, DAILY_QUESTIONS, DATE_IDEAS } from "../data.js";
+import { miniMap, distanceKm } from "../map.js";
+import { TOOL_GROUPS, toolsIn, todayCalories, monthSpend } from "../life.js";
+import { rerender } from "./router.js";
+import { mountCafe } from "../fx/index.js";
+import { myStatus, sendNudge, setStatus } from "./device.js";
+
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+export function battIcon(b) {
+  if (!b) return h("span", "—");
+  const color = b.charging ? "var(--good)" : b.level <= 15 ? "var(--bad)" : b.level <= 30 ? "var(--warn)" : "inherit";
+  return h("span.battery", { style: { color } }, h("i", h("b", { style: { width: `${Math.max(4, b.level) * 0.19}px` } })), `${b.level}%`);
+}
+
+function distanceNow() {
+  const a = store.live.partner?.location, b = store.live.me?.location;
+  return a && b ? distanceKm(a, b) : null;
+}
+function distanceText(km) {
+  if (km == null) return null;
+  if (km < 0.15) return "Together";
+  return km < 1 ? `${Math.round(km * 1000)} m apart` : `${km.toFixed(km < 10 ? 1 : 0)} km apart`;
+}
+
+// ── the café table ──────────────────────────────────────────────────────────
+function daysInfo() {
+  const c = store.couple || {};
+  const since = c.anniversary ? fromKey(c.anniversary) : new Date(c.created_at * 1000);
+  const days = daysBetween(since, new Date());
+  let next = null;
+  if (c.anniversary) {
+    const a = fromKey(c.anniversary), now = new Date();
+    let n = new Date(now.getFullYear(), a.getMonth(), a.getDate());
+    if (n < fromKey(dayKey())) n = new Date(now.getFullYear() + 1, a.getMonth(), a.getDate());
+    next = daysBetween(new Date(), n);
+  }
+  const milestone = [100, 200, 365, 500, 730, 1000, 1095, 1500, 1825, 2000, 2500, 3000, 3650].find((m) => m > days);
+  return { days, next, milestone, label: c.anniversary ? "days together" : "days on voi" };
+}
+
+// Built once per visit to Home and kept across refreshes, so the 3D scene isn't rebuilt.
+function cafeHero() {
+  const info = daysInfo();
+  const n = h("span.n", reducedMotion() ? String(info.days) : "0");
+  const el = h("section.cafe", { "aria-label": `${info.days} ${info.label}` },
+    h("span.cafe-hint", "Drag to spin, tap a heart"),
+    h("div.cafe-days", n, h("span.l", info.label)));
+  if (!reducedMotion()) {
+    const start = performance.now() + 300, dur = 1200;
+    const tick = (t) => {
+      const p = Math.min(1, Math.max(0, (t - start) / dur));
+      n.textContent = String(Math.round(info.days * (1 - (1 - p) ** 3)));
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  const unmount = mountCafe(el);
+  return { el, unmount };
+}
+
+function cafeSub() {
+  const { days, next, milestone } = daysInfo();
+  const where = distanceText(distanceNow());
+  return h("p.cafe-sub",
+    where === "Together" ? "You're together right now 💕 " : where ? `${where}. ` : "",
+    next === 0 ? "Happy anniversary! 🎉" : next != null ? `Anniversary in ${next} days` : "Add your anniversary in Settings",
+    milestone ? `, day ${milestone} in ${milestone - days}.` : ".");
+}
+
+export function partnerCard() {
+  const p = store.partner, l = store.live.partner || {};
+  const paused = l.paused_until > Date.now() / 1000;
+  const act = l.activity;
+  const seen = l.sharing?.last_seen === false ? "Last seen hidden"
+    : l.online ? (l.app_state === "active" ? "In voi right now" : "Online") : l.last_seen ? `Last seen ${ago(l.last_seen)}` : "Hasn't been online yet";
+  const where = l.place || distanceText(distanceNow()) || (l.location ? "On the map" : l.sharing?.location ? "Finding…" : "Not shared");
+  const card = h("section.card.partner-card",
+    h("div.row",
+      h("div.avatar.lg.you", p.profile?.emoji || initial(p), h("i.dot" + (l.online ? ".on" : ""))),
+      h("div.grow.who",
+        h("h2", p.display_name),
+        paused ? h("div.doing", `Sharing paused until ${hhmm(l.paused_until)}`)
+          : act ? h("div.doing", `${act.emoji || ""} ${act.text || ""}`) : null,
+        h("small", seen))),
+    paused ? null : h("div.readouts",
+      h("div", h("b", l.battery ? battIcon(l.battery) : "—"), h("small", l.battery?.charging ? "Charging" : "Battery")),
+      h("a", { href: "#/map" }, h("b", l.place ? "📍" : l.location ? "🧭" : "—"), h("small", where)),
+      h("div", h("b", l.location ? ago(l.location.at).replace(" ago", "") : "—"), h("small", "Location age"))));
+  if (l.location && !paused) {
+    const mm = h("div.mini-map", { role: "link", "aria-label": "Open the map" });
+    card.append(mm);
+    requestAnimationFrame(() => miniMap(mm));
+    mm.addEventListener("click", () => (location.hash = "#/map"));
+  }
+  return card;
+}
+
+const TILT = [-7, 5, -3, 8, -5, 3, -8, 6];
+function stamps() {
+  return h("div.stamps", NUDGES.map(([e, l], i) => {
+    const b = h("button.stamp", {
+      style: { "--r": `${TILT[i % TILT.length]}deg`, "--i": i },
+      onclick: () => { b.classList.remove("sent"); void b.offsetWidth; b.classList.add("sent"); sendNudge(e, l); },
+    }, h("span", e), l);
+    return b;
+  }));
+}
+
+function dateBox(key) {
+  const d = fromKey(key);
+  return h("div.datebox", h("small", d.toLocaleDateString([], { month: "short" })), h("b", d.getDate()));
+}
+
+export async function renderHome(view) {
+  const hero = cafeHero();
+  const draw = async () => {
+    const today = dayKey();
+    let moods = [], answers = [], events = [], countdowns = [];
+    try {
+      [moods, answers, events, countdowns] = await Promise.all([loadItems("mood"), loadItems("answer"), loadItems("event"), loadItems("countdown")]);
+    } catch (e) { fail(e); }
+    const myMood = moods.find((m) => m.user_id === store.me.id && m.day === today);
+    const theirMood = moods.find((m) => m.user_id !== store.me.id && m.day === today);
+    const qIdx = Math.floor(fromKey(today) / 864e5) % DAILY_QUESTIONS.length;
+    const myAns = answers.find((a) => a.day === today && a.user_id === store.me.id);
+    const theirAns = answers.find((a) => a.day === today && a.user_id !== store.me.id);
+    const upcoming = [...events.map((e) => ({ title: e.title, date: e.date, emoji: e.emoji || "📅" })),
+      ...countdowns.map((c) => ({ title: c.title, date: c.date, emoji: c.emoji || "⏳" }))]
+      .map((e) => ({ ...e, in: daysBetween(new Date(), fromKey(e.date)) }))
+      .filter((e) => e.in >= 0).sort((a, b) => a.in - b.in).slice(0, 4);
+    const st = myStatus();
+    const name = store.partner.display_name;
+    fill(view,
+      hero.el,
+      cafeSub(),
+      partnerCard(),
+
+      h("h2.section-title", `Send ${name} something`),
+      stamps(),
+
+      h("h2.section-title", "You, today"),
+      h("div.card",
+        h("div.row.between",
+          h("div", st ? h("b", `${st.emoji} ${st.text}`) : h("span.muted", `${name} can see what you're up to`),
+            st?.until ? h("small", ` until ${hhmm(st.until)}`) : null),
+          h("button.btn.small.ghost", { onclick: statusSheet }, st ? "Change" : "Set status")),
+        h("div.spacer"),
+        h("div.chips", { role: "group", "aria-label": "Your mood today" }, MOODS.map(([e, l, score]) => h("button.chip" + (myMood?.emoji === e ? ".on" : ""), {
+          onclick: async () => {
+            try {
+              if (myMood) await saveItem("mood", myMood.id, { emoji: e, label: l, score });
+              else await addItem("mood", { day: today, emoji: e, label: l, score });
+              draw();
+            } catch (err) { fail(err); }
+          },
+        }, `${e} ${l}`))),
+        h("small", theirMood ? `${name} is feeling ${theirMood.emoji} ${theirMood.label.toLowerCase()}` : `${name} hasn't checked in yet`)),
+
+      h("div.slip",
+        h("small", "Today's question"),
+        h("p.q", DAILY_QUESTIONS[qIdx]),
+        myAns ? h("div.answers",
+          h("p", h("b", "You:"), myAns.text),
+          theirAns ? h("p", h("b", `${name}:`), theirAns.text) : h("small", `${name}'s answer shows here once they reply.`))
+          : h("div.row.between",
+            h("small", theirAns ? `${name} answered. Reply to see it.` : "Answers stay hidden until you've both replied."),
+            h("button.btn.small", { onclick: () => formSheet(DAILY_QUESTIONS[qIdx], [{ name: "text", label: "Your answer", type: "textarea", required: true }],
+              async (d) => { await addItem("answer", { day: today, q: qIdx, text: d.text }); draw(); }, { submit: "Share answer" }) }, "Answer"))),
+
+      upcoming.length ? [h("h2.section-title", "Coming up"),
+        h("ul.list.card", upcoming.map((e) => h("li", dateBox(e.date), h("div.grow", h("b", `${e.emoji} ${e.title}`), h("br"),
+          h("small", e.in === 0 ? "Today" : e.in === 1 ? "Tomorrow" : `In ${e.in} days`)))))] : null,
+
+      await todayCard(),
+
+      TOOL_GROUPS.map(([title, keys]) => h("div.tool-group", h("h3", title),
+        h("div.tiles", toolsIn(keys).map((t) => h("a.tile", { href: `#/life/${t.key}` }, h("span.i", t.icon), t.name))))),
+
+      h("p.idea", "An idea for your next date", h("b", DATE_IDEAS[Math.floor(Math.random() * DATE_IDEAS.length)])),
+    );
+  };
+  await draw();
+  const refreshPartner = () => {
+    const c = view.querySelector(".partner-card");
+    if (c) c.replaceWith(partnerCard());
+    const sub = view.querySelector(".cafe-sub");
+    if (sub) sub.replaceWith(cafeSub());
+  };
+  const offs = [bus.on("live", refreshPartner), bus.on("mylocation", refreshPartner),
+    bus.on("items", ({ kind }) => { if (["mood", "answer", "event", "countdown", "food", "expense", "exercise", "sleep"].includes(kind)) draw(); }),
+    bus.on("profile", draw)];
+  return () => { offs.forEach((o) => o()); hero.unmount.then((f) => f?.()); };
+}
+
+export async function todayCard() {
+  try {
+    const [cal, spend, sleep, ex] = await Promise.all([todayCalories(), monthSpend(), loadItems("sleep"), loadItems("exercise")]);
+    const lastSleep = sleep.find((s) => s.user_id === store.me.id);
+    const today = dayKey();
+    const exMin = ex.filter((e) => e.user_id === store.me.id && (e.day || tsDay(e.created_at)) === today).reduce((s, e) => s + (e.minutes || 0), 0);
+    return [h("h2.section-title", "Your day in numbers"),
+      h("div.card", { style: { padding: "4px 8px" } }, h("div.readouts", { style: { gridTemplateColumns: "repeat(4, 1fr)", marginTop: 0, borderTop: 0 } },
+        h("a", { href: "#/life/food" }, h("b", Math.round(cal.eaten)), h("small", "kcal eaten")),
+        h("a", { href: "#/life/exercise" }, h("b", exMin), h("small", "min active")),
+        h("a", { href: "#/life/sleep" }, h("b", lastSleep ? `${(lastSleep.hours || 0).toFixed(1)}h` : "—"), h("small", "last sleep")),
+        h("a", { href: "#/life/budget" }, h("b", { style: { fontSize: "1rem" } }, money(spend)), h("small", "spent"))))];
+  } catch { return null; }
+}
+
+export function statusSheet() {
+  sheet("What are you up to?", (close) => {
+    const until = h("select", h("option", { value: "" }, "Until I change it"), h("option", { value: 1800 }, "30 minutes"), h("option", { value: 3600 }, "1 hour"),
+      h("option", { value: 10800 }, "3 hours"), h("option", { value: 28800 }, "8 hours"));
+    const custom = h("input", { type: "text", placeholder: "Write your own", maxlength: 60 });
+    const pick = (emoji, text) => {
+      setStatus({ emoji, text, until: until.value ? Date.now() / 1000 + Number(until.value) : null });
+      close(); rerender(); toast("Status set");
+    };
+    return h("div.stack",
+      h("div.chips", { style: { flexWrap: "wrap" } }, STATUSES.map(([e, t]) => h("button.chip", { onclick: () => pick(e, t) }, `${e} ${t}`))),
+      h("div.row", custom, h("button.btn", { onclick: () => custom.value.trim() && pick("💬", custom.value.trim()) }, "Set")),
+      h("label.field", h("span", "Show it for"), until),
+      h("button.btn.line.block", { onclick: () => { setStatus(null); close(); rerender(); } }, "Clear status"));
+  });
+}

@@ -1,0 +1,29 @@
+// core/socket
+import { bus } from "./events.js";
+
+// ── live socket ────────────────────────────────────────────────────────────
+export let sock = null, sockTimer = null, backoff = 1000, queue = [];
+export function connect() {
+  if (sock && sock.readyState <= 1) return;
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  sock = new WebSocket(`${proto}://${location.host}/ws`);
+  sock.onopen = () => {
+    backoff = 1000;
+    bus.emit("socket", true);
+    for (const m of queue.splice(0)) sock.send(JSON.stringify(m));
+  };
+  sock.onmessage = (e) => { try { const m = JSON.parse(e.data); bus.emit("ws:" + m.t, m); } catch {} };
+  sock.onclose = (e) => {
+    bus.emit("socket", false);
+    if (e.code === 4401) return bus.emit("signedout");
+    clearTimeout(sockTimer);
+    sockTimer = setTimeout(connect, backoff);
+    backoff = Math.min(backoff * 2, 20000);
+  };
+}
+export function send(msg, { queueIfDown = false } = {}) {
+  if (sock?.readyState === 1) sock.send(JSON.stringify(msg));
+  else if (queueIfDown) queue.push(msg);
+}
+export function disconnect() { clearTimeout(sockTimer); if (sock) { sock.onclose = null; sock.close(); } sock = null; }
+setInterval(() => send({ t: "ping" }), 25000);

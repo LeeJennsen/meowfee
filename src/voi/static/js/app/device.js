@@ -1,0 +1,104 @@
+// app/device
+import { $, post, store, bus, send, toast, fail, burst, notify, applyRemoteItem } from "../core.js";
+import { refreshMe } from "./session.js";
+
+// ── device status: battery, app state, activity, location ──────────────────
+export let geoWatch = null, battery = null, lastGeoSent = 0, heartbeat = null, deviceOn = false;
+export const statusKey = "voi.status";
+export function myStatus() { try { return JSON.parse(localStorage.getItem(statusKey) || "null"); } catch { return null; } }
+export function setStatus(st) {
+  try { st ? localStorage.setItem(statusKey, JSON.stringify(st)) : localStorage.removeItem(statusKey); } catch {}
+  pushState();
+}
+// Activity set automatically by the app (workout timer, sleep mode). Wins over a manual status while on.
+export function setAutoActivity(a) {
+  try { a ? localStorage.setItem("voi.auto", JSON.stringify(a)) : localStorage.removeItem("voi.auto"); } catch {}
+  pushState();
+}
+export function autoActivity() { try { return JSON.parse(localStorage.getItem("voi.auto") || "null"); } catch { return null; } }
+
+export function pushState(extra = {}) {
+  const st = myStatus();
+  const msg = {
+    t: "state",
+    app_state: document.visibilityState === "visible" ? "active" : "background",
+    activity: autoActivity() || (st && (!st.until || st.until > Date.now() / 1000) ? st : null),
+    ...extra,
+  };
+  if (battery) msg.battery = { level: Math.round(battery.level * 100), charging: battery.charging };
+  send(msg);
+}
+
+export function startDevice() {
+  if (deviceOn) return;
+  deviceOn = true;
+  bus.on("socket", (up) => up && pushState());
+  document.addEventListener("visibilitychange", () => pushState());
+  if (navigator.getBattery) {
+    navigator.getBattery().then((b) => {
+      battery = b;
+      b.addEventListener("levelchange", () => pushState());
+      b.addEventListener("chargingchange", () => pushState());
+      pushState();
+    }).catch(() => {});
+  }
+  heartbeat = setInterval(() => { if (document.visibilityState === "visible") pushState(); }, 60000);
+  syncGeo();
+}
+export function stopDevice() {
+  deviceOn = false;
+  clearInterval(heartbeat);
+  if (geoWatch != null) navigator.geolocation.clearWatch(geoWatch);
+  geoWatch = null;
+}
+export function syncGeo() {
+  const want = store.sharing?.location && !(store.sharing.paused_until > Date.now() / 1000);
+  if (want && geoWatch == null && navigator.geolocation) {
+    geoWatch = navigator.geolocation.watchPosition((pos) => {
+      const now = Date.now();
+      if (now - lastGeoSent < 20000) return; // at most every 20s
+      lastGeoSent = now;
+      const { latitude: lat, longitude: lng, accuracy: acc, speed } = pos.coords;
+      store.live.me = { ...store.live.me, location: { lat, lng, acc, at: now / 1000 } };
+      pushState({ location: { lat, lng, acc, speed } });
+      bus.emit("mylocation");
+    }, (err) => {
+      if (err.code === 1) toast("Location permission is blocked in your browser settings");
+    }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+  } else if (!want && geoWatch != null) {
+    navigator.geolocation.clearWatch(geoWatch);
+    geoWatch = null;
+  }
+}
+
+// ── live updates from partner ──────────────────────────────────────────────
+bus.on("ws:live", (m) => {
+  const before = store.live.partner;
+  store.live.partner = m.live;
+  if (before && before.online === false && m.live.online) bus.emit("partner-online");
+  bus.emit("live");
+});
+bus.on("ws:items", (m) => applyRemoteItem(m));
+bus.on("ws:profile", async () => { await refreshMe(); bus.emit("profile"); });
+bus.on("ws:msg", ({ msg }) => {
+  if (msg.user_id === store.me?.id) return;
+  if (msg.kind === "nudge") {
+    const [emoji] = (msg.body || "❤️ ").split(" ");
+    burst(emoji);
+    toast(`${store.partner?.display_name}: ${msg.body}`, { big: true });
+    notify(store.partner?.display_name || "voi", msg.body);
+  } else if (msg.kind === "system") {
+    toast(msg.body);
+    notify("voi", msg.body);
+  } else {
+    notify(store.partner?.display_name || "voi", msg.kind === "photo" ? "📷 Photo" : msg.body);
+  }
+});
+
+export async function sendNudge(emoji, label) {
+  try {
+    await post("/api/messages", { kind: "nudge", body: `${emoji} ${label}` });
+    burst(emoji, 6);
+    toast(`Sent ${emoji}`);
+  } catch (e) { fail(e); }
+}

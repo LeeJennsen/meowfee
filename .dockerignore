@@ -1,0 +1,18 @@
+# Keep the build context small and free of local state/secrets.
+.git
+.github
+.venv
+.pytest_cache
+.ruff_cache
+**/__pycache__
+data
+tests
+*.md
+!README.md
+.env
+.env.*
+docker-compose*.yml
+compose*.yaml
+Caddyfile
+Makefile
+run.sh
