@@ -39,3 +39,7 @@ class Unsupported(AppError):
 
 class TooMany(AppError):
     status = 429
+
+
+class Gone(AppError):
+    status = 410

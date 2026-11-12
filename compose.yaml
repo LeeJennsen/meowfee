@@ -44,6 +44,10 @@ services:
       VOI_COOKIE_SECURE: "true"
       VOI_LOG_LEVEL: ${VOI_LOG_LEVEL:-INFO}
       VOI_MAX_UPLOAD_MB: ${VOI_MAX_UPLOAD_MB:-8}
+      VOI_MAX_FILE_MB: ${VOI_MAX_FILE_MB:-25}
+      VOI_PUSH_CONTACT: ${VOI_PUSH_CONTACT:-mailto:admin@localhost}
+      VOI_GIF_PROVIDER: ${VOI_GIF_PROVIDER:-klipy}
+      VOI_GIF_KEY: ${VOI_GIF_KEY:-}
     volumes:
       - media:/data/media  # shared by every app instance
     expose:

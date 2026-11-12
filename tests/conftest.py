@@ -1,3 +1,4 @@
+import itertools
 import os
 
 import pytest
@@ -17,6 +18,7 @@ def client(tmp_path_factory):
         database_url=os.environ.get("VOI_TEST_DATABASE_URL", f"sqlite+aiosqlite:///{tmp}/test.db"),
         media_dir=tmp / "media",
         log_level="WARNING",
+        fx_url=None,  # no network in tests
     )
     with TestClient(create_app(settings)) as c:  # runs startup: migrations, hub, storage
         yield c
@@ -63,3 +65,37 @@ class UserClient:
 @pytest.fixture
 def new_client(client):
     return lambda: UserClient(client)
+
+
+# ── people ─────────────────────────────────────────────────────────────────
+H = {"x-voi": "1"}
+_seq = itertools.count()
+
+
+NEW = None
+
+
+@pytest.fixture(autouse=True)
+def _bind(new_client):
+    global NEW
+    NEW = new_client
+
+
+def user(name):
+    name = f"{name}{next(_seq)}"
+    c = NEW()
+    r = c.post(
+        "/api/register",
+        json={"username": name, "password": "password123", "display_name": name.title()},
+        headers=H,
+    )
+    assert r.status_code == 200, r.text
+    return c
+
+
+@pytest.fixture
+def pair(request):
+    a, b = user("alice"), user("bob")
+    code = a.post("/api/couple", headers=H).json()["couple"]["invite_code"]
+    assert b.post("/api/couple/join", json={"code": code}, headers=H).status_code == 200
+    return a, b

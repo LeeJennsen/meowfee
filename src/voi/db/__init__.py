@@ -1,5 +1,16 @@
 from .base import Base, Database
-from .models import Couple, Item, LiveState, LocationPoint, Media, Message, Session, User
+from .models import (
+    Couple,
+    Item,
+    LiveState,
+    LocationPoint,
+    Media,
+    Message,
+    PushSubscription,
+    ScheduledMessage,
+    Session,
+    User,
+)
 
 __all__ = [
     "Base",
@@ -10,6 +21,8 @@ __all__ = [
     "LocationPoint",
     "Media",
     "Message",
+    "PushSubscription",
+    "ScheduledMessage",
     "Session",
     "User",
 ]

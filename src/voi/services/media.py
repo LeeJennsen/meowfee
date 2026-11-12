@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
 
-from voi.core.errors import NotFound, TooLarge, Unsupported
+from voi.core.errors import Gone, NotFound, TooLarge, Unsupported
+from voi.core.time import utcnow
 from voi.db import Item, Media, User
 
 from . import messages
@@ -17,6 +19,79 @@ from .people import require_couple
 from .serialize import item_out
 
 TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
+
+# Chat attachments: voice notes, videos and documents. Each type is checked
+# against the file's first bytes, so a renamed file can't pretend to be another.
+CHAT_TYPES: dict[str, tuple[str, tuple[bytes, ...]]] = {
+    "audio/webm": ("weba", (b"\x1aE\xdf\xa3",)),
+    "audio/ogg": ("ogg", (b"OggS",)),
+    "audio/mp4": ("m4a", (b"ftyp",)),
+    "audio/mpeg": ("mp3", (b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2")),
+    "audio/aac": ("aac", (b"\xff\xf1", b"\xff\xf9")),
+    "audio/wav": ("wav", (b"RIFF",)),
+    "video/mp4": ("mp4", (b"ftyp",)),
+    "video/webm": ("webm", (b"\x1aE\xdf\xa3",)),
+    "video/quicktime": ("mov", (b"ftyp", b"moov", b"wide", b"mdat")),
+    "application/pdf": ("pdf", (b"%PDF",)),
+    "application/zip": ("zip", (b"PK\x03\x04",)),
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ("docx", (b"PK\x03\x04",)),
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ("xlsx", (b"PK\x03\x04",)),
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": ("pptx", (b"PK\x03\x04",)),
+    "application/msword": ("doc", (b"\xd0\xcf\x11\xe0",)),
+    "application/vnd.ms-excel": ("xls", (b"\xd0\xcf\x11\xe0",)),
+    "application/vnd.ms-powerpoint": ("ppt", (b"\xd0\xcf\x11\xe0",)),
+    "text/plain": ("txt", ()),
+    "text/csv": ("csv", ()),
+    **{k: (v, ()) for k, v in TYPES.items()},
+}
+SAFE_NAME = re.compile(r"[^\w\s.()\-\[\]]+", re.UNICODE)
+
+
+def _matches(content_type: str, head: bytes) -> bool:
+    if content_type.startswith("image/"):
+        return _looks_like_image(head)
+    magics = CHAT_TYPES[content_type][1]
+    if not magics:  # plain text: no binary NULs in the first KB
+        return b"\x00" not in head
+    # MP4/MOV put "ftyp" at byte 4.
+    return any(head.startswith(m) or head[4:8] == m for m in magics)
+
+
+async def upload_chat_file(
+    ctx: Ctx, user: User, content_type: str, body: bytes, filename: str
+) -> dict[str, Any]:
+    """Store a chat attachment. The message that uses it is sent separately."""
+    cid = require_couple(user)
+    content_type = content_type.split(";")[0].strip().lower()
+    if content_type not in CHAT_TYPES:
+        raise Unsupported(
+            "That file type can't be sent. Try PDF, Office documents, ZIP, text, audio, video or images."
+        )
+    if len(body) > ctx.settings.max_file_mb * 1024 * 1024:
+        raise TooLarge(f"Files can be up to {ctx.settings.max_file_mb} MB")
+    if not body or not _matches(content_type, body[:1024]):
+        raise Unsupported("The file's contents don't match its type")
+    ext = CHAT_TYPES[content_type][0]
+    name = f"{uuid.uuid4().hex}.{ext}"
+    clean = SAFE_NAME.sub("", filename or "").strip()[:150] or f"file.{ext}"
+    await ctx.storage.save(name, body)
+    try:
+        ctx.db.add(
+            Media(
+                id=name,
+                couple_id=cid,
+                user_id=user.id,
+                content_type=content_type,
+                size=len(body),
+                private=False,
+                name=clean,
+            )
+        )
+        await ctx.db.commit()
+    except Exception:
+        await ctx.storage.delete(name)
+        raise
+    return {"file": name, "mime": content_type, "size": len(body), "name": clean}
 
 
 def _looks_like_image(b: bytes) -> bool:
@@ -67,7 +142,13 @@ async def upload_photo(
             {"t": "items", "kind": "photo", "by": user.id, "action": "create", "item": out},
         )
     if to_chat and not private:
-        await messages.post(ctx, user, "photo", caption[:500], {"file": name, "item_id": item.id})
+        await messages.post(
+            ctx,
+            user,
+            "photo",
+            caption[:500],
+            {"file": name, "item_id": item.id, "mime": content_type, "size": len(body)},
+        )
     return out
 
 
@@ -75,14 +156,38 @@ async def _partner_id(ctx: Ctx, user: User) -> int | None:
     return await ctx.db.scalar(select(User.id).where(User.couple_id == user.couple_id, User.id != user.id))
 
 
-async def file_for(ctx: Ctx, user: User, name: str) -> tuple[Path, str]:
+async def file_for(ctx: Ctx, user: User, name: str) -> tuple[Path, str, str | None]:
+    """(path, content type, original name). View-once files open once, for the recipient only."""
     m = await ctx.db.get(Media, name)
     if not m or m.couple_id != user.couple_id or (m.private and m.user_id != user.id):
         raise NotFound("Not found")
     path = ctx.storage.path(name)
     if not path:
         raise NotFound("Not found")
-    return path, m.content_type
+    if m.once:
+        if m.user_id == user.id or m.opened_at:
+            raise Gone("This was a view-once message and has been opened")
+        m.opened_at = utcnow()
+        await ctx.db.commit()
+        await _mark_opened(ctx, user, name)
+    return path, m.content_type, m.name
+
+
+async def _mark_opened(ctx: Ctx, user: User, name: str) -> None:
+    from voi.db import Message
+
+    rows = await ctx.db.scalars(
+        select(Message)
+        .where(Message.couple_id == user.couple_id, Message.kind.in_(("photo", "video", "voice")))
+        .order_by(Message.id.desc())
+        .limit(300)
+    )
+    for msg in rows:
+        if (msg.meta or {}).get("file") == name:
+            msg.meta = {**(msg.meta or {}), "opened": True}
+            await ctx.db.commit()
+            await messages.broadcast(ctx, msg, "msg_update")
+            return
 
 
 async def delete_file(ctx: Ctx, name: str | None) -> None:

@@ -25,10 +25,20 @@ export function dateLabel(key) {
   if (k === y) return "Yesterday";
   return d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
 }
+// With no currency chosen yet, guess from the phone's time zone (MYR in Malaysia).
+export function defaultCurrency() {
+  try { const c = localStorage.getItem("voi.currency"); if (c) return c; } catch {}
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  return /Kuala_Lumpur|Kuching/.test(tz) ? "MYR" : /Singapore/.test(tz) ? "SGD" : "USD";
+}
+const LOCALE = { MYR: "ms-MY", IDR: "id-ID" };
+const NO_DECIMALS = new Set(["IDR", "JPY", "KRW", "VND"]);
 export function money(n, cur) {
-  cur = cur || store.couple?.currency || localStorage.getItem("voi.currency") || "USD";
-  try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur, maximumFractionDigits: 2 }).format(n || 0); }
-  catch { return `${cur} ${(n || 0).toFixed(2)}`; }
+  cur = cur || store.baseCurrency || defaultCurrency();
+  // ms-MY writes "RM 1,234.50" and id-ID "Rp 10.000", the way payslips print them.
+  try {
+    return new Intl.NumberFormat(LOCALE[cur], { style: "currency", currency: cur, ...(NO_DECIMALS.has(cur) ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : { maximumFractionDigits: 2 }) }).format(n || 0);
+  } catch { return `${cur} ${(n || 0).toFixed(2)}`; }
 }
 export const daysBetween = (a, b) => Math.round((fromKey(dayKey(b)) - fromKey(dayKey(a))) / 864e5);
 export function lastNDays(n) { const out = []; for (let i = n - 1; i >= 0; i--) out.push(dayKey(new Date(Date.now() - i * 864e5))); return out; }

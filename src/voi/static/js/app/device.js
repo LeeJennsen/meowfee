@@ -90,8 +90,10 @@ bus.on("ws:msg", ({ msg }) => {
   } else if (msg.kind === "system") {
     toast(msg.body);
     notify("voi", msg.body);
-  } else {
-    notify(store.partner?.display_name || "voi", msg.kind === "photo" ? "📷 Photo" : msg.body);
+  } else if (localStorage.getItem("voi.push") !== "1") {
+    // With push on, the service worker shows the notification; don't show two.
+    const label = { photo: "📷 Photo", video: "🎥 Video", voice: "🎤 Voice message", file: "📄 Document", poll: "📊 Poll", location: "📍 Location" }[msg.kind];
+    notify(store.partner?.display_name || "voi", msg.meta?.once ? "New message" : label || msg.body);
   }
 });
 

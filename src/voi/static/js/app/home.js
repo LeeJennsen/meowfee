@@ -25,6 +25,16 @@ import { TOOL_GROUPS, toolsIn, todayCalories, monthSpend } from "../life.js";
 import { rerender } from "./router.js";
 import { mountCafe } from "../fx/index.js";
 import { myStatus, sendNudge, setStatus } from "./device.js";
+import { recentActivity, activityRow, openActivity } from "./activity.js";
+
+// Sections people can hide from Home (Settings → Home screen). Kept per device.
+export const HOME_SECTIONS = [
+  ["partner", "Partner card"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
+  ["question", "Today's question"], ["upcoming", "Coming up"], ["numbers", "Your day in numbers"], ["tools", "Tool shortcuts"], ["idea", "Date idea"],
+];
+const HIDE_KEY = "voi.home.hidden";
+export function homeHidden() { try { const v = JSON.parse(localStorage.getItem(HIDE_KEY)); return Array.isArray(v) ? v : []; } catch { return []; } }
+export function setHomeHidden(list) { try { localStorage.setItem(HIDE_KEY, JSON.stringify(list)); } catch {} }
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -67,7 +77,7 @@ function cafeHero() {
   const n = h("span.n", reducedMotion() ? String(info.days) : "0");
   const el = h("section.cafe", { "aria-label": `${info.days} ${info.label}` },
     h("span.cafe-hint", "Drag to spin, tap a heart"),
-    h("div.cafe-days", n, h("span.l", info.label)));
+    h("a.cafe-days", { href: "#/life/story", title: "Open our story" }, n, h("span.l", info.label)));
   if (!reducedMotion()) {
     const start = performance.now() + 300, dur = 1200;
     const tick = (t) => {
@@ -153,15 +163,20 @@ export async function renderHome(view) {
       .filter((e) => e.in >= 0).sort((a, b) => a.in - b.in).slice(0, 4);
     const st = myStatus();
     const name = store.partner.display_name;
+    const hidden = homeHidden();
+    const show = (k) => !hidden.includes(k);
+    const news = recentActivity(3);
     fill(view,
       hero.el,
       cafeSub(),
-      partnerCard(),
+      show("partner") ? partnerCard() : null,
 
-      h("h2.section-title", `Send ${name} something`),
-      stamps(),
+      show("nudges") ? [h("h2.section-title", `Send ${name} something`), stamps()] : null,
 
-      h("h2.section-title", "You, today"),
+      show("news") && news.length ? [h("div.row.between", h("h2.section-title", "What's new"), h("button.btn.small.ghost", { onclick: openActivity }, "See all")),
+        h("ul.list.card.news", news.map((x) => activityRow(x, (href) => (location.hash = href))))] : null,
+
+      show("today") ? [h("h2.section-title", "You, today"),
       h("div.card",
         h("div.row.between",
           h("div", st ? h("b", `${st.emoji} ${st.text}`) : h("span.muted", `${name} can see what you're up to`),
@@ -177,9 +192,9 @@ export async function renderHome(view) {
             } catch (err) { fail(err); }
           },
         }, `${e} ${l}`))),
-        h("small", theirMood ? `${name} is feeling ${theirMood.emoji} ${theirMood.label.toLowerCase()}` : `${name} hasn't checked in yet`)),
+        h("small", theirMood ? `${name} is feeling ${theirMood.emoji} ${theirMood.label.toLowerCase()}` : `${name} hasn't checked in yet`))] : null,
 
-      h("div.slip",
+      show("question") ? h("div.slip",
         h("small", "Today's question"),
         h("p.q", DAILY_QUESTIONS[qIdx]),
         myAns ? h("div.answers",
@@ -188,18 +203,18 @@ export async function renderHome(view) {
           : h("div.row.between",
             h("small", theirAns ? `${name} answered. Reply to see it.` : "Answers stay hidden until you've both replied."),
             h("button.btn.small", { onclick: () => formSheet(DAILY_QUESTIONS[qIdx], [{ name: "text", label: "Your answer", type: "textarea", required: true }],
-              async (d) => { await addItem("answer", { day: today, q: qIdx, text: d.text }); draw(); }, { submit: "Share answer" }) }, "Answer"))),
+              async (d) => { await addItem("answer", { day: today, q: qIdx, text: d.text }); draw(); }, { submit: "Share answer" }) }, "Answer"))) : null,
 
-      upcoming.length ? [h("h2.section-title", "Coming up"),
+      show("upcoming") && upcoming.length ? [h("h2.section-title", "Coming up"),
         h("ul.list.card", upcoming.map((e) => h("li", dateBox(e.date), h("div.grow", h("b", `${e.emoji} ${e.title}`), h("br"),
           h("small", e.in === 0 ? "Today" : e.in === 1 ? "Tomorrow" : `In ${e.in} days`)))))] : null,
 
-      await todayCard(),
+      show("numbers") ? await todayCard() : null,
 
-      TOOL_GROUPS.map(([title, keys]) => h("div.tool-group", h("h3", title),
-        h("div.tiles", toolsIn(keys).map((t) => h("a.tile", { href: `#/life/${t.key}` }, h("span.i", t.icon), t.name))))),
+      show("tools") ? TOOL_GROUPS.map(([title, keys]) => h("div.tool-group", h("h3", title),
+        h("div.tiles", toolsIn(keys).map((t) => h("a.tile", { href: `#/life/${t.key}` }, h("span.i", t.icon), t.name))))) : null,
 
-      h("p.idea", "An idea for your next date", h("b", DATE_IDEAS[Math.floor(Math.random() * DATE_IDEAS.length)])),
+      show("idea") ? h("p.idea", "An idea for your next date", h("b", DATE_IDEAS[Math.floor(Math.random() * DATE_IDEAS.length)])) : null,
     );
   };
   await draw();
@@ -211,7 +226,7 @@ export async function renderHome(view) {
   };
   const offs = [bus.on("live", refreshPartner), bus.on("mylocation", refreshPartner),
     bus.on("items", ({ kind }) => { if (["mood", "answer", "event", "countdown", "food", "expense", "exercise", "sleep"].includes(kind)) draw(); }),
-    bus.on("profile", draw)];
+    bus.on("profile", draw), bus.on("activity", () => { if (!homeHidden().includes("news")) draw(); })];
   return () => { offs.forEach((o) => o()); hero.unmount.then((f) => f?.()); };
 }
 

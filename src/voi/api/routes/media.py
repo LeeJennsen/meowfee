@@ -34,7 +34,21 @@ async def get_media(name: str, request: Request, ctx: CtxDep):
     user = await accounts.user_for_token(ctx, request.cookies.get(COOKIE))
     if not user or not user.couple_id:
         raise NotFound("Not found")
-    path, content_type = await media.file_for(ctx, user, name)
-    return FileResponse(
-        path, media_type=content_type, headers={"Cache-Control": "private, max-age=31536000, immutable"}
-    )
+    path, content_type, original = await media.file_for(ctx, user, name)
+    inline = content_type.startswith(("image/", "audio/", "video/")) or content_type == "application/pdf"
+    headers = {"Cache-Control": "private, max-age=31536000, immutable"}
+    if name in await _once_names(ctx, name):
+        headers["Cache-Control"] = "no-store"
+    if not inline or original:
+        from urllib.parse import quote
+
+        disp = "inline" if inline else "attachment"
+        headers["Content-Disposition"] = f"{disp}; filename*=UTF-8''{quote(original or name)}"
+    return FileResponse(path, media_type=content_type, headers=headers)
+
+
+async def _once_names(ctx, name: str) -> set[str]:
+    from voi.db import Media
+
+    m = await ctx.db.get(Media, name)
+    return {name} if m and m.once else set()

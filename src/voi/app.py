@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 import uuid
@@ -14,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from voi import __version__
-from voi.api.routes import auth, couple, items, live, media, messages, system, ws
+from voi.api.routes import auth, chat, couple, finance, items, live, media, messages, overview, system, ws
 from voi.config import Settings, get_settings
 from voi.core.errors import AppError
 from voi.core.logging import request_id, setup_logging
@@ -43,6 +44,25 @@ CSP = "; ".join([
 ])  # fmt: skip
 
 
+async def _background_jobs(app: FastAPI, every: float = 15) -> None:
+    """Send scheduled messages and clear disappeared ones. Safe to run on every instance."""
+    from voi.services import messages
+    from voi.services.context import Ctx
+
+    st = app.state
+    while True:
+        await asyncio.sleep(every)
+        try:
+            async with st.db.session() as s:
+                ctx = Ctx(db=s, hub=st.hub, settings=st.settings, storage=st.storage, limiter=st.limiter)
+                await messages.send_due(ctx)
+                await messages.purge_expired(ctx)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("background job failed")
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     setup_logging(settings.log_level, settings.log_json)
@@ -66,6 +86,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.hub = hub
         app.state.storage = LocalStorage(settings.media_dir)
         app.state.limiter = RedisRateLimiter(redis) if redis else MemoryRateLimiter()
+        from voi.services import push
+
+        push.DB = db
+        jobs = asyncio.create_task(_background_jobs(app)) if settings.env != "test" else None
         log.info(
             "voi %s started (db=%s, realtime=%s)",
             __version__, db.engine.dialect.name, "redis" if redis else "memory",
@@ -73,6 +97,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            if jobs:
+                jobs.cancel()
             await hub.stop()
             if redis is not None:
                 await redis.aclose()
@@ -124,7 +150,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             h.setdefault("Cache-Control", "no-store")
         return resp
 
-    for r in (auth, couple, live, items, messages, media, system, ws):
+    for r in (auth, couple, live, items, messages, chat, media, overview, finance, system, ws):
         app.include_router(r.router)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

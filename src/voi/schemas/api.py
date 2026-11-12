@@ -59,16 +59,80 @@ class CouplePatch(_In):
 
 
 class MessageIn(_In):
-    kind: Literal["text", "nudge", "location", "sticker", "call"] = "text"
+    kind: Literal[
+        "text",
+        "nudge",
+        "location",
+        "sticker",
+        "call",
+        "voice",
+        "video",
+        "file",
+        "photo",
+        "poll",
+        "gif",
+        "event",
+        "checklist",
+    ] = "text"
     body: Annotated[str, Field(max_length=4000)] = ""
     meta: dict[str, Any] = {}
     reply_to: dict[str, Any] | None = None
+    client_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{8,40}$")] | None = None  # makes retries safe
+    forwarded: bool = False
+
+    @field_validator("meta")
+    @classmethod
+    def _small_meta(cls, v: dict[str, Any]) -> dict[str, Any]:
+        if len(str(v)) > 6_000:
+            raise ValueError("message details are too large")
+        return v
 
 
 class MessagePatch(_In):
-    react: Annotated[str, Field(max_length=8)] | None = None
+    react: Annotated[str, Field(max_length=16)] | None = None
     body: Annotated[str, Field(max_length=4000)] | None = None
     unsend: bool = False
+    star: bool | None = None
+    hide: bool = False  # delete for me
+    pin: Literal["", "24h", "7d", "30d"] | None = None  # "" unpins
+    keep: bool | None = None  # keep in chat (disappearing messages)
+    vote: Annotated[list[int], Field(max_length=12)] | None = None
+    played: bool = False  # voice message listened to
+    rsvp: Literal["", "yes", "no", "maybe"] | None = None  # event invitation answer
+    check: Annotated[int, Field(ge=0, le=49)] | None = None  # tick/untick a checklist item
+    add_item: Annotated[str, Field(min_length=1, max_length=120)] | None = None  # add to a checklist
+
+
+class ChatSettingsIn(_In):
+    disappear: int | None = None
+    wallpaper: Annotated[str, Field(max_length=48)] | None = None
+    theme: Annotated[str, Field(max_length=20)] | None = None  # bubble colours
+    dim: Annotated[int, Field(ge=0, le=80)] | None = None  # wallpaper dimming, percent
+
+
+class ReminderIn(_In):
+    message_id: int
+    at: float
+
+
+class LibraryIn(_In):
+    file: Annotated[str, Field(max_length=60)]
+    kind: Literal["sticker", "gif"] = "sticker"
+
+
+class GifSaveIn(_In):
+    url: Annotated[str, Field(min_length=10, max_length=800, pattern=r"^https://")]
+    kind: Literal["gifs", "stickers"] = "gifs"
+
+
+class ScheduleIn(_In):
+    body: Annotated[str, Field(min_length=1, max_length=4000)]
+    send_at: float
+
+
+class PushSubscriptionIn(_In):
+    endpoint: Annotated[str, Field(min_length=10, max_length=600, pattern=r"^https://")]
+    keys: dict[str, Annotated[str, Field(max_length=200)]]
 
 
 class ReadIn(_In):

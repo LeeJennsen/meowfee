@@ -1,6 +1,6 @@
 [project]
 name = "voi"
-version = "1.0.0"
+version = "1.6.0"
 description = "voi — a private app for two: location, chat, calls, planning, health and games"
 readme = "README.md"
 authors = [
@@ -13,6 +13,7 @@ dependencies = [
     "asyncpg>=0.32.0",
     "fastapi>=0.162.4",
     "pydantic-settings>=2.16.2",
+    "pywebpush>=2.0",
     "redis>=5",
     "sqlalchemy[asyncio]>=2.0",
     "uvicorn[standard]>=0.54.0",
@@ -52,6 +53,8 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "B"]
 "src/voi/migrations/versions/*" = ["E501"]
+# Rate tables and result dicts read best one entry per line.
+"src/voi/finance/*" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

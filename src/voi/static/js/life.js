@@ -17,3 +17,5 @@ export * from "./life/countdowns.js";
 export * from "./life/letters.js";
 export * from "./life/habits.js";
 export * from "./life/wishes.js";
+export * from "./life/story.js";
+export * from "./life/insights.js";

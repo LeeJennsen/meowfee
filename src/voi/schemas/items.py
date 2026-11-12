@@ -13,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 DateStr = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
 TimeStr = Annotated[str, Field(pattern=r"^(\d{2}:\d{2})?$")]
 Text200 = Annotated[str, Field(max_length=200)]
-Money = Annotated[float, Field(ge=0, le=1e10)]
+Money = Annotated[float, Field(ge=0, le=1e13)]  # room for rupiah and dong
+Currency = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
 
 RESERVED = {"id", "user_id", "kind", "private", "created_at", "updated_at"}
 
@@ -31,14 +32,180 @@ class Event(_Doc):
     who: Literal["both", "me"] | None = None
 
 
+Tag = Annotated[str, Field(min_length=1, max_length=30)]
+Name40 = Annotated[str, Field(min_length=1, max_length=40)]
+FieldValue = Annotated[str, Field(max_length=200)] | float | bool | None
+
+
 class Expense(_Doc):
-    type: Literal["expense", "income", "settle"] = "expense"
+    """A money movement: spending, income, a transfer between accounts, or settling up."""
+
+    type: Literal["expense", "income", "settle", "transfer"] = "expense"
     amount: Money
     split: Literal["mine", "shared", "for_partner"] | None = None
     payer: Literal["me", "partner"] | None = None
     date: DateStr | None = None
     title: Text200 | None = None
     cat: Annotated[str, Field(max_length=40)] | None = None
+    account: int | None = None  # item id of an `account`
+    to_account: int | None = None  # transfers only
+    goal: int | None = None  # item id of a `goal` this saves towards
+    recurring: int | None = None  # the `recurring` item that posted it
+    tags: Annotated[list[Tag], Field(max_length=10)] = []
+    fields: Annotated[dict[Annotated[str, Field(max_length=40)], FieldValue], Field(max_length=20)] = {}
+    currency: Currency | None = None  # None = the household's base currency
+    fee_type: Annotated[str, Field(max_length=40)] | None = None  # bank fee, FX markup, late fee, …
+    extra: bool = False  # debt payment on top of the scheduled instalment (prepayment)
+
+    @field_validator("to_account")
+    @classmethod
+    def _not_same(cls, v: int | None, info) -> int | None:
+        if v is not None and v == info.data.get("account"):
+            raise ValueError("can't transfer to the same account")
+        return v
+
+
+LoanKind = Literal["home", "car", "personal", "education", "card", "bnpl", "family", "business", "other"]
+
+
+class Account(_Doc):
+    """Where money sits. Liabilities (cards, loans) carry a negative opening balance."""
+
+    name: Name40
+    type: Literal["bank", "cash", "ewallet", "card", "loan", "investment", "retirement", "property", "other"]
+    opening: Annotated[float, Field(ge=-1e13, le=1e13)] = 0
+    emoji: Annotated[str, Field(max_length=16)] = ""
+    archived: bool = False
+    currency: Currency | None = None
+    rate: Annotated[float, Field(ge=-100, le=100)] | None = None  # interest %/year (savings, FD, loan, card)
+    institution: Annotated[str, Field(max_length=60)] = ""
+    # Debts: the loan's terms, so the app can work out where it stands.
+    loan_kind: LoanKind | None = None
+    principal: Annotated[float, Field(ge=0, le=1e13)] | None = None
+    tenure: Annotated[int, Field(ge=1, le=600)] | None = None  # months
+    start: DateStr | None = None  # first instalment month
+    method: Literal["reducing", "flat"] | None = None  # flat = legacy hire purchase (Rule of 78)
+    installment: Annotated[float, Field(ge=0, le=1e12)] | None = None
+    lock_in: DateStr | None = None
+    penalty: Annotated[float, Field(ge=0, le=20)] | None = None  # % early settlement penalty during lock-in
+    credit_limit: Annotated[float, Field(ge=0, le=1e12)] | None = None
+    min_pct: Annotated[float, Field(ge=0, le=100)] | None = None  # card minimum payment, % of balance
+    min_floor: Annotated[float, Field(ge=0, le=1e9)] | None = None
+    balance_from: Literal["schedule", "transactions"] | None = None
+    due_day: Annotated[int, Field(ge=1, le=31)] | None = None  # repayment due on this day of the month
+
+
+class Goal(_Doc):
+    title: Text200
+    target: Money
+    saved: Money = 0  # saved before tracking started; contributions add to it
+    deadline: DateStr | None = None
+    emoji: Annotated[str, Field(max_length=16)] = "🎯"
+    account: int | None = None
+    currency: Currency | None = None
+    template: Annotated[str, Field(max_length=20)] = ""  # house, car, wedding, education, retirement, …
+    expected_return: Annotated[float, Field(ge=-50, le=50)] = 0  # %/year on money set aside
+    monthly: Money = 0  # planned monthly contribution
+    accounts: Annotated[list[int], Field(max_length=20)] = []  # balances that count towards it
+    holdings: Annotated[list[int], Field(max_length=50)] = []  # investments that count towards it
+    done: bool = False
+
+
+class Recurring(_Doc):
+    """A bill, subscription or salary that posts itself on schedule."""
+
+    title: Text200
+    amount: Money
+    type: Literal["expense", "income", "transfer"] = "expense"
+    cat: Annotated[str, Field(max_length=40)] | None = None
+    split: Literal["mine", "shared", "for_partner"] | None = None
+    account: int | None = None
+    to_account: int | None = None
+    every: Literal["weekly", "monthly", "quarterly", "yearly"] = "monthly"
+    currency: Currency | None = None
+    fee_type: Annotated[str, Field(max_length=40)] | None = None
+    next: DateStr
+    until: DateStr | None = None
+    auto: bool = True  # post automatically when due; otherwise just remind
+    active: bool = True
+
+
+class Salary(_Doc):
+    """Someone's pay setup, used for the take-home and tax calculator."""
+
+    basic: Money
+    allowances: Annotated[list[dict[str, Any]], Field(max_length=30)] = []
+    bonus: Money = 0
+    other_income: Money = 0
+    age: Annotated[int, Field(ge=15, le=100)] = 30
+    resident: bool = True
+    epf_rate: Annotated[float, Field(ge=0, le=0.3)] | None = None  # None = standard rate from the rules
+    reliefs: Annotated[dict[str, float], Field(max_length=40)] = {}
+    zakat: Money = 0
+    employer: Annotated[str, Field(max_length=80)] = ""
+    history: Annotated[list[dict[str, Any]], Field(max_length=200)] = []
+    country: Literal["MY", "SG", "ID", "XX"] = "MY"
+    currency: Currency | None = None
+    citizen: bool = True
+    married: bool = False
+    dependents: Annotated[int, Field(ge=0, le=10)] = 0
+    jkk_rate: Annotated[float, Field(ge=0, le=0.02)] = 0.0024
+    rebate_rate: Annotated[float, Field(ge=0, le=1)] = 0
+    rebate_cap: Money = 0
+    custom: Annotated[dict[str, Any], Field(max_length=10)] = {}
+    lindung: bool = True
+    tp1: bool = False
+    tax_year: Annotated[str, Field(max_length=12)] | None = None
+
+
+class FinanceSettings(_Doc):
+    """Couple-wide money settings: custom categories, custom fields, allocation plan."""
+
+    categories: Annotated[list[dict[str, Any]], Field(max_length=80)] = []
+    fields: Annotated[list[dict[str, Any]], Field(max_length=20)] = []
+    plan: Annotated[str, Field(max_length=20)] = "50/30/20"
+    plan_custom: dict[str, float] = {}
+    emergency_months: Annotated[int, Field(ge=1, le=24)] = 6
+    inflation: Annotated[float, Field(ge=0, le=0.5)] = 0.025
+    base_currency: Currency | None = None
+    fx_manual: Annotated[dict[Annotated[str, Field(pattern=r"^[A-Z]{3}$")], float], Field(max_length=40)] = {}
+    fx_markup: Annotated[float, Field(ge=0, le=0.2)] = 0.02  # typical card FX mark-up on foreign spending
+    fee_watch: Annotated[list[str], Field(max_length=100)] = []
+    rules: Annotated[dict[str, Any], Field(max_length=10)] = {}  # {country: {year: overrides}}
+
+
+class Holding(_Doc):
+    """An investment: shares, ETF, unit trust, bond, fixed deposit, crypto, gold, pension…"""
+
+    name: Text200
+    asset: Literal[
+        "stock", "etf", "fund", "bond", "fd", "crypto", "gold", "reit", "pension", "property", "cash", "other"
+    ] = "etf"
+    symbol: Annotated[str, Field(max_length=20)] = ""
+    currency: Currency | None = None
+    platform: Annotated[str, Field(max_length=60)] = ""
+    price: Annotated[float, Field(ge=0, le=1e13)] = 0  # latest price per unit
+    price_date: DateStr | None = None
+    expected_return: Annotated[float, Field(ge=-50, le=100)] = 0  # %/year, for projections
+    fee_rate: Annotated[float, Field(ge=0, le=20)] = 0  # annual management fee / expense ratio, %
+    rate: Annotated[float, Field(ge=0, le=100)] | None = None  # FD / bond interest %/year
+    maturity: DateStr | None = None
+    goal: int | None = None
+    archived: bool = False
+
+
+class InvestTx(_Doc):
+    """Something that happened to a holding."""
+
+    holding: int
+    type: Literal["buy", "sell", "dividend", "interest", "fee", "tax", "split"]
+    date: DateStr
+    units: Annotated[float, Field(ge=0, le=1e13)] = 0
+    price: Annotated[float, Field(ge=0, le=1e13)] = 0
+    amount: Annotated[float, Field(ge=0, le=1e13)] = 0  # dividends, interest, fees, tax
+    fees: Annotated[float, Field(ge=0, le=1e12)] = 0  # brokerage, sales charge, platform fee on this trade
+    tax: Annotated[float, Field(ge=0, le=1e12)] = 0  # stamp duty, withholding tax
+    ratio: Annotated[float, Field(gt=0, le=1000)] | None = None  # splits: new units per old unit
 
 
 class Budget(_Doc):
@@ -143,6 +310,16 @@ class Score(_Doc):
     game: Annotated[str, Field(max_length=20)]
 
 
+class Moment(_Doc):
+    """A milestone in the couple's story: first date, moving in, a trip…"""
+
+    title: Text200
+    date: DateStr
+    emoji: Annotated[str, Field(max_length=16)] = "💞"
+    note: Annotated[str, Field(max_length=5_000)] = ""
+    file: Annotated[str, Field(max_length=48)] | None = None
+
+
 class Photo(_Doc):
     file: Annotated[str, Field(max_length=48)]
     caption: Annotated[str, Field(max_length=500)] = ""
@@ -154,10 +331,12 @@ SCHEMAS: dict[str, type[_Doc]] = {
     "sleep": Sleep, "water": Water, "weight": Weight, "mood": Mood, "place": Place,
     "countdown": Countdown, "diary": Diary, "memo": Memo, "list": ListDoc, "letter": Letter,
     "habit": Habit, "wish": Wish, "answer": Answer, "score": Score, "photo": Photo,
+    "moment": Moment, "account": Account, "goal": Goal, "recurring": Recurring,
+    "salary": Salary, "fincfg": FinanceSettings, "holding": Holding, "itx": InvestTx,
 }  # fmt: skip
 KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.
-AUTHOR_ONLY_DELETE = frozenset({"diary", "photo", "answer", "mood", "letter"})
+AUTHOR_ONLY_DELETE = frozenset({"diary", "photo", "answer", "mood", "letter", "salary"})
 
 
 class ItemValidationError(ValueError):

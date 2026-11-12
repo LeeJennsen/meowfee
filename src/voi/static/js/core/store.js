@@ -1,6 +1,7 @@
 // core/store
 import { bus } from "./events.js";
 import { api, del, patch, post } from "./api.js";
+import { toast, fail } from "./ui.js";
 
 // ── store ──────────────────────────────────────────────────────────────────
 export const store = {
@@ -41,10 +42,18 @@ export async function saveItem(kind, id, data) {
   bus.emit("items", { kind });
   return item;
 }
-export async function removeItem(kind, id) {
+// Deleting offers Undo for a few seconds, which re-creates the item as it was.
+// Photos can't come back (their file is gone), so they don't offer it.
+export async function removeItem(kind, id, { undo = kind !== "photo" } = {}) {
+  const old = (store.items[kind] || []).find((x) => x.id === id);
   await del(`/api/items/${kind}/${id}`);
   store.items[kind] = (store.items[kind] || []).filter((x) => x.id !== id);
   bus.emit("items", { kind });
+  if (undo && old) toast("Deleted", { action: { label: "Undo", fn: () => restoreItem(kind, old).catch(fail) } });
+}
+export function restoreItem(kind, old) {
+  const { id, user_id, kind: _k, updated_at, ...data } = old;
+  return addItem(kind, data);
 }
 // Apply an item change pushed by the partner.
 export function applyRemoteItem({ kind, action, item, id }) {

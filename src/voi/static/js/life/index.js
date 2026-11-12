@@ -1,5 +1,5 @@
 // life/index
-import { h, clear, bus } from "../core.js";
+import { h, clear, bus, store, loadItems, dayKey, fromKey, daysBetween, money } from "../core.js";
 import { calendar } from "./calendar.js";
 import { budget } from "./budget.js";
 import { food } from "./food.js";
@@ -16,10 +16,16 @@ import { countdowns } from "./countdowns.js";
 import { letters } from "./letters.js";
 import { habits } from "./habits.js";
 import { wishes } from "./wishes.js";
+import { story } from "./story.js";
+import { insights } from "./insights.js";
+import { monthSpend } from "./budget.js";
+import { todayCalories } from "./food.js";
 
 export const TOOLS = [
+  { key: "story", icon: "💞", name: "Our story", desc: "Days together, milestones, your timeline", render: story },
+  { key: "insights", icon: "📊", name: "Insights", desc: "The two of you in numbers", render: insights },
   { key: "calendar", icon: "📅", name: "Calendar", desc: "Plans, dates, birthdays", render: calendar },
-  { key: "budget", icon: "💰", name: "Budget", desc: "Spending, budgets, who owes who", render: budget },
+  { key: "budget", icon: "💰", name: "Money", desc: "Spending, pay & tax, investments, goals, calculators", render: budget },
   { key: "food", icon: "🍱", name: "Food", desc: "Meals & calories", render: food },
   { key: "exercise", icon: "🏃", name: "Exercise", desc: "Workouts & timer", render: exercise },
   { key: "sleep", icon: "😴", name: "Sleep", desc: "Bedtime & sleep quality", render: sleep },
@@ -41,7 +47,7 @@ export const lifeRoutes = {
   ...Object.fromEntries(TOOLS.map((t) => [`life/${t.key}`, { title: () => t.name, back: "#/life", render: (v, p) => withRefresh(v, p, t) }])),
 };
 
-export const KINDS = { calendar: ["event"], budget: ["expense", "budget"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
+export const KINDS = { story: ["moment", "photo"], insights: ["mood", "sleep", "exercise", "expense", "water", "food"], calendar: ["event"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
   water: ["water"], weight: ["weight"], diary: ["diary"], memos: ["memo"], lists: ["list"], photos: ["photo"], moods: ["mood"],
   countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish"] };
 
@@ -57,20 +63,95 @@ export async function withRefresh(view, params, tool) {
   return () => { off(); state.cleanup?.(); };
 }
 
-// Tools grouped by what they're about, so the hub reads as three short lists.
+// Tools grouped by what they're about.
 export const TOOL_GROUPS = [
-  ["Together", ["calendar", "budget", "lists", "countdowns", "photos", "letters", "habits", "wishes"]],
+  ["Us", ["story", "calendar", "countdowns", "photos", "letters", "insights"]],
+  ["Together", ["budget", "lists", "habits", "wishes"]],
   ["Body", ["food", "exercise", "sleep", "water", "weight"]],
   ["Words & feelings", ["diary", "memos", "moods"]],
 ];
 export const toolsIn = (keys) => keys.map((k) => TOOLS.find((t) => t.key === k)).filter(Boolean);
 
-export function hub(view) {
-  view.append(...TOOL_GROUPS.map(([title, keys]) => h("section",
-    h("h2.section-title", title),
-    h("ul.list.card", toolsIn(keys).map((t) => h("li", { style: { padding: 0 } },
-      h("a.row.grow", { href: `#/life/${t.key}`, style: { textDecoration: "none", color: "inherit", padding: "12px 0" } },
-        h("span", { style: { fontSize: "1.7rem", width: "36px", textAlign: "center" } }, t.icon),
-        h("div.grow", h("b", t.name), h("br"), h("small", t.desc)),
-        h("span.muted", { "aria-hidden": "true" }, "›"))))))));
+// Pinned tools live on this device, so each of you can pin your own.
+const PIN_KEY = "voi.pins";
+export function pins() {
+  try { const v = JSON.parse(localStorage.getItem(PIN_KEY)); if (Array.isArray(v)) return v; } catch {}
+  return ["story", "calendar", "budget"];
+}
+function togglePin(key) {
+  const p = pins();
+  const next = p.includes(key) ? p.filter((k) => k !== key) : [...p, key];
+  try { localStorage.setItem(PIN_KEY, JSON.stringify(next)); } catch {}
+  return next;
+}
+
+// One short live line per tool ("1,240 kcal today"). Each is independent, so
+// one failing tracker never blanks the rest.
+const SUMMARIES = {
+  async story() {
+    const a = store.couple?.anniversary;
+    return a ? `Day ${daysBetween(fromKey(a), new Date()).toLocaleString()}` : "Set your anniversary";
+  },
+  async calendar() {
+    const today = dayKey();
+    const next = (await loadItems("event")).filter((e) => e.date >= today).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0];
+    if (!next) return "Nothing planned";
+    const n = daysBetween(new Date(), fromKey(next.date));
+    return `${next.title} · ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`;
+  },
+  async countdowns() {
+    const today = dayKey();
+    const c = (await loadItems("countdown")).filter((x) => x.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+    return c ? `${daysBetween(new Date(), fromKey(c.date))} days to ${c.title}` : "Nothing to count down to";
+  },
+  async budget() { return `${money(await monthSpend())} this month`; },
+  async food() { return `${Math.round((await todayCalories()).eaten).toLocaleString()} kcal today`; },
+  async water() {
+    const w = (await loadItems("water")).find((x) => x.user_id === store.me.id && x.day === dayKey());
+    return `${w?.glasses || 0} / ${store.me.profile?.water || 8} glasses`;
+  },
+  async habits() {
+    const all = await loadItems("habit"), today = dayKey();
+    const done = all.filter((x) => (x.done?.[store.me.id] || []).includes(today)).length;
+    return all.length ? `${done} of ${all.length} done today` : "Start a streak";
+  },
+  async lists() {
+    const open = (await loadItems("list")).reduce((s, l) => s + (l.items || []).filter((i) => !i.done).length, 0);
+    return open ? `${open} thing${open > 1 ? "s" : ""} left to do` : "All done";
+  },
+  async photos() { const n = (await loadItems("photo")).length; return `${n} photo${n === 1 ? "" : "s"}`; },
+  async moods() {
+    const m = (await loadItems("mood")).find((x) => x.user_id !== store.me.id && x.day === dayKey());
+    return m ? `${store.partner.display_name} feels ${m.emoji}` : "Check in today";
+  },
+};
+
+export function hub(view, _params, { filter = "" } = {}) {
+  const q = filter.trim().toLowerCase();
+  const match = (t) => !q || `${t.name} ${t.desc}`.toLowerCase().includes(q);
+  const search = h("input.tool-search", { type: "search", placeholder: "Find a tool", value: filter, "aria-label": "Find a tool" });
+  search.addEventListener("input", () => {
+    clear(view); hub(view, null, { filter: search.value });
+    const s = view.querySelector(".tool-search"); s.focus(); s.setSelectionRange(s.value.length, s.value.length);
+  });
+  const pinned = pins();
+  const tile = (t) => {
+    const line = h("small.sum", t.desc);
+    SUMMARIES[t.key]?.().then((txt) => { if (txt) { line.textContent = txt; line.classList.add("live"); } }).catch(() => {});
+    const on = pinned.includes(t.key);
+    return h("div.tool-tile",
+      h("a", { href: `#/life/${t.key}` }, h("span.ti", t.icon), h("b", t.name), line),
+      h("button.pin" + (on ? ".on" : ""), {
+        "aria-label": on ? `Unpin ${t.name}` : `Pin ${t.name}`, "aria-pressed": String(on),
+        onclick: () => { togglePin(t.key); clear(view); hub(view, null, { filter: search.value }); },
+      }, on ? "★" : "☆"));
+  };
+  const pinnedTools = toolsIn(pinned).filter(match);
+  const groups = TOOL_GROUPS.map(([title, keys]) => [title, toolsIn(keys).filter(match)]).filter(([, ts]) => ts.length);
+  view.append(...[
+    search,
+    pinnedTools.length ? h("section", h("h2.section-title", "Pinned"), h("div.tool-grid", pinnedTools.map(tile))) : null,
+    ...groups.map(([title, ts]) => h("section", h("h2.section-title", title), h("div.tool-grid", ts.map(tile)))),
+    !pinnedTools.length && !groups.length ? h("p.center.muted", `No tool called “${filter}”.`) : null,
+  ].filter(Boolean));
 }

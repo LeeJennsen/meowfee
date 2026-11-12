@@ -1,8 +1,8 @@
 // voi service worker: caches the app shell so it opens offline and installs as an app.
 // API calls always go to the network.
-const CACHE = "voi-v4";
+const CACHE = "voi-v10";
 // The minimum to open offline. Every other file is cached the first time it loads.
-const SHELL = ["/", "/static/css/app.css", "/static/icon.svg", "/static/manifest.webmanifest",
+const SHELL = ["/", "/static/css/app.css", "/static/css/stickers.css", "/static/css/effects.css", "/static/css/editor.css", "/static/icon.svg", "/static/manifest.webmanifest",
   "/static/js/theme-boot.js", "/static/js/app.js", "/static/vendor/leaflet/leaflet.js", "/static/vendor/leaflet/leaflet.css"];
 
 self.addEventListener("install", (e) => {
@@ -27,5 +27,24 @@ self.addEventListener("fetch", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: "window" }).then((cs) => cs.length ? cs[0].focus() : self.clients.openWindow("/")));
+  const url = e.notification.data?.url || "/#/chat";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
+    const c = cs[0];
+    if (c) { c.navigate?.(url).catch(() => {}); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
+});
+
+// Web Push: a new message while voi is closed (or in the background).
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: "voi", body: e.data?.text() }; }
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
+    // If voi is open and on screen, the app shows it itself.
+    if (cs.some((c) => c.visibilityState === "visible" && c.focused)) return;
+    return self.registration.showNotification(d.title || "voi", {
+      body: d.body || "New message", tag: d.tag || "voi", renotify: true, icon: "/static/icon.svg", badge: "/static/icon.svg",
+      data: { url: d.url || "/#/chat" }, vibrate: [80, 40, 80],
+    });
+  }));
 });

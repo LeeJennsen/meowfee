@@ -1,50 +1,17 @@
 """End-to-end tests of the voi API: accounts, pairing, sharing, items, chat, photos, socket."""
 
-import itertools
+from .conftest import H, _seq, user
 
-import pytest
-
-H = {"x-voi": "1"}
 PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
     "1f15c4890000000d49444154789c6360000002000100e221bc330000000049454e44ae426082"
 )
 
 
-_seq = itertools.count()
-NEW = None
-
-
-@pytest.fixture(autouse=True)
-def _bind(new_client):
-    global NEW
-    NEW = new_client
-
-
-def user(name):
-    name = f"{name}{next(_seq)}"
-    c = NEW()
-    r = c.post(
-        "/api/register",
-        json={"username": name, "password": "password123", "display_name": name.title()},
-        headers=H,
-    )
-    assert r.status_code == 200, r.text
-    return c
-
-
-@pytest.fixture
-def pair(request):
-    a, b = user("alice"), user("bob")
-    code = a.post("/api/couple", headers=H).json()["couple"]["invite_code"]
-    assert b.post("/api/couple/join", json={"code": code}, headers=H).status_code == 200
-    return a, b
-
-
-def test_register_login_and_bad_password():
+def test_register_login_and_bad_password(new_client):
     c = user("solo1")
     name = c.get("/api/me").json()["user"]["username"]
-    anon = NEW()
+    anon = new_client()
     assert (
         anon.post("/api/login", json={"username": name, "password": "nope-nope"}, headers=H).status_code
         == 401
@@ -185,10 +152,93 @@ def test_export_and_delete(pair):
     assert b.get("/api/me").json()["partner"] is None
 
 
-def test_static_app_served():
-    c = NEW()
+def test_static_app_served(new_client):
+    c = new_client()
     assert "voi" in c.get("/").text
     assert c.get("/healthz").json() == {"ok": True}
     assert c.get("/readyz").json()["database"] == "ok"
     assert "Content-Security-Policy" in c.get("/").headers
     assert c.get("/static/js/app.js").status_code == 200
+
+
+def test_moment_kind_and_search(pair):
+    a, b = pair
+    r = a.post(
+        "/api/items/moment",
+        json={"title": "First date at Café Mochi", "date": "2025-02-14", "emoji": "☕"},
+        headers=H,
+    )
+    assert r.status_code == 200, r.text
+    a.post("/api/items/diary", json={"text": "secret mochi thoughts", "private": True}, headers=H)
+    a.post("/api/messages", json={"body": "let's get mochi 100% tonight"}, headers=H)
+    # Partner finds the shared moment and the message, but not the private diary.
+    found = b.get("/api/search", params={"q": "mochi"}).json()
+    kinds = [i["kind"] for i in found["items"]]
+    assert kinds == ["moment"] and "Café Mochi" in found["items"][0]["match"]
+    assert len(found["messages"]) == 1
+    assert len(a.get("/api/search", params={"q": "mochi"}).json()["items"]) == 2
+    # LIKE wildcards are literal.
+    assert len(b.get("/api/search", params={"q": "0%"}).json()["messages"]) == 1
+    assert len(b.get("/api/search", params={"q": "_%"}).json()["messages"]) == 0
+    assert b.get("/api/search", params={"q": "m"}).status_code == 400
+
+
+def test_activity_feed_shows_partner_shared_items(pair):
+    a, b = pair
+    a.post("/api/items/event", json={"title": "Dinner", "date": "2026-12-01"}, headers=H)
+    a.post("/api/items/diary", json={"text": "hidden", "private": True}, headers=H)
+    feed = b.get("/api/activity").json()
+    assert [x["kind"] for x in feed] == ["event"] and feed[0]["action"] == "added"
+    assert a.get("/api/activity").json() == []
+
+
+def test_insights(pair):
+    from datetime import date
+
+    a, b = pair
+    today = date.today().isoformat()
+    a.post("/api/items/mood", json={"day": today, "emoji": "😊", "score": 4}, headers=H)
+    b.post("/api/items/mood", json={"day": today, "emoji": "😌", "score": 2}, headers=H)
+    a.post("/api/items/sleep", json={"day": today, "hours": 7.5}, headers=H)
+    a.post("/api/items/expense", json={"amount": 12.5, "date": today}, headers=H)
+    a.post("/api/messages", json={"body": "hi"}, headers=H)
+    r = a.get("/api/insights", params={"days": 7})
+    assert r.status_code == 200, r.text
+    data = r.json()
+    me = a.get("/api/me").json()["user"]["id"]
+    mine = data["people"][str(me)]
+    assert (
+        mine["mood_avg"] == 4 and mine["sleep_avg"] == 7.5 and mine["spent"] == 12.5 and mine["messages"] == 1
+    )
+    assert data["together_streak"] == 1 and len(data["series"]) == 7
+    assert a.get("/api/insights", params={"days": 5}).status_code == 400
+
+
+def test_csv_export_neutralises_formulas(pair):
+    a, _ = pair
+    a.post("/api/items/expense", json={"amount": 3, "title": "=HYPERLINK(1)"}, headers=H)
+    r = a.get("/api/export/expense.csv")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert "'=HYPERLINK(1)" in r.text and "title" in r.text.splitlines()[0]
+
+
+def test_sessions_list_and_revoke(new_client):
+    name = f"dev{next(_seq)}"
+    phone, laptop = new_client(), new_client()
+    body = {"username": name, "password": "password123"}
+    phone.post("/api/register", json=body, headers={**H, "user-agent": "Phone"})
+    laptop.post("/api/login", json=body, headers={**H, "user-agent": "Laptop"})
+    sessions = phone.get("/api/sessions").json()
+    assert len(sessions) == 2
+    current = next(s for s in sessions if s["current"])
+    assert current["user_agent"] == "Phone"
+    other = next(s for s in sessions if not s["current"])
+    assert phone.delete(f"/api/sessions/{other['id']}", headers=H).status_code == 200
+    assert laptop.get("/api/me").status_code == 401
+    assert phone.get("/api/me").status_code == 200
+    assert phone.delete("/api/sessions/zz", headers=H).status_code == 400
+    # Changing the password signs out every other device.
+    laptop.post("/api/login", json=body, headers=H)
+    phone.patch("/api/me", json={"old_password": "password123", "password": "password456"}, headers=H)
+    assert laptop.get("/api/me").status_code == 401
+    assert phone.get("/api/me").status_code == 200

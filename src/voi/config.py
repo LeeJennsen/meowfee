@@ -25,8 +25,20 @@ class Settings(BaseSettings):
 
     # Limits
     max_upload_mb: int = 8
+    max_file_mb: int = Field(default=25, description="Largest chat attachment (voice, video, document)")
+    gif_provider: Literal["klipy", "giphy"] = Field(default="klipy", description="GIF search provider")
+    gif_key: str | None = Field(
+        default=None, description="API key for GIF search (KLIPY or GIPHY); unset = off"
+    )
+    push_contact: str = Field(
+        default="mailto:admin@localhost", description="Contact sent to push services (VAPID subject)"
+    )
     session_days: int = 90
     max_item_bytes: int = 64_000
+    fx_url: str | None = Field(
+        default="https://api.frankfurter.dev/v1/latest",
+        description="Exchange-rate API (ECB rates via Frankfurter). Empty = off; enter rates by hand.",
+    )
 
     # HTTP
     host: str = "0.0.0.0"

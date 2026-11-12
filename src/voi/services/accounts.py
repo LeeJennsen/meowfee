@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import delete, select
 
 from voi.core import security
-from voi.core.errors import BadRequest, Conflict, Forbidden, TooMany, Unauthorized
+from voi.core.errors import BadRequest, Conflict, Forbidden, NotFound, TooMany, Unauthorized
 from voi.core.time import epoch, utcnow
 from voi.db import Item, LocationPoint, Media, Message, Session, User
 from voi.schemas.api import MePatch
@@ -20,7 +20,9 @@ from .serialize import couple_out, item_out, message_out, user_out
 from .sharing import DEFAULT_SHARING, sharing_of
 
 
-async def register(ctx: Ctx, username: str, password: str, display_name: str) -> str:
+async def register(
+    ctx: Ctx, username: str, password: str, display_name: str, device: tuple[str, str] = ("", "")
+) -> str:
     username = username.lower()
     if await ctx.db.scalar(select(User.id).where(User.username == username)):
         raise Conflict("That username is taken")
@@ -32,26 +34,29 @@ async def register(ctx: Ctx, username: str, password: str, display_name: str) ->
     )
     ctx.db.add(user)
     await ctx.db.flush()
-    return await _new_session(ctx, user)
+    return await _new_session(ctx, user, device)
 
 
-async def login(ctx: Ctx, username: str, password: str, client: str) -> str:
+async def login(ctx: Ctx, username: str, password: str, client: str, user_agent: str = "") -> str:
     username = username.lower()
     if not await ctx.limiter.hit(f"login:{client}:{username}", limit=10, window_s=300):
         raise TooMany("Too many attempts — wait a few minutes.")
     user = await ctx.db.scalar(select(User).where(User.username == username))
     if not user or not await security.verify_password(password, user.password_hash):
         raise Unauthorized("Wrong username or password")
-    return await _new_session(ctx, user)
+    return await _new_session(ctx, user, (user_agent, client))
 
 
-async def _new_session(ctx: Ctx, user: User) -> str:
+async def _new_session(ctx: Ctx, user: User, device: tuple[str, str] = ("", "")) -> str:
     token, token_hash = security.new_session_token()
+    user_agent, ip = device
     ctx.db.add(
         Session(
             token_hash=token_hash,
             user_id=user.id,
             expires_at=utcnow() + timedelta(days=ctx.settings.session_days),
+            user_agent=(user_agent or "")[:200] or None,
+            ip=(ip or "")[:64] or None,
         )
     )
     # Housekeeping: drop this user's expired sessions.
@@ -88,6 +93,52 @@ async def logout(ctx: Ctx, token: str) -> None:
     await ctx.db.commit()
 
 
+# ── signed-in devices ──────────────────────────────────────────────────────
+# A session is shown by a short public id (the first 16 hex chars of its
+# token hash). The hash is already one-way, so the prefix reveals nothing.
+SESSION_ID_LEN = 16
+
+
+async def sessions(ctx: Ctx, user: User, current_token: str) -> list[dict[str, Any]]:
+    current = security.hash_token(current_token) if current_token else ""
+    rows = await ctx.db.scalars(
+        select(Session)
+        .where(Session.user_id == user.id, Session.expires_at > utcnow())
+        .order_by(Session.last_used_at.desc())
+    )
+    return [
+        {
+            "id": s.token_hash[:SESSION_ID_LEN],
+            "user_agent": s.user_agent or "",
+            "ip": s.ip or "",
+            "created_at": epoch(s.created_at),
+            "last_used_at": epoch(s.last_used_at),
+            "current": s.token_hash == current,
+        }
+        for s in rows
+    ]
+
+
+async def revoke_session(ctx: Ctx, user: User, session_id: str) -> None:
+    if len(session_id) != SESSION_ID_LEN or any(c not in "0123456789abcdef" for c in session_id):
+        raise BadRequest("Bad session id")
+    result = await ctx.db.execute(
+        delete(Session).where(Session.user_id == user.id, Session.token_hash.startswith(session_id))
+    )
+    if not result.rowcount:
+        raise NotFound("Session not found")
+    await ctx.db.commit()
+
+
+async def revoke_other_sessions(ctx: Ctx, user: User, current_token: str) -> int:
+    keep = security.hash_token(current_token) if current_token else ""
+    result = await ctx.db.execute(
+        delete(Session).where(Session.user_id == user.id, Session.token_hash != keep)
+    )
+    await ctx.db.commit()
+    return result.rowcount or 0
+
+
 async def me(ctx: Ctx, user: User) -> dict[str, Any]:
     from voi.db import Couple
 
@@ -101,7 +152,7 @@ async def me(ctx: Ctx, user: User) -> dict[str, Any]:
     }
 
 
-async def update_me(ctx: Ctx, user: User, body: MePatch) -> dict[str, Any]:
+async def update_me(ctx: Ctx, user: User, body: MePatch, current_token: str = "") -> dict[str, Any]:
     if body.display_name:
         user.display_name = body.display_name
     if body.profile is not None:
@@ -116,6 +167,9 @@ async def update_me(ctx: Ctx, user: User, body: MePatch) -> dict[str, Any]:
         if not await security.verify_password(body.old_password or "", user.password_hash):
             raise Forbidden("Current password is wrong")
         user.password_hash = await security.hash_password(body.password)
+        # A new password signs out every other device.
+        keep = security.hash_token(current_token) if current_token else ""
+        await ctx.db.execute(delete(Session).where(Session.user_id == user.id, Session.token_hash != keep))
     elif body.old_password:
         raise BadRequest("Enter a new password")
     await ctx.db.commit()

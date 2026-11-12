@@ -19,3 +19,8 @@ def epoch(dt: datetime | None) -> float | None:
 
 def from_epoch(ts: float) -> datetime:
     return datetime.fromtimestamp(ts, UTC)
+
+
+def aware(dt: datetime) -> datetime:
+    """The same moment with its UTC zone (SQLite hands datetimes back without one)."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)

@@ -10,6 +10,10 @@ import { icon } from "./icons.js";
 import { enter, startCats } from "../fx/index.js";
 import { renderHome } from "./home.js";
 import { renderSettings, sharingSheet } from "./settings.js";
+import { openSearch } from "./search.js";
+import { loadActivity, openActivity, unseenCount } from "./activity.js";
+import { showLock, watchLock } from "./lock.js";
+import { logout } from "./session.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
@@ -24,22 +28,41 @@ export function startApp() {
   if (!started) {
     started = true;
     addEventListener("hashchange", route);
+    addEventListener("keydown", (e) => {
+      if ((e.key === "/" || (e.key === "k" && (e.metaKey || e.ctrlKey))) && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { e.preventDefault(); openSearch(); }
+    });
     initCalls();
     unreadInit();
+    watchLock({ onForgot: logout });
+    bus.on("activity", updateBell);
   }
   shell();
   route();
   startCats();
+  loadActivity();
+  showLock({ onForgot: logout });
 }
 
 export function shell() {
   clear(app).append(
     h("header.topbar", h("button.back.hidden", { onclick: () => history.back() }, "‹"), h("div.title", "voi"), sharingPill(),
-      h("button.icon-btn", { onclick: () => (location.hash = "#/settings"), title: "Settings", "aria-label": "Settings" }, icon("settings"))),
+      h("div.top-actions",
+        h("button.icon-btn", { onclick: openSearch, title: "Search", "aria-label": "Search everything" }, icon("search")),
+        h("button.icon-btn.bell", { onclick: openActivity, title: "What's new", "aria-label": "What's new" }, icon("bell"), h("span.badge.hidden", { id: "bell-badge" })),
+        h("button.icon-btn", { onclick: () => (location.hash = "#/settings"), title: "Settings", "aria-label": "Settings" }, icon("settings")))),
     h("main", { id: "view" }),
     h("nav.nav", NAV.map(([k, , l]) => h("a", { href: `#/${k}`, "data-k": k }, icon(k), l, k === "chat" ? h("span.badge.hidden", { id: "chat-badge" }) : null))),
   );
   updateBadge();
+  updateBell();
+}
+
+export function updateBell() {
+  const b = $("#bell-badge");
+  if (!b) return;
+  const n = unseenCount();
+  b.textContent = n > 9 ? "9+" : n;
+  b.classList.toggle("hidden", !n);
 }
 
 export function sharingPill() {

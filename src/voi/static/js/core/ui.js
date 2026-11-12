@@ -2,10 +2,12 @@
 import { add, h } from "./dom.js";
 
 // ── UI primitives ──────────────────────────────────────────────────────────
-export function toast(text, { big = false, ms = 2600 } = {}) {
-  const t = h("div.toast" + (big ? ".big" : ""), text);
+// `action`: {label, fn} adds a button (e.g. Undo) and keeps the toast up longer.
+export function toast(text, { big = false, ms = 2600, action } = {}) {
+  const t = h("div.toast" + (big ? ".big" : "") + (action ? ".has-action" : ""), { role: "status" }, text,
+    action ? h("button.toast-act", { onclick: () => { t.remove(); action.fn(); } }, action.label) : null);
   document.getElementById("toasts").append(t);
-  setTimeout(() => t.remove(), ms);
+  setTimeout(() => t.remove(), action ? Math.max(ms, 6000) : ms);
 }
 export function fail(e) { toast("⚠️ " + (e?.message || e)); }
 

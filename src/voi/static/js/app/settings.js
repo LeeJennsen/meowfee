@@ -16,7 +16,12 @@ import {
   confirmBox,
   formSheet,
   initial,
+  defaultCurrency,
+  ago,
+  del,
 } from "../core.js";
+import { lockSupported, lockEnabled, lockAfter, setPin, setLockAfter, clearPin } from "./lock.js";
+import { HOME_SECTIONS, homeHidden, setHomeHidden } from "./home.js";
 import { THEMES } from "../data.js";
 import { authScreen, logout, pairScreen, refreshMe } from "./session.js";
 import { themeGet, themeSet } from "./theme.js";
@@ -100,13 +105,16 @@ export function renderSettings(view) {
       h("div.spacer"),
       h("label.field", h("span", "Currency"), (() => {
         const sel = h("select", ["USD", "EUR", "GBP", "MYR", "SGD", "IDR", "PHP", "THB", "JPY", "KRW", "CNY", "HKD", "TWD", "AUD", "INR", "VND", "CAD"].map((c) =>
-          h("option", { selected: (localStorage.getItem("voi.currency") || "USD") === c }, c)));
+          h("option", { selected: defaultCurrency() === c }, c)));
         sel.addEventListener("change", () => { try { localStorage.setItem("voi.currency", sel.value); } catch {} toast("Currency set"); });
         return sel;
       })())),
     h("div.card", h("h3", "🔔 Notifications"), h("p.muted", `Status: ${notifState}. Alerts show while voi is open in the background.`),
       "Notification" in window && Notification.permission !== "granted"
         ? h("button.btn.ghost.block", { onclick: () => Notification.requestPermission().then(() => renderSettings(clear(view))) }, "Turn on notifications") : null),
+    lockCard(view),
+    homeCard(view),
+    devicesCard(),
     h("div.card", h("h3", "📲 Install"), h("p.muted", "Add voi to your home screen: in Chrome tap ⋮ → “Install app”; in Safari tap Share → “Add to Home Screen”.")),
     h("div.card", h("h3", "Account"),
       h("div.stack",
@@ -176,4 +184,82 @@ function effectsCard(view) {
       h("span", { style: { fontSize: "1.5rem" } }, "🐈"),
       h("div.grow", h("b", "Cats on screen"), h("br"), h("small", "Drag one to carry it, flick to throw, tap to pet")),
       h("label.switch", cats, h("span")))));
+}
+
+// ── app lock ───────────────────────────────────────────────────────────────
+function askPin(title) {
+  return new Promise((resolve) => {
+    formSheet(title, [{ name: "pin", label: "4 digits", type: "password", inputmode: "numeric", required: true, placeholder: "••••" }],
+      async (d) => {
+        if (!/^\d{4}$/.test(d.pin)) { toast("Use exactly 4 digits"); return false; }
+        resolve(d.pin);
+      }, { submit: "Continue" });
+    // Dismissing the sheet leaves this pending, which simply cancels the flow.
+  });
+}
+
+function lockCard(view) {
+  if (!lockSupported()) return h("div.card", h("h3", "🔐 App lock"), h("p.muted", "App lock needs a secure (https) connection."));
+  const on = lockEnabled();
+  const afterSel = h("select", [[0, "Right away"], [60, "After 1 minute"], [300, "After 5 minutes"], [900, "After 15 minutes"]]
+    .map(([v, l]) => h("option", { value: v, selected: lockAfter() === v }, l)));
+  afterSel.addEventListener("change", () => { setLockAfter(Number(afterSel.value)); toast("Saved"); });
+  return h("div.card", h("h3", "🔐 App lock"),
+    h("p.muted", "Ask for a PIN when voi opens or comes back from the background, so someone borrowing this phone can't peek. It applies to this device only."),
+    on ? h("div.stack",
+      h("label.field", h("span", "Lock"), afterSel),
+      h("div.grid2",
+        h("button.btn.ghost", { onclick: async () => { const a = await askPin("New PIN"); const b = await askPin("Type it again"); if (a !== b) return toast("The PINs didn't match"); await setPin(a, lockAfter()); toast("PIN changed"); } }, "Change PIN"),
+        h("button.btn.line", { onclick: async () => { if (await confirmBox("Turn off the app lock on this device?", { ok: "Turn off" })) { clearPin(); renderSettings(view); } } }, "Turn off")))
+      : h("button.btn.ghost.block", { onclick: async () => {
+        const a = await askPin("Choose a 4-digit PIN"); const b = await askPin("Type it again");
+        if (a !== b) return toast("The PINs didn't match. Try again.");
+        await setPin(a, 60); toast("App lock is on 🔐"); renderSettings(view);
+      } }, "Turn on app lock"));
+}
+
+// ── home layout ────────────────────────────────────────────────────────────
+function homeCard(view) {
+  const hidden = homeHidden();
+  return h("div.card", h("h3", "🏠 Home screen"), h("p.muted", "Choose what shows on Home."),
+    h("ul.list", HOME_SECTIONS.map(([k, label]) => {
+      const inp = h("input", { type: "checkbox", checked: !hidden.includes(k) });
+      inp.addEventListener("change", () => {
+        const now = homeHidden();
+        setHomeHidden(inp.checked ? now.filter((x) => x !== k) : [...now, k]);
+      });
+      return h("li", h("div.grow", h("b", label)), h("label.switch", inp, h("span")));
+    })));
+}
+
+// ── signed-in devices ──────────────────────────────────────────────────────
+export function deviceName(ua) {
+  if (!ua) return "Unknown device";
+  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : null;
+  const os = /iPhone|iPad/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : null;
+  if (browser && os) return `${browser} on ${os}`;
+  return browser || os || ua.slice(0, 40);
+}
+
+function devicesCard() {
+  const list = h("ul.list", h("li", h("small.muted", "Loading…")));
+  const load = async () => {
+    try {
+      const rows = await api("/api/sessions");
+      list.replaceChildren(...rows.map((s) => h("li",
+        h("span", { style: { fontSize: "1.4rem" } }, /iPhone|Android/.test(s.user_agent) ? "📱" : "💻"),
+        h("div.grow", h("b", deviceName(s.user_agent)), s.current ? h("span.tag", "This device") : null, h("br"),
+          h("small", `Active ${ago(s.last_used_at)}${s.ip ? ` · ${s.ip}` : ""} · signed in ${new Date(s.created_at * 1000).toLocaleDateString()}`)),
+        s.current ? null : h("button.btn.small.line", { onclick: async () => {
+          if (!(await confirmBox(`Sign out ${deviceName(s.user_agent)}?`, { ok: "Sign out" }))) return;
+          try { await del(`/api/sessions/${s.id}`); toast("Signed out"); load(); } catch (e) { fail(e); }
+        } }, "Sign out"))));
+      if (rows.length > 1) list.append(h("li", h("button.btn.line.block", { onclick: async () => {
+        if (!(await confirmBox("Sign out every other device?", { ok: "Sign out others", danger: true }))) return;
+        try { const r = await post("/api/sessions/revoke-others"); toast(`Signed out ${r.revoked} device${r.revoked === 1 ? "" : "s"}`); load(); } catch (e) { fail(e); }
+      } }, "Sign out everywhere else")));
+    } catch (e) { list.replaceChildren(h("li", h("small.muted", e.message))); }
+  };
+  load();
+  return h("div.card", h("h3", "📱 Signed-in devices"), h("p.muted", "Changing your password also signs out every other device."), list);
 }

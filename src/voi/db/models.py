@@ -21,6 +21,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -39,6 +40,8 @@ class Couple(Base):
     name: Mapped[str] = mapped_column(String(60), default="")
     anniversary: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    # Shared chat settings: disappearing timer, wallpaper.
+    settings: Mapped[dict[str, Any]] = mapped_column(default=dict)
 
 
 class User(Base):
@@ -62,6 +65,8 @@ class Session(Base):
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(TS, index=True)
     last_used_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    user_agent: Mapped[str | None] = mapped_column(String(200))
+    ip: Mapped[str | None] = mapped_column(String(64))
 
 
 class LiveState(Base):
@@ -102,7 +107,11 @@ class Item(Base):
 
 class Message(Base):
     __tablename__ = "messages"
-    __table_args__ = (Index("ix_messages_couple_id_id", "couple_id", "id"),)
+    __table_args__ = (
+        Index("ix_messages_couple_id_id", "couple_id", "id"),
+        # An offline retry sends the same client id again; it must not create a second message.
+        UniqueConstraint("user_id", "client_id", name="uq_messages_user_id_client_id"),
+    )
 
     id: Mapped[int] = mapped_column(BigId, primary_key=True)
     couple_id: Mapped[int] = mapped_column(ForeignKey("couples.id", ondelete="CASCADE"))
@@ -111,7 +120,13 @@ class Message(Base):
     body: Mapped[str] = mapped_column(Text, default="")
     meta: Mapped[dict[str, Any]] = mapped_column(default=dict)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    delivered_at: Mapped[datetime | None] = mapped_column(TS)
     read_at: Mapped[datetime | None] = mapped_column(TS)
+    expires_at: Mapped[datetime | None] = mapped_column(TS, index=True)  # disappearing messages
+    client_id: Mapped[str | None] = mapped_column(String(40))
+    # Lower case, no accents or formatting marks, plus list items, file names,
+    # poll options… and a digits-only copy, so search finds everything.
+    search_text: Mapped[str | None] = mapped_column(Text)
 
 
 class Media(Base):
@@ -125,4 +140,34 @@ class Media(Base):
     content_type: Mapped[str] = mapped_column(String(40))
     size: Mapped[int] = mapped_column(Integer)
     private: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    once: Mapped[bool] = mapped_column(Boolean, default=False)  # view once
+    opened_at: Mapped[datetime | None] = mapped_column(TS)
+    name: Mapped[str | None] = mapped_column(String(160))  # original file name, for documents
+
+
+class ScheduledMessage(Base):
+    """A message waiting to be sent at `send_at`."""
+
+    __tablename__ = "scheduled_messages"
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    couple_id: Mapped[int] = mapped_column(ForeignKey("couples.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12), default="text")
+    body: Mapped[str] = mapped_column(Text, default="")
+    meta: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    send_at: Mapped[datetime] = mapped_column(TS, index=True)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class PushSubscription(Base):
+    """A browser that wants notifications while the app is closed (Web Push)."""
+
+    __tablename__ = "push_subscriptions"
+
+    endpoint: Mapped[str] = mapped_column(String(600), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)

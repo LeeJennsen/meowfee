@@ -28,14 +28,17 @@ def _csrf(request: Request) -> None:
 @router.post("/register")
 async def register(body: RegisterIn, request: Request, ctx: CtxDep):
     _csrf(request)
-    token = await accounts.register(ctx, body.username, body.password, body.display_name)
+    device = (request.headers.get("user-agent", ""), client_ip(request))
+    token = await accounts.register(ctx, body.username, body.password, body.display_name, device)
     return _with_cookie(request, token)
 
 
 @router.post("/login")
 async def login(body: LoginIn, request: Request, ctx: CtxDep):
     _csrf(request)
-    token = await accounts.login(ctx, body.username, body.password, client_ip(request))
+    token = await accounts.login(
+        ctx, body.username, body.password, client_ip(request), request.headers.get("user-agent", "")
+    )
     return _with_cookie(request, token)
 
 
@@ -53,8 +56,24 @@ async def me(user: UserDep, ctx: CtxDep):
 
 
 @router.patch("/me")
-async def update_me(body: MePatch, user: UserDep, ctx: CtxDep):
-    return await accounts.update_me(ctx, user, body)
+async def update_me(body: MePatch, request: Request, user: UserDep, ctx: CtxDep):
+    return await accounts.update_me(ctx, user, body, request.cookies.get(COOKIE, ""))
+
+
+@router.get("/sessions")
+async def list_sessions(request: Request, user: UserDep, ctx: CtxDep):
+    return await accounts.sessions(ctx, user, request.cookies.get(COOKIE, ""))
+
+
+@router.delete("/sessions/{session_id}")
+async def revoke_session(session_id: str, user: UserDep, ctx: CtxDep):
+    await accounts.revoke_session(ctx, user, session_id)
+    return {"ok": True}
+
+
+@router.post("/sessions/revoke-others")
+async def revoke_others(request: Request, user: UserDep, ctx: CtxDep):
+    return {"revoked": await accounts.revoke_other_sessions(ctx, user, request.cookies.get(COOKIE, ""))}
 
 
 @router.delete("/me")
