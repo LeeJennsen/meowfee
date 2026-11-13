@@ -47,7 +47,7 @@ export const lifeRoutes = {
   ...Object.fromEntries(TOOLS.map((t) => [`life/${t.key}`, { title: () => t.name, back: "#/life", render: (v, p) => withRefresh(v, p, t) }])),
 };
 
-export const KINDS = { story: ["moment", "photo"], insights: ["mood", "sleep", "exercise", "expense", "water", "food"], calendar: ["event"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
+export const KINDS = { story: ["moment", "photo"], insights: ["mood", "sleep", "exercise", "expense", "water", "food"], calendar: ["event"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
   water: ["water"], weight: ["weight"], diary: ["diary"], memos: ["memo"], lists: ["list"], photos: ["photo"], moods: ["mood"],
   countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish"] };
 

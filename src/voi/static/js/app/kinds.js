@@ -7,6 +7,8 @@ export const KIND_META = {
   recurring: { icon: "📆", label: "Bills", route: "life/budget/bills", verb: "added a repeating bill" },
   account: { icon: "🏦", label: "Accounts", route: "life/budget/accounts", verb: "added an account" },
   salary: { icon: "🧾", label: "Pay & tax", route: "life/budget/pay", verb: "updated their pay" },
+  holding: { icon: "📈", label: "Investments", route: "life/budget/invest", verb: "added an investment" },
+  asset: { icon: "🏡", label: "Things you own", route: "life/budget/accounts", verb: "added something they own" },
   food: { icon: "🍱", label: "Food", route: "life/food", verb: "logged a meal" },
   exercise: { icon: "🏃", label: "Exercise", route: "life/exercise", verb: "worked out" },
   sleep: { icon: "😴", label: "Sleep", route: "life/sleep", verb: "logged sleep" },

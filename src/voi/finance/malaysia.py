@@ -300,16 +300,23 @@ def calculate(inp: PayInput) -> dict[str, Any]:
     else:
         ee_rate = e["employee"] if inp.epf_rate is None else max(0.0, inp.epf_rate)
 
-    epf_ee = epf(epf_wage, ee_rate)
-    er_rate = employer_epf_rate(epf_wage, inp.age, R, citizen)
-    epf_er = epf(epf_wage, er_rate)
-    socso_ee, socso_er = socso(gross_month, inp.age, R, citizen)
-    eis_ee, eis_er = eis(gross_month, inp.age, R, citizen)
-    lindung_ee = lindung(gross_month, R) if inp.lindung else 0.0
-
-    bonus_epf_ee = epf(epf_wage + inp.bonus, ee_rate) - epf_ee if inp.bonus else 0
-    bonus_er_rate = employer_epf_rate(epf_wage + inp.bonus, inp.age, R, citizen)
-    bonus_epf_er = epf(epf_wage + inp.bonus, bonus_er_rate) - epf_er if inp.bonus else 0
+    local = inp.local_employer
+    use_lindung = inp.lindung and local
+    if local:
+        epf_ee = epf(epf_wage, ee_rate)
+        er_rate = employer_epf_rate(epf_wage, inp.age, R, citizen)
+        epf_er = epf(epf_wage, er_rate)
+        socso_ee, socso_er = socso(gross_month, inp.age, R, citizen)
+        eis_ee, eis_er = eis(gross_month, inp.age, R, citizen)
+        lindung_ee = lindung(gross_month, R) if use_lindung else 0.0
+        bonus_epf_ee = epf(epf_wage + inp.bonus, ee_rate) - epf_ee if inp.bonus else 0
+        bonus_er_rate = employer_epf_rate(epf_wage + inp.bonus, inp.age, R, citizen)
+        bonus_epf_er = epf(epf_wage + inp.bonus, bonus_er_rate) - epf_er if inp.bonus else 0
+    else:
+        # A company abroad doesn't run Malaysian payroll: no EPF, SOCSO, EIS or PCB.
+        ee_rate = er_rate = 0.0
+        epf_ee = epf_er = socso_ee = socso_er = eis_ee = eis_er = lindung_ee = 0.0
+        bonus_epf_ee = bonus_epf_er = 0.0
 
     epf_year = epf_ee * 12 + bonus_epf_ee
     socso_eis_year = (socso_ee + eis_ee) * 12
@@ -349,19 +356,22 @@ def calculate(inp: PayInput) -> dict[str, Any]:
         R,
     )["tax_payable"]
     pcb_bonus = _up(max(0.0, with_bonus - regular_tax), 0.05) if inp.bonus else 0.0
+    if not local:
+        pcb_month = pcb_bonus = 0.0
     pcb_year = pcb_month * 12 + pcb_bonus
 
     net_month = gross_month - epf_ee - socso_ee - eis_ee - lindung_ee - pcb_month
     net_bonus = inp.bonus - bonus_epf_ee - pcb_bonus
     balance = _r2(annual["tax_payable"] - pcb_year)
+    tax_reserve = 0.0 if local else _r2(annual["tax_payable"] / 12)
     cost_month = gross_month + epf_er + socso_er + eis_er
 
     lines = [
         {"key": "epf", "label": f"EPF ({round(ee_rate * 100)}%)", "amount": epf_ee},
         {"key": "socso", "label": "SOCSO", "amount": socso_ee},
         {"key": "eis", "label": "EIS", "amount": eis_ee},
-    ]
-    if inp.lindung:
+    ] if local else []
+    if use_lindung:
         lines.append(
             {
                 "key": "lindung",
@@ -369,9 +379,14 @@ def calculate(inp: PayInput) -> dict[str, Any]:
                 "amount": lindung_ee,
             }
         )
-    lines.append({"key": "pcb", "label": "Monthly tax (PCB)", "amount": _r2(pcb_month)})
+    if local:
+        lines.append({"key": "pcb", "label": "Monthly tax (PCB)", "amount": _r2(pcb_month)})
     notes = [
         "PCB follows the official formula for a steady salary; it can differ a little in months when pay changes."
+    ] if local else [
+        "Paid by a company outside Malaysia: no EPF, SOCSO, EIS or PCB is taken. You still owe Malaysian tax on work done here. "
+        "Register with LHDN, pay by instalments (CP500) or set the monthly amount aside, and file by 30 April (form BE).",
+        "EPF is optional for you: contribute voluntarily (i-Saraan or self-contribution) and it still counts for the EPF tax relief.",
     ]
     if not inp.resident:
         notes.insert(
@@ -384,7 +399,7 @@ def calculate(inp: PayInput) -> dict[str, Any]:
         )
     if R["meta"]["status"] == "proposal":
         notes.append(f"{R['meta']['label']}: these are proposals until the Finance Act is passed.")
-    if not inp.tp1:
+    if local and not inp.tp1:
         notes.append(
             "Declare your other reliefs to your employer on form TP1 to have less PCB taken each month instead of waiting for a refund."
         )
@@ -396,11 +411,11 @@ def calculate(inp: PayInput) -> dict[str, Any]:
             "basic": _r2(inp.basic), "allowances": _r2(allow_total), "gross": _r2(gross_month),
             "epf": epf_ee, "socso": socso_ee, "eis": eis_ee, "lindung": lindung_ee, "pcb": _r2(pcb_month),
             "deductions": _r2(epf_ee + socso_ee + eis_ee + lindung_ee + pcb_month), "net": _r2(net_month),
-            "lines": lines, "tax_reserve": 0.0,
+            "lines": lines, "tax_reserve": tax_reserve,
         },
         "employer": {
             "epf": epf_er, "epf_rate": er_rate, "socso": socso_er, "eis": eis_er,
-            "lines": [{"label": f"EPF ({er_rate * 100:g}%)", "amount": epf_er}, {"label": "SOCSO", "amount": socso_er}, {"label": "EIS", "amount": eis_er}],
+            "lines": [{"label": f"EPF ({er_rate * 100:g}%)", "amount": epf_er}, {"label": "SOCSO", "amount": socso_er}, {"label": "EIS", "amount": eis_er}] if local else [],
             "total_cost": _r2(cost_month), "total_cost_year": _r2(cost_month * 12 + inp.bonus + bonus_epf_er),
         },
         "bonus": {
@@ -413,12 +428,12 @@ def calculate(inp: PayInput) -> dict[str, Any]:
             "effective_rate": round(annual["tax_payable"] / gross_year, 4) if gross_year else 0.0,
             "epf_employee": epf_year, "epf_employer": epf_er * 12 + bonus_epf_er,
             "pcb_withheld": _r2(pcb_year), "withheld": _r2(pcb_year), "filing_balance": balance,
-            "take_home": _r2(net_month * 12 + net_bonus + inp.other_income),
+            "take_home": _r2(net_month * 12 + net_bonus + inp.other_income - (0 if local else annual["tax_payable"])),
         },
         "reliefs": reliefs,
         "relief_groups": R.get("relief_groups", {}),
         "epf_rate": ee_rate,
-        "country": "MY", "currency": CURRENCY, "withholding": "monthly", "notes": notes,
+        "country": "MY", "currency": CURRENCY, "withholding": "monthly" if local else "none", "local_employer": local, "notes": notes,
     }  # fmt: skip
 
 

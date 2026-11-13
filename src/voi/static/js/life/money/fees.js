@@ -3,7 +3,7 @@
 import { h, money, bars, toast, fail, addItem, dayKey } from "../../core.js";
 import { mine } from "../common.js";
 import { FEE_TYPES, txDay, isSpend, myShare, amt, curOf, fx, toBase, portfolio, isLiability, accountBalance, monthlyCost, cfgOf, saveCfg,
-  mySalary, payroll, pct, kpi, pill, debtOwed } from "./shared.js";
+  mySalary, payroll, pct, kpi, pill, debtOwed, inView, txInView, shareFor } from "./shared.js";
 
 // Typical ranges, not quotes. Sources: bank tariff sheets (e.g. HSBC, Standard
 // Chartered, Hong Leong, Alliance Bank Malaysia), Bank Indonesia and IRAS/CPF
@@ -61,11 +61,11 @@ const COUNTRY_OF_CURRENCY = { MYR: "MY", SGD: "SG", IDR: "ID" };
 
 export async function fees(m, state, draw) {
   const cfg = cfgOf(m);
-  state.span ||= "ytd";
+  state.feeSpan ||= "ytd";
   const now = new Date(), year = String(now.getFullYear());
-  const from = state.span === "ytd" ? `${year}-01-01` : dayKey(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()));
+  const from = state.feeSpan === "ytd" ? `${year}-01-01` : dayKey(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()));
   const inSpan = (d) => d >= from && d <= dayKey();
-  const share = (x) => (isSpend(x) ? myShare(x) : mine(x) ? amt(x) : 0);
+  const share = (x) => (isSpend(x) ? shareFor(x) : txInView(m, x) ? amt(x) : 0);
 
   // 1. Fees you recorded as transactions
   const feeTx = m.expense.filter((x) => inSpan(txDay(x)) && (x.fee_type || x.cat === "Fees & charges"));
@@ -75,7 +75,7 @@ export async function fees(m, state, draw) {
 
   // 2. Investment fees and taxes
   let invFees = 0, invTax = 0;
-  for (const t of m.itx.filter((t) => mine(t) && inSpan(t.date))) {
+  for (const t of m.itx.filter((t) => inSpan(t.date) && inView(m.holding.find((x) => x.id === t.holding) || t))) {
     const hd = m.holding.find((x) => x.id === t.holding), cur = curOf(hd);
     invFees += toBase((t.fees || 0) + (t.type === "fee" ? t.amount || 0 : 0), cur);
     invTax += toBase((t.tax || 0) + (t.type === "tax" ? t.amount || 0 : 0), cur);
@@ -83,12 +83,12 @@ export async function fees(m, state, draw) {
   if (invFees) byType.platform = (byType.platform || 0) + invFees;
 
   // 3. Hidden, estimated
-  const foreign = m.expense.filter((x) => isSpend(x) && mine(x) && inSpan(txDay(x)) && x.currency && x.currency !== fx.base);
+  const foreign = m.expense.filter((x) => isSpend(x) && txInView(m, x) && inSpan(txDay(x)) && x.currency && x.currency !== fx.base);
   const fxHidden = foreign.reduce((s, x) => s + amt(x), 0) * (cfg.fx_markup ?? 0.02);
   const pf = portfolio(m);
-  const dayOfSpan = state.span === "ytd" ? (now - new Date(now.getFullYear(), 0, 1)) / 864e5 + 1 : 365;
+  const dayOfSpan = state.feeSpan === "ytd" ? (now - new Date(now.getFullYear(), 0, 1)) / 864e5 + 1 : 365;
   const fundHidden = pf.annualFee * (dayOfSpan / 365);
-  const debts = m.account.filter((a) => mine(a) && !a.archived && isLiability(a) && a.rate > 0 && debtOwed(m, a) > 0);
+  const debts = m.account.filter((a) => inView(a) && !a.archived && isLiability(a) && a.rate > 0 && debtOwed(m, a) > 0);
   const interestYear = debts.reduce((s, a) => s + toBase(debtOwed(m, a), curOf(a)) * (a.rate / 100), 0);
 
   // 4. Income tax (estimate for the year, from Pay & tax)
@@ -110,7 +110,7 @@ export async function fees(m, state, draw) {
   const toggle = async (id) => { const next = watch.has(id) ? [...watch].filter((x) => x !== id) : [...watch, id]; await saveCfg(m, { fee_watch: next }).catch(fail); };
 
   return h("div",
-    h("div.chips.range", [["ytd", `${year} so far`], ["12m", "Last 12 months"]].map(([k, l]) => h("button.chip" + (state.span === k ? ".on" : ""), { onclick: () => { state.span = k; draw(); } }, l))),
+    h("div.chips.range", [["ytd", `${year} so far`], ["12m", "Last 12 months"]].map(([k, l]) => h("button.chip" + (state.feeSpan === k ? ".on" : ""), { onclick: () => { state.feeSpan = k; draw(); } }, l))),
     h("div.kpis",
       kpi("Fees you paid", money(paid), { tone: paid ? "out" : "" }),
       kpi("Hidden fees (estimated)", money(hidden), { sub: "FX mark-ups and fund fees" }),

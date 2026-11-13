@@ -129,7 +129,8 @@ def calculate(inp: PayInput) -> dict:
     gross = inp.basic + allow
     ow = inp.basic + sum(a.amount for a in inp.allowances if a.epf)
     taxable_month = inp.basic + sum(a.amount for a in inp.allowances if a.taxable)
-    in_cpf = inp.citizen
+    local = inp.local_employer
+    in_cpf = inp.citizen and local  # an overseas employer doesn't pay CPF
     ow_capped = min(ow, R["ow_ceiling"])
     ee, er = cpf(ow_capped, inp.age, R) if in_cpf else (0, 0)
     aw_ceiling = max(0.0, R["annual_ceiling"] - ow_capped * 12)
@@ -149,12 +150,14 @@ def calculate(inp: PayInput) -> dict:
     employer = (
         [("CPF (employer)", er), ("Skills Development Levy", sdl(gross, R))]
         if in_cpf
-        else [("Skills Development Levy", sdl(gross, R))]
+        else [("Skills Development Levy", sdl(gross, R))] if local else []
     )
     notes = [
         "Singapore doesn't deduct income tax from pay. IRAS bills you the following year, so set aside the monthly amount shown."
     ]
-    if not in_cpf:
+    if not local:
+        notes.append("Paid by a company outside Singapore: no CPF. Work done in Singapore is still taxed here; declare it in your yearly return.")
+    elif not in_cpf:
         notes.append("Foreigners don't pay CPF. Employers may pay foreign worker levy instead.")
     return result(
         country="SG", currency=CURRENCY, year=R["meta"]["label"], gross_month=gross, basic=inp.basic, allowances=allow,

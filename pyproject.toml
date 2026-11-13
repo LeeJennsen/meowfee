@@ -1,6 +1,6 @@
 [project]
 name = "voi"
-version = "1.6.0"
+version = "1.13.0"
 description = "voi — a private app for two: location, chat, calls, planning, health and games"
 readme = "README.md"
 authors = [

@@ -33,6 +33,14 @@ export function defaultCurrency() {
 }
 const LOCALE = { MYR: "ms-MY", IDR: "id-ID" };
 const NO_DECIMALS = new Set(["IDR", "JPY", "KRW", "VND"]);
+// Short form for tight spaces: "RM 249.7K", "Rp 1.2M" (exact amounts below 10,000).
+export function moneyShort(n, cur) {
+  cur = cur || store.baseCurrency || defaultCurrency();
+  if (Math.abs(n || 0) < 10_000) return money(n, cur);
+  try {
+    return new Intl.NumberFormat(LOCALE[cur], { style: "currency", currency: cur, notation: "compact", maximumFractionDigits: 1 }).format(n || 0);
+  } catch { return money(n, cur); }
+}
 export function money(n, cur) {
   cur = cur || store.baseCurrency || defaultCurrency();
   // ms-MY writes "RM 1,234.50" and id-ID "Rp 10.000", the way payslips print them.

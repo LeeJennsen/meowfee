@@ -1,7 +1,7 @@
 // life/money/plan — how take-home is split (50/30/20 and friends), the
 // emergency fund, and category budgets with pace and roll-over.
-import { h, toast, fail, addItem, money } from "../../core.js";
-import { takeHomeBase, monthStats, monthKey, shiftMonth, monthLabel, lastMonths, catInfo, categories, avgSpend, netWorth, cfgOf, saveCfg, pct, kpi } from "./shared.js";
+import { h, toast, fail, addItem, money, store } from "../../core.js";
+import { view, takeHomeBase, monthStats, monthKey, shiftMonth, monthLabel, lastMonths, catInfo, categories, avgSpend, netWorth, cfgOf, saveCfg, pct, kpi } from "./shared.js";
 import { budgetForm, settingsSheet } from "./forms.js";
 
 export const PLANS = {
@@ -20,12 +20,20 @@ export function planSplit(cfg) {
   }
   return (PLANS[cfg.plan] || PLANS["50/30/20"]).split;
 }
-export function planBase(m, st, pay) {
-  return pay?.monthly?.net ? { amount: takeHomeBase(pay), from: "your take-home pay" } : st.income ? { amount: st.income, from: "this month's income" } : { amount: 0, from: "" };
+// What the plan splits: the matching take-home pay(s) for the view, else this
+// month's recorded income. `pays` is one payroll result or a list of them.
+export function planBase(m, st, pays) {
+  const list = (Array.isArray(pays) ? pays : [pays]).filter((p) => p?.monthly?.net);
+  if (list.length) {
+    const scope = view.scope, p = store.partner?.display_name || "your partner";
+    const from = list.length > 1 ? "both your take-home pays" : scope === "partner" ? `${p}'s take-home pay` : "your take-home pay";
+    return { amount: list.reduce((t, x) => t + takeHomeBase(x), 0), from };
+  }
+  return st.income ? { amount: st.income, from: "this month's income" } : { amount: 0, from: "" };
 }
 
-export function allocationBars(m, st, pay) {
-  const split = planSplit(cfgOf(m)), base = planBase(m, st, pay);
+export function allocationBars(m, st, pays) {
+  const split = planSplit(cfgOf(m)), base = planBase(m, st, pays);
   if (!base.amount) return h("p.muted", "Add your salary in Pay & tax, or record this month's income, to see your plan.");
   return h("div.alloc", BUCKETS.map(([k, label, icon]) => {
     const target = base.amount * split[k], actual = st.byGroup[k] || 0, used = target ? actual / target : 0;
@@ -59,7 +67,7 @@ function budgetRow(m, b, st, prevSt) {
 export function plan(m, state, draw, ctx) {
   const cfg = cfgOf(m), split = planSplit(cfg);
   const st = monthStats(m, state.month), prev = monthStats(m, shiftMonth(state.month, -1));
-  const base = planBase(m, st, ctx.pay);
+  const base = planBase(m, st, ctx.paysFor ? ctx.paysFor() : ctx.pay);
   const avg = avgSpend(m), nw = netWorth(m), target = avg * (cfg.emergency_months || 6);
 
   const setPlan = async (k) => { try { await saveCfg(m, { plan: k }); } catch (e) { fail(e); } };
@@ -98,7 +106,7 @@ export function plan(m, state, draw, ctx) {
           cats.length ? h("small", cats.map(([c, v]) => `${catInfo(m, c).emoji} ${money(v)}`).join("  ")) : null);
       })) : null,
       h("div.spacer"),
-      allocationBars(m, st, ctx.pay),
+      allocationBars(m, st, ctx.paysFor ? ctx.paysFor() : ctx.pay),
       h("small.muted", { style: { display: "block", marginTop: "8px" } }, `Which categories count as needs, wants or savings is set in Settings. ${categories(m).length} categories.`)),
 
     h("section.card",

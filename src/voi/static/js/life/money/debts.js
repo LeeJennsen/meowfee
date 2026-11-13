@@ -1,10 +1,11 @@
 // life/money/debts — every loan and card: what's owed, what it really costs,
 // when it ends, when the next payment is due, what settling early would take,
 // and the fastest way out.
-import { h, money, sheet, formSheet, saveItem, addItem, toast, fail, dayKey, fromKey, bars, confirmBox } from "../../core.js";
+import { h, money, sheet, formSheet, saveItem, addItem, toast, fail, dayKey, fromKey, bars, confirmBox, store } from "../../core.js";
 import { mine } from "../common.js";
-import { isLiability, isLiquid, curOf, fx, toBase, loanStatus, debtSchedule, debtPayments, cardPayoff, debtOwed, accountBalance, takeHomeBase, netWorth, pct, kpi, pill, currencyOptions, ACCOUNT_TYPES, txDay } from "./shared.js";
+import { ASSET_TYPES, assetEquity, inView, view, viewLabel, canEdit, ownerPill, sharingField, applySharing, linkPrivate, revealLinked, isLiability, isLiquid, curOf, fx, toBase, loanStatus, debtSchedule, debtPayments, cardPayoff, debtOwed, accountBalance, takeHomeBase, netWorth, pct, kpi, pill, currencyOptions, ACCOUNT_TYPES, txDay } from "./shared.js";
 import { accountForm, adjustBalance } from "./forms.js";
+import { assetSheet } from "./assets.js";
 import { simulate } from "./calc.js";
 
 export const LOAN_KINDS = {
@@ -59,7 +60,7 @@ export function debtInfo(m, a) {
 }
 
 export function debts(m, state, draw, ctx) {
-  const all = m.account.filter((a) => mine(a) && isLiability(a)).map((a) => debtInfo(m, a));
+  const all = m.account.filter((a) => inView(a) && isLiability(a)).map((a) => debtInfo(m, a));
   const list = all.filter((d) => !d.a.archived && (d.owed > 0.005 || d.st));
   const done = all.filter((d) => d.a.archived || (d.owed <= 0.005 && !d.st));
   const s = debtSummary(m, ctx);
@@ -68,10 +69,10 @@ export function debts(m, state, draw, ctx) {
   const dueSoon = list.filter((d) => d.due && d.due.days <= 7 && d.paidThisMonth < d.payment - 0.01).sort((x, y) => x.due.days - y.due.days);
   return h("div",
     h("section.card.networth",
-      h("small", `Total you owe (${fx.base})`), h("div.net", money(s.owed)),
+      h("small", `Owed · ${viewLabel()} (${fx.base})`), h("div.net", money(s.owed)),
       h("div.kpis",
         kpi("Monthly repayments", money(s.monthly)),
-        kpi("Debt service ratio", s.dsr == null ? "Add your pay" : pct(s.dsr), { tone: dsrTone, sub: s.gross ? `${pct(s.monthly / s.gross)} of gross` : "repayments ÷ take-home" }),
+        kpi("Debt service ratio", s.dsr == null ? (view.scope === "partner" ? "Pay not shared" : "Add your pay") : pct(s.dsr), { tone: dsrTone, sub: s.gross ? `${pct(s.monthly / s.gross)} of gross` : "repayments ÷ take-home" }),
         kpi("Interest a year", money(s.yearlyInterest), { tone: s.yearlyInterest ? "out" : "" }),
         kpi("Average rate", s.owed ? `${s.avgRate.toFixed(2)}%` : "—"),
         kpi("Debt-free by", s.freeOn ? fromKey(s.freeOn).toLocaleDateString([], { month: "short", year: "numeric" }) : "—"),
@@ -84,7 +85,8 @@ export function debts(m, state, draw, ctx) {
 
     h("button.btn.block", { onclick: () => debtForm(m) }, "+ Add a debt"),
     list.length ? list.sort((x, y) => y.rate - x.rate).map((d) => debtCard(m, d)) : h("div.empty", h("span.big", "⛓️"),
-      "No debts yet. Add your home loan, car loan, PTPTN, credit cards, BNPL or money borrowed from family: what you owe now, the rate and what you pay each month."),
+      { partner: `${store.partner?.display_name || "Your partner"} hasn't shared any debts with you.`, ours: "No shared debts. Mark a loan as 💞 Shared to see it here." }[view.scope]
+        || "No debts yet. Add your home loan, car loan, PTPTN, credit cards, BNPL or money borrowed from family: what you owe now, the rate and what you pay each month."),
 
     list.length > 1 ? strategyCard(list, state, draw) : null,
     s.liquid > 0 && list.some((d) => isCardLike(d.kind) && d.owed > 0) ? h("section.card.tips", h("b", "💡 Cash vs card debt"),
@@ -101,18 +103,20 @@ export function debts(m, state, draw, ctx) {
 }
 
 // Totals across every open debt, in the base currency (used by Debts and Overview).
-export function debtSummary(m, ctx) {
-  const list = m.account.filter((a) => mine(a) && !a.archived && isLiability(a)).map((a) => debtInfo(m, a)).filter((d) => d.owed > 0.005);
+export function debtSummary(m, ctx, scope = view.scope) {
+  const list = m.account.filter((a) => inView(a, scope) && !a.archived && isLiability(a)).map((a) => debtInfo(m, a)).filter((d) => d.owed > 0.005);
   const B = (v, c) => toBase(v, c);
   const owed = list.reduce((t, d) => t + B(d.owed, d.cur), 0);
   const monthly = list.reduce((t, d) => t + B(d.payment, d.cur), 0);
   const yearlyInterest = list.reduce((t, d) => t + B(d.yearlyInterest, d.cur), 0);
   const avgRate = owed ? list.reduce((t, d) => t + B(d.owed, d.cur) * d.rate, 0) / owed : 0;
-  const net = takeHomeBase(ctx?.pay), gross = ctx?.pay ? toBase(ctx.pay.monthly.gross, ctx.pay.currency) : 0;
+  // Repayments against the matching pay: mine, my partner's, or both of ours.
+  const pays = ctx?.paysFor ? ctx.paysFor(scope) : [ctx?.pay].filter(Boolean);
+  const net = pays.reduce((t, p) => t + takeHomeBase(p), 0), gross = pays.reduce((t, p) => t + toBase(p.monthly.gross, p.currency), 0);
   const payoffs = list.map((d) => d.payoff);
   const freeOn = payoffs.length && payoffs.every(Boolean) ? payoffs.sort().pop() : null;
-  const paidThisMonth = m.account.filter((a) => mine(a) && isLiability(a)).map((a) => debtInfo(m, a)).reduce((t, d) => t + B(d.paidThisMonth, d.cur), 0);
-  return { list, owed, monthly, yearlyInterest, avgRate, dsr: net ? monthly / net : null, gross, freeOn, paidThisMonth, liquid: netWorth(m).liquid,
+  const paidThisMonth = m.account.filter((a) => inView(a, scope) && isLiability(a)).map((a) => debtInfo(m, a)).reduce((t, d) => t + B(d.paidThisMonth, d.cur), 0);
+  return { list, owed, monthly, yearlyInterest, avgRate, dsr: net ? monthly / net : null, gross, freeOn, paidThisMonth, liquid: netWorth(m, scope).liquid,
     nextDue: list.filter((d) => d.due).sort((x, y) => x.due.days - y.due.days)[0] || null };
 }
 
@@ -124,7 +128,7 @@ function debtCard(m, d) {
   const legacy = st?.method === "flat";
   const missing = !d.payment ? "Add what you pay each month to see when it's paid off." : !a.rate && d.kind !== "family" ? "Add the interest rate to see what it really costs." : null;
   return h("section.card.debt",
-    h("div.row", h("span.tx-i", a.emoji || icon), h("div.grow", h("b", a.name), h("br"), h("small.muted", [label, a.institution, st ? "follows loan terms" : null].filter(Boolean).join(" · "))),
+    h("div.row", h("span.tx-i", a.emoji || icon), h("div.grow", h("b", a.name), " ", ownerPill(a), h("br"), h("small.muted", [label, a.institution, st ? "follows loan terms" : null].filter(Boolean).join(" · "))),
       d.rate >= 15 ? pill(`${d.rate.toFixed(1)}%`, "bad") : d.rate ? pill(`${d.rate.toFixed(2)}%`, "") : pill(d.kind === "family" ? "0%" : "No rate", d.kind === "family" ? "" : "warn")),
     h("div.kpis",
       kpi("Owe now", M(d.owed), { sub: cur !== fx.base ? `≈ ${money(toBase(d.owed, cur))}` : "" }),
@@ -134,17 +138,25 @@ function debtCard(m, d) {
     progress != null ? h("div.progress" + (isCardLike(d.kind) ? (progress > 0.8 ? ".bad" : "") : ".good"), h("i", { style: { width: `${progress * 100}%` } })) : null,
     progress != null ? h("small.muted", isCardLike(d.kind) ? `${pct(progress)} of your ${M(a.credit_limit)} limit used` : `${pct(progress)} of ${M(original)} repaid`) : null,
     d.paidThisMonth > 0 ? h("small.good-text", { style: { display: "block" } }, `✓ Paid ${M(d.paidThisMonth)} this month`) : null,
+    ...(m.asset || []).filter((x) => x.loan === a.id && !x.sold).map((x) => {
+      const eq = assetEquity(m, x), XM = (v) => money(v, curOf(x));
+      return h("button.secured", { onclick: () => assetSheet(m, x) },
+        h("span", `${ASSET_TYPES[x.type]?.[0] || "📦"} ${x.name} is worth ${XM(eq.value)}`),
+        h("b" + (eq.equity >= 0 ? ".good-text" : ".bad-text"), `equity ${XM(eq.equity)}${eq.ltv != null ? ` · ${pct(eq.ltv)} owed` : ""}`));
+    }),
     missing ? h("p.warn-text", missing) : null,
     legacy ? h("p.warn-text", `Flat rate ${a.rate}% = ${st.eir.toFixed(2)}% real (EIR). Settling today costs about ${M(st.settle)} after the Rule of 78 rebate of ${M(st.interestLeft)} unearned interest.`) : null,
     !legacy && st && a.lock_in && dayKey() <= a.lock_in ? h("p.warn-text", `In lock-in until ${fromKey(a.lock_in).toLocaleDateString()}: settling now costs about ${M(st.settle)} including the ${a.penalty || 0}% penalty.`) : null,
     isCardLike(d.kind) && d.owed > 0 ? cardCompare(d) : null,
     d.payments.length ? h("details.debt-history", h("summary", `Payments (${d.payments.length})`), h("ul.list.small-list", d.payments.slice(0, 12).map((x) =>
       h("li", h("div.grow", fromKey(txDay(x)).toLocaleDateString(), x.extra ? " · extra" : ""), h("b", M(x.value)))))) : null,
-    h("div.row.wrap", { style: { marginTop: "10px" } },
+    canEdit(a) ? h("div.row.wrap", { style: { marginTop: "10px" } },
       h("button.btn.small", { onclick: () => payDebt(m, d) }, "Record a payment"),
       h("button.btn.small.ghost", { onclick: () => debtForm(m, a) }, "Edit"),
       !st ? h("button.btn.small.ghost", { onclick: () => adjustBalance(m, a) }, "Update what I owe") : null,
-      st ? h("button.btn.small.ghost", { onclick: () => scheduleSheet(a, st) }, "Schedule") : null));
+      st ? h("button.btn.small.ghost", { onclick: () => scheduleSheet(a, st) }, "Schedule") : null)
+      : h("div.row.wrap", { style: { marginTop: "10px" } }, h("small.muted", "View only: it's theirs to update."),
+        st ? h("button.btn.small.ghost", { onclick: () => scheduleSheet(a, st) }, "Schedule") : null));
 }
 
 // One form for every kind of debt: what you owe now, the rate, what you pay
@@ -177,7 +189,7 @@ export function debtForm(m, a = {}, kind = null) {
     { name: "method", label: "How interest is charged", type: "select", value: a.method || "reducing", options: [["reducing", "Reducing balance (EIR): most loans, and car loans from 1 June 2026"], ["flat", "Flat rate, Rule of 78: car loans signed before June 2026"]] },
     ...(kind === "home" ? [{ name: "lock_in", label: "Lock-in ends", type: "date", value: a.lock_in || "" }, { name: "penalty", label: "Early settlement penalty during lock-in (%)", type: "number", value: a.penalty ?? "", step: "0.1" }] : []),
     { name: "balance_from", label: "Balance", type: "select", value: a.balance_from || "transactions", options: [["transactions", "What I owe now, minus payments I record"], ["schedule", "Follow the loan terms (instalments counted automatically)"]] });
-  fields.push({ name: "emoji", label: "Icon (optional)", value: a.emoji || "" });
+  fields.push(sharingField(a, "private"), { name: "emoji", label: "Icon (optional)", value: a.emoji || "" });
   const ref = {};
   ref.close = formSheet(a.id ? `Edit ${a.name}` : "Add a debt", fields, async (d) => {
     const TEXT = ["name", "institution", "emoji"];
@@ -186,7 +198,9 @@ export function debtForm(m, a = {}, kind = null) {
     delete out.owed;
     out.type = card ? "card" : "loan";
     out.loan_kind = kind;
-    out.private = true;
+    delete out.sharing;
+    if (!a.id) out.private = true;
+    applySharing(out, d, a);
     if (out.balance_from === "schedule" && !(out.principal && out.tenure && out.start)) { out.balance_from = "transactions"; toast("Add amount borrowed, tenure and first instalment date to follow the schedule. Using what you owe now."); }
     if (out.method === "reducing" && kind === "car" && out.rate > (out.tenure > 60 ? 16 : 17)) toast("Above the Malaysian EIR cap for fixed-rate hire purchase: check the rate");
     if (a.id) {
@@ -196,6 +210,10 @@ export function debtForm(m, a = {}, kind = null) {
         out.opening = Math.round((-owed - movements) * 100) / 100;
       }
       await saveItem("account", a.id, out);
+      if (a.private && out.private === false) {
+        const n = await revealLinked(m, a.id);
+        if (n) toast(`Shared. Its ${n} payment${n > 1 ? "s are" : " is"} now visible to both of you.`);
+      }
     } else {
       await addItem("account", { ...out, opening: -owed, archived: false });
     }
@@ -208,7 +226,8 @@ export function debtForm(m, a = {}, kind = null) {
 // Record a payment: a transfer from one of your accounts (or from outside voi) into the debt.
 export function payDebt(m, d) {
   const { a, cur } = d;
-  const sources = m.account.filter((x) => mine(x) && !x.archived && !isLiability(x));
+  // Pay from my own or a joint account.
+  const sources = m.account.filter((x) => canEdit(x) && !x.archived && !isLiability(x));
   const due = d.payment ? Math.max(0, Math.round((d.payment - d.paidThisMonth) * 100) / 100) : "";
   const fields = [
     { name: "amount", label: `Amount (${cur})`, type: "number", value: due || (d.payment ? Math.round(d.payment * 100) / 100 : ""), required: true, inputmode: "decimal", min: 0 },
@@ -224,7 +243,7 @@ export function payDebt(m, d) {
       if (!ok) return;
     }
     await addItem("expense", { type: "transfer", amount: v.amount, currency: cur, account: v.account ? Number(v.account) : null, to_account: a.id,
-      title: `Payment: ${a.name}`, cat: "Debt", date: v.date, extra: !!v.extra, private: true });
+      title: `Payment: ${a.name}`, cat: "Debt", date: v.date, extra: !!v.extra, private: linkPrivate(m, [v.account, a.id]) });
     const left = Math.max(0, d.owed - (d.st && !v.extra ? 0 : v.amount));
     toast(left <= 0.005 ? `${a.name} is paid off! 🎉` : `Payment recorded. ${money(left, cur)} left.`);
   }, { submit: "Record payment" });

@@ -3,7 +3,7 @@
 import { money, fromKey, daysBetween } from "../../core.js";
 import { mine } from "../common.js";
 import { debtInfo } from "./debts.js";
-import { takeHomeBase, portfolio, toBase, monthStats, monthKey, avgSpend, netWorth, accountBalance, goalSaved, monthlyCost, pct, rm, cfgOf, debtOwed } from "./shared.js";
+import { takeHomeBase, portfolio, toBase, monthStats, monthKey, avgSpend, netWorth, accountBalance, goalSaved, monthlyCost, pct, rm, cfgOf, debtOwed, canEdit } from "./shared.js";
 
 // Reliefs people most often leave unused, and what they cover.
 const RELIEF_TIPS = {
@@ -29,7 +29,7 @@ export function suggestions(m, pay) {
   const mySal = m.salary.find((x) => mine(x));
   if (pay?.country === "MY" && !mySal?.tp1 && pay.annual.filing_balance < -300) add("info", "📝", "Get your refund every month instead", `You're on track for a ${rm(-pay.annual.filing_balance, "MYR")} refund. Declaring your reliefs to your employer on form TP1 lowers your PCB now.`, "pay");
   // Debts
-  const ds = m.account.filter((a) => mine(a) && !a.archived && a.type && ["card", "loan"].includes(a.type)).map((a) => debtInfo(m, a));
+  const ds = m.account.filter((a) => canEdit(a) && !a.archived && a.type && ["card", "loan"].includes(a.type)).map((a) => debtInfo(m, a));
   const repay = ds.reduce((s, d) => s + toBase(d.payment || 0, d.cur), 0), th = takeHomeBase(pay);
   if (th && repay / th > 0.6) add("bad", "⛓️", `Debt repayments take ${pct(repay / th)} of take-home`, "Above about 60% many lenders decline new loans and there's little left for emergencies. See Debts for the fastest way out.", "debts");
   for (const d of ds) {
@@ -62,11 +62,11 @@ export function suggestions(m, pay) {
   }
 
   // Credit cards and loans
-  const cards = m.account.filter((a) => mine(a) && !a.archived && a.type === "card" && debtOwed(m, a) > 0);
+  const cards = m.account.filter((a) => canEdit(a) && !a.archived && a.type === "card" && debtOwed(m, a) > 0);
   if (cards.length) add("warn", "💳", "Credit card balance", `You owe ${money(cards.reduce((s, a) => s + toBase(debtOwed(m, a), a.currency), 0))} on cards. Card interest is usually far higher than any savings return, so paying it in full each month comes first.`, "debts");
 
   // Fixed commitments
-  const fixed = m.recurring.filter((r) => r.active !== false && r.type !== "income" && (mine(r) || !r.private)).reduce((s, r) => s + monthlyCost(r), 0);
+  const fixed = m.recurring.filter((r) => r.active !== false && (r.type || "expense") === "expense" && (mine(r) || !r.private)).reduce((s, r) => s + monthlyCost(r), 0);
   if (monthlyNet > 0 && fixed / monthlyNet > 0.5) add("warn", "🔒", `Fixed bills take ${pct(fixed / monthlyNet)} of take-home`, `${money(fixed)} a month is committed before you spend anything. Above 50% leaves little room for surprises.`, "bills");
   const subs = m.recurring.filter((r) => r.active !== false && r.cat === "Subscriptions");
   if (subs.length >= 4) add("info", "📱", `${subs.length} subscriptions`, `They cost ${money(subs.reduce((s, r) => s + monthlyCost(r), 0))} a month. Worth checking which you still use.`, "bills");

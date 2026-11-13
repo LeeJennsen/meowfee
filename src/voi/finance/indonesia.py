@@ -111,29 +111,36 @@ def calculate(inp: PayInput) -> dict:
     gross = inp.basic + allow
     wage = inp.basic + sum(a.amount for a in inp.allowances if a.epf)
     taxable_month = inp.basic + sum(a.amount for a in inp.allowances if a.taxable)
-    ee_lines, er_lines, er_taxable = bpjs(wage, inp.jkk_rate, R)
+    local = inp.local_employer
+    # A company abroad isn't registered with BPJS and doesn't withhold PPh 21.
+    ee_lines, er_lines, er_taxable = bpjs(wage, inp.jkk_rate, R) if local else ([], [], 0)
     pension_ee_year = sum(a for k, _, a in ee_lines if k in ("jht", "jp")) * 12
     regular_bruto = (taxable_month + er_taxable) * 12 + inp.other_income
     regular = annual_tax(regular_bruto, pension_ee_year, inp.married, inp.dependents, inp.resident, R)
     full = annual_tax(
         regular_bruto + inp.bonus, pension_ee_year, inp.married, inp.dependents, inp.resident, R
     )
-    pph_month = round(regular["tax_payable"] / 12)
-    pph_bonus = max(0, round(full["tax_payable"] - regular["tax_payable"]))
+    pph_month = round(regular["tax_payable"] / 12) if local else 0
+    pph_bonus = max(0, round(full["tax_payable"] - regular["tax_payable"])) if local else 0
     status = f"{'K' if inp.married else 'TK'}/{min(int(R['ptkp']['max_dependents']), max(0, inp.dependents))}"
     reliefs = [] if not inp.resident else [
         {"key": "ptkp", "label": f"PTKP ({status})", "group": "Allowances", "kind": "auto", "cap": full.get("ptkp", 0), "claimed": full.get("ptkp", 0), "allowed": full.get("ptkp", 0)},
         {"key": "jabatan", "label": "Biaya jabatan (5%, max Rp6 juta)", "group": "Allowances", "kind": "auto", "cap": R["biaya_jabatan"]["max"], "claimed": full.get("biaya_jabatan", 0), "allowed": full.get("biaya_jabatan", 0)},
-        {"key": "pension", "label": "Your JHT + JP", "group": "Allowances", "kind": "auto", "cap": pension_ee_year, "claimed": pension_ee_year, "allowed": pension_ee_year},
+        *([{"key": "pension", "label": "Your JHT + JP", "group": "Allowances", "kind": "auto", "cap": pension_ee_year, "claimed": pension_ee_year, "allowed": pension_ee_year}] if local else []),
     ]  # fmt: skip
     notes = [
+        "Paid by a company outside Indonesia: no BPJS and no PPh 21 is taken from pay. As an Indonesian tax resident you "
+        "still owe tax on it: pay it yourself (PPh 25 instalments) and report it in your annual SPT by 31 March.",
+        "BPJS Kesehatan is still compulsory for residents: register as an independent member (PBPU) and pay it yourself.",
+    ] if not local else [
         "Monthly PPh 21 uses the TER tables, so January–November can differ a little from this even split; December settles the year.",
         "The taxable gross includes the JKK, JKM and BPJS Kesehatan premiums your employer pays.",
         f"JP wage cap Rp{R['jp_cap']:,.0f} (from 1 March 2026). It changes every March.",
     ]
     return result(
         country="ID", currency=CURRENCY, year=R["meta"]["label"], gross_month=gross, basic=inp.basic, allowances=allow,
-        deductions=[*ee_lines, ("pph21", "PPh 21", pph_month)], employer=er_lines, bonus=inp.bonus,
-        bonus_lines=[("pph21", "PPh 21", pph_bonus)] if inp.bonus else [], annual=full, reliefs=reliefs,
-        withheld_month=pph_month, withheld_bonus=pph_bonus, other_income=inp.other_income, withholding="monthly", notes=notes,
+        deductions=[*ee_lines, ("pph21", "PPh 21", pph_month)] if local else [], employer=er_lines, bonus=inp.bonus,
+        bonus_lines=[("pph21", "PPh 21", pph_bonus)] if inp.bonus and local else [], annual=full, reliefs=reliefs,
+        withheld_month=pph_month, withheld_bonus=pph_bonus, other_income=inp.other_income,
+        withholding="monthly" if local else "none", notes=notes,
     )  # fmt: skip

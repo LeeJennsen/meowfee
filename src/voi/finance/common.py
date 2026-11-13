@@ -39,6 +39,10 @@ class PayInput:
     # Malaysia
     lindung: bool = True  # LINDUNG 24 Jam from June 2026 (people can opt out)
     tp1: bool = False  # reliefs declared to the employer on form TP1 count in PCB
+    # Who pays you: an employer in the country you're taxed in (local payroll,
+    # statutory contributions, tax taken from pay) or one abroad / remote
+    # (no local payroll: no mandatory contributions, you pay the tax yourself).
+    local_employer: bool = True
     # Custom country
     custom: dict[str, Any] = field(default_factory=dict)
     # Rules: which year's official set, and the person's own overrides

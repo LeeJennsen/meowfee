@@ -40,7 +40,8 @@ def calculate(inp: PayInput) -> dict:
     wage = inp.basic + sum(a.amount for a in inp.allowances if a.epf)
     taxable_month = inp.basic + sum(a.amount for a in inp.allowances if a.taxable)
     ded, er, deductible = [], [], 0.0
-    for i, d in enumerate((c.get("deductions") or [])[:10]):
+    local = inp.local_employer
+    for i, d in enumerate((c.get("deductions") or [])[:10] if local else []):
         base = min(wage, float(d["cap"])) if d.get("cap") else wage
         ee_amt = base * float(d.get("employee") or 0)
         ded.append((f"d{i}", str(d.get("name") or f"Deduction {i + 1}")[:40], ee_amt))
@@ -59,7 +60,7 @@ def calculate(inp: PayInput) -> dict:
 
     regular = tax_on(taxable_month * 12 + inp.other_income)
     full = tax_on(taxable_month * 12 + inp.other_income + inp.bonus)
-    withholding = "monthly" if c.get("withholding", True) else "none"
+    withholding = "monthly" if c.get("withholding", True) and local else "none"
     tax_month = regular["tax_payable"] / 12 if withholding == "monthly" else 0.0
     tax_bonus = max(0.0, full["tax_payable"] - regular["tax_payable"]) if withholding == "monthly" else 0.0
     lines = [*ded, ("tax", "Income tax", tax_month)] if withholding == "monthly" else ded
@@ -68,5 +69,6 @@ def calculate(inp: PayInput) -> dict:
         basic=inp.basic, allowances=allow, deductions=lines, employer=er, bonus=inp.bonus,
         bonus_lines=[("tax", "Income tax", tax_bonus)] if tax_bonus else [], annual=full, reliefs=[],
         withheld_month=tax_month, withheld_bonus=tax_bonus, other_income=inp.other_income, withholding=withholding,
-        notes=["Custom rules you entered. Check them against your country's tax authority."],
+        notes=["Custom rules you entered. Check them against your country's tax authority."]
+        + ([] if local else ["Paid by a company abroad: no contributions or tax are taken from pay; set the tax aside and pay it yourself."]),
     )  # fmt: skip

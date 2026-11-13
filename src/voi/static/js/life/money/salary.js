@@ -3,7 +3,7 @@
 // The maths runs on the server (src/voi/finance/).
 import { h, store, toast, fail, sheet, addItem, saveItem, dayKey, fromKey, bars, donut, money } from "../../core.js";
 import { mine } from "../common.js";
-import { mySalary, payroll, pct, kpi, cfgOf, fx, toBase, currencyOptions, countries, taxYearOf, ruleState, pill } from "./shared.js";
+import { mySalary, payroll, pct, kpi, cfgOf, fx, toBase, currencyOptions, countries, taxYearOf, ruleState, pill, convert, TAX_CURRENCY } from "./shared.js";
 import { rulesSheet } from "./rules.js";
 
 export { countries };
@@ -30,7 +30,14 @@ export async function salary(m, state, draw) {
   }
 
   const country = list.find((c) => c.code === (s.country || "MY")) || list[0];
-  const r = await payroll(s);
+  let r;
+  try { r = await payroll(s); } catch (e) {
+    return h("div", chooser, h("section.card.alert", h("b", "⚠️ Can't work out this pay yet"), h("p", e.message),
+      own ? h("button.btn.small", { onclick: () => setupSheet(m, s, list) }, "Edit pay") : null));
+  }
+  const foreign = r.local_employer === false;
+  const payCur = r.pay.currency, rate = r.pay.rate, converted = payCur !== r.currency;
+  const P = (v) => money(v / rate, payCur); // a tax-currency amount, in the pay currency
   const year = taxYearOf(s, country.code);
   const overridden = Object.keys(ruleState.overrides?.[country.code]?.[year] || {}).length > 0;
   const cur = r.currency, M = (v) => money(v, cur);
@@ -53,25 +60,28 @@ export async function salary(m, state, draw) {
       own && country.years?.length > 1 ? h("select", { "aria-label": "Tax year", onchange: (e) => saveItem("salary", s.id, { tax_year: e.target.value }).catch(fail) },
         country.years.map((y) => h("option", { value: y.key, selected: y.key === year }, `${y.label}${y.status === "proposal" ? " ✱" : ""}`))) : null),
     h("section.card.payslip",
-      h("div.row.between", h("div", h("small", `${country.flag} ${country.name}${s.employer ? ` · ${s.employer}` : ""}`), h("h3", `${name} take-home`)),
+      h("div.row.between", h("div", h("small", `${country.flag} Taxed in ${country.code === "XX" ? "your own rules" : country.name}${s.employer ? ` · ${s.employer}` : ""}${foreign ? ` · remote for a company ${s.employer_country ? `in ${s.employer_country}` : "abroad"}` : ""}`), h("h3", `${name} take-home`)),
         own ? h("button.btn.small.ghost", { onclick: () => setupSheet(m, s, list) }, "Edit pay") : null),
       h("div.net", M(mo.net - (mo.tax_reserve || 0)), h("small", " a month")),
-      cur !== fx.base ? h("small.muted", `≈ ${money(toBase(mo.net - (mo.tax_reserve || 0), cur))} in ${fx.base}`) : null,
+      converted ? h("small.muted", `= ${P(mo.net - (mo.tax_reserve || 0))} in ${payCur}, the currency you're paid in`) : null,
+      cur !== fx.base && payCur !== fx.base ? h("small.muted", h("br"), `≈ ${money(toBase(mo.net - (mo.tax_reserve || 0), cur))} in ${fx.base}`) : null,
+      converted ? h("p.fx-note", `Paid in ${payCur}, taxed in ${cur}: 1 ${payCur} = ${rate.toLocaleString(undefined, { maximumFractionDigits: rate < 1 ? 6 : 2 })} ${cur} (${r.pay.fixed ? "your fixed rate" : fx.date ? `${fx.source || "market"} rate, ${fx.date}` : "today's rate"}). Your pay of ${money(s.basic, payCur)} counts as ${M(mo.basic)}.`) : null,
       h("div.row.wrap.payslip-body",
         donut(slices, pct((mo.net - (mo.tax_reserve || 0)) / (mo.gross || 1))),
         h("table.slip",
           h("tr", h("td", "Basic pay"), h("td", M(mo.basic))),
-          ...(s.allowances || []).map((a) => h("tr.sub", h("td", `${a.name || "Allowance"}${a.taxable === false ? " (tax-free)" : ""}`), h("td", M(a.amount)))),
+          ...(s.allowances || []).map((a) => h("tr.sub", h("td", `${a.name || "Allowance"}${a.taxable === false ? " (tax-free)" : ""}`), h("td", M(a.amount * rate)))),
           h("tr.total", h("td", "Gross"), h("td", M(mo.gross))),
           ...mo.lines.map((l, i) => h("tr.ded", h("td", h("i", { style: { background: COLORS[i % COLORS.length] } }), l.label), h("td", "−" + M(l.amount)))),
-          h("tr.total" + (noWithholding ? "" : ".net-row"), h("td", "Paid into your bank"), h("td", M(mo.net))),
+          h("tr.total" + (noWithholding ? "" : ".net-row"), h("td", "Paid into your bank"), h("td", M(mo.net), converted ? h("small.muted", h("br"), P(mo.net)) : null)),
           noWithholding ? h("tr.ded", h("td", h("i", { style: { background: "#f0679a" } }), "Set aside for income tax"), h("td", "−" + M(mo.tax_reserve))) : null,
           noWithholding ? h("tr.total.net-row", h("td", "Yours to spend"), h("td", M(mo.net - mo.tax_reserve))) : null))),
 
     h("section.card",
       h("h3", "🏢 What the employer pays"),
       h("div.kpis", ...er.lines.map((l) => kpi(l.label, M(l.amount))), kpi("Total cost / month", M(er.total_cost))),
-      h("small.muted", `Your full package costs ${M(er.total_cost_year)} a year.`)),
+      h("small.muted", foreign ? `A company abroad pays no ${country.code === "XX" ? "local" : country.name} contributions for you, so your package is your pay: ${M(er.total_cost_year)} a year.`
+        : `Your full package costs ${M(er.total_cost_year)} a year.`)),
 
     s.bonus ? h("section.card", h("h3", "🎉 Bonus"),
       h("div.kpis", kpi("Bonus", M(r.bonus.gross)), ...r.bonus.lines.map((l) => kpi(l.label, "−" + M(l.amount))), kpi("You get", M(r.bonus.net), { tone: "in" }))) : null,
@@ -173,7 +183,7 @@ function incrementCard(m, s, r) {
         const dGross = nr.monthly.gross - r.monthly.gross, dNet = keep(nr) - keep(r), raise = basic / (s.basic || 1) - 1;
         out.replaceChildren(
           h("div.kpis",
-            kpi("New basic", M(basic), { sub: `${raise >= 0 ? "+" : ""}${pct(raise, 1)}` }),
+            kpi("New basic", money(basic, r.pay?.currency || r.currency), { sub: `${raise >= 0 ? "+" : ""}${pct(raise, 1)}` }),
             kpi("New take-home", M(keep(nr)), { tone: "in" }),
             kpi("Extra a month", (dNet >= 0 ? "+" : "") + M(dNet), { sub: dGross ? `you keep ${pct(dNet / dGross)} of it` : "" }),
             kpi("Extra a year", (dNet >= 0 ? "+" : "") + M(dNet * 12 + (nr.bonus.net - r.bonus.net)))),
@@ -257,8 +267,17 @@ export function setupSheet(m, s = {}, list = []) {
     const age = h("input", { type: "number", min: 15, max: 100, value: s.age ?? 30 });
     const resident = h("select", [["1", "Yes: here 182 days or more this year (resident)"], ["0", "No: here less than 182 days (non-resident, flat rate)"]]
       .map(([v, l]) => h("option", { value: v, selected: (s.resident !== false) === (v === "1") }, l)));
-    const residentRow = h("label.field", h("span", "Do you live in the country you work in?"), resident,
-      h("small.muted", "Almost everyone working locally is a resident. Non-residents pay a flat rate with no reliefs."));
+    const residentRow = h("label.field", h("span", "Are you a tax resident there?"), resident,
+      h("small.muted", "Living there 182 days or more in the year makes you a resident, even if your employer is abroad. Non-residents pay a flat rate with no reliefs."));
+    // Who pays you: a local employer runs payroll there; a company abroad doesn't.
+    const employment = h("select", [["local", "A company in that country (local payroll)"], ["foreign", "A company abroad (remote / overseas employer)"]]
+      .map(([v, l]) => h("option", { value: v, selected: (s.employment || "local") === v }, l)));
+    const employerCountry = h("input", { value: s.employer_country || "", placeholder: "e.g. Singapore", maxlength: 40 });
+    const taxCurSel = h("select", currencyOptions().map(([v, l]) => h("option", { value: v, selected: (s.custom?.currency || s.currency || fx.base) === v }, l)));
+    const fxRate = h("input", { type: "number", min: 0, step: "any", value: s.fx_rate || "", inputmode: "decimal" });
+    const fxLabel = h("span"), fxHint = h("small.muted");
+    const fxRow = h("label.field", fxLabel, fxRate, fxHint);
+    const foreignBox = h("div.stack");
     const lindungBox = h("input", { type: "checkbox", checked: s.lindung !== false });
     const tp1Box = h("input", { type: "checkbox", checked: !!s.tp1 });
     const myCitizen = h("select", [["1", "Malaysian citizen or PR"], ["0", "Foreign worker"]].map(([v, l]) => h("option", { value: v, selected: (s.citizen !== false) === (v === "1") }, l)));
@@ -294,22 +313,41 @@ export function setupSheet(m, s = {}, list = []) {
       h("button.btn.small.ghost", { type: "button", onclick: () => { custom.brackets.push({ upto: null, rate: 0 }); drawCustom(); } }, "+ Bracket"),
       (() => { const a = h("input", { type: "number", min: 0, value: custom.allowance || "" }); a.addEventListener("input", () => { custom.allowance = Number(a.value) || 0; }); return h("label.field", h("span", "Tax-free allowance / standard deduction per year"), a); })(),
       (() => { const w = h("input", { type: "checkbox", checked: custom.withholding !== false }); w.addEventListener("change", () => { custom.withholding = w.checked; }); return h("label.row", w, h("span", "Tax is taken from each payslip")); })());
+    const taxCur = () => TAX_CURRENCY[countrySel.value] || taxCurSel.value;
+    // The rate row only matters when you're paid in another currency.
+    const drawFx = () => {
+      const from = curSel.value, to = taxCur(), today = convert(1, from, to);
+      fxRow.hidden = from === to;
+      fxLabel.textContent = `Exchange rate: 1 ${from} = ? ${to} (optional)`;
+      fxRate.placeholder = today > 0 ? `${today.toLocaleString(undefined, { maximumFractionDigits: 6 })} today` : "no rate yet: enter one";
+      fxHint.textContent = today > 0 ? `Leave blank to use today's rate (${fx.date || "latest"}). Enter your employer's rate or the rate your bank gives you to fix it.`
+        : `voi has no ${from}→${to} rate. Enter the rate you're paid at, or add one in Money settings.`;
+    };
+    const drawForeign = () => foreignBox.replaceChildren(...(employment.value === "foreign" ? [
+      h("label.field", h("span", "Where is the company? (optional)"), employerCountry),
+      h("small.muted", "No contributions or tax are taken from your pay. You still pay tax where you live, so voi sets the monthly amount aside for you."),
+    ] : []));
     const drawExtra = () => {
       const c = countrySel.value, info = list.find((x) => x.code === c);
       if (info?.currency && !s.id) curSel.value = info.currency;
+      const local = employment.value !== "foreign";
       extra.replaceChildren(...(
-        c === "MY" ? [residentRow, h("label.field", h("span", "You are"), myCitizen), h("label.field", h("span", "Your EPF rate"), epf),
-          h("label.row", lindungBox, h("span", "LINDUNG 24 Jam (0.75% from June 2026; you can opt out with PERKESO)")),
-          h("label.row", tp1Box, h("span", "I've declared my other reliefs to my employer on form TP1"))]
+        c === "MY" ? [residentRow, h("label.field", h("span", "You are"), myCitizen), local ? h("label.field", h("span", "Your EPF rate"), epf) : null,
+          local ? h("label.row", lindungBox, h("span", "LINDUNG 24 Jam (0.75% from June 2026; you can opt out with PERKESO)")) : null,
+          local ? h("label.row", tp1Box, h("span", "I've declared my other reliefs to my employer on form TP1")) : null].filter(Boolean)
         : c === "SG" ? [residentRow, h("label.row", citizen, h("span", "Citizen or PR (pays CPF)")),
           h("div.grid2", h("label.field", h("span", "Tax rebate % (Budget)"), rebate), h("label.field", h("span", "Rebate cap"), rebateCap)),
           h("small.muted", "YA2025 had a 60% rebate capped at $200. Leave 0 unless the Budget announces one.")]
         : c === "ID" ? [h("label.row", married, h("span", "Married (K)")), h("label.field", h("span", "Dependants (max 3 count for PTKP)"), deps),
-          h("label.field", h("span", "Workplace risk class (JKK)"), jkk), residentRow]
-        : [customBox]));
+          local ? h("label.field", h("span", "Workplace risk class (JKK)"), jkk) : null, residentRow].filter(Boolean)
+        : [h("label.field", h("span", "Tax is worked out in"), taxCurSel), customBox]));
       if (c === "XX") drawCustom();
+      drawForeign(); drawFx();
     };
     countrySel.addEventListener("change", drawExtra);
+    employment.addEventListener("change", drawExtra);
+    curSel.addEventListener("change", drawFx);
+    taxCurSel.addEventListener("change", drawFx);
     const allowList = h("div.stack");
     const drawAllow = () => allowList.replaceChildren(...allowances.map((a, i) => {
       const n = h("input", { value: a.name || "", placeholder: "Allowance name" }); n.addEventListener("input", () => { a.name = n.value; });
@@ -321,8 +359,12 @@ export function setupSheet(m, s = {}, list = []) {
     }));
     drawAllow(); drawExtra();
     return h("div.stack",
-      h("div.grid2", h("label.field", h("span", "Country you work in"), countrySel), h("label.field", h("span", "Paid in"), curSel)),
-      h("label.field", h("span", "Basic pay per month"), basic),
+      h("label.field", h("span", "Country you live and pay tax in"), countrySel),
+      h("label.field", h("span", "Who pays you"), employment),
+      foreignBox,
+      h("label.field", h("span", "Paid in (currency)"), curSel),
+      fxRow,
+      h("label.field", h("span", "Basic pay per month, in the currency you're paid in"), basic),
       h("label.field", h("span", "Employer"), employer),
       h("h3", "Fixed allowances"), h("small.muted", "Phone, transport, housing… Mark expense claims as not taxable and without pension."), allowList,
       h("button.btn.small.ghost", { type: "button", onclick: () => { allowances.push({ name: "", amount: 0, taxable: true, epf: true }); drawAllow(); } }, "+ Allowance"),
@@ -334,12 +376,18 @@ export function setupSheet(m, s = {}, list = []) {
         const b = Number(basic.value);
         if (!(b > 0)) return toast("Enter your basic pay");
         const c = countrySel.value;
+        const rateV = Number(fxRate.value);
+        if (fxRate.value !== "" && !(rateV > 0)) return toast("The exchange rate must be above zero");
+        const same = curSel.value === taxCur();
+        if (!same && !(rateV > 0) && !(convert(1, curSel.value, taxCur()) > 0)) return toast(`Enter the ${curSel.value} to ${taxCur()} exchange rate`);
         const data = { country: c, currency: curSel.value, basic: b, employer: employer.value.trim(),
+          employment: employment.value, employer_country: employment.value === "foreign" ? employerCountry.value.trim() || null : null,
+          fx_rate: same || !(rateV > 0) ? null : rateV,
           allowances: allowances.filter((a) => a.amount > 0).map((a) => ({ name: (a.name || "").trim() || "Allowance", amount: a.amount, taxable: a.taxable !== false, epf: a.epf !== false })),
           bonus: Number(bonus.value) || 0, other_income: Number(other.value) || 0, age: Number(age.value) || 30, resident: resident.value === "1", private: priv.checked,
           epf_rate: epf.value === "" ? null : Number(epf.value), citizen: c === "MY" ? myCitizen.value === "1" : citizen.checked, lindung: lindungBox.checked, tp1: tp1Box.checked, rebate_rate: (Number(rebate.value) || 0) / 100, rebate_cap: Number(rebateCap.value) || 0,
           married: married.checked, dependents: Number(deps.value) || 0, jkk_rate: Number(jkk.value),
-          custom: c === "XX" ? { ...custom, currency: curSel.value } : s.custom || {} };
+          custom: c === "XX" ? { ...custom, currency: taxCurSel.value } : s.custom || {} };
         const moved = s.id && (s.country || "MY") !== c;
         try {
           if (s.id) await saveItem("salary", s.id, { ...data, ...(moved ? { history: [...(s.history || []), { date: dayKey(), basic: b, note: "Moved country", country: c, currency: curSel.value }] } : {}) });

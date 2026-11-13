@@ -23,7 +23,9 @@ COUNTRIES: dict[str, dict[str, Any]] = {
 
 
 def calculate(country: str, inp: PayInput) -> dict[str, Any]:
-    return COUNTRIES[country]["module"].calculate(inp)
+    out = COUNTRIES[country]["module"].calculate(inp)
+    out["local_employer"] = inp.local_employer
+    return out
 
 
 def rules(country: str) -> dict[str, Any]:

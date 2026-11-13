@@ -2,7 +2,7 @@
 import { h, api, store, loadItems, addItem, saveItem, dayKey, fromKey, pad, money, defaultCurrency } from "../../core.js";
 import { itemDay, mine } from "../common.js";
 
-export const KINDS = ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx"];
+export const KINDS = ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset"];
 
 // Currencies people here are likely to use. The ECB publishes rates for all but
 // the ones marked manual; those need a rate entered in Money settings.
@@ -35,6 +35,64 @@ export const ACCOUNT_TYPES = {
   card: ["💳", "Credit card", "liability", false], loan: ["🧾", "Loan", "liability", false], other: ["📦", "Other", "asset", false],
 };
 export const isLiability = (a) => ACCOUNT_TYPES[a.type]?.[2] === "liability";
+
+// ── whose is it ────────────────────────────────────────────────────────────
+// Accounts, debts, investments and goals each belong to one of three owners:
+//   "me"      — mine (private to me, or visible to my partner)
+//   "partner" — my partner's, which they chose to let me see
+//   "ours"    — shared / joint: both of ours, counted once
+// The partner's *private* things never reach this device at all.
+export const ownerOf = (x) => (x.joint ? "ours" : mine(x) ? "me" : "partner");
+export const sharingOf = (x) => (x.joint ? "joint" : x.private ? "private" : "visible");
+// What the Money screens are showing: "all" | "me" | "ours" | "partner".
+export const view = { scope: "all" };
+export const inView = (x, scope = view.scope) => scope === "all" || ownerOf(x) === scope;
+// Mine and joint things can be changed here; the partner's are view-only.
+export const canEdit = (x) => mine(x) || !!x.joint;
+// Fields to save for a sharing choice ("private" | "visible" | "joint").
+export const sharingFields = (choice) => ({ private: choice === "private", joint: choice === "joint" });
+// A record touching a shared or visible account must be visible too, or the
+// two of you would see different balances. Private only if every linked
+// account is private (and `fallback` when nothing is linked).
+export function linkPrivate(m, ids, fallback = true) {
+  const accs = ids.filter((id) => id != null && id !== "").map((id) => m.account.find((a) => a.id === Number(id))).filter(Boolean);
+  if (accs.some((a) => !a.private || a.joint)) return false;
+  return accs.length ? true : fallback;
+}
+// When an account stops being private, the records on it must be visible
+// too (only mine can be changed; the partner's were never hidden from it).
+export async function revealLinked(m, accountId) {
+  let n = 0;
+  for (const x of m.expense) {
+    if (mine(x) && x.private && (x.account === accountId || x.to_account === accountId)) { await saveItem("expense", x.id, { private: false }).catch(() => {}); n++; }
+  }
+  for (const t of m.itx || []) {
+    if (mine(t) && t.private && t.account === accountId) { await saveItem("itx", t.id, { private: false }).catch(() => {}); n++; }
+  }
+  return n;
+}
+// A small badge saying whose something is.
+export function ownerPill(x) {
+  const p = store.partner?.display_name || "Partner";
+  const [text, tone] = x.joint ? ["💞 Ours", "ours"] : mine(x) ? (x.private ? ["🔒 Mine", "me"] : [`👀 Mine · ${p} can see`, "me"]) : [`${p}'s`, "partner"];
+  return h("span.owner-pill." + tone, text);
+}
+// The "who is it for" choice on a form. Only the owner can change it (the
+// server enforces that too); for anyone else it just explains.
+export function sharingField(x = {}, fallback = "private") {
+  const p = store.partner?.display_name || "your partner";
+  if (x.id && !mine(x)) return { type: "section", label: x.joint ? `💞 Shared by both of you` : `Belongs to ${p}` };
+  // Adding something while looking at "Ours" starts it as shared.
+  if (!x.id && view.scope === "ours") fallback = "joint";
+  return { name: "sharing", label: "Who is it for", type: "chips", value: x.id ? sharingOf(x) : fallback,
+    options: [["private", "🔒 Just me"], ["visible", `👀 Mine, ${p} can see`], ["joint", "💞 Shared (ours)"]] };
+}
+// Turn the form's choice into fields to save (only when the owner chose).
+export const applySharing = (out, d, x = {}) => (d.sharing && (!x.id || mine(x)) ? Object.assign(out, sharingFields(d.sharing)) : out);
+export function viewLabel(scope = view.scope) {
+  const p = store.partner?.display_name || "Partner";
+  return { all: "Everything", me: "Mine", ours: "Ours", partner: `${p}'s` }[scope];
+}
 export const isLiquid = (a) => !!ACCOUNT_TYPES[a.type]?.[3];
 
 // ── currencies ─────────────────────────────────────────────────────────────
@@ -114,8 +172,51 @@ export function catInfo(m, name) {
 
 // ── shares & balances (all in the base currency unless noted) ──────────────
 export const txDay = (x) => x.date || itemDay(x);
-export const isSpend = (x) => (x.type || "expense") === "expense";
+// "Update balance" corrections move a balance but aren't real spending/income.
+export const isAdjustment = (x) => (x.tags || []).includes("adjustment");
+export const isSpend = (x) => (x.type || "expense") === "expense" && !isAdjustment(x);
 export const amt = (x) => toBase(x.amount || 0, x.currency);
+// What an expense cost each view, in the base currency. "all" = the whole
+// household; "ours" = shared (50/50) spending in full.
+export function shareFor(x, scope = view.scope) {
+  const a = amt(x);
+  if (scope === "all") return a;
+  if (scope === "ours") return x.split === "shared" ? a : 0;
+  if (scope === "me") return myShare(x);
+  // partner
+  if (x.split === "shared") return a / 2;
+  if (x.split === "for_partner") return mine(x) ? a : 0;
+  return mine(x) ? 0 : a;
+}
+// Who earned a piece of income: the person who recorded it, unless they
+// recorded it for their partner (earner "partner", relative to the author).
+export const earnedByMe = (x) => (x.earner === "partner" ? !mine(x) : mine(x));
+export function earnerName(x) {
+  return earnedByMe(x) ? "You" : store.partner?.display_name || "Partner";
+}
+// Income per view: "ours" is income paid into a joint account.
+function incomeFor(m, x, scope) {
+  if (scope === "all") return amt(x);
+  if (scope === "ours") return m.account.some((a) => a.id === x.account && a.joint) ? amt(x) : 0;
+  if (scope === "me") return earnedByMe(x) ? amt(x) : 0;
+  return earnedByMe(x) ? 0 : amt(x);
+}
+// Does a transaction belong in a view? Spending: if that view has a share of
+// it. Income: whoever received it (or "ours" via a joint account). Transfers
+// and settle-ups: the account they touch, else who recorded them.
+export function txInView(m, x, scope = view.scope) {
+  if (scope === "all") return true;
+  if (isAdjustment(x) || x.type === "transfer" || x.type === "settle") {
+    const acc = m.account.find((a) => a.id === x.account) || m.account.find((a) => a.id === x.to_account);
+    if (acc) return inView(acc, scope);
+    return scope === "ours" ? x.split === "shared" : scope === "me" ? mine(x) : !mine(x);
+  }
+  if (x.type === "income") return incomeFor(m, x, scope) > 0 || (scope === "me" ? earnedByMe(x) : scope === "partner" ? !earnedByMe(x) : false);
+  if (scope === "ours") return x.split === "shared";
+  if (x.split === "shared") return true;
+  if (x.split === "for_partner") return scope === "me" ? !mine(x) : mine(x);
+  return scope === "me" ? mine(x) : !mine(x);
+}
 // What an expense cost *me*, in the base currency.
 export function myShare(x) {
   const a = amt(x);
@@ -137,48 +238,138 @@ export function balance(list) {
   }
   return Math.round(b * 100) / 100;
 }
-// Balance in the account's own currency.
-export function accountBalance(m, acc) {
+// Balance in the account's own currency (optionally as of the end of `until`).
+// Money moved into or out of investments from this account counts too.
+export function accountBalance(m, acc, until = null) {
   const ac = curOf(acc);
   let b = acc.opening || 0;
   for (const x of m.expense) {
+    if (until && txDay(x) > until) continue;
     const a = convert(x.amount || 0, curOf(x), ac);
     if (x.account === acc.id) b += x.type === "income" ? a : x.type === "settle" ? 0 : -a;
     if (x.type === "transfer" && x.to_account === acc.id) b += a;
   }
+  for (const t of m.itx || []) {
+    if (t.account !== acc.id || (until && t.date > until)) continue;
+    const hd = (m.holding || []).find((x) => x.id === t.holding);
+    b += convert(itxCash(t), curOf(hd), ac);
+  }
   return Math.round(b * 100) / 100;
+}
+// Cash an investment record moves in/out of the account it's linked to
+// (negative = money left the account), in the holding's currency.
+export function itxCash(t) {
+  const f = t.fees || 0, tx = t.tax || 0;
+  switch (t.type) {
+    case "buy": return -((t.units || 0) * (t.price || 0) + f + tx);
+    case "sell": return (t.units || 0) * (t.price || 0) - f - tx;
+    case "deposit": return -((t.amount || 0) + f);
+    case "withdraw": return (t.amount || 0) - f - tx;
+    case "dividend": case "interest": return (t.amount || 0) - f - tx;
+    default: return 0;
+  }
 }
 export const accountBase = (m, a) => toBase(isLiability(a) ? -debtOwed(m, a) : accountBalance(m, a), curOf(a));
 
 // ── investments ────────────────────────────────────────────────────────────
-// Everything about one holding, in its own currency.
-export function position(m, hd) {
-  const txs = m.itx.filter((t) => t.holding === hd.id).sort((a, b) => a.date.localeCompare(b.date) || a.created_at - b.created_at);
-  let units = 0, cost = 0, realized = 0, income = 0, fees = 0, taxes = 0, invested = 0;
+// [emoji, label, how it's usually tracked]. "units" = units × price (shares,
+// ETFs, crypto); "value" = just money in, money out and what it's worth now
+// (FD, EPF, a broker / fund-manager account, property).
+export const ASSETS = {
+  stock: ["📊", "Shares", "units"], etf: ["🧺", "ETF / index fund", "units"], fund: ["🏛️", "Unit trust / mutual fund", "units"],
+  managed: ["🤝", "Broker / fund manager / robo account", "value"], fd: ["🏦", "Fixed deposit", "value"],
+  pension: ["🧓", "EPF / CPF / pension / ASB", "value"], bond: ["📜", "Bond / sukuk", "value"], reit: ["🏢", "REIT", "units"],
+  gold: ["🪙", "Gold", "units"], crypto: ["🪙", "Crypto", "units"], property: ["🏡", "Property", "value"],
+  cash: ["💵", "Money market / cash fund", "value"], other: ["📦", "Other", "value"],
+};
+// Holdings recorded before value tracking existed (buys with units) stay on units.
+export const trackOf = (hd, m = null) => hd.track
+  || (m && (m.itx || []).some((t) => t.holding === hd.id && (t.type === "buy" || t.type === "sell") && t.units > 0) ? "units" : null)
+  || ASSETS[hd.asset]?.[2] || "units";
+const YEAR = 365.25 * 864e5;
+const yearsBetween = (a, b) => Math.max(0, (fromKey(b) - fromKey(a)) / YEAR);
+
+// Regular contributions (e.g. EPF from every payslip) as dated deposits, on the
+// 15th of each month from `monthly_since` up to `until`.
+function autoDeposits(hd, until) {
+  if (!(hd.monthly > 0) || !hd.monthly_since) return [];
+  const out = [];
+  const [y, mo] = hd.monthly_since.split("-").map(Number);
+  for (let i = 0; i < 1200; i++) {
+    const d = dayKey(new Date(y, mo - 1 + i, 15));
+    if (d < hd.monthly_since) continue;
+    if (d > until) break;
+    out.push({ type: "deposit", date: d, amount: hd.monthly, auto: true, created_at: 0 });
+  }
+  return out;
+}
+
+// Everything about one holding, in its own currency, as of `until` (default today).
+export function position(m, hd, until = null) {
+  const today = dayKey(), end = until && until < today ? until : today;
+  const own = (m.itx || []).filter((t) => t.holding === hd.id && t.date <= end);
+  const track = trackOf(hd, m);
+  const txs = [...own, ...(track === "value" ? autoDeposits(hd, end) : [])]
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.created_at || 0) - (b.created_at || 0));
+  let units = 0, cost = 0, realized = 0, income = 0, fees = 0, taxes = 0, invested = 0, deposited = 0, withdrawn = 0;
   const flows = []; // for XIRR: money out (−) and in (+)
+
+  if (track === "value") {
+    // Value grows at `rate` (FD interest, EPF dividend) between events, up to maturity.
+    let value = 0, last = txs[0]?.date || end;
+    const grow = (to) => {
+      if (hd.rate > 0 && value > 0) {
+        const stop = hd.maturity && hd.maturity < to ? hd.maturity : to;
+        if (stop > last) value *= 1 + (hd.rate / 100) * yearsBetween(last, stop);
+      }
+      last = to > last ? to : last;
+    };
+    for (const t of txs) {
+      grow(t.date);
+      const a = t.amount || 0, f = t.fees || 0, tx = t.tax || 0;
+      fees += f; taxes += tx;
+      if (t.type === "deposit") { value += a; deposited += a + f; invested += a + f; flows.push([t.date, -(a + f)]); }
+      else if (t.type === "withdraw") { value -= a; withdrawn += a - f - tx; flows.push([t.date, a - f - tx]); }
+      else if (t.type === "value") value = a;
+      else if (t.type === "dividend" || t.type === "interest") {
+        if (t.account) { income += a - f - tx; flows.push([t.date, a - f - tx]); } // paid out
+        else value += a - f - tx; // credited into it (EPF dividend, FD interest)
+      } else if (t.type === "fee") { fees += a; value -= a; }
+      else if (t.type === "tax") { taxes += a; value -= a; }
+      else if (t.type === "buy") { const c = (t.units || 0) * (t.price || 0) + f + tx; value += c - f - tx; deposited += c; invested += c; flows.push([t.date, -c]); }
+      else if (t.type === "sell") { const p = (t.units || 0) * (t.price || 0) - f - tx; value -= p + f + tx; withdrawn += p; flows.push([t.date, p]); }
+    }
+    grow(end);
+    value = Math.max(0, value);
+    cost = Math.max(0, deposited - withdrawn);
+    const gain = value + withdrawn - deposited + income;
+    if (value > 0) flows.push([end, value]);
+    return { track, txs, units: 0, cost, value, price: 0, unrealized: gain - income, realized: 0, income, fees, taxes, invested,
+      deposited, withdrawn, gain, annualFee: value * (hd.fee_rate || 0) / 100, xirr: xirr(flows) };
+  }
+
   for (const t of txs) {
     const f = t.fees || 0, tx = t.tax || 0;
     fees += f; taxes += tx;
-    if (t.type === "buy") { const c = t.units * t.price + f + tx; units += t.units; cost += c; invested += c; flows.push([t.date, -c]); }
+    if (t.type === "buy") { const c = t.units * t.price + f + tx; units += t.units; cost += c; invested += c; deposited += c; flows.push([t.date, -c]); }
     else if (t.type === "sell" && units > 0) {
       const avg = cost / units, sold = Math.min(t.units, units), proceeds = sold * t.price - f - tx;
-      realized += proceeds - avg * sold; cost -= avg * sold; units -= sold; flows.push([t.date, proceeds]);
+      realized += proceeds - avg * sold; cost -= avg * sold; units -= sold; withdrawn += proceeds; flows.push([t.date, proceeds]);
     } else if (t.type === "dividend" || t.type === "interest") { const net = (t.amount || 0) - tx - f; income += net; flows.push([t.date, net]); }
     else if (t.type === "fee") { fees += t.amount || 0; flows.push([t.date, -(t.amount || 0)]); }
     else if (t.type === "tax") { taxes += t.amount || 0; flows.push([t.date, -(t.amount || 0)]); }
     else if (t.type === "split" && t.ratio) units *= t.ratio;
   }
-  // Fixed deposits / bonds without a market price: principal plus interest accrued so far.
+  // No market price: a deposit/bond earns its rate on the cost; otherwise value at cost.
   let price = hd.price || 0;
-  if (!price && hd.rate && units > 0 && txs.length) {
-    const years = Math.max(0, (Date.now() - fromKey(txs[0].date)) / (365.25 * 864e5));
-    const end = hd.maturity ? Math.min(years, (fromKey(hd.maturity) - fromKey(txs[0].date)) / (365.25 * 864e5)) : years;
-    price = (cost / units) * (1 + (hd.rate / 100) * end);
+  if (!price && units > 0) {
+    price = cost / units;
+    if (hd.rate > 0 && txs.length) price *= 1 + (hd.rate / 100) * yearsBetween(txs[0].date, hd.maturity && hd.maturity < end ? hd.maturity : end);
   }
   const value = units * price;
   const unrealized = value - cost;
-  if (value > 0) flows.push([dayKey(), value]);
-  return { txs, units, cost, value, price, unrealized, realized, income, fees, taxes, invested,
+  if (value > 0) flows.push([end, value]);
+  return { track, txs, units, cost, value, price, unrealized, realized, income, fees, taxes, invested, deposited, withdrawn,
     gain: unrealized + realized + income, annualFee: value * (hd.fee_rate || 0) / 100, xirr: xirr(flows) };
 }
 
@@ -201,19 +392,64 @@ export function xirr(flows) {
   return isFinite(r) ? r : null;
 }
 
-export function portfolio(m) {
-  const rows = m.holding.filter((hd) => mine(hd) && !hd.archived).map((hd) => ({ hd, p: position(m, hd), cur: curOf(hd) }));
+export function portfolio(m, until = null, scope = view.scope) {
+  const rows = m.holding.filter((hd) => inView(hd, scope) && !hd.archived).map((hd) => ({ hd, p: position(m, hd, until), cur: curOf(hd) }));
   const sum = (f) => rows.reduce((s, r) => s + toBase(f(r.p), r.cur), 0);
   return { rows, value: sum((p) => p.value), cost: sum((p) => p.cost), unrealized: sum((p) => p.unrealized), realized: sum((p) => p.realized),
-    income: sum((p) => p.income), fees: sum((p) => p.fees), taxes: sum((p) => p.taxes), annualFee: sum((p) => p.annualFee) };
+    income: sum((p) => p.income), fees: sum((p) => p.fees), taxes: sum((p) => p.taxes), annualFee: sum((p) => p.annualFee),
+    gain: sum((p) => p.gain), unpriced: [...new Set(rows.filter((r) => !hasRate(r.cur)).map((r) => r.cur))] };
 }
 
-export function netWorth(m) {
-  const accs = m.account.filter((a) => mine(a) && !a.archived);
+// Currencies in use that have no exchange rate: they can't be added into
+// totals, so every screen says so instead of quietly counting them as 0.
+export function missingRates(m) {
+  const used = [
+    ...m.account.filter((a) => inView(a) && !a.archived).map(curOf),
+    ...m.holding.filter((hd) => inView(hd) && !hd.archived).map(curOf),
+    ...(m.asset || []).filter((x) => inView(x) && !x.sold).map(curOf),
+    ...m.expense.map(curOf), ...(m.goal || []).map(curOf),
+  ];
+  return [...new Set(used)].filter((c) => !hasRate(c));
+}
+
+// ── things you own (home, car, land, jewellery…) ───────────────────────────
+// [emoji, label, typical yearly change %]. Cars lose roughly 15% a year in
+// Malaysia; homes and land have tended to gain a few % (they can also fall).
+export const ASSET_TYPES = {
+  home: ["🏡", "Home / property", 3], car: ["🚗", "Car", -15], motorbike: ["🏍️", "Motorbike", -15], land: ["🌳", "Land", 4],
+  jewellery: ["💍", "Jewellery / watches", 0], electronics: ["💻", "Electronics / gadgets", -25], other: ["📦", "Something else", 0],
+};
+// What it's worth on `at` (its own currency): the latest anchor on or before
+// that date — the purchase, or a valuation you entered — grown or shrunk at
+// its yearly rate. Zero before it was bought and after it was sold.
+export function assetValue(x, at = dayKey()) {
+  if (x.sold && (!x.sold_date || x.sold_date <= at)) return 0;
+  const anchors = [];
+  if (x.purchase_price > 0 && x.purchase_date) anchors.push([x.purchase_date, x.purchase_price]);
+  if (x.value != null && x.value_date) anchors.push([x.value_date, x.value]);
+  if (!anchors.length) return x.value ?? x.purchase_price ?? 0; // no dates: just what was entered
+  const past = anchors.filter(([d]) => d <= at).sort((a, b) => a[0].localeCompare(b[0]));
+  if (!past.length) return 0; // not owned yet then
+  const [d, v] = past[past.length - 1];
+  return Math.max(0, v * (1 + (x.rate || 0) / 100) ** yearsBetween(d, at));
+}
+export const assetsIn = (m, scope = view.scope) => (m.asset || []).filter((x) => inView(x, scope) && !x.sold);
+export const assetsTotal = (m, scope = view.scope, at = dayKey()) =>
+  (m.asset || []).filter((x) => inView(x, scope)).reduce((t, x) => t + toBase(assetValue(x, at), curOf(x)), 0);
+// Value minus the loan secured on it, and loan-to-value, in the asset's currency.
+export function assetEquity(m, x) {
+  const value = assetValue(x), loanAcc = x.loan ? m.account.find((a) => a.id === x.loan) : null;
+  const owed = loanAcc ? convert(debtOwed(m, loanAcc), curOf(loanAcc), curOf(x)) : 0;
+  return { value, owed, equity: value - owed, ltv: value > 0 && owed ? owed / value : null, loan: loanAcc };
+}
+
+export function netWorth(m, scope = view.scope) {
+  const accs = m.account.filter((a) => inView(a, scope) && !a.archived);
   const assets = accs.filter((a) => !isLiability(a)).reduce((s, a) => s + accountBase(m, a), 0);
   const debts = accs.filter(isLiability).reduce((s, a) => s + accountBase(m, a), 0);
-  const invest = portfolio(m).value;
-  return { assets: assets + invest, investments: invest, debts, net: assets + invest + debts, liquid: accs.filter(isLiquid).reduce((s, a) => s + accountBase(m, a), 0) };
+  const invest = portfolio(m, null, scope).value;
+  const things = assetsTotal(m, scope);
+  return { assets: assets + invest + things, investments: invest, things, debts, net: assets + invest + things + debts, liquid: accs.filter(isLiquid).reduce((s, a) => s + accountBase(m, a), 0) };
 }
 
 // ── loans ──────────────────────────────────────────────────────────────────
@@ -324,29 +560,73 @@ export function lastMonths(n, end = monthKey()) { return Array.from({ length: n 
 //   spendOnly — the same, minus money moved into savings/investment categories
 //   saved     — savings-category spending + transfers into goals
 //   rate      — savings rate: (income − spendOnly) / income
-export function monthStats(m, key) {
+// Everything about one month for a view ("all" | "me" | "ours" | "partner"),
+// in the base currency:
+//   spent     — that view's share of every expense (household total for "all")
+//   spendOnly — the same, minus money moved into savings categories
+//   saved     — savings-category spending + goal transfers + money invested
+//   rate      — savings rate: (income − spendOnly) / income
+export function monthStats(m, key, scope = view.scope) {
   const inMonth = m.expense.filter((x) => txDay(x).startsWith(key));
   const spendTx = inMonth.filter(isSpend);
-  const income = inMonth.filter((x) => x.type === "income" && mine(x)).reduce((s, x) => s + amt(x), 0);
+  const income = inMonth.filter((x) => x.type === "income" && !isAdjustment(x)).reduce((s, x) => s + incomeFor(m, x, scope), 0);
   const byCat = {}, byGroup = { needs: 0, wants: 0, savings: 0 };
   let spent = 0, together = 0;
   for (const x of spendTx) {
-    const c = x.cat || "Other", share = myShare(x), g = catInfo(m, c).group;
-    byCat[c] = (byCat[c] || 0) + amt(x);
+    const c = x.cat || "Other", share = shareFor(x, scope), g = catInfo(m, c).group;
+    if (share) byCat[c] = (byCat[c] || 0) + share;
     byGroup[g === "savings" ? "savings" : g === "needs" ? "needs" : "wants"] += share;
     spent += share; together += amt(x);
   }
-  const goalTransfers = inMonth.filter((x) => x.type === "transfer" && x.goal && mine(x)).reduce((s, x) => s + amt(x), 0);
+  const goalOf = (x) => m.goal.find((g) => g.id === x.goal);
+  const goalTransfers = inMonth.filter((x) => x.type === "transfer" && x.goal && (goalOf(x) ? inView(goalOf(x), scope) : mine(x) || scope === "all"))
+    .reduce((s, x) => s + amt(x), 0);
+  // Money put into (or taken out of) investments this month, and what they paid out.
+  let invested = 0, investIncome = 0;
+  for (const t of m.itx || []) {
+    if (!t.date.startsWith(key)) continue;
+    const hd = m.holding.find((x) => x.id === t.holding);
+    if (!hd || !inView(hd, scope)) continue;
+    const cur = curOf(hd), f = t.fees || 0, tx = t.tax || 0;
+    if (t.type === "buy") invested += toBase((t.units || 0) * (t.price || 0) + f + tx, cur);
+    else if (t.type === "deposit") invested += toBase((t.amount || 0) + f, cur);
+    else if (t.type === "sell") invested -= toBase((t.units || 0) * (t.price || 0) - f - tx, cur);
+    else if (t.type === "withdraw") invested -= toBase((t.amount || 0) - f - tx, cur);
+    else if ((t.type === "dividend" || t.type === "interest") && t.account) investIncome += toBase((t.amount || 0) - f - tx, cur);
+  }
+  // Repayments: money moved into a card or loan account.
+  const debtPaid = inMonth.filter((x) => x.type === "transfer" && m.account.some((a) => a.id === x.to_account && isLiability(a) && inView(a, scope)))
+    .reduce((s, x) => s + amt(x), 0);
   const spendOnly = spent - byGroup.savings;
-  byGroup.savings += goalTransfers;
-  return { key, inMonth, income, spent, spendOnly, together, saved: byGroup.savings, net: income - spent, byCat, byGroup,
-    rate: income > 0 ? (income - spendOnly) / income : null };
+  byGroup.savings += goalTransfers + Math.max(0, invested);
+  return { key, inMonth, income, spent, spendOnly, together, saved: byGroup.savings, invested, investIncome, debtPaid,
+    net: income - spent, byCat, byGroup, rate: income > 0 ? (income - spendOnly) / income : null };
+}
+
+// Net worth at the end of a month ("YYYY-MM"), from opening balances plus every
+// dated record up to then. Investments use today's prices (no price history).
+export function netWorthAt(m, key, scope = view.scope) {
+  const [y, mo] = key.split("-").map(Number);
+  const end = dayKey(new Date(y, mo, 0));
+  // Opening balances count from the start (we don't know what they were before).
+  const accs = m.account.filter((a) => inView(a, scope) && !a.archived);
+  let cash = 0, debts = 0;
+  for (const a of accs) {
+    if (isLiability(a)) {
+      const st = a.balance_from === "schedule" ? loanStatus(a, end, debtPayments(m, a).filter((x) => x.extra && txDay(x) <= end).reduce((t, x) => t + x.value, 0)) : null;
+      debts += toBase(st ? st.outstanding : Math.max(0, -accountBalance(m, a, end)), curOf(a));
+    } else cash += toBase(accountBalance(m, a, end), curOf(a));
+  }
+  const invest = portfolio(m, end, scope).value;
+  const things = assetsTotal(m, scope, end);
+  return { key, cash, invest, things, debts, net: cash + invest + things - debts };
 }
 
 export async function monthSpend() {
   const ex = await loadItems("expense");
   const k = dayKey().slice(0, 7);
-  return ex.filter((x) => isSpend(x) && mine(x) && txDay(x).startsWith(k)).reduce((s, x) => s + myShare(x), 0);
+  // My share of everything, including my half of what my partner paid.
+  return ex.filter((x) => isSpend(x) && txDay(x).startsWith(k)).reduce((s, x) => s + myShare(x), 0);
 }
 
 // Average monthly spending over the last `n` complete months (falls back to this month).
@@ -357,7 +637,27 @@ export function avgSpend(m, n = 3) {
 
 // ── recurring ──────────────────────────────────────────────────────────────
 export const PER_MONTH = { weekly: 52 / 12, monthly: 1, quarterly: 1 / 3, yearly: 1 / 12 };
-export const monthlyCost = (r) => toBase(r.amount || 0, r.currency) * (PER_MONTH[r.every] || 1);
+// Kinds of repeating item: a bill (expense), income, or a transfer that moves
+// money between accounts, on its own date or on an income's payday.
+export const isBill = (r) => (r.type || "expense") === "expense";
+export const isAutoTransfer = (r) => r.type === "transfer";
+export const paydayOf = (m, r) => (r.after ? m.recurring.find((x) => x.id === r.after) || null : null);
+// A transfer's amount per run, in its currency: fixed, or a share of its payday income.
+export function setAsideAmount(m, r) {
+  const inc = paydayOf(m, r);
+  if (r.percent && inc) return { amount: Math.round((inc.amount || 0) * r.percent) / 100, currency: inc.currency || fx.base };
+  return { amount: r.amount || 0, currency: r.currency || fx.base };
+}
+// When it next runs: on payday transfers, the income's next payday.
+export const nextRun = (m, r) => (r.after ? paydayOf(m, r)?.next || null : r.next);
+export const isActiveTransfer = (m, r) => isAutoTransfer(r) && r.active !== false && (!r.after || (paydayOf(m, r) && paydayOf(m, r).active !== false));
+export function monthlyCost(r, m = null) {
+  if (m && isAutoTransfer(r)) {
+    const { amount, currency } = setAsideAmount(m, r);
+    return toBase(amount, currency) * (PER_MONTH[(paydayOf(m, r) || r).every] || 1);
+  }
+  return toBase(r.amount || 0, r.currency) * (PER_MONTH[r.every] || 1);
+}
 export function addPeriod(key, every) {
   const d = fromKey(key);
   if (every === "weekly") d.setDate(d.getDate() + 7);
@@ -370,22 +670,53 @@ export const mySalary = (m) => m.salary.find((s) => s.user_id === store.me.id);
 export const partnerSalary = (m) => m.salary.find((s) => s.user_id !== store.me.id);
 const payCache = new Map();
 export const taxYearOf = (s, country = s?.country || "MY") => s?.tax_year || ruleState.defaults[country] || null;
-export function payBody(s, country = s?.country || "MY") {
-  const year = taxYearOf(s, country);
-  return { year, overrides: ruleState.overrides?.[country]?.[year] || {}, lindung: s.lindung !== false, tp1: !!s.tp1, basic: s.basic || 0, allowances: s.allowances || [], bonus: s.bonus || 0, other_income: s.other_income || 0, age: s.age || 30,
-    resident: s.resident !== false, epf_rate: s.epf_rate ?? null, reliefs: s.reliefs || {}, zakat: s.zakat || 0, citizen: s.citizen !== false,
-    married: !!s.married, dependents: s.dependents || 0, jkk_rate: s.jkk_rate ?? 0.0024, rebate_rate: s.rebate_rate || 0, rebate_cap: s.rebate_cap || 0,
-    custom: s.custom || {} };
+// Pay is entered in the currency it's paid in, but each country's tax is
+// worked out in its own currency: an Indonesian paid RM2,500 by a Singapore
+// company is taxed on the rupiah value of RM2,500.
+export const TAX_CURRENCY = { MY: "MYR", SG: "SGD", ID: "IDR" };
+export const taxCurrencyOf = (s, country = s?.country || "MY") => TAX_CURRENCY[country] || s?.custom?.currency || s?.currency || fx.base;
+export const payCurrencyOf = (s, country = s?.country || "MY") => s?.currency || taxCurrencyOf(s, country);
+// Units of the tax currency for 1 unit of the pay currency: the fixed rate
+// you entered, else today's rate. null = no rate known.
+export function payRate(s, country = s?.country || "MY") {
+  const from = payCurrencyOf(s, country), to = taxCurrencyOf(s, country);
+  if (from === to) return 1;
+  if (s?.fx_rate > 0) return s.fx_rate;
+  const r = convert(1, from, to);
+  return r > 0 ? r : null;
 }
+const scaled = (v, rate) => Math.round((v || 0) * rate * 100) / 100;
+export function payBody(s, country = s?.country || "MY", rate = 1) {
+  const year = taxYearOf(s, country);
+  return { year, overrides: ruleState.overrides?.[country]?.[year] || {}, lindung: s.lindung !== false, tp1: !!s.tp1,
+    basic: scaled(s.basic, rate), allowances: (s.allowances || []).map((a) => ({ ...a, amount: scaled(a.amount, rate) })),
+    bonus: scaled(s.bonus, rate), other_income: scaled(s.other_income, rate), age: s.age || 30,
+    resident: s.resident !== false, epf_rate: s.epf_rate ?? null, reliefs: s.reliefs || {}, zakat: s.zakat || 0, citizen: s.citizen !== false,
+    local_employer: s.employment !== "foreign",
+    married: !!s.married, dependents: s.dependents || 0, jkk_rate: s.jkk_rate ?? 0.0024, rebate_rate: s.rebate_rate || 0, rebate_cap: s.rebate_cap || 0,
+    custom: country === "XX" ? { ...(s.custom || {}), currency: taxCurrencyOf(s, country) } : s.custom || {} };
+}
+// The payroll result, in the tax country's currency, plus `pay`: the
+// currency you're paid in and the rate used, to show amounts both ways.
 export async function payroll(s, country = s?.country || "MY") {
   if (!s) return null;
-  const body = payBody(s, country);
+  const payCur = payCurrencyOf(s, country), taxCur = taxCurrencyOf(s, country);
+  const rate = payRate(s, country);
+  if (rate == null) throw new Error(`No exchange rate from ${payCur} to ${taxCur}. Add one in Money settings, or enter a fixed rate in your pay.`);
+  const body = payBody(s, country, rate);
   const key = country + JSON.stringify(body);
   if (!payCache.has(key)) payCache.set(key, api(`/api/finance/payroll/${country.toLowerCase()}`, { method: "POST", body }).catch((e) => { payCache.delete(key); throw e; }));
-  return payCache.get(key);
+  const r = await payCache.get(key);
+  return { ...r, pay: { currency: payCur, rate, fixed: payCur !== taxCur && s.fx_rate > 0 } };
 }
 // Monthly take-home of a payroll result, in the base currency (tax set aside where it isn't withheld).
-export const takeHomeBase = (r) => (r ? toBase(r.monthly.net - (r.monthly.tax_reserve || 0), r.currency) : 0);
+// Paid in another currency: convert back at the rate the pay was worked out
+// with (your fixed rate, if you set one), since that's what lands in the bank.
+export const takeHomeBase = (r) => {
+  if (!r) return 0;
+  const v = r.monthly.net - (r.monthly.tax_reserve || 0);
+  return r.pay && r.pay.currency !== r.currency && r.pay.rate > 0 ? toBase(v / r.pay.rate, r.pay.currency) : toBase(v, r.currency);
+};
 
 // ── formatting ─────────────────────────────────────────────────────────────
 export const pct = (v, d = 0) => (v == null || !isFinite(v) ? "—" : `${(v * 100).toFixed(d)}%`);

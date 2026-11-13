@@ -2,7 +2,7 @@
 // nothing is saved unless you press a "Save as…" button.
 import { h, money, bars, dayKey } from "../../core.js";
 import { mine } from "../common.js";
-import { fx, convert, futureValue, neededMonthly, pct, kpi, isLiability, accountBalance, curOf, CURRENCIES, payroll, payBody, cfgOf, flatToEIR, loanPayment, debtOwed } from "./shared.js";
+import { fx, convert, futureValue, neededMonthly, pct, kpi, isLiability, accountBalance, curOf, CURRENCIES, payroll, payBody, cfgOf, flatToEIR, loanPayment, debtOwed, canEdit } from "./shared.js";
 import { countries } from "./salary.js";
 import { goalForm } from "./forms.js";
 
@@ -208,7 +208,7 @@ const calcs = {
   }, st),
 
   debt: (st, m) => {
-    const fromAccounts = m.account.filter((a) => mine(a) && !a.archived && isLiability(a) && debtOwed(m, a) > 0)
+    const fromAccounts = m.account.filter((a) => canEdit(a) && !a.archived && isLiability(a) && debtOwed(m, a) > 0)
       .map((a) => ({ name: a.name, bal: convert(debtOwed(m, a), curOf(a)), rate: a.rate || (a.type === "card" ? cfgOf(m).card_rate ?? 18 : 6), min: Math.max(50, a.installment ? convert(a.installment, curOf(a)) : convert(debtOwed(m, a), curOf(a)) * 0.03) }));
     const debts = st.debts ||= fromAccounts.length ? fromAccounts : [{ name: "Credit card", bal: 5000, rate: 18, min: 150 }, { name: "Personal loan", bal: 20000, rate: 7, min: 500 }];
     const box = h("div");

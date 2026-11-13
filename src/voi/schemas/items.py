@@ -56,6 +56,8 @@ class Expense(_Doc):
     currency: Currency | None = None  # None = the household's base currency
     fee_type: Annotated[str, Field(max_length=40)] | None = None  # bank fee, FX markup, late fee, …
     extra: bool = False  # debt payment on top of the scheduled instalment (prepayment)
+    # Income only: who earned it, when it isn't the person who recorded it.
+    earner: Literal["me", "partner"] | None = None
 
     @field_validator("to_account")
     @classmethod
@@ -93,6 +95,7 @@ class Account(_Doc):
     min_floor: Annotated[float, Field(ge=0, le=1e9)] | None = None
     balance_from: Literal["schedule", "transactions"] | None = None
     due_day: Annotated[int, Field(ge=1, le=31)] | None = None  # repayment due on this day of the month
+    joint: bool = False  # shared / joint: both partners' ("ours")
 
 
 class Goal(_Doc):
@@ -109,6 +112,7 @@ class Goal(_Doc):
     accounts: Annotated[list[int], Field(max_length=20)] = []  # balances that count towards it
     holdings: Annotated[list[int], Field(max_length=50)] = []  # investments that count towards it
     done: bool = False
+    joint: bool = False  # shared / joint: both partners' ("ours")
 
 
 class Recurring(_Doc):
@@ -128,6 +132,15 @@ class Recurring(_Doc):
     until: DateStr | None = None
     auto: bool = True  # post automatically when due; otherwise just remind
     active: bool = True
+    earner: Literal["me", "partner"] | None = None  # income only; relative to the author
+    # Transfers ("set aside on payday"): run when this repeating income is
+    # paid, instead of on their own date; a fixed amount or a percentage of it.
+    after: int | None = None
+    percent: Annotated[float, Field(gt=0, le=100)] | None = None
+    since: DateStr | None = None  # payday transfers start from this date
+    goal: int | None = None  # the goal a transfer saves towards
+    purpose: Annotated[str, Field(max_length=20)] | None = None  # education, home, emergency…
+    hold_until: DateStr | None = None  # "not yet": the payment is late, wait until this date
 
 
 class Salary(_Doc):
@@ -156,6 +169,13 @@ class Salary(_Doc):
     lindung: bool = True
     tp1: bool = False
     tax_year: Annotated[str, Field(max_length=12)] | None = None
+    # Where the employer is: "local" runs payroll in `country` (contributions
+    # and tax taken from pay); "foreign" is a company abroad / remote work.
+    employment: Literal["local", "foreign"] = "local"
+    employer_country: Annotated[str, Field(max_length=40)] | None = None
+    # Fixed exchange rate: units of the tax country's currency per 1 unit of
+    # `currency` (the pay currency). None = use the app's current rates.
+    fx_rate: Annotated[float, Field(gt=0, le=1e9)] | None = None
 
 
 class FinanceSettings(_Doc):
@@ -179,8 +199,23 @@ class Holding(_Doc):
 
     name: Text200
     asset: Literal[
-        "stock", "etf", "fund", "bond", "fd", "crypto", "gold", "reit", "pension", "property", "cash", "other"
+        "stock",
+        "etf",
+        "fund",
+        "managed",
+        "bond",
+        "fd",
+        "crypto",
+        "gold",
+        "reit",
+        "pension",
+        "property",
+        "cash",
+        "other",
     ] = "etf"
+    # "units": units x price (shares, ETFs, crypto). "value": just money in, money
+    # out and what it's worth (FD, EPF, a broker or fund-manager account).
+    track: Literal["units", "value"] | None = None
     symbol: Annotated[str, Field(max_length=20)] = ""
     currency: Currency | None = None
     platform: Annotated[str, Field(max_length=60)] = ""
@@ -192,20 +227,53 @@ class Holding(_Doc):
     maturity: DateStr | None = None
     goal: int | None = None
     archived: bool = False
+    monthly: Annotated[float, Field(ge=0, le=1e12)] = 0  # regular monthly contribution
+    monthly_from_pay: bool = False  # EPF/CPF: take the monthly amount from Pay & tax
+    monthly_since: DateStr | None = None  # contributions are counted from this date
+    joint: bool = False  # shared / joint: both partners' ("ours")
+
+
+class Asset(_Doc):
+    """Something you own that holds value: a home, car, land, jewellery…
+
+    Its value at any date grows (or shrinks) at `rate` % a year from the most
+    recent anchor: the purchase, or a valuation you entered."""
+
+    name: Name40
+    type: Literal["home", "car", "motorbike", "land", "jewellery", "electronics", "other"] = "other"
+    currency: Currency | None = None
+    purchase_price: Money = 0
+    purchase_date: DateStr | None = None
+    value: Money | None = None  # a valuation (bank, insurer, market), if any
+    value_date: DateStr | None = None
+    rate: Annotated[float, Field(ge=-90, le=90)] = 0  # % a year; negative = depreciates
+    loan: int | None = None  # the debt account (car loan, mortgage) secured on it
+    sold: bool = False
+    sold_date: DateStr | None = None
+    sold_price: Money | None = None
+    note: Text200 = ""
+    joint: bool = False  # shared / joint: both partners' ("ours")
 
 
 class InvestTx(_Doc):
     """Something that happened to a holding."""
 
     holding: int
-    type: Literal["buy", "sell", "dividend", "interest", "fee", "tax", "split"]
+    type: Literal[
+        "buy", "sell", "dividend", "interest", "fee", "tax", "split", "deposit", "withdraw", "value"
+    ]
     date: DateStr
     units: Annotated[float, Field(ge=0, le=1e13)] = 0
     price: Annotated[float, Field(ge=0, le=1e13)] = 0
-    amount: Annotated[float, Field(ge=0, le=1e13)] = 0  # dividends, interest, fees, tax
+    amount: Annotated[float, Field(ge=0, le=1e13)] = (
+        0  # dividends, interest, fees, tax, deposits, withdrawals, value
+    )
     fees: Annotated[float, Field(ge=0, le=1e12)] = 0  # brokerage, sales charge, platform fee on this trade
     tax: Annotated[float, Field(ge=0, le=1e12)] = 0  # stamp duty, withholding tax
     ratio: Annotated[float, Field(gt=0, le=1000)] | None = None  # splits: new units per old unit
+    # The bank/cash account the money came from (buy, deposit) or went to
+    # (sell, withdraw, dividend, interest), so its balance moves too.
+    account: int | None = None
 
 
 class Budget(_Doc):
@@ -333,6 +401,7 @@ SCHEMAS: dict[str, type[_Doc]] = {
     "habit": Habit, "wish": Wish, "answer": Answer, "score": Score, "photo": Photo,
     "moment": Moment, "account": Account, "goal": Goal, "recurring": Recurring,
     "salary": Salary, "fincfg": FinanceSettings, "holding": Holding, "itx": InvestTx,
+    "asset": Asset,
 }  # fmt: skip
 KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.

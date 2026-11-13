@@ -1,4 +1,5 @@
 import re
+from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Request
@@ -6,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from voi.api.deps import CtxDep, UserDep
 from voi.core.errors import BadRequest, NotFound
+from voi.core.time import utcnow
 from voi.finance import payroll
 from voi.finance.rules import RuleError
 from voi.services import finance, fx
@@ -35,6 +37,7 @@ class PayrollIn(BaseModel):
     reliefs: Annotated[dict[str, float], Field(max_length=40)] = {}
     zakat: Money = 0
     citizen: bool = True
+    local_employer: bool = True
     rebate_rate: Annotated[float, Field(ge=0, le=1)] = 0
     rebate_cap: Money = 0
     married: bool = False
@@ -92,5 +95,29 @@ async def exchange_rates(request: Request, user: UserDep, base: str = "USD"):
 
 
 @router.post("/recurring/run")
-async def run_recurring(user: UserDep, ctx: CtxDep):
-    return await finance.run_recurring(ctx, user)
+async def run_recurring(user: UserDep, ctx: CtxDep, today: date | None = None):
+    """Post due recurring items. `today` is the phone's own date, so a bill due
+    "today" in Kuala Lumpur posts at local midnight rather than 08:00 (UTC). It
+    may differ from the server's UTC date by at most a day either way."""
+    return await finance.run_recurring(ctx, user, _phone_today(today))
+
+
+class ReceivedIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    received_on: date | None = None  # the day it actually arrived (early or late); default today
+    today: date | None = None  # the phone's date
+    amount: Money | None = None  # what actually arrived, if different
+    account: int | None = None  # where it actually went, if different
+
+
+def _phone_today(today: date | None) -> date:
+    utc_today = utcnow().date()
+    return today if today is not None and abs((today - utc_today).days) <= 1 else utc_today
+
+
+@router.post("/recurring/{rec_id}/received")
+async def recurring_received(rec_id: int, user: UserDep, ctx: CtxDep, body: ReceivedIn | None = None):
+    """Record this period's income as received (or bill as paid) on the day it
+    actually happened, with its payday transfers; moves on to the next period."""
+    b = body or ReceivedIn()
+    return await finance.receive_now(ctx, user, rec_id, on=b.received_on, amount=b.amount, account=b.account, today=_phone_today(b.today))
