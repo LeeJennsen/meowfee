@@ -1,35 +1,34 @@
-// life/photos
-import {
-  h,
-  store,
-  bus,
-  toast,
-  fail,
-  formSheet,
-  confirmBox,
-  loadItems,
-  saveItem,
-  removeItem,
-  dayKey,
-  tsDay,
-  dateLabel,
-} from "../core.js";
+// life/photos — your shared album: albums as cards with a cover and count;
+// favourites, yours, theirs; newest, oldest or most loved; search captions;
+// photos grouped by month; edit captions and albums; select several to move
+// or delete; a slideshow; and "on this day".
+import { h, store, bus, toast, fail, formSheet, confirmBox, loadItems, saveItem, removeItem, dayKey, tsDay, dateLabel, sheet } from "../core.js";
 import { uploadPhoto, viewPhoto } from "../chat.js";
 import { empty, fab, mine, who } from "./common.js";
 
-// ── photos ─────────────────────────────────────────────────────────────────
+const monthOf = (p) => tsDay(p.created_at).slice(0, 7);
+const monthTitle = (mk) => { const [y, m] = mk.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString([], { month: "long", year: "numeric" }); };
+
 export async function photos(_, state, draw) {
   const all = await loadItems("photo");
-  const albums = [...new Set(all.map((p) => p.album).filter(Boolean))];
-  const shown = state.album ? all.filter((p) => p.album === state.album) : all;
+  state.sort ||= "new"; state.filter ||= "all";
+  const albums = [...new Set(all.map((p) => p.album).filter(Boolean))].map((a) => ({ name: a, list: all.filter((p) => p.album === a) })).sort((a, b) => b.list.length - a.list.length);
+  const q = (state.q || "").trim().toLowerCase();
+  let shown = all.filter((p) => (!state.album || p.album === state.album)
+    && (state.filter === "all" || (state.filter === "fav" ? (p.likes || []).includes(store.me.id) : state.filter === "mine" ? mine(p) : !mine(p)))
+    && (!q || `${p.caption || ""} ${p.album || ""}`.toLowerCase().includes(q)));
+  shown = shown.sort(state.sort === "old" ? (a, b) => a.created_at - b.created_at : state.sort === "love" ? (a, b) => (b.likes || []).length - (a.likes || []).length || b.created_at - a.created_at : (a, b) => b.created_at - a.created_at);
   const memories = all.filter((p) => tsDay(p.created_at).slice(5) === dayKey().slice(5) && tsDay(p.created_at) !== dayKey());
+  state.picked ||= new Set();
+  const selecting = !!state.selecting;
+
   const fileIn = h("input", { type: "file", accept: "image/*", multiple: true, class: "hidden" });
   fileIn.addEventListener("change", () => {
     const files = [...fileIn.files];
     if (!files.length) return;
     formSheet(`Upload ${files.length} photo${files.length > 1 ? "s" : ""}`, [
       { name: "caption", label: "Caption", value: "" },
-      { name: "album", label: "Album", value: state.album || "", datalist: albums, placeholder: "e.g. Japan trip" },
+      { name: "album", label: "Album", value: state.album || "", datalist: albums.map((a) => a.name), placeholder: "e.g. Japan trip" },
       { name: "private", label: "Only for me", type: "checkbox" },
     ], async (d) => {
       let n = 0;
@@ -38,17 +37,83 @@ export async function photos(_, state, draw) {
     }, { submit: "Upload" });
     fileIn.value = "";
   });
-  const open = (p) => {
-    const liked = (p.likes || []).includes(store.me.id);
-    viewPhoto(`/media/${p.file}`, `${p.caption || ""}${p.album ? ` · ${p.album}` : ""} · ${who(p)} · ${dateLabel(tsDay(p.created_at))}`,
-      h("span.row",
-        h("button.btn.small.ghost", { onclick: async (e) => { const likes = liked ? (p.likes || []).filter((x) => x !== store.me.id) : [...(p.likes || []), store.me.id]; await saveItem("photo", p.id, { likes }).catch(fail); e.target.textContent = liked ? "🤍" : "❤️"; } }, liked ? "❤️" : "🤍", (p.likes || []).length ? ` ${(p.likes || []).length}` : ""),
-        mine(p) ? h("button.btn.small.danger", { onclick: async (e) => { if (await confirmBox("Delete this photo?", { danger: true, ok: "Delete" })) { await removeItem("photo", p.id).catch(fail); e.target.closest(".viewer")?.remove(); } } }, "🗑") : null));
+
+  const tileFor = (p) => {
+    const picked = state.picked.has(p.id), loved = (p.likes || []).length;
+    return h("button.ph" + (picked ? ".picked" : ""), { style: { backgroundImage: `url(/media/${p.file})` }, title: p.caption || "",
+      onclick: () => { if (selecting) { picked ? state.picked.delete(p.id) : state.picked.add(p.id); draw(); } else open(p, shown); } },
+      loved ? h("span.ph-love", `♥${loved > 1 ? loved : ""}`) : null, selecting ? h("span.ph-check", picked ? "✓" : "") : null);
   };
-  return h("div",
-    memories.length ? h("div.card", h("h3", "✨ On this day"), h("div.gallery", memories.slice(0, 6).map((p) => h("button", { style: { backgroundImage: `url(/media/${p.file})` }, onclick: () => open(p) })))) : null,
-    albums.length ? h("div.chips", { style: { marginBottom: "10px" } }, h("button.chip" + (!state.album ? ".on" : ""), { onclick: () => { state.album = null; draw(); } }, "All"),
-      albums.map((a) => h("button.chip" + (state.album === a ? ".on" : ""), { onclick: () => { state.album = a; draw(); } }, a))) : null,
-    shown.length ? h("div.gallery", shown.map((p) => h("button", { style: { backgroundImage: `url(/media/${p.file})` }, onclick: () => open(p), title: p.caption || "" }))) : empty("📸", "Your shared album is empty. Add your first photo!"),
+  // Grouped by month when sorted by date.
+  const groups = [];
+  for (const p of shown) { const k = state.sort === "love" ? "all" : monthOf(p); if (!groups.length || groups[groups.length - 1][0] !== k) groups.push([k, []]); groups[groups.length - 1][1].push(p); }
+  const search = h("input.tool-search", { type: "search", placeholder: "Search captions and albums", value: state.q || "" });
+  search.addEventListener("change", () => { state.q = search.value; draw(); });
+
+  return h("div.life-tool.photos",
+    h("div.kpis", h("div.kpi", h("small", "Photos"), h("b", all.length)), h("div.kpi", h("small", "Albums"), h("b", albums.length)),
+      h("div.kpi", h("small", "This year"), h("b", all.filter((p) => tsDay(p.created_at).startsWith(dayKey().slice(0, 4))).length)),
+      h("div.kpi", h("small", "Loved by both"), h("b", all.filter((p) => (p.likes || []).length >= 2).length))),
+    memories.length ? h("section.card", h("h3", "✨ On this day"), h("div.gallery", memories.slice(0, 6).map((p) => h("button", { style: { backgroundImage: `url(/media/${p.file})` }, onclick: () => open(p, memories) })))) : null,
+    albums.length ? h("div.albums", h("button.album" + (!state.album ? ".on" : ""), { onclick: () => { state.album = null; draw(); } }, h("span.album-cover.all", "🖼️"), h("b", "All photos"), h("small", all.length)),
+      albums.map((a) => h("button.album" + (state.album === a.name ? ".on" : ""), { onclick: () => { state.album = a.name; draw(); } },
+        h("span.album-cover", { style: { backgroundImage: `url(/media/${a.list.sort((x, y) => (y.likes || []).length - (x.likes || []).length || y.created_at - x.created_at)[0].file})` } }), h("b", a.name), h("small", a.list.length)))) : null,
+    search,
+    h("div.row.photo-tools",
+      h("div.chips", [["all", "All"], ["fav", "♥ Favourites"], ["mine", "Mine"], ["theirs", store.partner?.display_name || "Theirs"]].map(([k, l]) => h("button.chip" + (state.filter === k ? ".on" : ""), { onclick: () => { state.filter = k; draw(); } }, l))),
+      h("select", { "aria-label": "Sort", onchange: (e) => { state.sort = e.target.value; draw(); } }, [["new", "Newest"], ["old", "Oldest"], ["love", "Most loved"]].map(([v, l]) => h("option", { value: v, selected: state.sort === v }, l)))),
+    h("div.row.photo-tools",
+      shown.length > 1 ? h("button.btn.small.ghost", { onclick: () => slideshow(shown) }, "▶ Slideshow") : null,
+      h("button.btn.small.ghost", { onclick: () => { state.selecting = !selecting; state.picked = new Set(); draw(); } }, selecting ? "Done" : "Select"),
+      selecting && state.picked.size ? h("button.btn.small", { onclick: () => moveSheet([...state.picked], albums, () => { state.selecting = false; state.picked = new Set(); }) }, `Move ${state.picked.size} to album`) : null,
+      selecting && state.picked.size ? h("button.btn.small.danger", { onclick: async () => {
+        const mineIds = [...state.picked].filter((id) => mine(all.find((p) => p.id === id)));
+        if (!mineIds.length) return toast("You can only delete your own photos");
+        if (await confirmBox(`Delete ${mineIds.length} photo${mineIds.length > 1 ? "s" : ""}?`, { danger: true, ok: "Delete" })) { for (const id of mineIds) await removeItem("photo", id, { undo: false }).catch(fail); state.picked = new Set(); state.selecting = false; draw(); }
+      } }, "Delete") : null),
+    shown.length ? groups.map(([k, list]) => h("section.photo-month", k !== "all" ? h("h3.section-title", monthTitle(k)) : null, h("div.gallery", list.map(tileFor))))
+      : empty("📸", q || state.filter !== "all" ? "No photos match." : "Share your first photo together."),
     fileIn, fab(() => fileIn.click(), "📷"));
+}
+
+function open(p, list) {
+  const liked = (p.likes || []).includes(store.me.id);
+  viewPhoto(`/media/${p.file}`, `${p.caption || ""}${p.album ? ` · ${p.album}` : ""} · ${who(p)} · ${dateLabel(tsDay(p.created_at))}`,
+    h("span.row",
+      h("button.btn.small.ghost", { onclick: async (e) => { const likes = liked ? (p.likes || []).filter((x) => x !== store.me.id) : [...(p.likes || []), store.me.id]; await saveItem("photo", p.id, { likes }).catch(fail); e.target.closest(".viewer")?.remove(); } }, liked ? "♥ Loved" : "♡ Love"),
+      h("button.btn.small.ghost", { onclick: (e) => { e.target.closest(".viewer")?.remove(); editSheet(p); } }, "Edit"),
+      mine(p) ? h("button.btn.small.danger", { onclick: async (e) => { if (await confirmBox("Delete this photo?", { danger: true, ok: "Delete" })) { await removeItem("photo", p.id).catch(fail); e.target.closest(".viewer")?.remove(); } } }, "Delete") : null));
+}
+
+function editSheet(p) {
+  formSheet("Edit photo", [
+    { name: "caption", label: "Caption", value: p.caption || "" },
+    { name: "album", label: "Album", value: p.album || "", datalist: [...new Set((store.items.photo || []).map((x) => x.album).filter(Boolean))] },
+  ], async (d) => { await saveItem("photo", p.id, { caption: d.caption, album: d.album }); });
+}
+
+function moveSheet(ids, albums, done) {
+  formSheet(`Move ${ids.length} photo${ids.length > 1 ? "s" : ""}`, [
+    { name: "album", label: "To album (new or existing)", value: "", datalist: albums.map((a) => a.name), required: true },
+  ], async (d) => {
+    for (const id of ids) await saveItem("photo", id, { album: d.album }).catch(fail);
+    toast(`Moved to ${d.album}`); done();
+  }, { submit: "Move" });
+}
+
+// Full-screen slideshow: 4 seconds each, tap to pause, arrows to step.
+function slideshow(list) {
+  let i = 0, paused = false;
+  const img = h("img.slide-img", { alt: "" }), cap = h("div.slide-cap");
+  const show = () => { const p = list[i]; img.src = `/media/${p.file}`; cap.textContent = [p.caption, p.album, dateLabel(tsDay(p.created_at))].filter(Boolean).join(" · "); };
+  const step = (n) => { i = (i + n + list.length) % list.length; show(); };
+  const timer = setInterval(() => { if (!paused) step(1); }, 4000);
+  const close = sheet(null, () => h("div.slideshow",
+    img, cap,
+    h("div.row", { style: { justifyContent: "center", gap: "8px" } },
+      h("button.btn.small.ghost", { onclick: () => step(-1) }, "‹"),
+      h("button.btn.small", { onclick: (e) => { paused = !paused; e.target.textContent = paused ? "▶ Play" : "⏸ Pause"; } }, "⏸ Pause"),
+      h("button.btn.small.ghost", { onclick: () => step(1) }, "›"))), { onClose: () => clearInterval(timer) });
+  show();
+  return close;
 }

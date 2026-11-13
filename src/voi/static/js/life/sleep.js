@@ -1,59 +1,103 @@
-// life/sleep
-import {
-  h,
-  store,
-  toast,
-  fail,
-  formSheet,
-  loadItems,
-  addItem,
-  removeItem,
-  dayKey,
-  fromKey,
-  dateLabel,
-  bars,
-  lastNDays,
-} from "../core.js";
+// life/sleep — nights in bed: "going to bed / I'm awake" or entered by hand,
+// with quality, tags (late coffee, screens, alcohol, workout…) and a note.
+// Sleep debt against your goal, how regular your bedtime is, average bed and
+// wake times, a bedtime suggestion for when you need to be up, what your
+// tags do to your sleep, both of you over 30 nights and a month heatmap.
+import { h, store, toast, fail, formSheet, loadItems, addItem, saveItem, removeItem, dayKey, dateLabel, confirmBox } from "../core.js";
 import { setAutoActivity } from "../app.js";
 import { empty, fab, mine, who } from "./common.js";
+import { daysBack, avg, round, tile, lineChart, heatmap, monthNav, nightMinutes, fromNightMinutes, sd, streak } from "./kit.js";
 
-// ── sleep ──────────────────────────────────────────────────────────────────
+const FACES = ["", "😫", "😕", "😐", "🙂", "😄"];
+const TAGS = ["☕ Late coffee", "📱 Screens in bed", "🍷 Alcohol", "🏃 Workout", "🍽️ Late meal", "😰 Stress", "🤒 Unwell", "👶 Woken up", "🌡️ Too hot", "💤 Nap"];
+const hm = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const hrs = (v) => (v == null ? "—" : `${Math.floor(v)}h ${String(Math.round((v % 1) * 60)).padStart(2, "0")}m`);
 export function bedtime() { try { return JSON.parse(localStorage.getItem("voi.bed") || "null"); } catch { return null; } }
+
 export async function sleep(_, state, draw) {
   const all = await loadItems("sleep");
   const bed = bedtime();
   const goal = Number(store.me.profile?.sleep || 8);
-  const nights = lastNDays(7).map((k) => ({ label: fromKey(k).toLocaleDateString([], { weekday: "narrow" }),
-    a: all.find((x) => mine(x) && x.day === k)?.hours || 0, b: all.find((x) => !mine(x) && x.day === k)?.hours || 0 }));
-  const avg = (pred) => { const xs = all.filter(pred).slice(0, 7); return xs.length ? xs.reduce((s, x) => s + (x.hours || 0), 0) / xs.length : 0; };
-  const saveNight = async (start, end, quality, note) => {
+  const minesByDay = Object.fromEntries(all.filter(mine).map((x) => [x.day, x]));
+  const theirsByDay = Object.fromEntries(all.filter((x) => !mine(x)).map((x) => [x.day, x]));
+  const last7 = daysBack(7).map((k) => minesByDay[k]).filter(Boolean);
+  const debt = last7.reduce((t, x) => t + Math.max(0, goal - x.hours), 0);
+  const recent = all.filter(mine).filter((x) => x.bed && x.wake).slice(0, 14);
+  const bedMins = recent.map((x) => nightMinutes(x.bed)), wakeMins = recent.map((x) => nightMinutes(x.wake));
+  const consistency = bedMins.length >= 4 ? Math.max(0, Math.round(100 - sd(bedMins) * 1.1)) : null; // ±0 min = 100, ±90 min ≈ 0
+  const avgBed = bedMins.length ? fromNightMinutes(avg(bedMins)) : null, avgWake = wakeMins.length ? fromNightMinutes(avg(wakeMins)) : null;
+  const wakeAt = store.me.profile?.wake_time || avgWake || "07:00";
+  const [wh, wm] = wakeAt.split(":").map(Number);
+  const suggest = new Date(2000, 0, 1, wh, wm - goal * 60 - 15); // + about 15 min to fall asleep
+  const tagStats = TAGS.map((t) => {
+    const withT = all.filter(mine).filter((x) => (x.tags || []).includes(t) && x.quality), without = all.filter(mine).filter((x) => !(x.tags || []).includes(t) && x.quality);
+    return withT.length >= 3 && without.length >= 3 ? { t, n: withT.length, diff: avg(withT.map((x) => x.quality)) - avg(without.map((x) => x.quality)), hours: avg(withT.map((x) => x.hours)) - avg(without.map((x) => x.hours)) } : null;
+  }).filter(Boolean).sort((a, b) => a.diff - b.diff);
+  const saveNight = async (start, end, quality, extra = {}) => {
     const hours = Math.max(0, (end - start) / 3600);
-    await addItem("sleep", { day: dayKey(new Date(end * 1000)), bed: start, wake: end, hours: Math.round(hours * 10) / 10, quality, note });
+    await addItem("sleep", { day: dayKey(new Date(end * 1000)), bed: start, wake: end, hours: round(hours, 2), quality, ...extra });
   };
-  return h("div",
-    h("div.card.center", bed
-      ? h("div.stack", h("div", { style: { fontSize: "3rem" } }, "🌙"), h("h3", `In bed since ${new Date(bed.start * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`),
-        h("button.btn.block", { onclick: () => formSheet("Good morning! ☀️", [
-          { name: "quality", label: "How did you sleep?", type: "chips", value: "4", options: [["1", "😫"], ["2", "😕"], ["3", "😐"], ["4", "🙂"], ["5", "😄"]] },
-          { name: "note", label: "Dreams / notes", value: "" },
-        ], async (d) => { await saveNight(bed.start, Date.now() / 1000, Number(d.quality), d.note); localStorage.removeItem("voi.bed"); setAutoActivity(null); draw(); }, { submit: "Save night" }) }, "I'm awake"),
+
+  return h("div.life-tool.sleep",
+    h("section.card.center", bed
+      ? h("div.stack", h("div", { style: { fontSize: "3rem" } }, "🌙"), h("h3", `In bed since ${hm(bed.start)}`),
+        h("button.btn.block", { onclick: () => morning(bed, saveNight, draw) }, "I'm awake"),
         h("button.btn.line.block", { onclick: () => { localStorage.removeItem("voi.bed"); setAutoActivity(null); draw(); } }, "Cancel"))
-      : h("div.stack", h("div", { style: { fontSize: "3rem" } }, "😴"), h("p.muted", `Tap when you go to bed — ${store.partner.display_name} sees you're asleep, and you'll log the night when you wake.`),
+      : h("div.stack", h("div", { style: { fontSize: "3rem" } }, "😴"),
+        h("p.muted", `For ${hrs(goal)} and up at ${wakeAt}, aim to be in bed by ${suggest.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`),
         h("button.btn.block", { onclick: () => { try { localStorage.setItem("voi.bed", JSON.stringify({ start: Date.now() / 1000 })); } catch {} setAutoActivity({ emoji: "😴", text: "Sleeping" }); draw(); } }, "Going to bed"))),
-    h("div.grid3", h("div.stat", h("b", `${avg(mine).toFixed(1)}h`), h("small", "your average")), h("div.stat", h("b", `${avg((x) => !mine(x)).toFixed(1)}h`), h("small", `${store.partner.display_name}'s`)), h("div.stat", h("b", `${goal}h`), h("small", "your goal"))),
-    h("div.spacer"),
-    h("div.card", h("h3", "Last 7 nights"), h("div.legend", h("span", h("i", { style: { background: "var(--me)" } }), "You"), h("span", h("i", { style: { background: "var(--you)" } }), store.partner.display_name)), bars(nights, { max: Math.max(10, goal + 1), fmt: (v) => v.toFixed(1) })),
-    h("div.card", h("h3", "Nights"), all.length ? h("ul.list", all.slice(0, 20).map((x) => h("li",
-      h("span", { style: { fontSize: "1.3rem" } }, ["", "😫", "😕", "😐", "🙂", "😄"][x.quality] || "😴"),
-      h("div.grow", h("b", `${x.hours}h · ${who(x)}`), h("br"), h("small", `${dateLabel(x.day)} · ${x.bed ? new Date(x.bed * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""} → ${x.wake ? new Date(x.wake * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}${x.note ? " · " + x.note : ""}`)),
-      mine(x) ? h("button.icon-btn", { onclick: () => removeItem("sleep", x.id).catch(fail) }, "✕") : null))) : empty("🛌", "No nights logged yet.")),
-    fab(() => formSheet("Add a night", [
-      { name: "bed", label: "Went to bed", type: "datetime-local", value: `${dayKey(new Date(Date.now() - 864e5))}T23:00`, required: true },
-      { name: "wake", label: "Woke up", type: "datetime-local", value: `${dayKey()}T07:00`, required: true },
-      { name: "quality", label: "Quality", type: "chips", value: "4", options: [["1", "😫"], ["2", "😕"], ["3", "😐"], ["4", "🙂"], ["5", "😄"]] },
-    ], async (d) => {
-      const s = new Date(d.bed).getTime() / 1000, e = new Date(d.wake).getTime() / 1000;
-      if (e <= s) { toast("Wake time must be after bed time"); return false; }
-      await saveNight(s, e, Number(d.quality));
-    })));
+    h("div.kpis",
+      tile("Last 7 nights", hrs(avg(last7.map((x) => x.hours))), `goal ${hrs(goal)}`),
+      tile("Sleep debt", hrs(debt), debt > 3 ? "catch up with earlier nights, not one long lie-in" : "over the last 7 nights", debt > 3 ? "out" : ""),
+      tile("Regular bedtime", consistency != null ? `${consistency}/100` : "—", bedMins.length >= 4 ? `±${Math.round(sd(bedMins))} min around ${avgBed}` : "needs 4 tracked nights", consistency >= 70 ? "in" : ""),
+      tile("Usually", avgBed ? `${avgBed} → ${avgWake}` : "—", `${streak((k) => (minesByDay[k]?.hours || 0) >= goal)} nights in a row at goal`)),
+    h("section.card", h("h3", "Last 30 nights"),
+      lineChart([daysBack(30).map((k) => [k, minesByDay[k]?.hours ?? null]), ...(store.partner ? [daysBack(30).map((k) => [k, theirsByDay[k]?.hours ?? null])] : [])],
+        { goal, fmt: (v) => `${round(v, 1)}h`, labels: ["You", store.partner?.display_name].filter(Boolean) })),
+    tagStats.length ? h("section.card", h("h3", "What affects your sleep"),
+      h("ul.list", tagStats.map((s) => h("li", h("div.grow", h("b", s.t), h("br"), h("small.muted", `${s.n} nights · ${s.hours >= 0 ? "+" : "−"}${hrs(Math.abs(s.hours))} sleep`)),
+        h("b." + (s.diff < 0 ? "down" : "up"), `${s.diff >= 0 ? "+" : ""}${round(s.diff, 1)} quality`)))),
+      h("small.muted", "Compared with nights without it (needs 3+ of each). A pattern, not proof.")) : null,
+    h("section.card", monthNav(state, "sleepMonth", draw),
+      heatmap(state.sleepMonth, (k) => (minesByDay[k] ? Math.max(0, Math.min(4, Math.round((minesByDay[k].hours / goal) * 4) - 1)) : null),
+        { emoji: (k) => (minesByDay[k]?.quality ? FACES[minesByDay[k].quality] : null), title: (k) => (minesByDay[k] ? `${hrs(minesByDay[k].hours)}` : ""), onPick: (k) => minesByDay[k] && nightSheet(minesByDay[k]) })),
+    h("section.card", h("h3", "Nights"), all.length ? h("ul.list", all.slice(0, 30).map((x) => h("li", { onclick: () => mine(x) && nightSheet(x), style: { cursor: mine(x) ? "pointer" : "default" } },
+      h("span", { style: { fontSize: "1.3rem" } }, FACES[x.quality] || "😴"),
+      h("div.grow", h("b", `${hrs(x.hours)} · ${who(x)}`), h("br"),
+        h("small.muted", [dateLabel(x.day), x.bed ? `${hm(x.bed)} → ${hm(x.wake)}` : null, ...(x.tags || []), x.note].filter(Boolean).join(" · ")))))) : empty("🛌", "No nights logged yet.")),
+    fab(() => nightSheet()));
 }
+
+function morning(bed, saveNight, draw) {
+  const tags = new Set();
+  formSheet("Good morning! ☀️", [
+    { name: "quality", label: "How did you sleep?", type: "chips", value: "4", options: [1, 2, 3, 4, 5].map((n) => [String(n), FACES[n]]) },
+    { type: "section", label: "Anything that might have affected it?" },
+    ...TAGS.map((t) => ({ name: `t:${t}`, label: t, type: "checkbox", value: false })),
+    { name: "note", label: "Dreams / notes", value: "" },
+  ], async (d) => {
+    for (const t of TAGS) if (d[`t:${t}`]) tags.add(t);
+    await saveNight(bed.start, Date.now() / 1000, Number(d.quality), { tags: [...tags], note: d.note || "" });
+    localStorage.removeItem("voi.bed"); setAutoActivity(null); draw();
+  }, { submit: "Save night" });
+}
+
+function nightSheet(x = {}) {
+  const local = (ts, fallback) => { const d = ts ? new Date(ts * 1000) : fallback; return `${dayKey(d)}T${d.toTimeString().slice(0, 5)}`; };
+  formSheet(x.id ? "Edit night" : "Add a night", [
+    { name: "bed", label: "Went to bed", type: "datetime-local", value: local(x.bed, new Date(new Date().setHours(23, 0, 0, 0) - 864e5)), required: true },
+    { name: "wake", label: "Woke up", type: "datetime-local", value: local(x.wake, new Date(new Date().setHours(7, 0, 0, 0))), required: true },
+    { name: "quality", label: "Quality", type: "chips", value: String(x.quality || 4), options: [1, 2, 3, 4, 5].map((n) => [String(n), FACES[n]]) },
+    { type: "section", label: "Tags" },
+    ...TAGS.map((t) => ({ name: `t:${t}`, label: t, type: "checkbox", value: (x.tags || []).includes(t) })),
+    { name: "note", label: "Note", value: x.note || "" },
+  ], async (d) => {
+    const s = new Date(d.bed).getTime() / 1000, e = new Date(d.wake).getTime() / 1000;
+    if (e <= s) { toast("Wake time must be after bed time"); return false; }
+    if (e - s > 20 * 3600) { toast("That's over 20 hours: check the dates"); return false; }
+    const out = { day: dayKey(new Date(e * 1000)), bed: s, wake: e, hours: round((e - s) / 3600, 2), quality: Number(d.quality), tags: TAGS.filter((t) => d[`t:${t}`]), note: d.note || "" };
+    x.id ? await saveItem("sleep", x.id, out) : await addItem("sleep", out);
+  }, { submit: x.id ? "Save" : "Add", extra: x.id ? (_, close) => h("button.btn.line.block", { type: "button", style: { marginBottom: "10px" }, onclick: async () => { if (await confirmBox("Delete this night?", { danger: true, ok: "Delete" })) { await removeItem("sleep", x.id).catch(fail); close(); } } }, "Delete") : null });
+}
+
+

@@ -39,6 +39,18 @@ class Settings(BaseSettings):
         default="https://api.frankfurter.dev/v1/latest",
         description="Exchange-rate API (ECB rates via Frankfurter). Empty = off; enter rates by hand.",
     )
+    market_url: str | None = Field(
+        default="https://query1.finance.yahoo.com",
+        description="Live prices for shares, indices, currencies, gold and crypto (Yahoo Finance). Empty = off.",
+    )
+    tz_offset_hours: float = Field(default=8, description="Hours ahead of UTC for scheduled things like the Sunday money check-in (Malaysia/Singapore = 8)")
+    rules_feed_url: str | None = Field(
+        default=None,
+        description="Where voi checks for updated tax rules (a JSON file, e.g. in your GitHub repo). Unset = the copy bundled with the app.",
+    )
+    rules_feed_token: str | None = Field(
+        default=None, description="Read-only token for a private rules file (sent as a Bearer token). Keep it in .env."
+    )
 
     # HTTP
     host: str = "0.0.0.0"

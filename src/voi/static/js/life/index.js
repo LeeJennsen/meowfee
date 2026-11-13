@@ -1,11 +1,11 @@
 // life/index
 import { h, clear, bus, store, loadItems, dayKey, fromKey, daysBetween, money } from "../core.js";
-import { calendar } from "./calendar.js";
+import { calendar, startsOn } from "./calendar.js";
 import { budget } from "./budget.js";
 import { food } from "./food.js";
 import { exercise } from "./exercise.js";
 import { sleep } from "./sleep.js";
-import { water } from "./water.js";
+import { water, waterGoal } from "./water.js";
 import { weight } from "./weight.js";
 import { diary } from "./diary.js";
 import { memos } from "./memos.js";
@@ -24,12 +24,12 @@ import { todayCalories } from "./food.js";
 export const TOOLS = [
   { key: "story", icon: "💞", name: "Our story", desc: "Days together, milestones, your timeline", render: story },
   { key: "insights", icon: "📊", name: "Insights", desc: "The two of you in numbers", render: insights },
-  { key: "calendar", icon: "📅", name: "Calendar", desc: "Plans, dates, birthdays", render: calendar },
+  { key: "calendar", icon: "📅", name: "Calendar", desc: "Plans, reminders, free time together", render: calendar },
   { key: "budget", icon: "💰", name: "Money", desc: "Spending, pay & tax, investments, goals, calculators", render: budget },
   { key: "food", icon: "🍱", name: "Food", desc: "Meals & calories", render: food },
   { key: "exercise", icon: "🏃", name: "Exercise", desc: "Workouts & timer", render: exercise },
   { key: "sleep", icon: "😴", name: "Sleep", desc: "Bedtime & sleep quality", render: sleep },
-  { key: "water", icon: "💧", name: "Water", desc: "Daily glasses", render: water },
+  { key: "water", icon: "💧", name: "Water", desc: "Drinks, goal, pace & streak", render: water },
   { key: "weight", icon: "⚖️", name: "Weight", desc: "Body weight & BMI", render: weight },
   { key: "diary", icon: "📔", name: "Diary", desc: "Private or shared entries", render: diary },
   { key: "memos", icon: "🗒️", name: "Memos", desc: "Sticky notes for both", render: memos },
@@ -47,16 +47,30 @@ export const lifeRoutes = {
   ...Object.fromEntries(TOOLS.map((t) => [`life/${t.key}`, { title: () => t.name, back: "#/life", render: (v, p) => withRefresh(v, p, t) }])),
 };
 
-export const KINDS = { story: ["moment", "photo"], insights: ["mood", "sleep", "exercise", "expense", "water", "food"], calendar: ["event"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
+export const KINDS = { story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
   water: ["water"], weight: ["weight"], diary: ["diary"], memos: ["memo"], lists: ["list"], photos: ["photo"], moods: ["mood"],
-  countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish"] };
+  countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish", "gift"] };
 
 // Re-render a tool when its data changes (also when the partner changes it).
 export async function withRefresh(view, params, tool) {
   let state = {};
+  // Only the newest render is shown: a slow earlier one (waiting on the
+  // network) must never land on top of a newer tap. Taps while one is
+  // running are folded into a single follow-up render.
+  let seq = 0, running = null, again = false;
   const draw = async () => {
-    try { const content = await tool.render(params, state, draw); clear(view).append(content); }
-    catch (e) { console.error(e); clear(view).append(h("p", "Couldn't load: " + e.message)); }
+    if (running) { again = true; seq++; return running; }
+    running = (async () => {
+      do {
+        again = false;
+        const mine = ++seq;
+        try {
+          const content = await tool.render(params, state, draw);
+          if (mine === seq) clear(view).append(content);
+        } catch (e) { console.error(e); if (mine === seq) clear(view).append(h("p", "Couldn't load: " + e.message)); }
+      } while (again);
+    })();
+    try { await running; } finally { running = null; }
   };
   await draw();
   const off = bus.on("items", ({ kind }) => { if (KINDS[tool.key]?.includes(kind)) draw(); });
@@ -94,10 +108,13 @@ const SUMMARIES = {
   },
   async calendar() {
     const today = dayKey();
-    const next = (await loadItems("event")).filter((e) => e.date >= today).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0];
-    if (!next) return "Nothing planned";
-    const n = daysBetween(new Date(), fromKey(next.date));
-    return `${next.title} · ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`;
+    const evs = await loadItems("event");
+    for (let n = 0; n < 60; n++) {
+      const k = dayKey(new Date(Date.now() + n * 864e5));
+      const next = evs.filter((e) => startsOn(e, k)).sort((a, b) => (a.time || "").localeCompare(b.time || ""))[0];
+      if (next) return `${next.title} · ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`;
+    }
+    return "Nothing planned";
   },
   async countdowns() {
     const today = dayKey();
@@ -108,10 +125,10 @@ const SUMMARIES = {
   async food() { return `${Math.round((await todayCalories()).eaten).toLocaleString()} kcal today`; },
   async water() {
     const w = (await loadItems("water")).find((x) => x.user_id === store.me.id && x.day === dayKey());
-    return `${w?.glasses || 0} / ${store.me.profile?.water || 8} glasses`;
+    return `${((w ? w.ml ?? (w.glasses || 0) * 250 : 0) / 1000).toFixed(1)} / ${(waterGoal(store.me) / 1000).toFixed(1)} L`;
   },
   async habits() {
-    const all = await loadItems("habit"), today = dayKey();
+    const all = (await loadItems("habit")).filter((x) => !x.paused), today = dayKey();
     const done = all.filter((x) => (x.done?.[store.me.id] || []).includes(today)).length;
     return all.length ? `${done} of ${all.length} done today` : "Start a streak";
   },

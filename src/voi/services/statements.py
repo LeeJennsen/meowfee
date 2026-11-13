@@ -1,0 +1,509 @@
+"""Bank and e-wallet statement import (Maybank2u, Ryt, Touch 'n Go, any bank).
+
+A statement is read into rows of (date, description, signed amount, balance):
+
+* CSV / TSV (any delimiter, junk lines before the header are skipped),
+  Excel .xlsx, and PDF statements (text is read line by line: a date, a
+  description, then the amount and usually the running balance).
+* Columns are recognised by their headings in English or Malay (Date /
+  Tarikh, Description / Keterangan, Debit / Credit, Amount, Balance / Baki…)
+  or, without headings, by their contents. You can override the guess.
+* Money in vs out comes from separate debit / credit columns, a minus sign,
+  brackets, a DR / CR marker, or (when only unsigned amounts are given) from
+  how the running balance moves.
+* Dates are read day-first (Malaysia), unless the file can only be
+  month-first.
+
+Each row then gets a stable reference (so importing the same statement twice
+adds nothing), a suggested type and category (your own rules first, then
+common Malaysian merchants), and, if it matches a transaction you already
+typed in (same account, same amount, within 3 days), a link to that one so
+it isn't counted twice.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import re
+from datetime import date, datetime, timedelta
+from typing import Any
+
+MAX_BYTES = 5 * 1024 * 1024
+MAX_ROWS = 2000
+
+
+class StatementError(ValueError):
+    pass
+
+
+# ── reading files ──────────────────────────────────────────────────────────
+def read(data: bytes, name: str) -> tuple[list[str], list[list[str]]]:
+    """(header, rows) as text. PDFs come back already as Date/Description/Amount/Balance."""
+    if len(data) > MAX_BYTES:
+        raise StatementError("The file is larger than 5 MB")
+    low = (name or "").lower()
+    if low.endswith(".pdf") or data[:5] == b"%PDF-":
+        return _pdf(data)
+    if low.endswith((".xlsx", ".xlsm")) or data[:2] == b"PK":
+        return _table(_xlsx(data))
+    if low.endswith(".xls"):
+        raise StatementError("Old Excel (.xls) files can't be read: open it and save as .xlsx or CSV")
+    return _table(_csv(data))
+
+
+def _text(data: bytes) -> str:
+    for enc in ("utf-8-sig", "utf-16", "cp1252", "latin-1"):
+        try:
+            t = data.decode(enc)
+            if enc == "utf-16" and "\x00" in t:
+                continue
+            return t
+        except UnicodeDecodeError:
+            continue
+    raise StatementError("Couldn't read the file's text")
+
+
+def _csv(data: bytes) -> list[list[str]]:
+    text = _text(data)
+    sample = "\n".join(text.splitlines()[:40])
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+    except csv.Error:
+        dialect = csv.excel
+    return [[c.strip() for c in row] for row in csv.reader(io.StringIO(text), dialect) if any(c.strip() for c in row)]
+
+
+def _xlsx(data: bytes) -> list[list[str]]:
+    from openpyxl import load_workbook
+
+    try:
+        wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    except Exception as e:
+        raise StatementError("Couldn't open this Excel file") from e
+    ws = wb.worksheets[0]
+    out = []
+    for row in ws.iter_rows(values_only=True):
+        cells = ["" if v is None else v.date().isoformat() if isinstance(v, datetime) else v.isoformat() if isinstance(v, date) else str(v).strip() for v in row]
+        if any(cells):
+            out.append(cells)
+        if len(out) > MAX_ROWS + 50:
+            break
+    return out
+
+
+HEADINGS = {
+    "date": ["transaction date", "posting date", "trans date", "txn date", "value date", "entry date", "date", "tarikh", "time"],
+    "desc": ["transaction description", "transaction details", "description", "details", "particulars", "keterangan", "narration",
+             "merchant", "remarks", "remark", "transaction", "recipient", "payee", "beneficiary"],
+    "debit": ["debit amount", "withdrawal", "withdrawals", "money out", "debit", "pengeluaran", "outflow", "amount out", "out"],
+    "credit": ["credit amount", "deposit", "deposits", "money in", "credit", "simpanan", "inflow", "amount in", "in"],
+    "amount": ["transaction amount", "amount", "amaun", "value", "total"],
+    "balance": ["running balance", "available balance", "balance", "baki", "wallet balance"],
+    "sign": ["dr/cr", "cr/dr", "debit/credit", "transaction type", "txn type", "type", "jenis", "jenis transaksi"],
+}  # fmt: skip
+
+
+def _role(cell: str) -> str | None:
+    """Exact heading first; otherwise the role whose heading word matches most of it."""
+    c = re.sub(r"[^a-z/ ]", " ", cell.lower()).strip()
+    c = re.sub(r"\s+", " ", c)
+    if not c:
+        return None
+    for role, words in HEADINGS.items():
+        if c in words:
+            return role
+    best, score = None, 0
+    for role, words in HEADINGS.items():
+        for w in words:
+            if len(w) > 3 and w in c and len(w) > score:
+                best, score = role, len(w)
+    return best
+
+
+def _table(rows: list[list[str]]) -> tuple[list[str], list[list[str]]]:
+    if not rows:
+        raise StatementError("The file is empty")
+    # The header is the first row (of the first 30) naming a date and an amount-ish column.
+    for i, row in enumerate(rows[:30]):
+        roles = {_role(c) for c in row}
+        if "date" in roles and roles & {"amount", "debit", "credit", "balance"}:
+            width = len(row)
+            body = [r + [""] * (width - len(r)) for r in rows[i + 1 :]]
+            return [str(c) for c in row], [r[:width] for r in body][:MAX_ROWS]
+    # No header: number the columns and let the contents decide.
+    width = max(len(r) for r in rows)
+    return [f"Column {i + 1}" for i in range(width)], [r + [""] * (width - len(r)) for r in rows][:MAX_ROWS]
+
+
+# PDF statements: a line starting with a date, then text, then one to three amounts.
+DATE_START = re.compile(
+    r"^\s*(\d{1,2}[/\-.]\d{1,2}(?:[/\-.]\d{2,4})?|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-z]{3,9}(?:\s+\d{2,4})?|[A-Za-z]{3}\s+\d{1,2},?\s+\d{4})\b"
+)
+MONEY = r"[-+]?\(?(?:RM\s?)?\d{1,3}(?:,\d{3})*(?:\.\d{2})\)?(?:\s?(?:DR|CR|Dr|Cr|-|\+))?"
+AMOUNTS_END = re.compile(rf"((?:\s+{MONEY}){{1,3}})\s*$")
+# Page furniture that must never be glued onto a transaction's description.
+NOT_DESC = re.compile(r"\b(page|halaman|muka surat|balance|baki|total|jumlah|statement|penyata|date|tarikh|account|akaun|continued|bersambung)\b", re.I)
+
+
+def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
+    from pypdf import PdfReader
+
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        if reader.is_encrypted:
+            raise StatementError("This PDF is password-protected: open it and save or print it as a new PDF without a password, then import that")
+        lines = [ln for page in reader.pages for ln in (page.extract_text() or "").splitlines()]
+    except StatementError:
+        raise
+    except Exception as e:
+        raise StatementError("Couldn't read this PDF") from e
+    rows: list[list[str]] = []
+    pending: list[str] | None = None  # the last complete row (its description may continue)
+    partial: list[str] | None = None  # a dated line whose amounts are on the next line
+    for ln in lines:
+        ln = ln.strip()
+        if not ln:
+            continue
+        m = DATE_START.match(ln)
+        rest = ln[m.end() :] if m else ln
+        tail = AMOUNTS_END.search(" " + rest)
+        if m or partial is not None:
+            if tail:
+                amounts = re.findall(MONEY, tail.group(1))
+                desc = (" " + rest)[: tail.start()].strip()
+                when, desc = (m.group(1), desc) if m else (partial[0], f"{partial[1]} {desc}".strip())
+                amount, balance = (amounts[-2], amounts[-1]) if len(amounts) >= 2 else (amounts[0], "")
+                pending, partial = [when, desc, amount, balance], None
+                rows.append(pending)
+                continue
+            if m:
+                partial, pending = [m.group(1), rest.strip()], None
+                continue
+            if partial is not None and len(partial[1]) < 160:
+                partial[1] = f"{partial[1]} {ln}".strip()
+                continue
+        if pending is not None and not tail and len(pending[1]) < 160 and len(ln) < 70 and not NOT_DESC.search(ln):
+            pending[1] = f"{pending[1]} {ln}".strip()  # a description wrapped onto the next line
+    if not rows:
+        raise StatementError("No transactions found in this PDF. If it's a scanned image, export the statement as CSV or Excel from your bank's website instead.")
+    return ["Date", "Description", "Amount", "Balance"], rows[:MAX_ROWS]
+
+
+# ── understanding values ───────────────────────────────────────────────────
+MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
+MONTHS.update({"mei": 5, "ogo": 8, "okt": 10, "dis": 12, "sept": 9})  # Malay and variants
+
+
+def money(text: str) -> float | None:
+    """'1,234.56' '(12.00)' '-12' '12.00 DR' 'RM12.00' '12.00-' -> signed float (DR = negative)."""
+    t = str(text or "").strip()
+    if not t:
+        return None
+    neg = t.startswith("-") or t.endswith("-") or (t.startswith("(") and t.endswith(")")) or bool(re.search(r"\bDR\b|\bD\b$", t, re.I))
+    num = re.sub(r"[^\d.,]", "", t)
+    if not num or not re.search(r"\d", num):
+        return None
+    if re.search(r",\d{2}$", num) and (num.count(".") == 0 or num.rfind(",") > num.rfind(".")):
+        num = num.replace(".", "").replace(",", ".")  # 1.234,56 style
+    num = num.replace(",", "")
+    try:
+        v = float(num)
+    except ValueError:
+        return None
+    return -v if neg else v
+
+
+def _date_parts(text: str) -> tuple[int, int, int | None] | None:
+    t = str(text or "").strip()
+    if not t:
+        return None
+    t = re.split(r"[ T]\d{1,2}:\d{2}", t)[0].strip()  # drop a time
+    m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", t)
+    if m:
+        return int(m[3]), int(m[2]), int(m[1])  # (day, month, year)
+    m = re.match(r"^(\d{1,2})[/\-.](\d{1,2})(?:[/\-.](\d{2,4}))?$", t)
+    if m:
+        y = int(m[3]) if m[3] else None
+        if y is not None and y < 100:
+            y += 2000
+        return int(m[1]), int(m[2]), y  # first, second: order decided later
+    m = re.match(r"^(\d{1,2})[\s\-]+([A-Za-z]{3,9})[\s\-,]*(\d{2,4})?$", t)
+    if m and m[2][:3].lower() in MONTHS:
+        y = int(m[3]) if m[3] else None
+        return int(m[1]), -MONTHS[m[2][:3].lower()], (y + 2000 if y and y < 100 else y)
+    m = re.match(r"^([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})$", t)
+    if m and m[1][:3].lower() in MONTHS:
+        return int(m[2]), -MONTHS[m[1][:3].lower()], int(m[3])
+    return None
+
+
+def _dates(values: list[str], today: date) -> list[date | None]:
+    """Parse a column of dates together, so day/month order is decided once."""
+    parts = [_date_parts(v) for v in values]
+    numeric = [p for p in parts if p and p[1] > 0]
+    month_first = not any(p[0] > 12 for p in numeric) and any(p[1] > 12 for p in numeric)
+    years = [p[2] for p in parts if p and p[2]]
+    out: list[date | None] = []
+    for p in parts:
+        if not p:
+            out.append(None)
+            continue
+        a, b, y = p
+        if b < 0:
+            d, mth = a, -b  # month given by name
+        elif month_first:
+            d, mth = b, a
+        else:
+            d, mth = a, b
+        if y is None:  # "13/11" or "13 Nov": the statement's year, else the latest that isn't in the future
+            y = max(years) if years else today.year
+            if not years and (mth, d) > (today.month, today.day):
+                y -= 1
+        try:
+            out.append(date(y, mth, d))
+        except ValueError:
+            out.append(None)
+    return out
+
+
+# ── mapping columns ────────────────────────────────────────────────────────
+def guess_mapping(header: list[str], rows: list[list[str]]) -> dict[str, int | None]:
+    mapping: dict[str, int | None] = {**{k: None for k in HEADINGS}, "desc2": None}
+    for i, cell in enumerate(header):
+        role = _role(cell)
+        if role and mapping.get(role) is None:
+            mapping[role] = i
+        elif role == "desc" and mapping.get("desc2") is None:
+            mapping["desc2"] = i  # e.g. Touch 'n Go's "Description" and "Details"
+    sample = rows[:60]
+
+    def share(i: int, test) -> float:
+        vals = [r[i] for r in sample if i < len(r) and str(r[i]).strip()]
+        return sum(1 for v in vals if test(v)) / len(vals) if vals else 0.0
+
+    cols = range(len(header))
+    used = {v for v in mapping.values() if v is not None}
+    if mapping["date"] is None:
+        best = max(cols, key=lambda i: share(i, _date_parts), default=None)
+        if best is not None and share(best, _date_parts) > 0.6:
+            mapping["date"] = best
+            used.add(best)
+    if mapping["amount"] is None and mapping["debit"] is None and mapping["credit"] is None:
+        nums = [i for i in cols if i not in used and share(i, lambda v: money(v) is not None) > 0.7]
+        if nums:
+            mapping["amount"] = nums[0]
+            used.add(nums[0])
+            if mapping["balance"] is None and len(nums) > 1:
+                mapping["balance"] = nums[-1]
+                used.add(nums[-1])
+    if mapping["desc"] is None:
+        texts = [i for i in cols if i not in used and share(i, lambda v: money(v) is None and _date_parts(v) is None) > 0.6]
+        if texts:
+            mapping["desc"] = max(texts, key=lambda i: sum(len(str(r[i])) for r in sample if i < len(r)))
+    return mapping
+
+
+def normalise(header: list[str], rows: list[list[str]], mapping: dict[str, int | None], today: date | None = None) -> dict[str, Any]:
+    """Rows -> [{date, desc, amount (+ in / − out), balance}] with problems noted."""
+    today = today or date.today()
+    if mapping.get("date") is None:
+        raise StatementError("Pick which column has the date")
+    if all(mapping.get(k) is None for k in ("amount", "debit", "credit")):
+        raise StatementError("Pick which column has the amount (or the debit and credit columns)")
+    col = lambda r, k: (r[mapping[k]] if mapping.get(k) is not None and mapping[k] < len(r) else "")  # noqa: E731
+    dates = _dates([col(r, "date") for r in rows], today)
+    items, skipped = [], 0
+    for idx, (r, d) in enumerate(zip(rows, dates, strict=True)):
+        if d is None:
+            skipped += 1  # headings repeated on each page, totals, notes…
+            continue
+        if mapping.get("debit") is not None or mapping.get("credit") is not None:
+            dr, cr = money(col(r, "debit")), money(col(r, "credit"))
+            if dr is None and cr is None:
+                amt = money(col(r, "amount")) if mapping.get("amount") is not None else None
+            else:
+                amt = (abs(cr) if cr else 0.0) - (abs(dr) if dr else 0.0)
+        else:
+            amt = money(col(r, "amount"))
+            sign = str(col(r, "sign")).strip().upper()
+            if amt is not None and sign:
+                if sign.startswith(("DR", "D", "DEBIT", "OUT", "WITHDRAW", "PAYMENT")):
+                    amt = -abs(amt)
+                elif sign.startswith(("CR", "C", "CREDIT", "IN", "DEPOSIT", "RECEIVE", "RELOAD", "TOP")):
+                    amt = abs(amt)
+        if amt is None or amt == 0:
+            skipped += 1
+            continue
+        parts = [str(col(r, "desc")).strip(), str(col(r, "desc2")).strip() if mapping.get("desc2") is not None else ""]
+        desc = re.sub(r"\s+", " ", " ".join(p for p in parts if p))[:200] or "(no description)"
+        items.append({"date": d, "desc": desc, "amount": round(amt, 2), "balance": money(col(r, "balance")) if mapping.get("balance") is not None else None, "i": idx})
+    explicit = bool(mapping.get("debit") is not None or mapping.get("credit") is not None or mapping.get("sign") is not None) or any(x["amount"] < 0 for x in items)
+    signed_by_balance = False if explicit else _signs_from_balance(items)
+    # Nothing tells money in from out: count everything as spending and say so.
+    unknown = not explicit and not signed_by_balance and bool(items)
+    if unknown:
+        for x in items:
+            x["amount"] = -abs(x["amount"])
+            x["uncertain"] = True
+    closing = _closing(items)
+    items.sort(key=lambda x: (x["date"], x["i"]))
+    return {"items": items, "skipped": skipped, "signs_from_balance": signed_by_balance, "signs_unknown": unknown, "closing_balance": closing}
+
+
+def _closing(items: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The statement's last balance: the newest line's, in the file's own order."""
+    with_bal = [x for x in items if x["balance"] is not None]
+    if not with_bal:
+        return None
+    newest = max(x["date"] for x in with_bal)
+    same = [x for x in with_bal if x["date"] == newest]
+    ascending = with_bal[0]["date"] <= with_bal[-1]["date"]
+    last = max(same, key=lambda x: x["i"]) if ascending else min(same, key=lambda x: x["i"])
+    return {"date": newest.isoformat(), "balance": last["balance"]}
+
+
+def _signs_from_balance(items: list[dict[str, Any]]) -> bool:
+    """Only unsigned amounts but a running balance: the balance tells in from out."""
+    if not items or any(x["amount"] < 0 for x in items) or sum(1 for x in items if x["balance"] is not None) < 2:
+        return False
+    for order in (items, list(reversed(items))):  # statements run oldest- or newest-first
+        prev = None
+        signs = []
+        ok = True
+        for x in order:
+            if x["balance"] is None or prev is None:
+                signs.append(None)
+            else:
+                diff = round(x["balance"] - prev, 2)
+                if abs(abs(diff) - x["amount"]) > 0.011:
+                    ok = False
+                    break
+                signs.append(1 if diff > 0 else -1)
+            prev = x["balance"] if x["balance"] is not None else prev
+        if ok and any(s is not None for s in signs):
+            for x, s in zip(order, signs, strict=True):
+                # The first line has no earlier balance: count it as spending and flag it to check.
+                x["amount"] = round(x["amount"] * (s if s is not None else -1), 2)
+                if s is None:
+                    x["uncertain"] = True  # the first line has no earlier balance to compare with
+            return True
+    return False
+
+
+# ── suggestions ────────────────────────────────────────────────────────────
+DEFAULT_RULES: list[tuple[str, str, str | None]] = [
+    # (pattern, category, type) — checked in order; first match wins
+    (r"GRAB\s*FOOD|FOODPANDA|SHOPEEFOOD|MCDONALD|\bKFC\b|STARBUCKS|TEALIVE|\bZUS\b|MAMAK|RESTORAN|RESTAURANT|NASI|KOPITIAM|PIZZA|SUBWAY|MARRYBROWN|SECRET RECIPE|BOOST JUICE|CAFE", "Food", "expense"),
+    (r"GRAB|AIRASIA RIDE|MAXIM|PETRONAS|SHELL|PETRON|CALTEX|\bBHP\b|TOLL|\bPLUS\b|SMART\s?TAG|PARKING|PARKIR|\bMRT\b|\bLRT\b|RAPID ?KL|KTM|EASYPARCEL", "Transport", "expense"),
+    (r"SHOPEE|LAZADA|TAOBAO|ZALORA|UNIQLO|IKEA|MR\.? ?DIY|DAISO|H&M|DECATHLON", "Shopping", "expense"),
+    (r"\bTNB\b|TENAGA|SYABAS|AIR SELANGOR|INDAH WATER|UNIFI|TIME DOTCOM|\bTM\b|MAXIS|CELCOM|\bDIGI\b|U ?MOBILE|YES 4G|\bSESB\b|\bSAJ\b|RANHILL|CUKAI|ASSESSMENT", "Bills", "expense"),
+    (r"NETFLIX|SPOTIFY|YOUTUBE|DISNEY|APPLE\.COM|ITUNES|GOOGLE ?\*|GOOGLE PLAY|ASTRO|VIU|ICLOUD|CHATGPT|OPENAI|ADOBE|MICROSOFT", "Subscriptions", "expense"),
+    (r"AEON|JAYA GROCER|LOTUS|TESCO|GIANT|MYDIN|99 ?SPEEDMART|VILLAGE GROCER|\bNSK\b|TF VALUE|ECONSAVE|HERO MARKET|COLD STORAGE|MERCATO|FAMILYMART|7-?ELEVEN|KK MART|GROCER", "Groceries", "expense"),
+    (r"GUARDIAN|WATSONS|CARING|CLINIC|KLINIK|HOSPITAL|PHARMACY|FARMASI|DENTAL|BIG PHARMACY|ALPRO", "Health", "expense"),
+    (r"INSURANCE|TAKAFUL|PRUDENTIAL|\bAIA\b|GREAT EASTERN|ALLIANZ|ETIQA|ZURICH|TOKIO MARINE", "Insurance", "expense"),
+    (r"AIRASIA|MALAYSIA AIRLINES|BATIK|AGODA|BOOKING\.COM|AIRBNB|TRIP\.COM|KLOOK|HOTEL", "Travel", "expense"),
+    (r"\bGSC\b|\bTGV\b|CINEMA|STEAM|PLAYSTATION|NINTENDO", "Fun", "expense"),
+    (r"ZAKAT|DERMA|DONATION|MASJID|SURAU|CHARITY", "Charity & zakat", "expense"),
+    (r"\bLHDN\b|HASIL|INCOME TAX|CP ?500", "Tax", "expense"),
+    (r"SERVICE CHARGE|ANNUAL FEE|\bSST\b|STAMP DUTY|LATE CHARGE|LATE PAYMENT|\bFEE\b|CAJ|COMMISSION", "Fees & charges", "expense"),
+    (r"SALARY|GAJI|PAYROLL|\bPAY\b.*\bSAL", "Salary", "income"),
+    (r"BONUS", "Bonus", "income"),
+    (r"DIVIDEND|DIVIDEN|\bASB\b.*(PROFIT|DIV)", "Dividends", "income"),
+    (r"INTEREST|FAEDAH|PROFIT PAID|HIBAH|\bPROFIT\b", "Interest", "income"),
+    (r"REFUND|REVERSAL|CASHBACK|RETURN", "Refund", "income"),
+]
+TRANSFER_WORDS = re.compile(r"TRANSFER|TRF|\bIBG\b|IBFT|DUITNOW|INSTANT TRANSFER|FUND TRANSFER|RELOAD|TOP ?UP|TOPUP|FPX|JOMPAY|PAYMENT TO|PAY TO|E-?WALLET|TNG|TOUCH ?N ?GO|BOOST|SHOPEEPAY|SETEL|BIGPAY", re.I)
+
+
+def suggest(desc: str, amount: float, rules: list[dict[str, Any]], accounts: list[dict[str, Any]], account_id: int) -> dict[str, Any]:
+    """Type, category and (for transfers) the other account, for one line."""
+    up = desc.upper()
+    # Your own rules first ("GRAB" -> Transport), longest match wins.
+    for r in sorted(rules or [], key=lambda r: -len(str(r.get("match") or ""))):
+        m = str(r.get("match") or "").strip().upper()
+        if m and m in up:
+            if r.get("type") == "transfer" and r.get("to_account"):
+                return {"type": "transfer", "cat": "Savings", "to_account": r["to_account"], "why": f"your rule “{r['match']}”"}
+            t = r.get("type") or ("income" if amount > 0 else "expense")
+            return {"type": t, "cat": r.get("cat") or None, "why": f"your rule “{r['match']}”"}
+    # Money moving to or from another account of yours: a transfer.
+    if TRANSFER_WORDS.search(up):
+        for a in accounts:
+            if a["id"] == account_id:
+                continue
+            keys = [k for k in (a.get("name"), a.get("institution")) if k and len(k) >= 3]
+            if any(k.upper() in up for k in keys) or (re.search(r"TNG|TOUCH ?N ?GO", up) and re.search(r"TOUCH|TNG", str(a.get("name", "")).upper())):
+                return {"type": "transfer", "cat": "Savings", "to_account": a["id"], "why": f"looks like a transfer {'to' if amount < 0 else 'from'} {a.get('name')}"}
+    for pat, cat, typ in DEFAULT_RULES:
+        if re.search(pat, up):
+            if typ == "income" and amount < 0:
+                continue  # "INTEREST CHARGED" on a loan is spending, not income
+            if typ == "expense" and amount > 0 and cat != "Fees & charges":
+                return {"type": "income", "cat": "Refund", "why": f"money back from {cat.lower()}"}
+            return {"type": typ or ("income" if amount > 0 else "expense"), "cat": cat, "why": "recognised merchant"}
+    return {"type": "income" if amount > 0 else "expense", "cat": None, "why": ""}
+
+
+def ref(account_id: int, d: date, amount: float, desc: str, n: int) -> str:
+    """Stable id for a statement line; n separates identical lines on the same day."""
+    key = f"{account_id}|{d.isoformat()}|{amount:.2f}|{re.sub(r'[^A-Z0-9]', '', desc.upper())[:60]}|{n}"
+    return hashlib.sha1(key.encode()).hexdigest()[:20]
+
+
+def effect(x: dict[str, Any], account_id: int) -> float | None:
+    """What an existing voi transaction did to this account (+ in, − out)."""
+    a = float(x.get("amount") or 0)
+    t = x.get("type", "expense")
+    if t == "transfer":
+        if x.get("account") == account_id:
+            return -a
+        if x.get("to_account") == account_id:
+            return a
+        return None
+    if x.get("account") != account_id or t == "settle":
+        return None
+    return a if t == "income" else -a
+
+
+def preview(items: list[dict[str, Any]], existing: list[dict[str, Any]], account_id: int, rules: list[dict[str, Any]],
+            accounts: list[dict[str, Any]]) -> list[dict[str, Any]]:  # fmt: skip
+    """Each line with its reference, suggestion and any duplicate it matches."""
+    imported = {x.get("import_ref") for x in existing if x.get("import_ref")}
+    # Transactions typed in by hand on this account that a line can match (each once).
+    pool = []
+    for x in existing:
+        if x.get("import_ref") or not x.get("date"):
+            continue
+        e = effect(x, account_id)
+        if e is not None:
+            pool.append({"id": x["id"], "date": date.fromisoformat(x["date"][:10]), "effect": round(e, 2), "title": x.get("title") or x.get("cat") or ""})
+    used: set[int] = set()
+    seen: dict[str, int] = {}
+    out = []
+    for it in items:
+        base = (it["date"], it["amount"], it["desc"].upper())
+        n = seen.get(str(base), 0)
+        seen[str(base)] = n + 1
+        r = ref(account_id, it["date"], it["amount"], it["desc"], n)
+        match = None
+        if r not in imported:
+            cands = [p for p in pool if p["id"] not in used and abs(p["effect"] - it["amount"]) < 0.005 and abs((p["date"] - it["date"]).days) <= 3]
+            if cands:
+                match = min(cands, key=lambda p: abs((p["date"] - it["date"]).days))
+                used.add(match["id"])
+        s = suggest(it["desc"], it["amount"], rules, accounts, account_id)
+        out.append({
+            "ref": r, "date": it["date"].isoformat(), "desc": it["desc"], "amount": it["amount"], "balance": it["balance"],
+            "status": "imported" if r in imported else "match" if match else "new", "uncertain": bool(it.get("uncertain")),
+            "match": {"id": match["id"], "title": match["title"], "date": match["date"].isoformat()} if match else None,
+            **s,
+        })  # fmt: skip
+    return out
+
+
+def window(items: list[dict[str, Any]]) -> tuple[date, date] | None:
+    if not items:
+        return None
+    return min(x["date"] for x in items) - timedelta(days=4), max(x["date"] for x in items) + timedelta(days=4)

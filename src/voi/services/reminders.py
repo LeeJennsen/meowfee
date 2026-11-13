@@ -1,0 +1,136 @@
+"""Calendar reminders: a notification before a plan starts, once per occurrence.
+
+Checked every minute on the server, so they arrive with the app closed. A plan
+"for both of us" reminds both of you; "just me" only its author. All-day plans
+count from 9 am. Repeats (every N days/weeks/months/years, until a date) and
+skipped occurrences follow the same rules as the calendar in the app.
+"""
+
+from __future__ import annotations
+
+import calendar as cal
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select, update
+
+from voi.core.time import utcnow
+from voi.db import Item, User
+
+from .context import Ctx
+from .push import notify_self
+
+
+def _months(a: date, b: date) -> int:
+    return (b.year - a.year) * 12 + b.month - a.month
+
+
+def occurs_on(e: dict[str, Any], day: date) -> bool:
+    """Does a plan start on `day`? (Mirrors occursOn() in the app.)"""
+    try:
+        start = date.fromisoformat(e["date"])
+    except (KeyError, ValueError):
+        return False
+    k = day.isoformat()
+    if k in (e.get("skip") or []) or day < start:
+        return False
+    if e.get("until") and k > e["until"]:
+        return False
+    rep, n = e.get("repeat") or "", max(1, int(e.get("every") or 1))
+    if day == start:
+        return True
+    if rep == "daily":
+        return (day - start).days % n == 0
+    if rep == "weekly":
+        return (day - start).days % (7 * n) == 0
+    if rep == "monthly":
+        last = cal.monthrange(day.year, day.month)[1]
+        return _months(start, day) % n == 0 and day.day == min(start.day, last)
+    if rep == "yearly":
+        if (day.year - start.year) % n:
+            return False
+        if start.month == 2 and start.day == 29 and not cal.isleap(day.year):
+            return day.month == 2 and day.day == 28
+        return (day.month, day.day) == (start.month, start.day)
+    return False
+
+
+def _when(e: dict[str, Any], day: date) -> datetime:
+    t = e.get("time") or "09:00"
+    hh, mm = (int(x) for x in t.split(":")[:2])
+    return datetime(day.year, day.month, day.day, hh, mm)
+
+
+def habit_due_today(hb: dict[str, Any], day: date) -> bool:
+    if hb.get("paused"):
+        return False
+    if hb.get("schedule") == "days":
+        return day.weekday() in (hb.get("days") or [])
+    return True  # daily, or "N times a week" (any day can count)
+
+
+async def check_habits(ctx: Ctx, now: datetime) -> int:
+    """At a habit's reminder time, nudge whoever hasn't done it yet today."""
+    sent = 0
+    for row in list(await ctx.db.scalars(select(Item).where(Item.kind == "habit"))):
+        hb = dict(row.data or {})
+        t = hb.get("remind")
+        if not t or not habit_due_today(hb, now.date()):
+            continue
+        hh, mm = (int(x) for x in t.split(":"))
+        if now < datetime(now.year, now.month, now.day, hh, mm) or now > datetime(now.year, now.month, now.day, hh, mm) + timedelta(hours=3):
+            continue
+        today = now.date().isoformat()
+        people = [row.user_id] if not hb.get("together", True) or row.private else list(await ctx.db.scalars(select(User.id).where(User.couple_id == row.couple_id)))
+        if hb.get("schedule") == "weekly":  # already met this week's target: no nudge
+            monday = (now.date() - timedelta(days=now.date().weekday())).isoformat()
+            people = [u for u in people if sum(1 for d in (hb.get("done") or {}).get(str(u), []) if monday <= d <= today) < int(hb.get("times") or 3)]
+        todo = [u for u in people if today not in (hb.get("done") or {}).get(str(u), []) and (hb.get("reminded") or {}).get(str(u)) != today]
+        if not todo:
+            continue
+        new = {**hb, "reminded": {**(hb.get("reminded") or {}), **{str(u): today for u in todo}}}
+        done = await ctx.db.execute(update(Item).where(Item.id == row.id, Item.updated_at == row.updated_at).values(data=new, updated_at=utcnow()))
+        if done.rowcount != 1:
+            await ctx.db.rollback()
+            continue
+        await ctx.db.commit()
+        for uid in todo:
+            user = await ctx.db.get(User, uid)
+            if user is not None:
+                await notify_self(ctx, user, f"{hb.get('emoji') or '🔥'} {hb.get('name')}", "Time for today's one. Keep the streak going!", url="/#/life/habits", tag=f"habit-{row.id}")
+                sent += 1
+    return sent
+
+
+async def check(ctx: Ctx, now_local: datetime | None = None) -> int:
+    now = now_local or (utcnow() + timedelta(hours=ctx.settings.tz_offset_hours)).replace(tzinfo=None)
+    sent = await check_habits(ctx, now)
+    rows = list(await ctx.db.scalars(select(Item).where(Item.kind == "event")))
+    for row in rows:
+        e = dict(row.data or {})
+        if e.get("remind") is None:
+            continue
+        for day in (now.date(), now.date() + timedelta(days=1)):
+            if not occurs_on(e, day) or day.isoformat() in (e.get("reminded") or []):
+                continue
+            start = _when(e, day)
+            fire = start - timedelta(minutes=int(e["remind"]))
+            if not (fire <= now < start + timedelta(minutes=10)):
+                continue
+            new = {**e, "reminded": ([*(e.get("reminded") or []), day.isoformat()])[-60:]}
+            done = await ctx.db.execute(update(Item).where(Item.id == row.id, Item.updated_at == row.updated_at).values(data=new, updated_at=utcnow()))
+            if done.rowcount != 1:
+                await ctx.db.rollback()
+                break
+            await ctx.db.commit()
+            e = new
+            who = [row.user_id] if e.get("who") == "me" or row.private else list(await ctx.db.scalars(select(User.id).where(User.couple_id == row.couple_id)))
+            mins = int((start - now).total_seconds() // 60)
+            soon = "now" if mins <= 0 else f"in {mins} min" if mins < 60 else f"in {mins // 60}h{mins % 60:02d}" if mins < 24 * 60 else "tomorrow"
+            body = f"{e.get('emoji') or '📅'} {e.get('title')} {soon}" + (f" at {e['time']}" if e.get("time") else "") + (f" · {e['location']}" if e.get("location") else "")
+            for uid in who:
+                user = await ctx.db.get(User, uid)
+                if user is not None:
+                    await notify_self(ctx, user, "📅 Reminder", body, url="/#/life/calendar", tag=f"event-{row.id}-{day.isoformat()}")
+                    sent += 1
+    return sent

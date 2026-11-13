@@ -1,95 +1,175 @@
-// life/calendar
-import {
-  h,
-  store,
-  fail,
-  formSheet,
-  confirmBox,
-  loadItems,
-  addItem,
-  saveItem,
-  removeItem,
-  dayKey,
-  fromKey,
-  dateLabel,
-  nameOf,
-  pad,
-} from "../core.js";
+// life/calendar — your plans together: month, week and agenda views;
+// categories and filters (yours, theirs, both); all-day and multi-day plans;
+// repeats every N days/weeks/months/years until a date, with single
+// occurrences skipped; reminders that reach your phone; free time you both
+// have; and birthdays, the anniversary, countdowns, paydays and bills.
+import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, dayKey, fromKey, dateLabel, nameOf, pad, sheet, toast } from "../core.js";
 import { EVENT_COLORS } from "../data.js";
-import { fab } from "./common.js";
+import { fab, mine } from "./common.js";
+import { addDays } from "./kit.js";
 
-// ── calendar ───────────────────────────────────────────────────────────────
-export function occursOn(e, key) {
+export const CATEGORIES = [["date", "💕", "Date night", "#f0679a"], ["work", "💼", "Work", "#7c9cf0"], ["health", "🏥", "Health", "#6fb886"], ["family", "👨‍👩‍👧", "Family", "#e8a25e"],
+  ["friends", "🎉", "Friends", "#b28ee0"], ["travel", "✈️", "Travel", "#4aa8ff"], ["errand", "🛒", "Errands", "#8b5e4a"], ["other", "📅", "Other", "#9aa0a6"]];
+const catOf = (e) => CATEGORIES.find((c) => c[0] === e.category) || null;
+const colorOf = (e) => e.color || catOf(e)?.[3] || "var(--me)";
+const MONTHS = (a, b) => (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
+
+// Does a plan start on `key`? Repeats every N, until a date, minus skipped days.
+export function startsOn(e, key) {
+  if (!e.date || key < e.date || (e.skip || []).includes(key) || (e.until && key > e.until)) return false;
   if (e.date === key) return true;
-  if (!e.date || key < e.date) return false;
-  const a = fromKey(e.date), b = fromKey(key);
-  if (e.repeat === "yearly") return a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  if (e.repeat === "monthly") return a.getDate() === b.getDate();
-  if (e.repeat === "weekly") return a.getDay() === b.getDay();
-  if (e.repeat === "daily") return true;
+  const a = fromKey(e.date), b = fromKey(key), n = Math.max(1, e.every || 1), days = Math.round((b - a) / 864e5);
+  if (e.repeat === "daily") return days % n === 0;
+  if (e.repeat === "weekly") return days % (7 * n) === 0;
+  if (e.repeat === "monthly") { const last = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate(); return MONTHS(a, b) % n === 0 && b.getDate() === Math.min(a.getDate(), last); }
+  if (e.repeat === "yearly") {
+    if ((b.getFullYear() - a.getFullYear()) % n) return false;
+    if (a.getMonth() === 1 && a.getDate() === 29 && new Date(b.getFullYear(), 1, 29).getMonth() !== 1) return b.getMonth() === 1 && b.getDate() === 28;
+    return a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
   return false;
 }
-export function builtInEvents() {
+// On `key` at all: started that day, or a multi-day plan still running.
+export function occursOn(e, key) {
+  if (startsOn(e, key)) return true;
+  if (!e.end_date || e.end_date <= e.date) return false;
+  const len = Math.round((fromKey(e.end_date) - fromKey(e.date)) / 864e5);
+  for (let i = 1; i <= Math.min(len, 60); i++) if (startsOn(e, addDays(key, -i))) return true;
+  return false;
+}
+
+// Things that belong on the calendar without being added: birthdays, the
+// anniversary, countdowns, and (if you like) paydays and bills.
+export async function builtInEvents(withMoney = false) {
   const out = [];
   const c = store.couple;
-  if (c?.anniversary) out.push({ title: "Our anniversary", date: c.anniversary, repeat: "yearly", emoji: "💞", color: "#e8577a", builtin: true });
-  for (const u of [store.me, store.partner]) if (u?.profile?.birthday) out.push({ title: `${u.display_name}'s birthday`, date: u.profile.birthday, repeat: "yearly", emoji: "🎂", color: "#f59e0b", builtin: true });
+  if (c?.anniversary) out.push({ title: "Our anniversary", date: c.anniversary, repeat: "yearly", emoji: "💞", color: "#e8577a", builtin: true, category: "date" });
+  for (const u of [store.me, store.partner]) if (u?.profile?.birthday) out.push({ title: `${u.display_name}'s birthday`, date: u.profile.birthday, repeat: "yearly", emoji: "🎂", color: "#f59e0b", builtin: true, category: "family" });
+  for (const x of await loadItems("countdown").catch(() => [])) out.push({ title: x.title, date: x.date, emoji: x.emoji || "⏳", color: "#b28ee0", builtin: true, repeat: x.yearly ? "yearly" : "", src: "countdown" });
+  if (withMoney) for (const r of await loadItems("recurring").catch(() => [])) {
+    if (r.active === false || !r.next || r.after || (r.private && !mine(r))) continue;
+    out.push({ title: r.title, date: r.next, repeat: { monthly: "monthly", yearly: "yearly", weekly: "weekly" }[r.every] || "", every: r.every === "quarterly" ? 3 : 1, until: r.until,
+      emoji: r.type === "income" ? "💰" : "🧾", color: r.type === "income" ? "#2fb36d" : "#c77b14", builtin: true, src: "money" });
+  }
   return out;
 }
+const mineOrBoth = (e, f) => f === "all" || e.builtin || (f === "both" ? (e.who || "both") === "both" : f === "me" ? mine(e) : !mine(e) && (e.who || "both") !== "both");
+
 export async function calendar(_, state, draw) {
-  const events = [...(await loadItems("event")), ...builtInEvents()];
+  const own = await loadItems("event");
+  state.view ||= "month"; state.who ||= "all"; state.money ??= false;
+  const events = [...own, ...(await builtInEvents(state.money))].filter((e) => mineOrBoth(e, state.who) && (!state.cats?.size || state.cats.has(e.category || "other")));
+  const q = (state.q || "").trim().toLowerCase();
   const today = dayKey();
   state.month ||= today.slice(0, 7);
   state.sel ||= today;
-  const [y, m] = state.month.split("-").map(Number);
-  const first = new Date(y, m - 1, 1), start = new Date(first);
-  start.setDate(1 - ((first.getDay() + 6) % 7));
-  const cells = [];
-  for (let i = 0; i < 42; i++) {
-    const d = new Date(start); d.setDate(start.getDate() + i);
-    const k = dayKey(d);
-    const evs = events.filter((e) => occursOn(e, k));
-    cells.push(h("button.d" + (d.getMonth() !== m - 1 ? ".other" : "") + (k === today ? ".today" : "") + (k === state.sel ? ".sel" : ""),
-      { onclick: () => { state.sel = k; draw(); } }, d.getDate(),
-      evs.length ? h("span.dots", evs.slice(0, 3).map((e) => h("i", { style: { background: e.color || "var(--me)" } }))) : null));
-  }
-  const shift = (n) => { const d = new Date(y, m - 1 + n, 1); state.month = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; draw(); };
-  const dayEvents = events.filter((e) => occursOn(e, state.sel)).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-  const upcoming = [];
-  for (let i = 0; i < 60 && upcoming.length < 8; i++) {
-    const k = dayKey(new Date(Date.now() + i * 864e5));
-    for (const e of events) if (occursOn(e, k)) upcoming.push({ e, k });
-  }
-  return h("div",
-    h("div.card",
+  const on = (k) => events.filter((e) => occursOn(e, k)).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+  const filters = h("div.cal-filters",
+    h("div.chips", [["month", "Month"], ["week", "Week"], ["agenda", "Agenda"]].map(([k, l]) => h("button.chip" + (state.view === k ? ".on" : ""), { onclick: () => { state.view = k; draw(); } }, l))),
+    h("div.chips", [["all", "Everyone"], ["both", "Together"], ["me", "Mine"], ["them", store.partner?.display_name || "Theirs"]].map(([k, l]) => h("button.chip" + (state.who === k ? ".on" : ""), { onclick: () => { state.who = k; draw(); } }, l))),
+    h("div.chips", [...CATEGORIES.map(([k, e, l]) => h("button.chip" + (state.cats?.has(k) ? ".on" : ""), { onclick: () => { state.cats ||= new Set(); state.cats.has(k) ? state.cats.delete(k) : state.cats.add(k); draw(); } }, `${e} ${l}`)),
+      h("button.chip" + (state.money ? ".on" : ""), { onclick: () => { state.money = !state.money; draw(); } }, "💰 Paydays & bills")]));
+  let body;
+  if (q) {
+    const hits = own.filter((e) => [e.title, e.location, e.note].some((v) => (v || "").toLowerCase().includes(q))).sort((a, b) => b.date.localeCompare(a.date));
+    body = h("section.card", h("h3", `Search: ${hits.length} found`), hits.length ? h("ul.list", hits.slice(0, 40).map((e) => eventRow(e, e.date))) : h("p.muted", "Nothing matches."));
+  } else if (state.view === "agenda") {
+    const rows = [];
+    for (let i = 0; i < 90 && rows.length < 60; i++) { const k = addDays(today, i); for (const e of on(k)) if (startsOn(e, k) || i === 0) rows.push([k, e]); }
+    let last = null;
+    body = h("section.card", h("h3", "Next 90 days"), rows.length ? h("ul.list", rows.flatMap(([k, e]) => { const head = k !== last ? h("li.cal-day-h", dateLabel(k)) : null; last = k; return [head, eventRow(e, k)]; })) : h("p.muted", "Nothing planned."));
+  } else if (state.view === "week") {
+    const start = addDays(state.sel, -((fromKey(state.sel).getDay() + 6) % 7));
+    const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+    body = h("section.card",
+      h("div.row.between", h("button.icon-btn", { onclick: () => { state.sel = addDays(state.sel, -7); draw(); } }, "‹"), h("b", `${dateLabel(days[0])} – ${dateLabel(days[6])}`), h("button.icon-btn", { onclick: () => { state.sel = addDays(state.sel, 7); draw(); } }, "›")),
+      h("ul.list.cal-week", days.map((k) => h("li.cal-week-day" + (k === today ? ".today" : ""), h("div.cal-week-date", h("b", fromKey(k).toLocaleDateString([], { weekday: "short" })), h("small", fromKey(k).getDate())),
+        h("div.grow", on(k).length ? on(k).map((e) => h("div.cal-chip", { style: { borderColor: colorOf(e) }, onclick: () => !e.builtin && openEvent(e, k) }, `${e.emoji || "📅"} ${e.time ? e.time + " " : ""}${e.title}`)) : h("small.muted", "free"),
+          h("button.linkish", { onclick: () => eventForm({ date: k }) }, "+ add"))))));
+  } else {
+    const [y, m] = state.month.split("-").map(Number);
+    const first = new Date(y, m - 1, 1), start = new Date(first);
+    start.setDate(1 - ((first.getDay() + 6) % 7));
+    const cells = [];
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      const k = dayKey(d), evs = on(k);
+      cells.push(h("button.d" + (d.getMonth() !== m - 1 ? ".other" : "") + (k === today ? ".today" : "") + (k === state.sel ? ".sel" : ""), { onclick: () => { state.sel = k; draw(); } }, d.getDate(),
+        evs.length ? h("span.dots", evs.slice(0, 3).map((e) => h("i", { style: { background: colorOf(e) } }))) : null));
+    }
+    const shift = (n) => { const d = new Date(y, m - 1 + n, 1); state.month = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; draw(); };
+    const dayEvents = on(state.sel);
+    body = [h("section.card",
       h("div.row.between", h("button.icon-btn", { onclick: () => shift(-1) }, "‹"), h("h2", first.toLocaleDateString([], { month: "long", year: "numeric" })), h("button.icon-btn", { onclick: () => shift(1) }, "›")),
       h("div.cal", ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => h("div.dow", d)), cells),
-      h("div.spacer"),
-      h("button.btn.small.ghost", { onclick: () => { state.month = today.slice(0, 7); state.sel = today; draw(); } }, "Today")),
-    h("div.card", h("h3", dateLabel(state.sel)),
-      dayEvents.length ? h("ul.list", dayEvents.map((e) => eventRow(e))) : h("small", "Nothing planned."),
-      h("div.spacer"), h("button.btn.small", { onclick: () => eventForm({ date: state.sel }) }, "+ Add on this day")),
-    h("div.card", h("h3", "Next 60 days"), upcoming.length ? h("ul.list", upcoming.map(({ e, k }) => eventRow(e, k))) : h("small", "Nothing coming up.")),
+      h("button.btn.small.ghost", { style: { marginTop: "8px" }, onclick: () => { state.month = today.slice(0, 7); state.sel = today; draw(); } }, "Today")),
+    h("section.card", h("h3", dateLabel(state.sel)),
+      dayEvents.length ? h("ul.list", dayEvents.map((e) => eventRow(e, state.sel))) : h("p.muted", "Nothing planned."),
+      h("button.btn.small", { onclick: () => eventForm({ date: state.sel }) }, "+ Add on this day"))];
+  }
+  const search = h("input.tool-search", { type: "search", placeholder: "Search plans", value: state.q || "" });
+  search.addEventListener("change", () => { state.q = search.value; draw(); });
+  return h("div.life-tool.cal-tool",
+    search, filters, body,
+    store.partner && !q ? freeTime(own) : null,
     fab(() => eventForm({ date: state.sel })));
 }
-export function eventRow(e, k) {
-  return h("li", { onclick: () => !e.builtin && eventForm(e), style: { cursor: e.builtin ? "default" : "pointer" } },
-    h("span", { style: { fontSize: "1.4rem" } }, e.emoji || "📅"),
-    h("div.grow", h("b", e.title), h("br"), h("small", [k ? dateLabel(k) : null, e.time, e.end ? `– ${e.end}` : null, e.who && e.who !== "both" ? (e.who === "me" ? nameOf(e.user_id) : "") : "Both of us", e.location].filter(Boolean).join(" · "))),
-    h("i", { style: { width: "10px", height: "10px", borderRadius: "50%", background: e.color || "var(--me)" } }));
+
+// Evenings (after 6 pm) and weekend days in the next 14 days with nothing planned by either of you.
+function freeTime(own) {
+  const slots = [];
+  for (let i = 0; i < 14 && slots.length < 6; i++) {
+    const k = addDays(dayKey(), i), d = fromKey(k), weekend = d.getDay() === 0 || d.getDay() === 6;
+    const busy = own.filter((e) => occursOn(e, k));
+    const eveningBusy = busy.some((e) => !e.time || (e.end || e.time) >= "18:00");
+    if (weekend ? !busy.length : !eveningBusy) slots.push([k, weekend ? "all day" : "evening"]);
+  }
+  return slots.length ? h("section.card", h("h3", "💕 Free together"),
+    h("p.muted", "Neither of you has plans then. Book a date?"),
+    h("div.chips", slots.map(([k, part]) => h("button.chip", { onclick: () => eventForm({ date: k, category: "date", emoji: "💕", time: part === "evening" ? "19:30" : "" }) }, `${dateLabel(k)} · ${part}`)))) : null;
 }
+
+export function eventRow(e, k) {
+  const c = catOf(e);
+  return h("li", { onclick: () => (e.builtin ? null : openEvent(e, k)), style: { cursor: e.builtin ? "default" : "pointer" } },
+    h("span", { style: { fontSize: "1.4rem" } }, e.emoji || c?.[1] || "📅"),
+    h("div.grow", h("b", e.title), h("br"), h("small.muted", [k && k !== e.date && e.end_date ? `day ${Math.round((fromKey(k) - fromKey(e.date)) / 864e5) + 1}` : null, e.time ? `${e.time}${e.end ? `–${e.end}` : ""}` : "all day",
+      e.end_date && e.end_date !== e.date ? `until ${dateLabel(e.end_date)}` : null, e.builtin ? null : (e.who || "both") === "both" ? "both of us" : nameOf(e.user_id), e.location, e.repeat ? `repeats${e.every > 1 ? ` every ${e.every}` : ""} ${e.repeat}` : null, e.remind != null ? "🔔" : null].filter(Boolean).join(" · "))),
+    h("i", { style: { width: "10px", height: "10px", borderRadius: "50%", background: colorOf(e), flex: "none" } }));
+}
+
+function openEvent(e, k) {
+  if (!e.repeat) return eventForm(e);
+  sheet(e.title, (close) => h("div.stack",
+    h("p.muted", `${dateLabel(k)}${e.time ? ` at ${e.time}` : ""} · repeats`),
+    h("button.btn.block", { onclick: () => { close(); eventForm(e); } }, "Edit every occurrence"),
+    h("button.btn.ghost.block", { onclick: async () => { close(); await saveItem("event", e.id, { skip: [...(e.skip || []), k].slice(-200) }).catch(fail); toast(`Removed ${dateLabel(k)} only`); } }, "Remove just this one"),
+    h("button.btn.ghost.block", { onclick: async () => { close(); await saveItem("event", e.id, { until: addDays(k, -1) }).catch(fail); toast("Stopped from this date"); } }, "Stop repeating from here")));
+}
+
 export function eventForm(e = {}) {
   formSheet(e.id ? "Edit plan" : "New plan", [
     { name: "title", label: "What", value: e.title, required: true, placeholder: "Dinner date, Dentist, Movie…" },
-    { name: "emoji", label: "Icon", type: "chips", value: e.emoji || "📅", options: ["📅", "💕", "🍽️", "🎬", "✈️", "🎂", "🏥", "💼", "🎉", "🏋️", "🛒", "🎵"] },
+    { name: "category", label: "Kind", type: "chips", value: e.category || "other", options: CATEGORIES.map(([k, em, l]) => [k, `${em} ${l}`]) },
     { name: "date", label: "Date", type: "date", value: e.date || dayKey(), required: true },
-    { name: "time", label: "Start time", type: "time", value: e.time || "" },
+    { name: "end_date", label: "Until (for plans over several days)", type: "date", value: e.end_date || "" },
+    { name: "time", label: "Start time (blank = all day)", type: "time", value: e.time || "" },
     { name: "end", label: "End time", type: "time", value: e.end || "" },
     { name: "location", label: "Where", value: e.location || "" },
     { name: "who", label: "Who's going", type: "select", value: e.who || "both", options: [["both", "Both of us"], ["me", "Just me"]] },
-    { name: "repeat", label: "Repeats", type: "select", value: e.repeat || "", options: [["", "Doesn't repeat"], ["daily", "Every day"], ["weekly", "Every week"], ["monthly", "Every month"], ["yearly", "Every year"]] },
-    { name: "color", label: "Colour", type: "chips", value: e.color || EVENT_COLORS[0], options: EVENT_COLORS.map((c) => [c, "●"]) },
+    { name: "repeat", label: "Repeats", type: "select", value: e.repeat || "", options: [["", "Doesn't repeat"], ["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["yearly", "Yearly"]] },
+    { name: "every", label: "Every (e.g. 2 = every other week)", type: "number", value: e.every || 1, min: 1, max: 52 },
+    { name: "until", label: "Stop repeating after", type: "date", value: e.until || "" },
+    { name: "remind", label: "Remind me", type: "select", value: e.remind ?? "", options: [["", "No reminder"], ["0", "At the time"], ["15", "15 min before"], ["30", "30 min before"], ["60", "1 hour before"], ["120", "2 hours before"], ["1440", "1 day before"], ["10080", "1 week before"]] },
+    { name: "color", label: "Colour (blank = the kind's colour)", type: "chips", value: e.color || "", options: [["", "Auto"], ...EVENT_COLORS.map((c) => [c, "●"])] },
     { name: "note", label: "Notes", type: "textarea", value: e.note || "", rows: 2 },
-  ], async (d) => { e.id ? await saveItem("event", e.id, d) : await addItem("event", d); },
-  { extra: e.id ? (_, close) => h("button.btn.line.block", { type: "button", style: { marginBottom: "10px" }, onclick: async () => { if (await confirmBox("Delete this plan?", { danger: true, ok: "Delete" })) { await removeItem("event", e.id).catch(fail); close(); } } }, "Delete") : null });
+  ], async (d) => {
+    if (d.end_date && d.end_date < d.date) { toast("The end date is before the start"); return false; }
+    if (d.time && d.end && d.end < d.time && !d.end_date) { toast("The end time is before the start"); return false; }
+    const c = CATEGORIES.find((x) => x[0] === d.category);
+    const out = { ...d, every: Math.max(1, Number(d.every) || 1), end_date: d.end_date || null, until: d.until || null, remind: d.remind === "" ? null : Number(d.remind),
+      time: d.time || null, end: d.end || null, color: d.color || null, emoji: e.emoji && e.id ? e.emoji : c?.[1] || "📅" };
+    if (out.remind != null && e.remind !== out.remind) out.reminded = [];
+    e.id ? await saveItem("event", e.id, out) : await addItem("event", out);
+  }, { submit: e.id ? "Save" : "Add", extra: e.id ? (_, close) => h("button.btn.line.block", { type: "button", style: { marginBottom: "10px" }, onclick: async () => { if (await confirmBox("Delete this plan (every occurrence)?", { danger: true, ok: "Delete" })) { const { removeItem } = await import("../core.js"); await removeItem("event", e.id).catch(fail); close(); } } }, "Delete") : null });
 }

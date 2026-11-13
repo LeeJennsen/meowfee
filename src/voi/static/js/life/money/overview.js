@@ -8,6 +8,8 @@ import { suggestions } from "./suggest.js";
 import { allocationBars } from "./plan.js";
 import { transactionForm } from "./forms.js";
 import { paydayPrompts } from "./paydays.js";
+import { safeCard, lowBalanceWarnings } from "./forecast.js";
+import { checkinCard } from "./coach.js";
 
 export function monthNav(state, draw) {
   return h("div.month-nav",
@@ -49,7 +51,7 @@ export function txRow(m, x, onClick) {
       x.currency && x.currency !== fx.base ? h("small.muted", hasRate(x.currency) ? `≈ ${money(toBase(x.amount, x.currency))}` : "no rate") : null));
 }
 
-export function overview(m, state, draw, ctx) {
+export async function overview(m, state, draw, ctx) {
   const st = monthStats(m, state.month), prev = monthStats(m, shiftMonth(state.month, -1));
   const delta = (a, b) => (b ? `${a >= b ? "▲" : "▼"} ${pct(Math.abs(a - b) / b)} vs last month` : "");
   const bal = balance(m.expense), name = store.partner?.display_name;
@@ -61,8 +63,14 @@ export function overview(m, state, draw, ctx) {
     .sort((a, b) => a.next.localeCompare(b.next)).slice(0, 4);
   const recent = [...st.inMonth].filter((x) => txInView(m, x)).sort((a, b) => txDay(b).localeCompare(txDay(a)) || b.created_at - a.created_at).slice(0, 5);
 
+  const lows = lowBalanceWarnings(m, 14).filter((w) => w.negative);
+  const weekCard = await checkinCard(ctx);
   return h("div",
     paydayPrompts(m),
+    lows.map((w) => h("div.rate-alert", h("span", `🚨 ${w.a.name} goes below zero ${w.today ? "today" : `on ${dateLabel(w.date)}`} (${money(w.balance, w.cur)})${w.payday ? `, before ${w.payTitle}` : ""}.`),
+      h("button.btn.small", { onclick: () => ctx.go("flow") }, "See why"))),
+    safeCard(m, ctx),
+    weekCard,
     monthNav(state, draw),
     h("div.kpis",
       kpi("Money in", money(st.income), { sub: delta(st.income, prev.income), tone: "in" }),

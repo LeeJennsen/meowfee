@@ -1,9 +1,9 @@
 // life/money/salary — payslip, employer cost, income tax, reliefs, raises and
 // pay history for Malaysia, Singapore, Indonesia or rules you enter yourself.
 // The maths runs on the server (src/voi/finance/).
-import { h, store, toast, fail, sheet, addItem, saveItem, dayKey, fromKey, bars, donut, money } from "../../core.js";
+import { h, store, toast, fail, sheet, addItem, saveItem, dayKey, fromKey, bars, donut, money, dateLabel } from "../../core.js";
 import { mine } from "../common.js";
-import { mySalary, payroll, pct, kpi, cfgOf, fx, toBase, currencyOptions, countries, taxYearOf, ruleState, pill, convert, TAX_CURRENCY } from "./shared.js";
+import { mySalary, payroll, pct, kpi, cfgOf, fx, toBase, currencyOptions, countries, taxYearOf, ruleState, pill, convert, TAX_CURRENCY, suggestRelief, yearOfTax, txDay } from "./shared.js";
 import { rulesSheet } from "./rules.js";
 
 export { countries };
@@ -107,6 +107,7 @@ export async function salary(m, state, draw) {
       ...r.notes.map((n) => h("p.muted", n))),
 
     own && country.code === "MY" && year === "YA2026" ? budget2027(s, r) : null,
+    own && country.code === "MY" ? reliefSpendCard(m, s, r) : null,
     own && country.reliefs.length ? reliefCard(s, r, country) : null,
     own ? incrementCard(m, s, r) : null,
     historyCard(m, s, own, cur),
@@ -128,6 +129,69 @@ function budget2027(s, r) {
         : "Budget 2027's changes don't lower your tax at your current income."));
   }).catch(() => box.remove());
   return box;
+}
+
+// ── reliefs from your spending ─────────────────────────────────────────────
+// Spending tagged with a relief (or that looks like one) adds up per relief for
+// the tax year; the tax effect is worked out exactly by running your tax again.
+function reliefSpendCard(m, s, r) {
+  const year = yearOfTax(taxYearOf(s, "MY"));
+  const cat = Object.fromEntries((ruleState.catalogue.MY || []).map((x) => [x.key, x]));
+  const inYear = m.expense.filter((x) => mine(x) && (x.type || "expense") === "expense" && txDay(x).startsWith(String(year)));
+  const toMYR = (x) => convert(x.amount || 0, x.currency || fx.base, "MYR");
+  const tagged = {};
+  for (const x of inYear) if (x.relief && cat[x.relief]) tagged[x.relief] = (tagged[x.relief] || 0) + toMYR(x);
+  const maybe = inYear.filter((x) => !x.relief && suggestRelief(x) && cat[suggestRelief(x)]);
+  const entered = s.reliefs || {};
+  const keys = [...new Set([...Object.keys(tagged), ...Object.keys(entered).filter((k) => cat[k]?.kind === "amount" && entered[k] > 0)])];
+  const M = (v) => money(v, "MYR"), rate = r.annual.marginal_rate;
+  const box = h("div");
+  // Exact effect: your tax with each relief at the larger of what you entered and what you tagged.
+  const merged = { ...entered };
+  for (const [k, v] of Object.entries(tagged)) merged[k] = Math.max(Number(entered[k]) || 0, Math.round(v * 100) / 100);
+  const better = Object.keys(tagged).some((k) => merged[k] > (Number(entered[k]) || 0));
+  if (better) payroll({ ...s, reliefs: merged }, "MY").then((n) => {
+    const saved = r.annual.tax_payable - n.annual.tax_payable;
+    box.replaceChildren(h("div.alert-box", h("b", saved > 0 ? `Your tagged spending would cut your tax by ${M(saved)}` : "Your tagged spending is over the limits or below the taxable level"),
+      saved > 0 ? h("button.btn.small", { onclick: async () => { try { await saveItem("salary", s.id, { reliefs: merged }); toast("Reliefs updated from your spending"); } catch (e) { fail(e); } } }, "Use them in my tax") : null));
+  }).catch(() => {});
+  // Room left near the year end, on reliefs people spend towards anyway.
+  const month = new Date().getMonth();
+  const room = month >= 9 && new Date().getFullYear() === year ? ["lifestyle", "sports"].map((k) => [k, Math.max(0, (cat[k]?.cap || 0) - Math.max(tagged[k] || 0, Number(entered[k]) || 0))]).filter(([, v]) => v > 0) : [];
+  return h("section.card",
+    h("h3", `🧾 Reliefs from your spending · ${year}`),
+    keys.length ? h("ul.list", keys.map((k) => {
+      const c = cat[k], used = Math.max(tagged[k] || 0, Number(entered[k]) || 0), p = c.cap ? Math.min(1, used / c.cap) : 0;
+      return h("li", h("div.grow",
+        h("b", c.label), h("br"),
+        h("small.muted", [tagged[k] ? `${M(tagged[k])} tagged` : null, entered[k] ? `${M(entered[k])} entered` : null, `limit ${M(c.cap)}`].filter(Boolean).join(" · ")),
+        h("div.progress.thin" + (p >= 1 ? ".good" : ""), h("i", { style: { width: `${p * 100}%` } }))),
+        h("b", pct(p)));
+    })) : h("p.muted", "Tag spending that counts for tax relief (books, gadgets, internet, gym, dental, childcare, SSPN…) when you add or edit it, and voi adds it up against each limit."),
+    box,
+    maybe.length ? h("button.btn.small.ghost", { onclick: () => reliefReview(m, maybe, cat) }, `🔎 ${maybe.length} transaction${maybe.length > 1 ? "s" : ""} look claimable (${M(maybe.reduce((t, x) => t + toMYR(x), 0))})`) : null,
+    room.length && rate > 0 ? h("p.muted", `Before 31 Dec: ${room.map(([k, v]) => `${M(v)} of ${cat[k].label.split(":")[0].toLowerCase()} relief unused (about ${M(v * rate)} in tax)`).join("; ")}. Only worth it for things you'd buy anyway.`) : null,
+    h("small.muted", "Keep receipts for 7 years. Suggestions are a guide: check each relief's conditions."));
+}
+
+function reliefReview(m, list, cat) {
+  sheet("Claimable spending?", (close) => {
+    const picks = new Map(list.map((x) => [x.id, suggestRelief(x)]));
+    return h("div.stack",
+      h("p.muted", "Tick the ones that really count (in your name, for the right person) and check the relief."),
+      h("ul.list", list.map((x) => {
+        const on = h("input", { type: "checkbox", checked: true });
+        const sel = h("select", Object.values(cat).filter((c) => c.kind === "amount").map((c) => h("option", { value: c.key, selected: c.key === picks.get(x.id) }, c.label)));
+        on.addEventListener("change", () => (on.checked ? picks.set(x.id, sel.value) : picks.delete(x.id)));
+        sel.addEventListener("change", () => on.checked && picks.set(x.id, sel.value));
+        return h("li.relief-pick", on, h("div.grow", h("b", x.title || x.cat), h("small.muted", ` · ${dateLabel(txDay(x))} · ${money(x.amount, x.currency || fx.base)}`), sel));
+      })),
+      h("button.btn.block", { onclick: async () => {
+        let n = 0;
+        for (const [id, key] of picks) { if (key) { await saveItem("expense", id, { relief: key }).catch(() => {}); n++; } }
+        toast(`Tagged ${n} for tax relief`); close();
+      } }, "Tag them"));
+  });
 }
 
 // ── reliefs ────────────────────────────────────────────────────────────────

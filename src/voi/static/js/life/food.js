@@ -10,6 +10,7 @@ import {
   loadItems,
   addItem,
   removeItem,
+  saveItem,
   dayKey,
   fromKey,
   bars,
@@ -18,7 +19,7 @@ import {
 } from "../core.js";
 import { FOODS } from "../data.js";
 import { dayNav, itemDay, mine, personChips } from "./common.js";
-import { exercise } from "./exercise.js";
+import { daysBack, streak, bestStreak, avg, tile, lineChart, addDays } from "./kit.js";
 
 // ── food & calories ────────────────────────────────────────────────────────
 export function calorieGoal(user = store.me) {
@@ -30,6 +31,14 @@ export function calorieGoal(user = store.me) {
     return Math.round(tdee + (p.goal === "lose" ? -500 : p.goal === "gain" ? 300 : 0));
   }
   return 2000;
+}
+// Daily macro targets: protein from body weight (more when losing or gaining),
+// about 28% of calories from fat, the rest carbs.
+export function macroTargets(user = store.me) {
+  const p = user?.profile || {}, kcal = calorieGoal(user), kg = Number(p.weight) || 65;
+  const protein = Math.round(kg * (p.goal === "lose" || p.goal === "gain" ? 1.6 : 1.2));
+  const fat = Math.round((kcal * 0.28) / 9);
+  return { protein, fat, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)) };
 }
 export async function todayCalories(day = dayKey(), uid = store.me.id) {
   const [foods, ex] = await Promise.all([loadItems("food"), loadItems("exercise")]);
@@ -51,7 +60,10 @@ export async function food(_, state, draw) {
   const meals = ["Breakfast", "Lunch", "Dinner", "Snack"];
   const allFood = await loadItems("food");
   const week = lastNDays(7).map((k) => ({ label: fromKey(k).toLocaleDateString([], { weekday: "narrow" }), a: allFood.filter((x) => x.user_id === store.me.id && itemDay(x) === k).reduce((s, x) => s + (x.kcal || 0), 0), b: allFood.filter((x) => x.user_id !== store.me.id && itemDay(x) === k).reduce((s, x) => s + (x.kcal || 0), 0) }));
-  const macroTotal = d.p * 4 + d.c * 4 + d.fat * 9 || 1;
+  const mt = macroTargets(user);
+  const loggedDays = new Set(allFood.filter((x) => x.user_id === uid).map(itemDay));
+  const week7 = daysBack(7).map((k) => ({ k, v: allFood.filter((x) => x.user_id === uid && itemDay(x) === k).reduce((s, x) => s + (x.kcal || 0), 0) }));
+  const yesterday = addDays(state.day || dayKey(), -1);
   return h("div",
     personChips(state, draw, { both: false }), h("div.spacer"), dayNav(state, draw),
     h("div.card", h("div.row",
@@ -59,24 +71,35 @@ export async function food(_, state, draw) {
       h("div.grow.stack",
         h("div", h("b", left >= 0 ? `${Math.round(left)} kcal left` : `${Math.round(-left)} kcal over`)),
         h("small", `Goal ${goal} − eaten ${Math.round(d.eaten)} + exercise ${Math.round(d.burned)}`),
-        h("div.legend", h("span", h("i", { style: { background: "#3b82f6" } }), `Protein ${Math.round(d.p)}g`), h("span", h("i", { style: { background: "#f59e0b" } }), `Carbs ${Math.round(d.c)}g`), h("span", h("i", { style: { background: "#ec4899" } }), `Fat ${Math.round(d.fat)}g`)),
-        h("div.progress", { style: { display: "flex" } }, h("i", { style: { width: `${(d.p * 400) / macroTotal}%`, background: "#3b82f6", borderRadius: 0 } }), h("i", { style: { width: `${(d.c * 400) / macroTotal}%`, background: "#f59e0b", borderRadius: 0 } }), h("i", { style: { width: `${(d.fat * 900) / macroTotal}%`, background: "#ec4899", borderRadius: 0 } }))))),
+        h("div.macros", [["Protein", d.p, mt.protein, "#3b82f6"], ["Carbs", d.c, mt.carbs, "#f59e0b"], ["Fat", d.fat, mt.fat, "#ec4899"]].map(([n, v, t, c]) =>
+          h("div", h("div.row.between", h("small", n), h("small.muted", `${Math.round(v)} / ${t} g`)), h("div.progress.thin", h("i", { style: { width: `${Math.min(100, (100 * v) / (t || 1))}%`, background: c } })))))))),
+    h("div.kpis",
+      tile("This week", `${Math.round(avg(week7.filter((x) => x.v > 0).map((x) => x.v)) || 0).toLocaleString()} kcal`, "a day, on days you logged"),
+      tile("Logging streak", `🔥 ${streak((k) => loggedDays.has(k))}`, `best ${bestStreak([...loggedDays])} days`),
+      tile("Goal", `${goal.toLocaleString()} kcal`, user.profile?.kcal ? "you set it" : user.profile?.weight ? "from your profile" : "2,000 until you add your profile")),
     meals.map((meal) => {
       const es = d.entries.filter((x) => (x.meal || "Snack") === meal);
       return h("div.card",
         h("div.row.between", h("h3", `${{ Breakfast: "🍳", Lunch: "🥗", Dinner: "🍝", Snack: "🍪" }[meal]} ${meal}`), h("small", `${Math.round(es.reduce((s, x) => s + (x.kcal || 0), 0))} kcal`)),
-        es.length ? h("ul.list", es.map((x) => h("li", h("div.grow", h("b", x.name), h("br"), h("small", `${x.servings || 1} × ${x.serving || "serving"}`)), h("b", Math.round(x.kcal)),
-          state.person === "me" ? h("button.icon-btn", { onclick: () => removeItem("food", x.id).catch(fail) }, "✕") : null))) : null,
-        state.person === "me" ? h("button.btn.small.ghost", { onclick: () => addFood(meal, state.day || dayKey()) }, "+ Add food") : null);
+        es.length ? h("ul.list", es.map((x) => h("li", { onclick: () => state.person === "me" && editFood(x), style: { cursor: state.person === "me" ? "pointer" : "default" } },
+          h("div.grow", h("b", x.name), h("br"), h("small", `${x.servings || 1} × ${x.serving || "serving"}${x.protein ? ` · P ${Math.round(x.protein)}g` : ""}`)), h("b", Math.round(x.kcal))))) : null,
+        state.person === "me" ? h("div.row", { style: { gap: "6px", flexWrap: "wrap" } },
+          h("button.btn.small.ghost", { onclick: () => addFood(meal, state.day || dayKey()) }, "+ Add food"),
+          (() => { const y = allFood.filter((x) => x.user_id === uid && itemDay(x) === yesterday && (x.meal || "Snack") === meal); return y.length && !es.length
+            ? h("button.btn.small.ghost", { onclick: async () => { for (const x of y) await addItem("food", { name: x.name, serving: x.serving, servings: x.servings, meal, day: state.day || dayKey(), kcal: x.kcal, protein: x.protein, carbs: x.carbs, fat: x.fat }).catch(fail); toast(`Copied yesterday's ${meal.toLowerCase()}`); } }, `Same as yesterday (${Math.round(y.reduce((s, x) => s + x.kcal, 0))} kcal)`) : null; })()) : null);
     }),
-    h("div.card", h("h3", "This week"), h("div.legend", h("span", h("i", { style: { background: "var(--me)" } }), "You"), h("span", h("i", { style: { background: "var(--you)" } }), store.partner.display_name)), bars(week, { fmt: (v) => Math.round(v) })),
-    h("p.center", h("small", "Goals use your profile (Settings → Edit). Values are estimates.")));
+    h("div.card", h("h3", "Last 14 days"), lineChart([daysBack(14).map((k) => [k, allFood.filter((x) => x.user_id === uid && itemDay(x) === k).reduce((s, x) => s + (x.kcal || 0), 0) || null])],
+      { goal, fmt: (v) => Math.round(v).toLocaleString(), min: 0 })),
+    h("p.center", h("small", "Goals use your profile (Settings → Edit). Calories are estimates; Malaysian dishes vary a lot by stall and portion.")));
 }
 export function addFood(meal, day) {
   sheet(`Add to ${meal}`, (close) => {
     const q = h("input", { type: "search", placeholder: "Search foods… (e.g. rice, latte)" });
     const out = h("ul.list");
-    const recent = [...new Map((store.items.food || []).filter(mine).map((x) => [x.name, x])).values()].slice(0, 8);
+    // Your most-eaten foods first, then the most recent.
+    const counts = {};
+    for (const x of (store.items.food || []).filter(mine)) counts[x.name] = (counts[x.name] || 0) + 1;
+    const recent = [...new Map((store.items.food || []).filter(mine).map((x) => [x.name, x])).values()].sort((a, b) => (counts[b.name] || 0) - (counts[a.name] || 0)).slice(0, 10);
     const pick = (name, serving, kcal, p = 0, c = 0, f = 0) => {
       formSheet(name, [
         { name: "servings", label: `Servings (${serving})`, type: "number", value: 1, step: "0.25" },
@@ -91,7 +114,7 @@ export function addFood(meal, day) {
       clear(out);
       const term = q.value.trim().toLowerCase();
       const list = term ? FOODS.filter((f) => f[0].toLowerCase().includes(term)) : [];
-      if (!term && recent.length) out.append(h("li", h("small", "Recent")));
+      if (!term && recent.length) out.append(h("li", h("small", "Your usual")));
       for (const r of term ? [] : recent) out.append(h("li", { onclick: () => pick(r.name, r.serving, Math.round(r.kcal / (r.servings || 1)), (r.protein || 0) / (r.servings || 1), (r.carbs || 0) / (r.servings || 1), (r.fat || 0) / (r.servings || 1)), style: { cursor: "pointer" } }, h("div.grow", r.name), h("small", `${Math.round(r.kcal / (r.servings || 1))} kcal`)));
       for (const f of list.slice(0, 30)) out.append(h("li", { onclick: () => pick(...f), style: { cursor: "pointer" } }, h("div.grow", h("b", f[0]), h("br"), h("small", f[1])), h("small", `${f[2]} kcal`)));
       if (term && !list.length) out.append(h("li.muted", "Not in the list — use “Custom food” below."));
@@ -103,4 +126,15 @@ export function addFood(meal, day) {
       { name: "protein", label: "Protein (g)", type: "number" }, { name: "carbs", label: "Carbs (g)", type: "number" }, { name: "fat", label: "Fat (g)", type: "number" },
     ], async (d) => { await addItem("food", { ...d, serving: "serving", servings: 1, meal, day }); close(); }) }, "✏️ Custom food"));
   });
+}
+
+function editFood(x) {
+  const per = (v) => (v || 0) / (x.servings || 1);
+  formSheet(x.name, [
+    { name: "servings", label: `Servings (${x.serving || "serving"})`, type: "number", step: "0.25", value: x.servings || 1 },
+    { name: "meal", label: "Meal", type: "chips", value: x.meal || "Snack", options: ["Breakfast", "Lunch", "Dinner", "Snack"] },
+  ], async (d) => {
+    const s = d.servings || 1;
+    await saveItem("food", x.id, { servings: s, meal: d.meal, kcal: per(x.kcal) * s, protein: per(x.protein) * s, carbs: per(x.carbs) * s, fat: per(x.fat) * s });
+  }, { extra: (_, close) => h("button.btn.line.block", { type: "button", style: { marginBottom: "10px" }, onclick: async () => { await removeItem("food", x.id).catch(fail); close(); } }, "Delete") });
 }

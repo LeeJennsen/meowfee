@@ -175,11 +175,29 @@ class Cat {
         this.vy = Math.max(-1600, Math.min(1600, (b.y - a.y) / dt));
         this.set("fall");
         if (Math.hypot(this.vx, this.vy) > 900) this.say("wheee!", 1200);
-      } else this.pet(e);
+      } else if (!this.passThrough(e)) this.pet(e);
       start = null;
     };
     this.el.addEventListener("pointerup", release);
     this.el.addEventListener("pointercancel", release);
+  }
+
+  // A tap on a cat sitting over a button, field or link goes to that instead,
+  // and the cat moves out of the way. Petting is for taps on empty space.
+  passThrough(e) {
+    this.el.style.pointerEvents = "none";
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    this.el.style.pointerEvents = "";
+    const target = under?.closest?.("input, select, textarea, button, a[href], label, summary, [onclick], [tabindex], [role=button], .chip, li.tx, li.qrow, .mg, .fab");
+    if (!target || target.closest(".cat")) return false;
+    if (target.matches("input, select, textarea")) {
+      target.focus();
+      if (target.matches("input[type=checkbox], input[type=radio]")) target.click();
+      else if (target.tagName === "SELECT") target.showPicker?.();
+    } else target.click();
+    // Step aside so the next tap lands directly.
+    if (!["drag", "fall", "climb", "hang"].includes(this.state)) this.walkTo(this.x < innerWidth / 2 ? Math.min(innerWidth - W, this.x + 140) : Math.max(0, this.x - 140), 200);
+    return true;
   }
 
   pet(e) {

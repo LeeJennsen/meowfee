@@ -1,6 +1,6 @@
 [project]
 name = "voi"
-version = "1.13.0"
+version = "1.16.0"
 description = "voi — a private app for two: location, chat, calls, planning, health and games"
 readme = "README.md"
 authors = [
@@ -12,7 +12,9 @@ dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi>=0.162.4",
+    "openpyxl>=3.1",
     "pydantic-settings>=2.16.2",
+    "pypdf>=5",
     "pywebpush>=2.0",
     "redis>=5",
     "sqlalchemy[asyncio]>=2.0",

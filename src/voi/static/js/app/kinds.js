@@ -9,6 +9,7 @@ export const KIND_META = {
   salary: { icon: "🧾", label: "Pay & tax", route: "life/budget/pay", verb: "updated their pay" },
   holding: { icon: "📈", label: "Investments", route: "life/budget/invest", verb: "added an investment" },
   asset: { icon: "🏡", label: "Things you own", route: "life/budget/accounts", verb: "added something they own" },
+  watch: { icon: "📡", label: "Watchlist", route: "life/budget/live", verb: "updated their watchlist" },
   food: { icon: "🍱", label: "Food", route: "life/food", verb: "logged a meal" },
   exercise: { icon: "🏃", label: "Exercise", route: "life/exercise", verb: "worked out" },
   sleep: { icon: "😴", label: "Sleep", route: "life/sleep", verb: "logged sleep" },
@@ -34,7 +35,7 @@ export function titleOf(x) {
   if (x.kind === "mood") return `${x.emoji || ""} ${x.label || ""}`.trim();
   if (x.kind === "sleep") return `${x.hours ?? "?"} hours`;
   if (x.kind === "exercise") return `${x.type} · ${x.minutes} min`;
-  if (x.kind === "water") return `${x.glasses} glasses`;
+  if (x.kind === "water") return x.ml != null ? `${(x.ml / 1000).toFixed(1)} L` : `${x.glasses} glasses`;
   const t = x.title || x.name || x.caption || x.text || "";
   return t.length > 80 ? t.slice(0, 79) + "…" : t;
 }

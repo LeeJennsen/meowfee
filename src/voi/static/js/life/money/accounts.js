@@ -7,6 +7,7 @@ import { ACCOUNT_TYPES, accountBalance, netWorth, isLiability, kpi, curOf, fx, t
 import { accountForm, adjustBalance } from "./forms.js";
 import { debtInfo, LOAN_KINDS } from "./debts.js";
 import { assetsCard } from "./assets.js";
+import { importSheet } from "./import.js";
 
 export function accounts(m, state, draw, ctx) {
   const all = m.account.filter((a) => inView(a));
@@ -25,6 +26,7 @@ export function accounts(m, state, draw, ctx) {
   const accountActions = (a) => sheet(a.name, (close) => h("div.stack",
     ownerPill(a),
     h("button.btn.block", { onclick: () => { close(); state.f = { q: "", type: "all", who: "all", cat: "", account: String(a.id), tag: "", all: true }; ctx.go("tx"); } }, "🧾 See its transactions"),
+    canEdit(a) ? h("button.btn.ghost.block", { onclick: () => { close(); importSheet(m, a.id); } }, "📥 Import a statement (CSV, Excel, PDF)") : null,
     canEdit(a) ? h("button.btn.ghost.block", { onclick: () => { close(); adjustBalance(m, a); } }, "⚖️ Update the balance to match the bank") : null,
     canEdit(a) ? h("button.btn.ghost.block", { onclick: () => { close(); accountForm(m, a); } }, "✎ Edit, share or archive") : h("small.muted", "View only: it's theirs to update.")));
 

@@ -10,7 +10,7 @@ from voi.core.errors import BadRequest, NotFound
 from voi.core.time import utcnow
 from voi.finance import payroll
 from voi.finance.rules import RuleError
-from voi.services import finance, fx
+from voi.services import checkin, finance, fx, imports, receipts, rules_feed
 
 router = APIRouter(prefix="/api/finance", tags=["finance"])
 
@@ -88,10 +88,12 @@ async def country_rules(country: str, user: UserDep):
 
 
 @router.get("/fx")
-async def exchange_rates(request: Request, user: UserDep, base: str = "USD"):
+async def exchange_rates(request: Request, user: UserDep, base: str = "USD", live: bool = True):
+    """Rates for `base`. live=1 (default): live market rates, ECB for the rest; live=0: ECB daily only."""
     if not re.fullmatch(r"[A-Za-z]{3}", base):
         raise BadRequest("base must be a 3-letter currency code")
-    return await fx.rates(request.app.state.settings.fx_url, base)
+    st = request.app.state.settings
+    return await fx.rates(st.fx_url, base, live=live, market_url=st.market_url)
 
 
 @router.post("/recurring/run")
@@ -121,3 +123,85 @@ async def recurring_received(rec_id: int, user: UserDep, ctx: CtxDep, body: Rece
     actually happened, with its payday transfers; moves on to the next period."""
     b = body or ReceivedIn()
     return await finance.receive_now(ctx, user, rec_id, on=b.received_on, amount=b.amount, account=b.account, today=_phone_today(b.today))
+
+
+@router.get("/rules-feed")
+async def rules_updates(request: Request, user: UserDep):
+    """The latest checked tax-rule updates (applied only when someone taps Apply)."""
+    st = request.app.state.settings
+    return await rules_feed.latest(st.rules_feed_url, st.rules_feed_token)
+
+
+@router.post("/import/preview")
+async def import_preview(request: Request, user: UserDep, ctx: CtxDep, account: int, name: str = "", mapping: str = "", today: date | None = None):
+    """Read a statement file (raw body: CSV, Excel or PDF) and show what importing it would do."""
+    import json
+
+    from voi.core.errors import TooLarge
+    from voi.services.statements import MAX_BYTES
+
+    if int(request.headers.get("content-length") or 0) > MAX_BYTES:
+        raise TooLarge("The file is larger than 5 MB")
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_BYTES:
+            raise TooLarge("The file is larger than 5 MB")
+        chunks.append(chunk)
+    try:
+        cols = json.loads(mapping) if mapping else None
+    except ValueError as e:
+        raise BadRequest("mapping must be JSON") from e
+    return await imports.preview(ctx, user, account, b"".join(chunks), name, cols if isinstance(cols, dict) else None, _phone_today(today))
+
+
+class ImportLine(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    ref: Annotated[str, Field(max_length=40)]
+    date: Annotated[str, Field(max_length=10)]
+    desc: Annotated[str, Field(max_length=200)] = ""
+    amount: float
+    type: Annotated[str, Field(max_length=10)] = ""
+    cat: Annotated[str, Field(max_length=40)] | None = None
+    to_account: int | None = None
+    link: int | None = None
+    earner: Annotated[str, Field(max_length=10)] | None = None
+
+
+class ImportIn(BaseModel):
+    account: int
+    rows: Annotated[list[ImportLine], Field(max_length=2000)]
+    learn: Annotated[list[dict[str, Any]], Field(max_length=100)] = []
+
+
+@router.post("/import/commit")
+async def import_commit(body: ImportIn, user: UserDep, ctx: CtxDep):
+    """Add the lines you kept; matched ones link to what you typed in, repeats are skipped."""
+    return await imports.commit(ctx, user, body.account, [r.model_dump() for r in body.rows], body.learn)
+
+
+@router.get("/checkin")
+async def weekly_checkin(user: UserDep, ctx: CtxDep):
+    """This week's money check-in for you (the same as the Sunday notification)."""
+    d = await checkin.digest(ctx, user)
+    return {**d, "summary": checkin.summary(d)}
+
+
+@router.post("/receipt")
+async def read_receipt(request: Request, user: UserDep):
+    """Read a receipt photo (raw image body): shop, date, total and tax. A suggestion to check."""
+    from voi.core.errors import TooLarge
+
+    if int(request.headers.get("content-length") or 0) > receipts.MAX_BYTES:
+        raise TooLarge("The photo is larger than 10 MB")
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > receipts.MAX_BYTES:
+            raise TooLarge("The photo is larger than 10 MB")
+        chunks.append(chunk)
+    try:
+        text = await receipts.read_text(b"".join(chunks))
+    except receipts.ReceiptError as e:
+        raise BadRequest(str(e)) from e
+    return {**receipts.parse(text), "chars": len(text)}

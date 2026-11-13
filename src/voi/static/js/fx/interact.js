@@ -44,12 +44,16 @@ function onPress(e) {
   }
 }
 
+// Anything you can press, type in or pick from: a card holding one must stay
+// perfectly still, or the control moves under the finger and the tap misses.
+const CONTROLS = "input, select, textarea, button, a[href], label, summary, [onclick], [tabindex], [role=button], .chip, li.tx, li.qrow";
 let tilted = null;
 function onMove(e) {
-  if (fxGet().level === "off" || e.pointerType === "touch" && !e.buttons) return;
+  // Tilt only follows a mouse; under a finger it would move what you're pressing.
+  if (fxGet().level === "off" || e.pointerType !== "mouse" || e.buttons) { if (tilted) reset(tilted); return; }
   const el = e.target.closest?.(TILTABLE);
   if (tilted && tilted !== el) reset(tilted);
-  if (!el || el.closest(".sheet, .cat")) return;
+  if (!el || el.closest(".sheet, .cat, .money") || e.target.closest(CONTROLS) || el.querySelector(CONTROLS)) { if (el && tilted === el) reset(el); return; }
   const r = el.getBoundingClientRect();
   const px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5;
   const max = r.width > 260 ? 5 : 12; // big cards tilt less
@@ -70,7 +74,7 @@ export function enter(view) {
 }
 
 export function initInteract() {
-  document.addEventListener("pointerdown", onPress, { passive: true });
+  document.addEventListener("pointerdown", (e) => { if (tilted) reset(tilted); onPress(e); }, { passive: true });
   document.addEventListener("pointermove", onMove, { passive: true });
   document.addEventListener("pointerup", () => tilted && reset(tilted), { passive: true });
   document.addEventListener("pointerleave", () => tilted && reset(tilted), { passive: true });

@@ -30,6 +30,15 @@ class Event(_Doc):
     end: TimeStr | None = None
     repeat: Literal["", "daily", "weekly", "monthly", "yearly"] | None = None
     who: Literal["both", "me"] | None = None
+    end_date: DateStr | None = None  # last day of a multi-day plan
+    every: Annotated[int, Field(ge=1, le=52)] = 1  # repeat every N days/weeks/months/years
+    until: DateStr | None = None  # stop repeating after this day
+    skip: Annotated[list[DateStr], Field(max_length=200)] = []  # single occurrences removed
+    category: Annotated[str, Field(max_length=30)] | None = None
+    remind: Annotated[int, Field(ge=0, le=20_160)] | None = None  # minutes before (needs a time; all-day = 9 am)
+    reminded: Annotated[list[Annotated[str, Field(max_length=10)]], Field(max_length=400)] = []  # occurrence days already notified
+    location: Annotated[str, Field(max_length=200)] = ""
+    note: Annotated[str, Field(max_length=2_000)] = ""
 
 
 Tag = Annotated[str, Field(min_length=1, max_length=30)]
@@ -58,6 +67,8 @@ class Expense(_Doc):
     extra: bool = False  # debt payment on top of the scheduled instalment (prepayment)
     # Income only: who earned it, when it isn't the person who recorded it.
     earner: Literal["me", "partner"] | None = None
+    import_ref: Annotated[str, Field(max_length=40)] | None = None  # the statement line it came from
+    relief: Annotated[str, Field(max_length=40)] | None = None  # tax relief this spending counts towards (e.g. "lifestyle")
 
     @field_validator("to_account")
     @classmethod
@@ -178,6 +189,62 @@ class Salary(_Doc):
     fx_rate: Annotated[float, Field(gt=0, le=1e9)] | None = None
 
 
+MarketSymbol = Annotated[str, Field(pattern=r"^[A-Za-z0-9.\-=^]{1,24}$")]
+
+
+class PriceAlert(BaseModel):
+    """Tell me when a price goes above or below a level (once; re-arm to repeat)."""
+
+    model_config = ConfigDict(extra="ignore")
+    symbol: MarketSymbol
+    op: Literal["above", "below"]
+    price: Annotated[float, Field(gt=0, le=1e13)]
+    note: Annotated[str, Field(max_length=120)] = ""
+    fired: bool = False
+    fired_at: int | None = None
+    fired_price: float | None = None
+
+
+class Watchlist(_Doc):
+    """Someone's market watchlist and price alerts (one each, usually private)."""
+
+    symbols: Annotated[list[MarketSymbol], Field(max_length=60)] = []
+    names: Annotated[dict[MarketSymbol, Annotated[str, Field(max_length=120)]], Field(max_length=60)] = {}
+    alerts: Annotated[list[PriceAlert], Field(max_length=50)] = []
+
+
+class Envelope(_Doc):
+    """Envelope budgeting: money assigned to a purpose each month, spent from its categories."""
+
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+    emoji: Annotated[str, Field(max_length=16)] = ""
+    cats: Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=40)] = []
+    monthly: Money = 0  # the usual amount to assign each month
+    assigned: Annotated[dict[Annotated[str, Field(pattern=r"^\d{4}-\d{2}$")], Annotated[float, Field(ge=-1e12, le=1e12)]], Field(max_length=360)] = {}
+    rollover: bool = True  # leftovers (and overspending) carry into next month
+    joint: bool = False
+    order: int = 0
+
+
+class MoneyDate(_Doc):
+    """A couple's monthly money review: steps each of you ticked, and shared notes."""
+
+    month: Annotated[str, Field(pattern=r"^\d{4}-\d{2}$")]
+    ticks: Annotated[dict[Annotated[str, Field(max_length=12)], Annotated[list[Annotated[str, Field(max_length=20)]], Field(max_length=20)]], Field(max_length=4)] = {}
+    notes: Annotated[dict[Annotated[str, Field(max_length=20)], Annotated[str, Field(max_length=2000)]], Field(max_length=10)] = {}
+    finished: Annotated[dict[Annotated[str, Field(max_length=12)], int], Field(max_length=4)] = {}
+
+
+class Gift(_Doc):
+    """A gift you're getting for your partner from their wishlist. Always private,
+    so the surprise stays a surprise."""
+
+    wish: int
+    status: Literal["reserved", "bought", "given"] = "reserved"
+    paid: Money | None = None
+    note: Annotated[str, Field(max_length=500)] = ""
+
+
 class FinanceSettings(_Doc):
     """Couple-wide money settings: custom categories, custom fields, allocation plan."""
 
@@ -189,6 +256,9 @@ class FinanceSettings(_Doc):
     inflation: Annotated[float, Field(ge=0, le=0.5)] = 0.025
     base_currency: Currency | None = None
     fx_manual: Annotated[dict[Annotated[str, Field(pattern=r"^[A-Z]{3}$")], float], Field(max_length=40)] = {}
+    fx_live: bool = True  # live market exchange rates (else the ECB's daily ones)
+    rules_official: dict[str, Any] = {}  # rule updates applied from the rules file
+    rules_feed_version: int = 0
     fx_markup: Annotated[float, Field(ge=0, le=0.2)] = 0.02  # typical card FX mark-up on foreign spending
     fee_watch: Annotated[list[str], Field(max_length=100)] = []
     rules: Annotated[dict[str, Any], Field(max_length=10)] = {}  # {country: {year: overrides}}
@@ -296,28 +366,44 @@ class Exercise(_Doc):
     minutes: Annotated[float, Field(gt=0, le=1440)]
     kcal: Annotated[float, Field(ge=0, le=50_000)] | None = None
     day: DateStr | None = None
+    distance: Annotated[float, Field(ge=0, le=1_000)] | None = None  # km
+    effort: Annotated[int, Field(ge=1, le=10)] | None = None  # how hard it felt
+    together: bool = False  # done with your partner
+    note: Annotated[str, Field(max_length=2_000)] = ""
 
 
 class Sleep(_Doc):
     day: DateStr
     hours: Annotated[float, Field(ge=0, le=24)]
     quality: Annotated[int, Field(ge=1, le=5)] | None = None
+    bed: float | None = None  # epoch seconds
+    wake: float | None = None
+    tags: Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=12)] = []  # late coffee, screens, alcohol, workout…
+    note: Annotated[str, Field(max_length=2_000)] = ""
 
 
 class Water(_Doc):
     day: DateStr
     glasses: Annotated[int, Field(ge=0, le=100)]
+    ml: Annotated[float, Field(ge=0, le=20_000)] | None = None
+    drinks: Annotated[list[dict[str, Any]], Field(max_length=80)] = []  # [{t, ml, kind}]
 
 
 class Weight(_Doc):
     kg: Annotated[float, Field(gt=0, le=700)]
     day: DateStr | None = None
+    fat: Annotated[float, Field(ge=1, le=80)] | None = None  # body fat %
+    waist: Annotated[float, Field(gt=0, le=300)] | None = None  # cm
+    note: Annotated[str, Field(max_length=500)] = ""
 
 
 class Mood(_Doc):
     day: DateStr
     emoji: Annotated[str, Field(max_length=16)]
     score: Annotated[int, Field(ge=1, le=5)] | None = None
+    feelings: Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=12)] = []
+    factors: Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=12)] = []  # what affected it: work, sleep, us…
+    note: Annotated[str, Field(max_length=2_000)] = ""
 
 
 class Place(_Doc):
@@ -330,14 +416,31 @@ class Place(_Doc):
 class Countdown(_Doc):
     title: Text200
     date: DateStr
+    emoji: Annotated[str, Field(max_length=16)] = "⏳"
+    time: TimeStr | None = None
+    yearly: bool = False  # birthdays, anniversaries: rolls over to next year
+    pinned: bool = False  # shown on Home
+    note: Annotated[str, Field(max_length=1_000)] = ""
 
 
 class Diary(_Doc):
     text: Annotated[str, Field(min_length=1, max_length=20_000)]
+    title: Annotated[str, Field(max_length=200)] = ""
+    mood: Annotated[str, Field(max_length=16)] = ""
+    day: DateStr | None = None  # the day it's about (defaults to when it was written)
+    tags: Annotated[list[Annotated[str, Field(max_length=30)]], Field(max_length=12)] = []
+    file: Annotated[str, Field(max_length=48)] | None = None  # a photo
+    prompt: Annotated[str, Field(max_length=200)] = ""
+    reactions: dict[str, Annotated[str, Field(max_length=16)]] = {}  # user id -> emoji (shared entries)
 
 
 class Memo(_Doc):
     text: Annotated[str, Field(max_length=20_000)] = ""
+    title: Annotated[str, Field(max_length=200)] = ""
+    color: Annotated[str, Field(max_length=16)] = ""
+    pinned: bool = False
+    archived: bool = False
+    due: DateStr | None = None
 
 
 class ListDoc(_Doc):
@@ -349,17 +452,33 @@ class Letter(_Doc):
     prompt: Text200
     text: Annotated[str, Field(min_length=1, max_length=20_000)]
     unlock: DateStr | None = None
+    opened_at: float | None = None
+    reply_to: int | None = None  # a letter this answers
+    to_self: bool = False  # a letter to your future self (private until it unlocks)
 
 
 class Habit(_Doc):
     name: Text200
     done: dict[str, list[DateStr]] = {}
+    emoji: Annotated[str, Field(max_length=16)] = "🔥"
+    schedule: Literal["daily", "days", "weekly"] = "daily"  # every day, chosen weekdays, or N times a week
+    days: Annotated[list[Annotated[int, Field(ge=0, le=6)]], Field(max_length=7)] = []  # 0 = Monday
+    times: Annotated[int, Field(ge=1, le=7)] = 3  # for "weekly"
+    together: bool = True  # both of you do it (else just the person who made it)
+    remind: Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")] | None = None
+    reminded: dict[str, DateStr] = {}  # user id -> last day reminded
+    paused: bool = False
+    note: Annotated[str, Field(max_length=500)] = ""
 
 
 class Wish(_Doc):
     title: Text200
     price: Money | None = None
     link: Annotated[str, Field(max_length=2000)] | None = None
+    priority: Annotated[int, Field(ge=1, le=3)] = 2  # 3 must-have, 2 would love, 1 nice to have
+    occasion: Annotated[str, Field(max_length=60)] = ""
+    note: Annotated[str, Field(max_length=500)] = ""
+    received: DateStr | None = None  # the wisher marks it when they got it
 
     @field_validator("link")
     @classmethod
@@ -386,6 +505,7 @@ class Moment(_Doc):
     emoji: Annotated[str, Field(max_length=16)] = "💞"
     note: Annotated[str, Field(max_length=5_000)] = ""
     file: Annotated[str, Field(max_length=48)] | None = None
+    place: Annotated[str, Field(max_length=120)] = ""
 
 
 class Photo(_Doc):
@@ -401,10 +521,13 @@ SCHEMAS: dict[str, type[_Doc]] = {
     "habit": Habit, "wish": Wish, "answer": Answer, "score": Score, "photo": Photo,
     "moment": Moment, "account": Account, "goal": Goal, "recurring": Recurring,
     "salary": Salary, "fincfg": FinanceSettings, "holding": Holding, "itx": InvestTx,
-    "asset": Asset,
+    "asset": Asset, "watch": Watchlist, "envelope": Envelope, "moneydate": MoneyDate, "gift": Gift,
 }  # fmt: skip
 KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.
+# Kinds that are always private to their author, whatever the request says
+# (a gift you're buying from your partner's wishlist must stay a surprise).
+ALWAYS_PRIVATE = frozenset({"gift"})
 AUTHOR_ONLY_DELETE = frozenset({"diary", "photo", "answer", "mood", "letter", "salary"})
 
 

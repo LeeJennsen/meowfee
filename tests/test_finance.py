@@ -670,3 +670,13 @@ def test_received_dates_are_checked(pair):
     assert ok.status_code == 200
     # Tapping twice records it once: the second is for next month (and too early by more than two months is refused only past 62 days).
     assert len(a.get("/api/items/expense").json()) == 2  # salary + its 10% transfer
+
+
+def test_gift_reservations_stay_private(pair):
+    a, b = pair
+    wish = a.post("/api/items/wish", json={"title": "Camera", "price": 1200}, headers=H).json()
+    g = b.post("/api/items/gift", json={"wish": wish["id"], "status": "reserved", "private": False}, headers=H).json()
+    assert g["private"] is True
+    b.patch(f"/api/items/gift/{g['id']}", json={"private": False, "status": "bought"}, headers=H)
+    assert a.get("/api/items/gift").json() == []  # the wisher never sees it
+    assert b.get("/api/items/gift").json()[0]["status"] == "bought"

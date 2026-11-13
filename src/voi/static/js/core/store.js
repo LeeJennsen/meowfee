@@ -57,6 +57,11 @@ export function restoreItem(kind, old) {
 }
 // Apply an item change pushed by the partner.
 export function applyRemoteItem({ kind, action, item, id }) {
+  // Many changes at once (a statement import): fetch the list again.
+  if (action === "reload") {
+    if (store.items[kind]) loadItems(kind, true).then(() => bus.emit("items", { kind, remote: true })).catch(() => {});
+    return;
+  }
   const list = store.items[kind];
   if (!list) { bus.emit("items", { kind, remote: true }); return; }
   if ((action === "create" || action === "update") && item) upsertItem(kind, item);

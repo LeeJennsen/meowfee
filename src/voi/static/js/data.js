@@ -53,6 +53,18 @@ export const FOODS = [
   ["Bubble tea", "1 medium", 350, 2, 70, 7], ["Soft drink", "1 can", 140, 0, 39, 0], ["Orange juice", "1 cup", 112, 1.7, 26, 0.5],
   ["Beer", "1 can", 153, 1.6, 13, 0], ["Wine", "1 glass", 125, 0.1, 4, 0], ["Protein shake", "1 scoop", 120, 24, 3, 1.5],
   ["Roti canai", "1 piece", 300, 6, 40, 12], ["Satay", "5 sticks", 350, 25, 10, 22], ["Curry chicken", "1 bowl", 400, 28, 12, 26],
+  // Malaysian favourites: typical published estimates for a usual serving (portions and recipes vary a lot).
+  ["Mee goreng mamak", "1 plate", 660, 19, 80, 29], ["Char kuey teow", "1 plate", 744, 23, 76, 38], ["Curry laksa", "1 bowl", 590, 23, 50, 33],
+  ["Asam laksa", "1 bowl", 436, 21, 70, 7], ["Nasi goreng kampung", "1 plate", 640, 19, 88, 23], ["Nasi kandar", "1 plate", 900, 35, 100, 38],
+  ["Nasi campur (1 meat, 2 veg)", "1 plate", 650, 28, 85, 22], ["Mee rebus", "1 bowl", 556, 20, 80, 17], ["Wantan mee (dry)", "1 plate", 409, 17, 56, 13],
+  ["Kuey teow soup", "1 bowl", 360, 17, 50, 10], ["Bak kut teh (no rice)", "1 bowl", 400, 32, 12, 25], ["Nasi briyani with chicken", "1 plate", 800, 32, 95, 32],
+  ["Roti telur", "1 piece", 390, 11, 42, 19], ["Thosai", "1 piece", 175, 4, 30, 4], ["Capati", "1 piece", 190, 5, 30, 6],
+  ["Hokkien mee", "1 plate", 620, 21, 75, 26], ["Nasi ayam penyet", "1 plate", 800, 38, 85, 34], ["Soto ayam", "1 bowl", 300, 22, 30, 10],
+  ["Lontong", "1 bowl", 450, 13, 60, 18], ["Yong tau foo (soup, 6 pcs)", "1 bowl", 360, 24, 30, 14], ["Chee cheong fun", "1 plate", 300, 7, 48, 9],
+  ["Popiah", "1 roll", 190, 6, 26, 7], ["Siew mai", "4 pieces", 260, 15, 10, 17], ["Curry puff", "1 piece", 245, 4, 25, 14],
+  ["Pisang goreng", "2 pieces", 260, 2, 38, 12], ["Kuih (assorted)", "1 piece", 130, 2, 22, 4], ["Cendol", "1 bowl", 380, 3, 62, 14],
+  ["Ais kacang (ABC)", "1 bowl", 300, 4, 65, 3], ["Teh tarik", "1 cup", 200, 4, 30, 7], ["Teh O ais", "1 glass", 85, 0, 21, 0],
+  ["Kopi O", "1 cup", 60, 0, 15, 0], ["Milo ais", "1 glass", 220, 6, 34, 6], ["Sirap bandung", "1 glass", 230, 3, 46, 4],
 ];
 
 // MET values → kcal/min ≈ MET × 3.5 × kg / 200

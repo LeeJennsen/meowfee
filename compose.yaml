@@ -48,6 +48,11 @@ services:
       VOI_PUSH_CONTACT: ${VOI_PUSH_CONTACT:-mailto:admin@localhost}
       VOI_GIF_PROVIDER: ${VOI_GIF_PROVIDER:-klipy}
       VOI_GIF_KEY: ${VOI_GIF_KEY:-}
+      # Live prices (set to empty to switch off) and the tax-rules file you approve updates from
+      VOI_MARKET_URL: ${VOI_MARKET_URL-https://query1.finance.yahoo.com}
+      VOI_RULES_FEED_URL: ${VOI_RULES_FEED_URL:-}
+      VOI_RULES_FEED_TOKEN: ${VOI_RULES_FEED_TOKEN:-}
+      VOI_TZ_OFFSET_HOURS: ${VOI_TZ_OFFSET_HOURS:-8}
     volumes:
       - media:/data/media  # shared by every app instance
     expose:

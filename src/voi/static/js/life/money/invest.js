@@ -5,9 +5,9 @@
 //                      property: money in, money out, and what it's worth now
 // Money moved in or out can come from / go to one of your accounts, so bank
 // balances, net worth, Plan and Reports all move with it.
-import { h, toast, fail, sheet, formSheet, confirmBox, addItem, saveItem, removeItem, dayKey, money, donut, PALETTE, dateLabel, bars } from "../../core.js";
+import { h, api, toast, fail, sheet, formSheet, confirmBox, addItem, saveItem, removeItem, dayKey, money, donut, PALETTE, dateLabel, bars } from "../../core.js";
 import { mine } from "../common.js";
-import { ASSETS, trackOf, portfolio, position, curOf, fx, toBase, pct, kpi, pill, currencyOptions, futureValue, cfgOf, isLiability, ACCOUNT_TYPES, hasRate,
+import { ASSETS, trackOf, portfolio, position, curOf, fx, toBase, pct, kpi, pill, currencyOptions, futureValue, cfgOf, isLiability, ACCOUNT_TYPES, hasRate, livePrice, market,
   canEdit, ownerPill, sharingField, applySharing, linkPrivate, inView, viewLabel, view } from "./shared.js";
 
 export { ASSETS };
@@ -130,8 +130,10 @@ export function holdingForm(m, hd = {}, ctx = null, track = null) {
       ...((hd.asset || asset) === "pension" && pay ? [{ name: "monthly_from_pay", label: `Use my EPF/CPF from Pay & tax (${money(pay, ctx.pay.currency)} a month, you + employer)`, type: "checkbox", value: hd.id ? hd.monthly_from_pay : true }] : []));
   } else {
     fields.push(
-      { name: "symbol", label: "Ticker / code (optional)", value: hd.symbol || "", placeholder: "VWRA, 1155.KL, D05.SI, BBCA.JK" },
-      { name: "price", label: "Current price per unit", type: "number", value: hd.price || "", step: "any", inputmode: "decimal", hint: "Update it now and then to see your real value." });
+      { name: "symbol", label: "Ticker (type a name to search)", value: hd.symbol || "", placeholder: "Maybank, VWRA, 1155.KL, D05.SI, BBCA.JK", datalist: [],
+        hint: "With a ticker the price updates live and your net worth moves with the market.",
+        onInput: (v, inputs) => symbolSearch(v, inputs) },
+      { name: "price", label: "Current price per unit (if there's no live price)", type: "number", value: hd.price || "", step: "any", inputmode: "decimal", hint: "Funds without a ticker: update it now and then." });
   }
   fields.push(sharingField(hd, "private"));
   fields.push(
@@ -226,6 +228,28 @@ export function txForm(m, hd, t = {}, kind = null) {
   }, { extra: t.id ? (_, close) => h("button.btn.line.block", { type: "button", style: { marginBottom: "10px" }, onclick: async () => { await removeItem("itx", t.id).catch(fail); close(); } }, "Delete") : null });
 }
 
+// Type a company or fund name: matching tickers appear as suggestions, and
+// picking one fills in its live price.
+let searchT = null;
+function symbolSearch(v, inputs) {
+  clearTimeout(searchT);
+  const q = (v || "").trim();
+  if (q.length < 2) return;
+  searchT = setTimeout(async () => {
+    const dl = document.getElementById("symbol-dl");
+    try {
+      const exact = /^[A-Z0-9.\-=^]{2,24}$/.test(q) ? (await api(`/api/market/quotes?s=${encodeURIComponent(q)}`)).quotes?.[q] : null;
+      if (exact?.price > 0) {
+        if (inputs.price && !inputs.price.value) inputs.price.value = exact.price;
+        toast(`${exact.name || q}: ${exact.price} ${exact.currency || ""}`.trim());
+        return;
+      }
+      const { results } = await api(`/api/market/search?q=${encodeURIComponent(q)}`);
+      dl?.replaceChildren(...results.map((x) => h("option", { value: x.symbol }, `${x.name} · ${x.exchange || ""}`)));
+    } catch {}
+  }, 350);
+}
+
 // ── one holding ───────────────────────────────────────────────────────────
 function holdingSheet(m, hd, ctx) {
   const p = position(m, hd), cur = curOf(hd), M = (v) => money(v, cur), value = p.track === "value";
@@ -250,7 +274,9 @@ function holdingSheet(m, hd, ctx) {
       : value
         ? h("div.row.wrap", act("+ Add money", "deposit"), act("Take out", "withdraw", ".ghost"), act("Update value", "value", ".ghost"), act("Interest", "interest", ".ghost"))
         : h("div.stack",
-          h("div.row", price, h("button.btn.small", { onclick: async () => { const v = Number(price.value); if (!(v >= 0)) return; await saveItem("holding", hd.id, { price: v, price_date: dayKey() }).catch(fail); close(); } }, "Update price")),
+          livePrice(hd) != null
+            ? h("p.muted", `📡 Live price ${M(livePrice(hd))}${market.quotes[hd.symbol.toUpperCase()]?.change_pct != null ? ` (${market.quotes[hd.symbol.toUpperCase()].change_pct >= 0 ? "+" : ""}${market.quotes[hd.symbol.toUpperCase()].change_pct.toFixed(2)}% today)` : ""}, updated automatically.`)
+            : h("div.row", price, h("button.btn.small", { onclick: async () => { const v = Number(price.value); if (!(v >= 0)) return; await saveItem("holding", hd.id, { price: v, price_date: dayKey() }).catch(fail); close(); } }, "Update price")),
           h("div.row.wrap", act("+ Buy", "buy"), act("Sell", "sell", ".ghost"), act("Dividend", "dividend", ".ghost"))),
       editable ? h("button.btn.small.ghost", { onclick: () => { close(); holdingForm(m, hd, ctx); } }, "Edit details") : null,
       h("h3", "History"),

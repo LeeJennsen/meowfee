@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from voi import __version__
-from voi.api.routes import auth, chat, couple, finance, items, live, media, messages, overview, system, ws
+from voi.api.routes import auth, chat, couple, finance, items, live, market, media, messages, overview, system, ws
 from voi.config import Settings, get_settings
 from voi.core.errors import AppError
 from voi.core.logging import request_id, setup_logging
@@ -49,14 +49,27 @@ async def _background_jobs(app: FastAPI, every: float = 15) -> None:
     from voi.services import messages
     from voi.services.context import Ctx
 
+    from voi.services import alerts, checkin, reminders
+
     st = app.state
+    tick = 0
     while True:
         await asyncio.sleep(every)
+        tick += 1
         try:
             async with st.db.session() as s:
                 ctx = Ctx(db=s, hub=st.hub, settings=st.settings, storage=st.storage, limiter=st.limiter)
                 await messages.send_due(ctx)
                 await messages.purge_expired(ctx)
+                # Price alerts every ~2 minutes (prices are cached for a minute).
+                if tick % max(1, int(120 // every)) == 0:
+                    await alerts.check(ctx)
+                # Calendar reminders, every minute.
+                if tick % max(1, int(60 // every)) == 0:
+                    await reminders.check(ctx)
+                # The Sunday-evening money check-in (checked every ~10 minutes, sent once a week).
+                if tick % max(1, int(600 // every)) == 0:
+                    await checkin.send_weekly(ctx)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -150,7 +163,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             h.setdefault("Cache-Control", "no-store")
         return resp
 
-    for r in (auth, couple, live, items, messages, chat, media, overview, finance, system, ws):
+    for r in (auth, couple, live, items, messages, chat, media, overview, finance, market, system, ws):
         app.include_router(r.router)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

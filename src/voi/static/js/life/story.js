@@ -51,7 +51,8 @@ export function milestones(start, horizonYears = 30) {
 
 export async function story(_, state, draw) {
   const start = storyStart();
-  const [moments, photos] = await Promise.all([loadItems("moment"), loadItems("photo").catch(() => [])]);
+  const [moments, photos, events, workouts, letters] = await Promise.all([loadItems("moment"), loadItems("photo").catch(() => []), loadItems("event").catch(() => []),
+    loadItems("exercise").catch(() => []), loadItems("letter").catch(() => [])]);
   const today = fromKey(dayKey());
   state.filter ||= "all";
 
@@ -91,6 +92,7 @@ export async function story(_, state, draw) {
         [[y, "year"], [m, "month"], [d, "day"]].map(([n, l]) => h("div", h("b", n), h("small", n === 1 ? l : l + "s")))),
       todayMark ? h("p.story-today", `${todayMark.emoji} Today is ${todayMark.title.toLowerCase()}!`) : null),
 
+    onThisDay(moments, today),
     h("h2.section-title", "Next milestones"),
     h("div.milestones", upcoming.map((x) => {
       const n = daysBetween(today, x.date);
@@ -104,7 +106,44 @@ export async function story(_, state, draw) {
       h("div.chips", [["all", "All"], ["moments", "Moments"], ["marks", "Milestones"]].map(([k, l]) =>
         h("button.chip" + (state.filter === k ? ".on" : ""), { onclick: () => { state.filter = k; draw(); } }, l)))),
     entries.length ? h("ol.timeline", entries.map((e) => timelineRow(e))) : empty("📖", "Add your first moment: the first date, first trip, the day you moved in…"),
+    firsts(moments),
+    yearInNumbers(state, draw, { moments, photos, events, workouts, letters, start }),
     fab(() => momentForm()));
+}
+
+// The firsts most couples remember; tap one you've had to add it.
+const FIRSTS = [["☕", "Our first date"], ["💋", "Our first kiss"], ["💬", "First “I love you”"], ["✈️", "Our first trip"], ["👨‍👩‍👧", "Met the family"],
+  ["🏠", "Moved in together"], ["🐱", "Our first pet"], ["💍", "Engaged"], ["💒", "Married"], ["🔑", "Our first home"], ["👶", "Our first baby"], ["🎄", "First holiday together"]];
+function firsts(moments) {
+  const have = (t) => moments.some((m) => m.title.toLowerCase().replace(/[^a-z]/g, "").includes(t.toLowerCase().replace(/^our |first |“|”/g, "").replace(/[^a-z]/g, "").slice(0, 8)));
+  const done = FIRSTS.filter(([, t]) => have(t)).length;
+  return h("section.card", h("div.row.between", h("h3", "🌟 Our firsts"), h("small.muted", `${done} of ${FIRSTS.length}`)),
+    h("div.chips", FIRSTS.map(([e, t]) => h("button.chip" + (have(t) ? ".on" : ""), { onclick: () => !have(t) && momentForm({ title: t, emoji: e }) }, `${have(t) ? "✓" : e} ${t}`))),
+    h("small.muted", "Tap one you've had to add it with its date (and a photo)."));
+}
+
+// Moments from this day in earlier years.
+function onThisDay(moments, today) {
+  const md = dayKey(today).slice(5);
+  const hits = moments.filter((m) => m.date.slice(5) === md && m.date.slice(0, 4) < dayKey(today).slice(0, 4));
+  return hits.length ? h("section.card.story-otd", h("h3", "✨ On this day"), h("ul.list", hits.map((m) => h("li", { onclick: () => momentForm(m), style: { cursor: "pointer" } },
+    h("span.tx-i", m.emoji || "💞"), h("div.grow", h("b", m.title), h("br"), h("small.muted", `${Number(dayKey(today).slice(0, 4)) - Number(m.date.slice(0, 4))} year(s) ago${m.place ? ` · ${m.place}` : ""}`)))))) : null;
+}
+
+// A year together in numbers.
+function yearInNumbers(state, draw, { moments, photos, events, workouts, letters, start }) {
+  const years = []; for (let y = new Date().getFullYear(); y >= Math.max(start.getFullYear(), new Date().getFullYear() - 9); y--) years.push(y);
+  state.year ||= years[0];
+  const Y = String(state.year), inY = (k) => (k || "").startsWith(Y);
+  const tsY = (t) => t && new Date(t * 1000).getFullYear() === state.year;
+  const stats = [
+    ["💞", "Moments", moments.filter((m) => inY(m.date)).length], ["📸", "Photos", photos.filter((p) => tsY(p.created_at)).length],
+    ["💕", "Date nights", events.filter((e) => e.category === "date" && inY(e.date)).length], ["✈️", "Trips", events.filter((e) => e.category === "travel" && inY(e.date)).length],
+    ["🏃", "Workouts together", workouts.filter((w) => w.together && inY(w.day)).length], ["💌", "Letters", letters.filter((l) => tsY(l.created_at)).length],
+  ];
+  return h("section.card", h("div.row.between", h("h3", "📊 Our year in numbers"),
+    h("select", { "aria-label": "Year", onchange: (e) => { state.year = Number(e.target.value); draw(); } }, years.map((y) => h("option", { value: y, selected: y === state.year }, y)))),
+    h("div.story-stats", stats.map(([e, l, n]) => h("div", h("span", e), h("b", n), h("small", l)))));
 }
 
 function momentsOnly(moments, state, draw) {
@@ -118,7 +157,7 @@ function timelineRow(e) {
     const x = e.item;
     return h("li.tl.moment", { tabindex: 0, onclick: () => momentForm(x), onkeydown: (ev) => { if (ev.key === "Enter") momentForm(x); } },
       h("span.dot", x.emoji || "💞"),
-      h("div.body", when, h("b", x.title), x.note ? h("p", x.note) : null,
+      h("div.body", when, h("b", x.title), x.place ? h("small.muted", ` · 📍 ${x.place}`) : null, x.note ? h("p", x.note) : null,
         x.file ? h("img.thumb", { src: `/media/${x.file}`, alt: "", loading: "lazy", onclick: (ev) => { ev.stopPropagation(); viewPhoto(`/media/${x.file}`, x.title); } }) : null,
         h("small.muted", `Added by ${who(x)}`)));
   }
@@ -157,7 +196,8 @@ export function momentForm(x = {}) {
     { name: "title", label: "What happened", value: x.title || "", required: true, placeholder: "Our first date" },
     { name: "date", label: "When", type: "date", value: x.date || dayKey(), required: true },
     { name: "emoji", label: "Icon", type: "chips", value: x.emoji || "💞", options: MOMENT_EMOJI },
-    { name: "note", label: "The story (optional)", type: "textarea", value: x.note || "", placeholder: "Where were you? What do you remember?" },
+    { name: "place", label: "Where (optional)", value: x.place || "", placeholder: "Penang, our favourite café…" },
+    { name: "note", label: "The story (optional)", type: "textarea", value: x.note || "", placeholder: "What do you remember?" },
   ], async (d) => {
     const data = { ...d, file };
     if (x.id) await saveItem("moment", x.id, data);

@@ -1,9 +1,9 @@
 // life/money/forms — every add/edit sheet for money.
-import { h, store, toast, fail, sheet, formSheet, confirmBox, addItem, saveItem, removeItem, dayKey, dateLabel, burst } from "../../core.js";
+import { h, store, toast, fail, sheet, formSheet, confirmBox, addItem, saveItem, removeItem, dayKey, dateLabel, burst, money } from "../../core.js";
 import { mine } from "../common.js";
 import { rulesSheet } from "./rules.js";
 import { setAsideForm } from "./setaside.js";
-import { countries, ruleState } from "./shared.js";
+import { countries, ruleState, suggestRelief } from "./shared.js";
 import { ACCOUNT_TYPES, FEE_TYPES, CURRENCIES, MANUAL_ONLY, categories, cfgOf, saveCfg, isLiability, accountBalance, addPeriod, currencyOptions, fx, curOf, missingRates, canEdit, sharingOf, sharingFields, sharingField, applySharing, linkPrivate, revealLinked } from "./shared.js";
 
 const delBtn = (label, kind, id, close, msg) => h("button.btn.line.block", {
@@ -68,6 +68,14 @@ export function transactionForm(m, x = {}, preset = {}) {
   ];
   if (type !== "transfer") fields.push({ name: "cat", label: "Category", type: "chips", value: x.cat || cats[0]?.name, options: cats.map((c) => [c.name, `${c.emoji} ${c.name}`]) });
   if (type === "expense") fields.push({ name: "fee_type", label: "Is this a fee or charge?", type: "select", value: x.fee_type || "", options: [["", "No"], ...FEE_TYPES] });
+  // Spending you can claim as Malaysian tax relief (keep the receipt).
+  const reliefs = (ruleState.catalogue.MY || []).filter((r) => r.kind === "amount");
+  if (type === "expense" && reliefs.length && (m.salary.some((s) => mine(s) && (s.country || "MY") === "MY") || x.relief)) {
+    const hint = suggestRelief(x);
+    fields.push({ name: "relief", label: "Counts towards a tax relief (LHDN)", type: "select", value: x.relief ?? "",
+      options: [["", "No"], ...reliefs.map((r) => [r.key, `${r.label} (max ${money(r.cap, "MYR")})`])],
+      hint: hint && !x.relief ? `Looks like it could be: ${reliefs.find((r) => r.key === hint)?.label}. Keep the receipt.` : "Keep the receipt or invoice in case LHDN asks." });
+  }
   if (type === "income" && store.partner) fields.push(earnerField(x, m));
   fields.push({ name: "account", label: type === "transfer" ? "From account" : type === "income" ? "Paid into" : "Paid from", type: "select", value: x.account ?? "",
     options: type === "income" ? incomeAccountOptions(m, x.earner === "partner" && (!x.id || mine(x)) ? "partner" : "me") : accountOptions(m) });
@@ -114,6 +122,7 @@ export function transactionForm(m, x = {}, preset = {}) {
       fields: {}, account: num(d.account), to_account: num(d.to_account), goal: num(d.goal), cat: d.cat || (type === "transfer" ? "Savings" : null),
       currency: d.currency || fx.base, fee_type: d.fee_type || null };
     if (out.type === "income") out.earner = earnerOut(d, x);
+    if (out.type === "expense" && "relief" in d) out.relief = d.relief || null;
     if (out.fee_type && (!d.cat || d.cat === cats[0]?.name)) out.cat = "Fees & charges";
     for (const f of custom) { const v = d[`f:${f.key}`]; if (v !== "" && v != null && v !== false) out.fields[f.key] = v; }
     out.split = out.type === "expense" ? d.split || "mine" : "mine";
@@ -410,6 +419,7 @@ export function settingsSheet(m, onDone) {
       return h("div.fx-row", h("span", `1 ${base.value} =`), inp, h("b", c), !live && !(c in manual) ? h("small.bad-text", "no rate") : null);
     }));
     base.addEventListener("change", drawFx);
+    const fxLiveBox = h("input", { type: "checkbox", checked: cfg.fx_live !== false });
     const markup = h("input", { type: "number", step: "0.1", min: 0, max: 20, value: ((cfg.fx_markup ?? 0.02) * 100).toFixed(1) });
 
     // Assumptions.
@@ -418,6 +428,8 @@ export function settingsSheet(m, onDone) {
     const growth = h("input", { type: "number", step: "0.1", value: cfg.salary_growth ?? 3 });
     const cardRate = h("input", { type: "number", step: "0.1", value: cfg.card_rate ?? 18 });
     const infl = h("input", { type: "number", step: "0.1", min: 0, max: 50, value: ((cfg.inflation ?? 0.025) * 100).toFixed(1) });
+    const safeBuf = h("input", { type: "number", step: "any", min: 0, value: cfg.safe_buffer ?? 0 });
+    const lowBal = h("input", { type: "number", step: "any", min: 0, value: cfg.low_balance ?? 100 });
 
     const rulesBox = h("div.chips");
     countries().then((list) => rulesBox.replaceChildren(...list.filter((c) => c.code !== "XX").map((c) => {
@@ -435,7 +447,10 @@ export function settingsSheet(m, onDone) {
           h("label.field", h("span", "Inflation (%/yr)"), infl),
           h("label.field", h("span", "Emergency fund (months)"), months)),
         h("label.field", h("span", "Card interest when a card has no rate (%)"), cardRate),
-        h("small.muted", "Used by projections, goals, the emergency fund target and debt payoff when nothing more specific is set.")),
+        h("small.muted", "Used by projections, goals, the emergency fund target and debt payoff when nothing more specific is set."),
+        h("div.grid2",
+          h("label.field", h("span", "Safety buffer kept out of “safe to spend”"), safeBuf),
+          h("label.field", h("span", "Warn when an account will drop below"), lowBal))),
       categories: h("div.stack",
         h("p.muted", "Needs, wants and savings drive your budget plan. Change a group, or hide categories you never use."),
         catList,
@@ -451,6 +466,7 @@ export function settingsSheet(m, onDone) {
           newField.k.value = ""; newField.o.value = ""; drawFields();
         } }, "+ Add field")),
       currencies: h("div.stack",
+        h("label.row", fxLiveBox, h("span", "Live market rates, updated every few minutes (off: the European Central Bank's daily rates)")),
         h("small.muted", fx.date ? `Live rates: ${fx.source}, ${fx.date}${fx.stale ? " (couldn't refresh, showing the last ones)" : ""}. Type a rate to override it.` : "Live rates aren't available right now. Type the rates you need."),
         fxList,
         h("label.field", h("span", "Card currency-conversion mark-up you pay (%)"), markup),
@@ -471,7 +487,8 @@ export function settingsSheet(m, onDone) {
     const save = h("button.btn.block", { type: "button", onclick: async () => {
       try {
         await saveCfg(m, { categories: cats, fields, emergency_months: Math.max(1, Math.min(24, Number(months.value) || 6)), inflation: Math.max(0, Number(infl.value) || 0) / 100,
-          base_currency: base.value, fx_manual: manual, fx_markup: Math.max(0, Math.min(20, Number(markup.value) || 0)) / 100,
+          base_currency: base.value, fx_live: fxLiveBox.checked, fx_manual: manual, fx_markup: Math.max(0, Math.min(20, Number(markup.value) || 0)) / 100,
+          safe_buffer: Math.max(0, Number(safeBuf.value) || 0), low_balance: Math.max(0, Number(lowBal.value) || 0),
           default_return: Number(ret.value) || 0, salary_growth: Number(growth.value) || 0, card_rate: Number(cardRate.value) || 0 });
         toast("Saved"); close(); onDone?.();
       } catch (e) { fail(e); }

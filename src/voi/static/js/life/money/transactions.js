@@ -4,6 +4,7 @@ import { mine } from "../common.js";
 import { categories, txDay, isSpend, myShare, amt, itxCash, curOf, toBase, fx, ASSETS, txInView, inView, canEdit, view, shareFor } from "./shared.js";
 import { txForm } from "./invest.js";
 import { monthNav, txRow } from "./overview.js";
+import { importSheet } from "./import.js";
 import { transactionForm } from "./forms.js";
 
 export function transactions(m, state, draw) {
@@ -53,7 +54,7 @@ export function transactions(m, state, draw) {
 
   return h("div",
     f.all ? h("div.month-nav", h("b", "All time"), h("button.btn.small.ghost", { onclick: () => { f.all = false; draw(); } }, "By month")) : monthNav(state, draw),
-    search,
+    h("div.row.tx-tools", search, h("button.btn.small.ghost", { onclick: () => importSheet(m, f.account ? Number(f.account) : null), title: "Import a bank or e-wallet statement" }, "📥 Import")),
     h("div.chips", [["all", "All"], ["expense", "Spending"], ["income", "Income"], ["transfer", "Transfers"], ["invest", "Investments"], ["settle", "Settle-ups"]].map(([v, l]) =>
       h("button.chip" + (f.type === v ? ".on" : ""), { onclick: () => { f.type = v; draw(); } }, l))),
     h("div.filters",

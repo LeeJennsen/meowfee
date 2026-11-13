@@ -112,8 +112,8 @@ async def notify_message(ctx: Ctx, sender: User, msg: Message) -> None:
     asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload))
 
 
-async def notify_self(ctx: Ctx, user: User, title: str, body: str) -> None:
-    """A notification to your own devices (message reminders)."""
+async def notify_self(ctx: Ctx, user: User, title: str, body: str, *, url: str = "/#/chat", tag: str = "reminder") -> None:
+    """A notification to your own devices (message reminders, price alerts)."""
     subs = list(await ctx.db.scalars(select(PushSubscription).where(PushSubscription.user_id == user.id)))
     if not subs:
         return
@@ -121,8 +121,8 @@ async def notify_self(ctx: Ctx, user: User, title: str, body: str) -> None:
     payload = {
         "title": title,
         "body": body[:180] if show else "You asked to be reminded",
-        "tag": "reminder",
-        "url": "/#/chat",
+        "tag": tag,
+        "url": url,
     }
     targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
     asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload))

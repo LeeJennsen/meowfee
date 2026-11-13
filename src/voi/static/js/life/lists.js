@@ -1,38 +1,143 @@
-// life/lists
-import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem } from "../core.js";
+// life/lists — shared lists that fit what they're for: shopping (quantity,
+// price, and the total sent to Money when you're done), to-dos (who's doing
+// it, when it's due, how urgent), bucket lists (ticking one adds it to your
+// story), packing, places to eat, things to watch. Templates, reorder, edit,
+// filter, and who ticked what.
+import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem, toast, money, dayKey, dateLabel, burst } from "../core.js";
 import { DATE_IDEAS } from "../data.js";
 import { empty, fab } from "./common.js";
 
-// ── lists ──────────────────────────────────────────────────────────────────
+const LIST_KINDS = {
+  shopping: ["🛒", "Shopping", "Milk, eggs, rice…"], todo: ["✅", "To-do", "Book the dentist…"], bucket: ["🌍", "Bucket list", "See the northern lights…"],
+  packing: ["🧳", "Packing", "Passport, charger…"], watch: ["🎬", "To watch", "A film or show…"], eat: ["🍽️", "Places to eat", "That ramen place…"],
+  ideas: ["💡", "Date ideas", "Picnic at the park…"], other: ["📝", "List", "Add an item…"],
+};
+const TEMPLATES = {
+  "Weekly groceries": ["shopping", ["Rice", "Eggs", "Milk", "Bread", "Chicken", "Vegetables", "Fruit", "Cooking oil", "Onions & garlic", "Coffee / tea"]],
+  "Trip packing": ["packing", ["Passport / IC", "Phone charger", "Power bank", "Toiletries", "Medicine", "Clothes", "Swimwear", "Sunscreen", "Travel adapter", "Cash"]],
+  "Moving house": ["todo", ["Book movers", "Change address (bank, JPJ, LHDN)", "Transfer TNB & water", "Set up internet", "Pack the kitchen", "Deep clean old place", "Return keys"]],
+  "Date ideas": ["ideas", DATE_IDEAS.slice(0, 10)],
+  "Bucket list together": ["bucket", ["Watch the sunrise at a mountain top", "Learn to cook a dish together", "Take a road trip", "Go scuba diving", "Visit Japan in spring"]],
+};
+const kindOf = (l) => LIST_KINDS[l.kind] ? l.kind : l.title?.toLowerCase().includes("shop") ? "shopping" : l.title?.toLowerCase().includes("do") ? "todo" : l.title?.toLowerCase().includes("bucket") ? "bucket" : "other";
+const nameOf = (uid) => (uid === store.me.id ? "you" : store.partner?.display_name || "partner");
+
 export async function lists(params, state, draw) {
   const all = await loadItems("list");
   const open = all.find((l) => String(l.id) === state.open);
-  if (open) {
-    const input = h("input", { type: "text", placeholder: "Add an item…" });
-    const addOne = async () => { const t = input.value.trim(); if (!t) return; await saveItem("list", open.id, { items: [...(open.items || []), { text: t, done: false, by: store.me.id }] }).catch(fail); };
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") addOne(); });
-    const items = open.items || [];
-    const toggle = (i) => saveItem("list", open.id, { items: items.map((x, j) => j === i ? { ...x, done: !x.done, done_by: store.me.id } : x) }).catch(fail);
-    return h("div",
-      h("button.btn.small.ghost", { onclick: () => { state.open = null; draw(); } }, "‹ All lists"), h("div.spacer"),
-      h("div.card", h("h2", `${open.emoji || "📝"} ${open.title}`),
-        h("div.row", input, h("button.btn", { onclick: addOne }, "Add")),
-        h("ul.list", items.map((x, i) => h("li", h("input", { type: "checkbox", checked: x.done, onchange: () => toggle(i) }),
-          h("div.grow", { style: { textDecoration: x.done ? "line-through" : "none", opacity: x.done ? .55 : 1 } }, x.text),
-          h("button.icon-btn", { onclick: () => saveItem("list", open.id, { items: items.filter((_, j) => j !== i) }).catch(fail) }, "✕")))),
-        items.some((x) => x.done) ? h("button.btn.small.line", { onclick: () => saveItem("list", open.id, { items: items.filter((x) => !x.done) }).catch(fail) }, "Clear done") : null),
-      h("button.btn.line.block", { onclick: async () => { if (await confirmBox(`Delete “${open.title}”?`, { danger: true, ok: "Delete" })) { await removeItem("list", open.id).catch(fail); state.open = null; } } }, "Delete list"));
-  }
-  return h("div",
-    all.length ? h("div.stack", all.map((l) => {
-      const n = (l.items || []).length, d = (l.items || []).filter((x) => x.done).length;
-      return h("div.card.row", { style: { cursor: "pointer", marginBottom: 0 }, onclick: () => { state.open = String(l.id); draw(); } },
-        h("span", { style: { fontSize: "1.6rem" } }, l.emoji || "📝"), h("div.grow", h("b", l.title), h("div.progress", { style: { marginTop: "6px" } }, h("i", { style: { width: n ? `${(100 * d) / n}%` : 0 } }))), h("small", `${d}/${n}`));
-    })) : empty("✅", "Shopping, to-dos, movies to watch, your bucket list…"),
-    h("div.spacer"),
-    h("div.card.flat", h("h3", "Quick start"), h("div.chips", { style: { flexWrap: "wrap" } },
-      [["🛒", "Shopping"], ["✅", "To-do"], ["🌍", "Bucket list"], ["🎬", "Movies to watch"], ["🍽️", "Places to eat"], ["💡", "Date ideas"]].map(([e, t]) =>
-        h("button.chip", { onclick: () => addItem("list", { title: t, emoji: e, items: t === "Date ideas" ? DATE_IDEAS.slice(0, 6).map((x) => ({ text: x, done: false })) : [] }).catch(fail) }, `${e} ${t}`)))),
-    fab(() => formSheet("New list", [{ name: "title", label: "Name", required: true }, { name: "emoji", label: "Icon", type: "chips", value: "📝", options: ["📝", "🛒", "✅", "🌍", "🎬", "🍽️", "🎁", "🏠", "✈️"] }],
-      async (d) => { await addItem("list", { ...d, items: [] }); })));
+  if (open) return listView(open, state, draw);
+  const live = all.filter((l) => !l.archived), archived = all.filter((l) => l.archived);
+  return h("div.life-tool.lists",
+    live.length ? h("div.stack", live.map((l) => {
+      const items = l.items || [], n = items.length, d = items.filter((x) => x.done).length, k = kindOf(l);
+      const due = items.filter((x) => !x.done && x.due && x.due <= dayKey()).length;
+      const mineToDo = items.filter((x) => !x.done && x.who === store.me.id).length;
+      return h("div.card.row.list-card", { onclick: () => { state.open = String(l.id); draw(); } },
+        h("span", { style: { fontSize: "1.6rem" } }, l.emoji || LIST_KINDS[k][0]),
+        h("div.grow", h("b", l.title), h("small.muted", ` · ${LIST_KINDS[k][1]}${l.private ? " · 🔒" : ""}`),
+          h("div.progress.thin", { style: { marginTop: "6px" } }, h("i", { style: { width: n ? `${(100 * d) / n}%` : 0 } })),
+          h("small.muted", [`${d}/${n} done`, due ? `⏰ ${due} due` : null, mineToDo ? `${mineToDo} for you` : null, k === "shopping" && estimate(l) ? `≈ ${money(estimate(l))}` : null].filter(Boolean).join(" · "))));
+    })) : empty("✅", "Shopping, to-dos, your bucket list, packing, places to eat…"),
+    h("div.card.flat", h("h3", "Start from a template"), h("div.chips", Object.entries(TEMPLATES).map(([t, [k, items]]) =>
+      h("button.chip", { onclick: () => addItem("list", { title: t, kind: k, emoji: LIST_KINDS[k][0], items: items.map((text) => ({ text, done: false, by: store.me.id })) }).then(() => toast(`“${t}” added`)).catch(fail) }, `${LIST_KINDS[k][0]} ${t}`)))),
+    archived.length ? h("details.card", h("summary", `Archived (${archived.length})`), h("ul.list", archived.map((l) => h("li", h("div.grow", `${l.emoji || "📝"} ${l.title}`),
+      h("button.btn.small.ghost", { onclick: () => saveItem("list", l.id, { archived: false }).catch(fail) }, "Restore"))))) : null,
+    fab(() => listForm()));
 }
+
+const estimate = (l) => (l.items || []).filter((x) => !x.done || x.bought).reduce((t, x) => t + (x.price || 0) * (x.qty || 1), 0);
+
+function listView(open, state, draw) {
+  const k = kindOf(open), items = open.items || [];
+  const save = (next) => saveItem("list", open.id, { items: next }).catch(fail);
+  state.lf ||= "all";
+  const input = h("input", { type: "text", placeholder: LIST_KINDS[k][2] });
+  const addOne = async () => {
+    const t = input.value.trim(); if (!t) return;
+    // "2 x eggs", "eggs x2", "3 bananas" set a quantity on shopping lists.
+    let text = t, qty = null;
+    if (k === "shopping") { const m = t.match(/^(\d+)\s*(?:x\s*)?(.+)$/i) || t.match(/^(.+?)\s*x\s*(\d+)$/i); if (m) { qty = Number(/^\d+$/.test(m[1]) ? m[1] : m[2]); text = /^\d+$/.test(m[1]) ? m[2] : m[1]; } }
+    await save([...items, { text, done: false, by: store.me.id, ...(qty ? { qty } : {}) }]);
+  };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") addOne(); });
+  const toggle = (i) => {
+    const x = items[i], done = !x.done;
+    if (done && k === "bucket") burst("🌟", 12);
+    save(items.map((y, j) => (j === i ? { ...y, done, done_by: store.me.id, done_at: done ? dayKey() : null } : y)));
+    if (done && k === "bucket") setTimeout(() => confirmBox(`Add “${x.text}” to your story?`, { ok: "Add to our story" }).then((yes) => yes && addItem("moment", { title: x.text, date: dayKey(), emoji: "🌟" }).then(() => toast("Added to your story")).catch(fail)), 400);
+  };
+  const move = (i, d) => { const j = i + d; if (j < 0 || j >= items.length) return; const next = [...items]; [next[i], next[j]] = [next[j], next[i]]; save(next); };
+  const visible = items.map((x, i) => [x, i]).filter(([x]) => state.lf === "all" || (state.lf === "open" ? !x.done : state.lf === "mine" ? x.who === store.me.id && !x.done : x.done));
+  // To-dos: overdue and urgent first; done last.
+  if (k === "todo") visible.sort(([a], [b]) => (a.done - b.done) || ((b.prio || 0) - (a.prio || 0)) || (a.due || "9").localeCompare(b.due || "9"));
+  else visible.sort(([a], [b]) => a.done - b.done);
+  const total = estimate(open);
+  return h("div.life-tool.lists",
+    h("button.btn.small.ghost", { onclick: () => { state.open = null; draw(); } }, "‹ All lists"),
+    h("section.card",
+      h("div.row.between", h("h2", `${open.emoji || LIST_KINDS[k][0]} ${open.title}`), h("button.btn.small.ghost", { onclick: () => listForm(open) }, "Edit")),
+      h("div.row", input, h("button.btn", { onclick: addOne }, "Add")),
+      h("div.chips", [["all", "All"], ["open", "To do"], ...(k === "todo" ? [["mine", "Mine"]] : []), ["done", "Done"]].map(([f, l]) => h("button.chip" + (state.lf === f ? ".on" : ""), { onclick: () => { state.lf = f; draw(); } }, l))),
+      visible.length ? h("ul.list.list-items", visible.map(([x, i]) => {
+        const overdue = !x.done && x.due && x.due < dayKey();
+        return h("li" + (x.done ? ".done" : ""),
+          h("input", { type: "checkbox", checked: x.done, onchange: () => toggle(i), "aria-label": x.text }),
+          h("div.grow", { onclick: () => itemSheet(open, i), style: { cursor: "pointer" } },
+            h("span.li-text", `${x.qty > 1 ? `${x.qty} × ` : ""}${x.text}`), x.prio === 2 ? h("span.mpill.bad", "urgent") : x.prio === 1 ? h("span.mpill.warn", "soon") : null, h("br"),
+            h("small.muted" + (overdue ? ".down" : ""), [x.who ? `👤 ${nameOf(x.who)}` : null, x.due ? `${overdue ? "⏰ overdue · " : "📅 "}${dateLabel(x.due)}` : null, x.price ? money((x.price || 0) * (x.qty || 1)) : null, x.note,
+              x.done && x.done_by ? `✓ ${nameOf(x.done_by)}${x.done_at ? `, ${dateLabel(x.done_at)}` : ""}` : null].filter(Boolean).join(" · "))),
+          h("div.li-move", h("button.icon-btn.small", { onclick: () => move(i, -1), "aria-label": "Move up" }, "↑"), h("button.icon-btn.small", { onclick: () => move(i, 1), "aria-label": "Move down" }, "↓")));
+      })) : h("p.muted", "Nothing here."),
+      h("div.row", { style: { gap: "6px", flexWrap: "wrap", marginTop: "8px" } },
+        items.some((x) => x.done) ? h("button.btn.small.line", { onclick: () => save(items.filter((x) => !x.done)) }, "Clear done") : null,
+        items.some((x) => x.done) ? h("button.btn.small.ghost", { onclick: () => save(items.map((x) => ({ ...x, done: false, done_by: null, done_at: null }))) }, "Untick all") : null,
+        k === "shopping" && items.some((x) => x.done && x.price) ? h("button.btn.small", { onclick: () => toMoney(open) }, `💸 Add ${money(items.filter((x) => x.done).reduce((t, x) => t + (x.price || 0) * (x.qty || 1), 0))} to Money`) : null)),
+    k === "shopping" && total ? h("p.muted.center", `Estimated total: ${money(total)}`) : null,
+    h("div.row", { style: { gap: "6px" } },
+      h("button.btn.line.grow", { onclick: async () => { await addItem("list", { ...open, id: undefined, title: `${open.title} (copy)`, items: items.map((x) => ({ ...x, done: false, done_by: null, done_at: null })) }).catch(fail); toast("Copied"); } }, "Duplicate"),
+      h("button.btn.line.grow", { onclick: async () => { await saveItem("list", open.id, { archived: true }).catch(fail); state.open = null; draw(); } }, "Archive"),
+      h("button.btn.line.grow", { onclick: async () => { if (await confirmBox(`Delete “${open.title}”?`, { danger: true, ok: "Delete" })) { await removeItem("list", open.id).catch(fail); state.open = null; } } }, "Delete")));
+}
+
+function itemSheet(list, i) {
+  const x = list.items[i], k = kindOf(list);
+  formSheet("Edit item", [
+    { name: "text", label: "Item", value: x.text, required: true },
+    ...(k === "shopping" ? [{ name: "qty", label: "Quantity", type: "number", value: x.qty || 1, min: 1 }, { name: "price", label: "Price each (optional)", type: "number", step: "0.01", value: x.price ?? "" }] : []),
+    ...(k === "todo" || k === "packing" ? [{ name: "who", label: "Who's doing it", type: "chips", value: x.who ? String(x.who) : "", options: [["", "Anyone"], [String(store.me.id), "Me"], ...(store.partner ? [[String(store.partner.id), store.partner.display_name]] : [])] }] : []),
+    ...(k === "todo" ? [{ name: "due", label: "Due", type: "date", value: x.due || "" }, { name: "prio", label: "Priority", type: "chips", value: String(x.prio || 0), options: [["0", "Normal"], ["1", "Soon"], ["2", "Urgent"]] }] : []),
+    { name: "note", label: "Note", value: x.note || "" },
+  ], async (d) => {
+    const next = { ...x, text: d.text, note: d.note || "", ...(d.qty ? { qty: Number(d.qty) } : {}), ...("price" in d ? { price: d.price || null } : {}),
+      ...("who" in d ? { who: d.who ? Number(d.who) : null } : {}), ...("due" in d ? { due: d.due || null } : {}), ...("prio" in d ? { prio: Number(d.prio) || 0 } : {}) };
+    await saveItem("list", list.id, { items: list.items.map((y, j) => (j === i ? next : y)) });
+  }, { extra: (_, close) => h("button.btn.line.block", { type: "button", style: { marginBottom: "10px" }, onclick: async () => { await saveItem("list", list.id, { items: list.items.filter((_, j) => j !== i) }).catch(fail); close(); } }, "Remove item") });
+}
+
+function listForm(l = {}) {
+  formSheet(l.id ? "Edit list" : "New list", [
+    { name: "title", label: "Name", value: l.title || "", required: true },
+    { name: "kind", label: "What kind", type: "chips", value: l.kind || kindOf(l) || "other", options: Object.entries(LIST_KINDS).map(([k, [e, n]]) => [k, `${e} ${n}`]) },
+    { name: "private", label: "Only for me", type: "checkbox", value: !!l.private },
+  ], async (d) => {
+    const out = { title: d.title, kind: d.kind, emoji: LIST_KINDS[d.kind][0], private: d.private };
+    l.id ? await saveItem("list", l.id, out) : await addItem("list", { ...out, items: [] });
+  });
+}
+
+// The ticked shopping as one expense in Money, then clear those items.
+function toMoney(list) {
+  const done = (list.items || []).filter((x) => x.done);
+  const total = Math.round(done.reduce((t, x) => t + (x.price || 0) * (x.qty || 1), 0) * 100) / 100;
+  formSheet("Add to Money", [
+    { name: "amount", label: "Amount spent", type: "number", step: "0.01", value: total, required: true },
+    { name: "title", label: "What for", value: list.title },
+    { name: "split", label: "Who it's for", type: "select", value: "shared", options: [["mine", "Just me"], ["shared", "Shared 50/50"]] },
+  ], async (d) => {
+    await addItem("expense", { type: "expense", amount: d.amount, title: d.title, cat: "Groceries", split: d.split, date: dayKey(), tags: [] });
+    await saveItem("list", list.id, { items: list.items.filter((x) => !x.done) });
+    toast("Added to Money and cleared the ticked items");
+  }, { submit: "Add" });
+}
+
+

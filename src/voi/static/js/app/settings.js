@@ -141,7 +141,7 @@ export function profileSheet() {
     { name: "activity", label: "Usual activity", type: "select", value: p.activity || "1.375", options: [["1.2", "Mostly sitting"], ["1.375", "Lightly active"], ["1.55", "Active"], ["1.725", "Very active"]] },
     { name: "goal", label: "Goal", type: "select", value: p.goal || "keep", options: [["lose", "Lose weight"], ["keep", "Stay the same"], ["gain", "Gain weight"]] },
     { name: "kcal", label: "Daily calorie goal (blank = calculate)", type: "number", value: p.kcal ?? "" },
-    { name: "water", label: "Daily water goal (glasses)", type: "number", value: p.water ?? 8 },
+    { name: "water_ml", label: "Daily water goal (ml, blank = 35 ml × your weight)", type: "number", value: p.water_ml ?? "" },
     { name: "sleep", label: "Sleep goal (hours)", type: "number", value: p.sleep ?? 8 },
     { type: "section", label: "Your cat 🐾 (your partner sees it too)" },
     { name: "cat_name", label: "Cat's name", value: p.cat_name || "", placeholder: "Mochi" },

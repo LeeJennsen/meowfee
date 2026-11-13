@@ -2,7 +2,7 @@
 import { h, api, store, loadItems, addItem, saveItem, dayKey, fromKey, pad, money, defaultCurrency } from "../../core.js";
 import { itemDay, mine } from "../common.js";
 
-export const KINDS = ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset"];
+export const KINDS = ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"];
 
 // Currencies people here are likely to use. The ECB publishes rates for all but
 // the ones marked manual; those need a rate entered in Money settings.
@@ -116,20 +116,73 @@ export function fmt(amount, cur) {
   return hasRate(cur) ? `${money(amount, cur)} ≈ ${money(toBase(amount, cur), fx.base)}` : `${money(amount, cur)} (no rate)`;
 }
 
-async function loadFx(cfg) {
+// Live market rates by default (ECB's daily rates fill gaps and are the
+// fallback); your own rates always win. Returns true if any rate moved.
+export async function loadFx(cfg, { force = false } = {}) {
   const base = cfg.base_currency || defaultCurrency();
-  fx.base = base; store.baseCurrency = base;
+  const live = cfg.fx_live === false ? 0 : 1;
+  // Rates move every few minutes at most: don't ask again on every screen change.
+  if (!force && fx.base === base && fx.mode === live && Date.now() - (fx.checked || 0) < 60_000) {
+    for (const [k, v] of Object.entries(cfg.fx_manual || {})) if (v > 0) fx.rates[k] = v;
+    return false;
+  }
+  fx.base = base; store.baseCurrency = base; fx.mode = live;
   let data = null;
-  try { data = await api(`/api/finance/fx?base=${base}`); } catch {}
+  try { data = await api(`/api/finance/fx?base=${base}&live=${cfg.fx_live === false ? 0 : 1}`); } catch {}
+  const before = JSON.stringify(fx.rates);
   fx.rates = { ...(data?.rates || {}), [base]: 1 };
   for (const [k, v] of Object.entries(cfg.fx_manual || {})) if (v > 0) fx.rates[k] = v;
-  fx.date = data?.date || null; fx.source = data?.source || ""; fx.stale = !!data?.stale;
+  fx.date = data?.date || null; fx.source = data?.source || ""; fx.stale = !!data?.stale; fx.live = data?.live || 0;
+  fx.checked = Date.now();
+  return before !== JSON.stringify(fx.rates);
+}
+
+// ── live market prices ─────────────────────────────────────────────────────
+// Latest quotes by symbol, refreshed about once a minute while Money is open.
+export const market = { quotes: {}, checked: 0, on: true };
+// Some exchanges quote in minor units: London in pence (GBp), Tel Aviv in agorot (ILA), Johannesburg in cents (ZAc).
+const MINOR = { GBp: ["GBP", 100], GBX: ["GBP", 100], ILA: ["ILS", 100], ZAc: ["ZAR", 100] };
+export function quotePrice(q, wantCur) {
+  if (!q || !(q.price > 0) || q.unknown) return null;
+  let p = q.price, cur = q.currency;
+  if (MINOR[cur]) { p /= MINOR[cur][1]; cur = MINOR[cur][0]; }
+  if (!wantCur || !cur || cur === wantCur) return p;
+  const v = convert(p, cur, wantCur);
+  return v > 0 ? v : null;
+}
+// A holding's live price in its own currency, if it has a ticker the market knows.
+export function livePrice(hd) {
+  if (!hd?.symbol || hd.track === "value") return null;
+  return quotePrice(market.quotes[hd.symbol.toUpperCase()], curOf(hd));
+}
+export async function loadQuotes(symbols) {
+  const list = [...new Set(symbols.filter(Boolean).map((x) => x.toUpperCase()))].slice(0, 60);
+  if (!list.length) return false;
+  // The server caches for a minute; don't ask again sooner for the same prices.
+  if (list.every((x) => market.quotes[x] && Date.now() - (market.quotes[x]._at || 0) < 45_000)) return false;
+  let data = null;
+  try { data = await api(`/api/market/quotes?s=${encodeURIComponent(list.join(","))}`); } catch { return false; }
+  market.on = data.on !== false;
+  let changed = false;
+  for (const [k, q] of Object.entries(data.quotes || {})) {
+    if (market.quotes[k]?.price !== q.price) changed = true;
+    market.quotes[k] = { ...q, _at: Date.now() };
+  }
+  market.checked = Date.now();
+  return changed;
 }
 
 // Official rules per country (cached) and the household's own overrides.
 let countriesP = null;
 export const countries = () => (countriesP ||= api("/api/finance/countries").catch((e) => { countriesP = null; throw e; }));
-export const ruleState = { overrides: {}, defaults: {} };
+export const ruleState = { overrides: {}, defaults: {}, official: {}, feedVersion: 0, catalogue: {} };
+// The numbers a calculation uses: rule updates you applied, then your own changes on top.
+export const deepMerge = (a, b) => {
+  const out = { ...(a || {}) };
+  for (const [k, v] of Object.entries(b || {})) out[k] = v && typeof v === "object" && !Array.isArray(v) && out[k] && typeof out[k] === "object" && !Array.isArray(out[k]) ? deepMerge(out[k], v) : v;
+  return out;
+};
+export const effectiveOverrides = (country, year) => deepMerge(ruleState.official?.[country]?.[year], ruleState.overrides?.[country]?.[year]);
 
 export async function loadMoney(force = false) {
   const lists = await Promise.all(KINDS.map((k) => loadItems(k, force).catch(() => [])));
@@ -137,7 +190,9 @@ export async function loadMoney(force = false) {
   m.cfg = cfgOf(m);
   await loadFx(m.cfg);
   ruleState.overrides = m.cfg.rules || {};
-  try { for (const c of await countries()) ruleState.defaults[c.code] = c.default_year; } catch {}
+  ruleState.official = m.cfg.rules_official || {};
+  ruleState.feedVersion = m.cfg.rules_feed_version || 0;
+  try { for (const c of await countries()) { ruleState.defaults[c.code] = c.default_year; ruleState.catalogue[c.code] = c.reliefs || []; } } catch {}
   return m;
 }
 
@@ -150,6 +205,7 @@ export function cfgOf(m) {
   return { ...CFG_DEFAULTS, ...(doc || {}) };
 }
 export async function saveCfg(m, patchData) {
+  if ("base_currency" in patchData || "fx_manual" in patchData || "fx_live" in patchData) fx.checked = 0; // fetch rates again with the new settings
   const doc = [...(m.fincfg || [])].sort((a, b) => a.created_at - b.created_at)[0];
   return doc ? saveItem("fincfg", doc.id, patchData) : addItem("fincfg", { ...CFG_DEFAULTS, base_currency: fx.base, ...patchData });
 }
@@ -361,7 +417,8 @@ export function position(m, hd, until = null) {
     else if (t.type === "split" && t.ratio) units *= t.ratio;
   }
   // No market price: a deposit/bond earns its rate on the cost; otherwise value at cost.
-  let price = hd.price || 0;
+  // Today's value uses the live market price when there is one.
+  let price = (end === today ? livePrice(hd) : null) ?? (hd.price || 0);
   if (!price && units > 0) {
     price = cost / units;
     if (hd.rate > 0 && txs.length) price *= 1 + (hd.rate / 100) * yearsBetween(txs[0].date, hd.maturity && hd.maturity < end ? hd.maturity : end);
@@ -688,7 +745,7 @@ export function payRate(s, country = s?.country || "MY") {
 const scaled = (v, rate) => Math.round((v || 0) * rate * 100) / 100;
 export function payBody(s, country = s?.country || "MY", rate = 1) {
   const year = taxYearOf(s, country);
-  return { year, overrides: ruleState.overrides?.[country]?.[year] || {}, lindung: s.lindung !== false, tp1: !!s.tp1,
+  return { year, overrides: effectiveOverrides(country, year), lindung: s.lindung !== false, tp1: !!s.tp1,
     basic: scaled(s.basic, rate), allowances: (s.allowances || []).map((a) => ({ ...a, amount: scaled(a.amount, rate) })),
     bonus: scaled(s.bonus, rate), other_income: scaled(s.other_income, rate), age: s.age || 30,
     resident: s.resident !== false, epf_rate: s.epf_rate ?? null, reliefs: s.reliefs || {}, zakat: s.zakat || 0, citizen: s.citizen !== false,
@@ -728,3 +785,27 @@ export const pill = (text, tone = "") => h("span.mpill" + (tone ? "." + tone : "
 export const currencySelect = (value, opts = {}) => h("select", { name: opts.name || "currency", "aria-label": "Currency" },
   CURRENCIES.map((c) => h("option", { value: c, selected: (value || fx.base) === c }, c + (c === fx.base ? " (base)" : ""))));
 export const currencyOptions = () => CURRENCIES.map((c) => [c, c + (c === fx.base ? " (base)" : "")]);
+
+// ── tax reliefs from spending (Malaysia) ───────────────────────────────────
+// Reliefs you claim with receipts, and words on a transaction that suggest one.
+// Only suggestions: you confirm each, since eligibility depends on the details.
+export const RELIEF_HINTS = [
+  ["sports", /\bGYM\b|FITNESS|DECATHLON|SPORT|BADMINTON|FUTSAL|SWIM|MARATHON|\bRUN\b|YOGA|PILATES|TENNIS|GOLF|CYCLING|CLIMB/i],
+  ["lifestyle", /POPULAR BOOK|\bMPH\b|KINOKUNIYA|BOOK|KINDLE|NEWSPAPER|MAGAZINE|APPLE STORE|SAMSUNG|\bDELL\b|LENOVO|\bASUS\b|ACER|HUAWEI|XIAOMI|SENHENG|HARVEY NORMAN|MACHINES|LAPTOP|TABLET|SMARTPHONE|UNIFI|TIME FIBRE|TIME DOTCOM|MAXIS FIBRE|HOME FIBRE|BROADBAND|COURSERA|UDEMY/i],
+  ["medical_dental", /DENTAL|DENTIST|PERGIGIAN/i],
+  ["medical_vaccine", /VACCIN|VAKSIN/i],
+  ["medical_checkup", /CHECK-?UP|HEALTH SCREEN|PATHLAB|BLOOD TEST|MEDICAL EXAM|PSYCHOLOG|COUNSEL/i],
+  ["childcare", /TADIKA|TASKA|KINDERGARTEN|CHILDCARE|CHILD CARE|DAYCARE|NURSERY|PRESCHOOL/i],
+  ["sspn", /\bSSPN\b|PTPTN/i],
+  ["prs", /\bPRS\b|PRIVATE RETIREMENT/i],
+  ["breastfeeding", /BREAST ?PUMP|BREASTFEED/i],
+];
+export function suggestRelief(x) {
+  if ((x.type || "expense") !== "expense" || x.relief) return null;
+  const text = `${x.title || ""} ${x.note || ""}`;
+  for (const [key, re] of RELIEF_HINTS) if (re.test(text)) return key;
+  if (x.cat === "Education" && /COURSE|KURSUS|CERTIF|DIPLOMA|DEGREE|MASTER|UNIVERSIT|COLLEGE|KOLEJ/i.test(text)) return "education_self";
+  return null;
+}
+// The tax year a transaction falls in, as Malaysia counts it (YA2026 = 2026).
+export const yearOfTax = (key) => (key ? Number(String(key).replace(/\D/g, "").slice(0, 4)) || new Date().getFullYear() : new Date().getFullYear());

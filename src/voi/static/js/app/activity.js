@@ -4,7 +4,7 @@ import { h, api, store, bus, sheet, ago, initial } from "../core.js";
 import { metaOf, titleOf } from "./kinds.js";
 
 const SEEN_KEY = "voi.activity.seen";
-const QUIET = new Set(["score", "place", "water", "budget", "fincfg", "account", "salary"]);
+const QUIET = new Set(["score", "place", "water", "budget", "fincfg", "account", "salary", "watch", "gift"]);
 let feed = [];
 
 const seenAt = () => { try { return Number(localStorage.getItem(SEEN_KEY)) || 0; } catch { return 0; } };

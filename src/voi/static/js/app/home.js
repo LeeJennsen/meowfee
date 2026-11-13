@@ -20,6 +20,8 @@ import {
   tsDay,
 } from "../core.js";
 import { NUDGES, STATUSES, MOODS, DAILY_QUESTIONS, DATE_IDEAS } from "../data.js";
+import { startsOn } from "../life/calendar.js";
+import { nextCountdownDate } from "../life/countdowns.js";
 import { miniMap, distanceKm } from "../map.js";
 import { TOOL_GROUPS, toolsIn, todayCalories, monthSpend } from "../life.js";
 import { rerender } from "./router.js";
@@ -157,10 +159,12 @@ export async function renderHome(view) {
     const qIdx = Math.floor(fromKey(today) / 864e5) % DAILY_QUESTIONS.length;
     const myAns = answers.find((a) => a.day === today && a.user_id === store.me.id);
     const theirAns = answers.find((a) => a.day === today && a.user_id !== store.me.id);
-    const upcoming = [...events.map((e) => ({ title: e.title, date: e.date, emoji: e.emoji || "📅" })),
-      ...countdowns.map((c) => ({ title: c.title, date: c.date, emoji: c.emoji || "⏳" }))]
+    // Next 60 days: plans (with their repeats) and countdowns (yearly ones roll over); pinned countdowns first.
+    const nextOf = (e) => { for (let n = 0; n < 60; n++) { const k = dayKey(new Date(Date.now() + n * 864e5)); if (startsOn(e, k)) return k; } return null; };
+    const upcoming = [...events.map((e) => ({ title: e.title, date: nextOf(e), emoji: e.emoji || "📅" })).filter((e) => e.date),
+      ...countdowns.map((c) => ({ title: c.title, date: nextCountdownDate(c), emoji: c.emoji || "⏳", pinned: c.pinned }))]
       .map((e) => ({ ...e, in: daysBetween(new Date(), fromKey(e.date)) }))
-      .filter((e) => e.in >= 0).sort((a, b) => a.in - b.in).slice(0, 4);
+      .filter((e) => e.in >= 0).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || a.in - b.in).slice(0, 4);
     const st = myStatus();
     const name = store.partner.display_name;
     const hidden = homeHidden();
@@ -192,7 +196,7 @@ export async function renderHome(view) {
             } catch (err) { fail(err); }
           },
         }, `${e} ${l}`))),
-        h("small", theirMood ? `${name} is feeling ${theirMood.emoji} ${theirMood.label.toLowerCase()}` : `${name} hasn't checked in yet`))] : null,
+        h("small", theirMood ? `${name} is feeling ${theirMood.emoji} ${(theirMood.label || MOODS.find((x) => x[0] === theirMood.emoji)?.[1] || "").toLowerCase()}`.trim() : `${name} hasn't checked in yet`))] : null,
 
       show("question") ? h("div.slip",
         h("small", "Today's question"),

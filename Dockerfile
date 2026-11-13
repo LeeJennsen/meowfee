@@ -19,6 +19,10 @@ ARG VERSION=dev
 LABEL org.opencontainers.image.title="voi" \
       org.opencontainers.image.description="A private app for two" \
       org.opencontainers.image.version="${VERSION}"
+# Tesseract reads receipt photos on the server (English + Malay), offline.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-msa \
+ && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 voi \
  && useradd --system --uid 10001 --gid voi --home /app --shell /usr/sbin/nologin voi \
  && mkdir -p /data/media && chown -R voi:voi /data

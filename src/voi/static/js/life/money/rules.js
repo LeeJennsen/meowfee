@@ -2,7 +2,7 @@
 // maths: tax bands, contribution rates, ceilings, relief limits. Changes are
 // stored as overrides on top of the official set and can be reset any time.
 import { h, api, toast, fail, sheet, money } from "../../core.js";
-import { cfgOf, saveCfg, ruleState } from "./shared.js";
+import { cfgOf, saveCfg, ruleState, deepMerge } from "./shared.js";
 
 const NAMES = {
   rebate: "Tax rebate", "rebate.limit": "Rebate: chargeable income up to", "rebate.amount": "Rebate amount", "rebate.rate": "Rebate (% of tax)", "rebate.cap": "Rebate cap",
@@ -44,7 +44,8 @@ export async function rulesSheet(m, country, year) {
     let y = year || data.default_year;
     const box = h("div.stack");
     const draw = () => {
-      const official = data.years[y];
+      // Official numbers with any rule updates you applied from the rules file.
+      const official = deepMerge(data.years[y], ruleState.official?.[country.code]?.[y]);
       const saved = cfgOf(m).rules?.[country.code]?.[y] || {};
       const edits = JSON.parse(JSON.stringify(saved));
       const effective = (p) => (getIn(edits, p) ?? getIn(official, p));

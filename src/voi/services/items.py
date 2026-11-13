@@ -9,7 +9,7 @@ from sqlalchemy import or_, select
 from voi.core.errors import BadRequest, Forbidden, NotFound, TooLarge
 from voi.core.time import from_epoch, utcnow
 from voi.db import Item, User
-from voi.schemas.items import AUTHOR_ONLY_DELETE, KINDS, ItemValidationError, validate_item
+from voi.schemas.items import ALWAYS_PRIVATE, AUTHOR_ONLY_DELETE, KINDS, ItemValidationError, validate_item
 
 from .context import Ctx
 from .people import notify_couple, notify_partner, require_couple
@@ -78,7 +78,7 @@ async def create(ctx: Ctx, user: User, kind: str, body: dict[str, Any]) -> dict[
         user_id=user.id,
         kind=_kind(kind),
         data=_check(ctx, kind, body),
-        private=bool(body.get("private")),
+        private=kind in ALWAYS_PRIVATE or bool(body.get("private")),
         created_at=from_epoch(float(created)) if isinstance(created, int | float) and created > 0 else now,
         updated_at=now,
     )
@@ -92,7 +92,7 @@ async def update(ctx: Ctx, user: User, item_id: int, body: dict[str, Any]) -> di
     """Shared items can be edited by either partner; private ones only by the author."""
     item = await _visible(ctx, user, item_id)
     item.data = _check(ctx, item.kind, {**(item.data or {}), **body})
-    if "private" in body and item.user_id == user.id:
+    if "private" in body and item.user_id == user.id and item.kind not in ALWAYS_PRIVATE:
         item.private = bool(body["private"])
     item.updated_at = utcnow()
     await ctx.db.commit()

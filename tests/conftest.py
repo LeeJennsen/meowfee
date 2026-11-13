@@ -19,6 +19,8 @@ def client(tmp_path_factory):
         media_dir=tmp / "media",
         log_level="WARNING",
         fx_url=None,  # no network in tests
+        market_url=None,
+        rules_feed_url=None,
     )
     with TestClient(create_app(settings)) as c:  # runs startup: migrations, hub, storage
         yield c
