@@ -30,6 +30,25 @@ Let's Encrypt certificate instead.
 ./run.sh                    # HTTPS with a self-made certificate, prints the address
 ```
 
+### Android app
+
+`android/` is a Trusted Web Activity: a small Android app that opens your voi server in
+Chrome, full screen, with notifications, calls, camera and location. The GitHub Action
+**Android app** builds a signed `.apk` (install directly) and `.aab` (Google Play):
+
+1. Add the repo secrets `VOI_KEYSTORE_BASE64` (base64 of a PKCS#12 keystore, alias `voi`) and
+   `VOI_KEYSTORE_PASSWORD`. Keep the keystore safe: updates must be signed with the same key.
+2. Push a tag (`git tag v1.18 && git push --tags`) or run the workflow by hand. The address
+   baked into the app defaults to the repo variable `VOI_URL`.
+3. On the server set `VOI_ANDROID_PACKAGE` and `VOI_ANDROID_CERT_SHA256` (the keystore's SHA-256
+   fingerprint) so `https://<voi>/.well-known/assetlinks.json` vouches for the app. voi must be
+   reachable over public HTTPS for Android to verify it (otherwise Chrome shows an address bar).
+
+### Who can sign up
+
+`VOI_REGISTRATION=open` (default), `code` (sign-up needs `VOI_REGISTRATION_CODE`) or `closed`.
+Use `code` or `closed` whenever voi can be reached from the internet.
+
 ### First steps
 
 1. Each of you creates an account.

@@ -1,0 +1,9 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.p12
+*.jks
+*.keystore
+# launcher icons are rendered from src/voi/static/icon.svg at build time
+app/src/main/res/mipmap-*/

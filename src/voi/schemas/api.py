@@ -18,6 +18,7 @@ class RegisterIn(_In):
     username: Username
     password: Password
     display_name: Annotated[str, Field(max_length=40)] = ""
+    invite_code: Annotated[str, Field(max_length=128)] = ""
 
 
 class LoginIn(_In):

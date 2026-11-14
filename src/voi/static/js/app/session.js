@@ -36,7 +36,10 @@ export async function refreshMe() {
 bus.on("signedout", () => { disconnect(); stopDevice(); stopCats(); store.items = {}; authScreen(); });
 
 // ── auth ───────────────────────────────────────────────────────────────────
-export function authScreen(mode = "login") {
+export async function authScreen(mode = "login") {
+  let signup = "open";
+  if (mode === "register") { try { signup = (await api("/api/signup", { quiet: true })).mode; } catch { /* older server */ } }
+  const code = signup === "code" ? h("input", { type: "text", placeholder: "Invite code", autocomplete: "off", autocapitalize: "none" }) : null;
   const u = h("input", { type: "text", placeholder: "Username", autocomplete: "username", autocapitalize: "none" });
   const n = h("input", { type: "text", placeholder: "Your name (what your partner sees)" });
   const p = h("input", { type: "password", placeholder: "Password (8+ characters)", autocomplete: mode === "login" ? "current-password" : "new-password" });
@@ -44,12 +47,15 @@ export function authScreen(mode = "login") {
     onsubmit: async (e) => {
       e.preventDefault();
       try {
-        await post(mode === "login" ? "/api/login" : "/api/register", { username: u.value, password: p.value, display_name: n.value });
+        await post(mode === "login" ? "/api/login" : "/api/register", { username: u.value, password: p.value, display_name: n.value, invite_code: code ? code.value : "" });
         boot();
       } catch (err) { fail(err); }
     },
-  }, u, mode === "register" ? n : null, p,
+  }, mode === "register" ? code : null, u, mode === "register" ? n : null, p,
   h("button.btn.block", { type: "submit" }, mode === "login" ? "Sign in" : "Create account"));
+  if (mode === "register" && signup === "closed") {
+    form.replaceChildren(h("p.center.muted", "Sign-up is closed on this server. Ask whoever runs it to let you in."));
+  }
   clear(app).append(h("div.auth",
     h("div.logo", h("span", "voi")),
     h("p.center.muted", "Just the two of you — share your day, your plans and your world."),

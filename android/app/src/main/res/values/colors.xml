@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- same as theme_color / background_color in static/manifest.webmanifest -->
+    <color name="brand">#F0679A</color>
+    <color name="background">#FFF6F8</color>
+</resources>

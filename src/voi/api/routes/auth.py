@@ -1,8 +1,10 @@
+import hmac
+
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 
 from voi.api.deps import COOKIE, CtxDep, UserDep, client_ip
-from voi.core.errors import Forbidden
+from voi.core.errors import Forbidden, TooMany
 from voi.schemas.api import LoginIn, MePatch, RegisterIn
 from voi.services import accounts
 
@@ -25,9 +27,31 @@ def _csrf(request: Request) -> None:
         raise Forbidden("Missing request header")
 
 
+def _signup_mode(settings) -> str:
+    """open | code | closed. "code" without a code configured fails safe to closed."""
+    if settings.registration == "code" and not settings.registration_code:
+        return "closed"
+    return settings.registration
+
+
+@router.get("/signup")
+async def signup_mode(request: Request):
+    """Tells the sign-up screen whether to ask for an invite code."""
+    return {"mode": _signup_mode(request.app.state.settings)}
+
+
 @router.post("/register")
 async def register(body: RegisterIn, request: Request, ctx: CtxDep):
     _csrf(request)
+    settings = request.app.state.settings
+    mode = _signup_mode(settings)
+    if mode == "closed":
+        raise Forbidden("Sign-up is closed")
+    if mode == "code":
+        if not await ctx.limiter.hit(f"signup:{client_ip(request)}", limit=10, window_s=600):
+            raise TooMany("Too many attempts — wait a few minutes.")
+        if not hmac.compare_digest(body.invite_code.encode(), settings.registration_code.encode()):
+            raise Forbidden("That invite code isn't right")
     device = (request.headers.get("user-agent", ""), client_ip(request))
     token = await accounts.register(ctx, body.username, body.password, body.display_name, device)
     return _with_cookie(request, token)

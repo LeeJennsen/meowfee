@@ -43,3 +43,20 @@ async def index():
 @router.get("/sw.js", include_in_schema=False)
 async def service_worker():
     return FileResponse(STATIC / "sw.js", media_type="text/javascript")
+
+
+@router.get("/.well-known/assetlinks.json", include_in_schema=False)
+async def assetlinks(request: Request):
+    """Digital Asset Links: lets the Android app (a Trusted Web Activity) open voi full screen."""
+    st = request.app.state.settings
+    fingerprints = [f.strip().upper() for f in (st.android_cert_sha256 or "").split(",") if f.strip()]
+    if not st.android_package or not fingerprints:
+        return JSONResponse([])
+    return JSONResponse([{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": st.android_package,
+            "sha256_cert_fingerprints": fingerprints,
+        },
+    }])  # fmt: skip
