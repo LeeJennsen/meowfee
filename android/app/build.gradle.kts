@@ -1,3 +1,5 @@
+import java.net.URI
+
 // voi for Android: a Trusted Web Activity. The app is a thin shell that opens
 // the voi server in Chrome, full screen, with the PWA's notifications, camera,
 // microphone and location. Everything else is the web app itself.
@@ -7,7 +9,7 @@ plugins {
 
 // The address baked into the app (override: -PvoiUrl=https://...)
 val voiUrl: String = providers.gradleProperty("voiUrl").getOrElse("https://debian.tail9f2b42.ts.net:8443").trimEnd('/')
-val voiHost: String = java.net.URI(voiUrl).host
+val voiHost: String = URI(voiUrl).host
 
 android {
     namespace = "com.leejennsen.voi"
