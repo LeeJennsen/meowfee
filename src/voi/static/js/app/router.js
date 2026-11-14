@@ -15,6 +15,7 @@ import { loadActivity, openActivity, unseenCount } from "./activity.js";
 import { showLock, watchLock } from "./lock.js";
 import { logout } from "./session.js";
 import { initLayout, toggleSidebar, closeDrawer, applyWallpaper, avatarFill } from "./layout.js";
+import { startI18n } from "../core/i18n.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
@@ -38,6 +39,7 @@ export function startApp() {
     bus.on("activity", updateBell);
   }
   initLayout();
+  startI18n();
   shell();
   applyWallpaper();
   route();

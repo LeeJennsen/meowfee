@@ -1,6 +1,6 @@
 // voi service worker: caches the app shell so it opens offline and installs as an app.
 // API calls always go to the network.
-const CACHE = "voi-v40";
+const CACHE = "voi-v41";
 // The minimum to open offline. Every other file is cached the first time it loads.
 const SHELL = ["/", "/static/css/app.css", "/static/css/stickers.css", "/static/css/effects.css", "/static/css/editor.css", "/static/css/calm.css", "/static/css/layout.css", "/static/icon.svg", "/static/manifest.webmanifest",
   "/static/js/theme-boot.js", "/static/js/app.js", "/static/vendor/leaflet/leaflet.js", "/static/vendor/leaflet/leaflet.css"];
@@ -27,6 +27,10 @@ self.addEventListener("fetch", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  if (e.action === "decline") {   // tell the caller straight away; voi stays closed
+    e.waitUntil(fetch("/api/calls/decline", { method: "POST", headers: { "x-voi": "1" }, credentials: "same-origin" }).catch(() => {}));
+    return;
+  }
   const url = e.notification.data?.url || "/#/chat";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
     const c = cs[0];
@@ -39,9 +43,22 @@ self.addEventListener("notificationclick", (e) => {
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: "voi", body: e.data?.text() }; }
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (cs) => {
+    // A call ended before it was answered: the ringing notification becomes a missed call.
+    if (d.ended) {
+      for (const n of await self.registration.getNotifications({ tag: "call" })) n.close();
+      return self.registration.showNotification(d.title, { body: d.body, tag: "call-missed", icon: "/static/icon.svg", badge: "/static/icon.svg", data: { url: d.url || "/#/chat" } });
+    }
     // If voi is open and on screen, the app shows it itself.
     if (cs.some((c) => c.visibilityState === "visible" && c.focused)) return;
+    // Incoming call: stays until answered or declined, rings in pulses, two buttons.
+    if (d.call) {
+      return self.registration.showNotification(d.title, {
+        body: d.body, tag: "call", renotify: true, requireInteraction: true, icon: "/static/icon.svg", badge: "/static/icon.svg",
+        vibrate: [600, 300, 600, 300, 600, 300, 600, 300, 600], data: { url: d.url || "/#/chat", call: true },
+        actions: [{ action: "answer", title: "📞 Answer" }, { action: "decline", title: "Decline" }],
+      });
+    }
     return self.registration.showNotification(d.title || "voi", {
       body: d.body || "New message", tag: d.tag || "voi", renotify: true, icon: "/static/icon.svg", badge: "/static/icon.svg",
       data: { url: d.url || "/#/chat" }, vibrate: [80, 40, 80],

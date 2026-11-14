@@ -1,6 +1,7 @@
 // app/device
 import { $, post, store, bus, send, toast, fail, burst, notify, applyRemoteItem } from "../core.js";
 import { refreshMe } from "./session.js";
+import { play } from "../fx/sound.js";
 
 // ── device status: battery, app state, activity, location ──────────────────
 export let geoWatch = null, battery = null, lastGeoSent = 0, heartbeat = null, deviceOn = false;
@@ -22,6 +23,7 @@ export function pushState(extra = {}) {
   const msg = {
     t: "state",
     app_state: document.visibilityState === "visible" ? "active" : "background",
+    screen: document.querySelector(".topbar .title")?.textContent || "",
     activity: autoActivity() || (st && (!st.until || st.until > Date.now() / 1000) ? st : null),
     ...extra,
   };
@@ -34,6 +36,7 @@ export function startDevice() {
   deviceOn = true;
   bus.on("socket", (up) => up && pushState());
   document.addEventListener("visibilitychange", () => pushState());
+  addEventListener("hashchange", () => setTimeout(() => pushState(), 300));   // which part of voi you're in
   if (navigator.getBattery) {
     navigator.getBattery().then((b) => {
       battery = b;
@@ -82,6 +85,7 @@ bus.on("ws:items", (m) => applyRemoteItem(m));
 bus.on("ws:profile", async () => { await refreshMe(); bus.emit("profile"); });
 bus.on("ws:msg", ({ msg }) => {
   if (msg.user_id === store.me?.id) return;
+  if (msg.kind !== "system") play("receive");
   if (msg.kind === "nudge") {
     const [emoji] = (msg.body || "❤️ ").split(" ");
     burst(emoji);

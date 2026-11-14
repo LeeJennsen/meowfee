@@ -6,6 +6,7 @@
 import { store, bus } from "../core.js";
 import { burstAt } from "./particles.js";
 import { fxGet, fxOn } from "./state.js";
+import { play } from "./sound.js";
 
 export const COATS = {
   white: { name: "Snow", fur: "#ffffff", line: "#e9b5c6", patch: null, eye: "#4a2a35" },
@@ -249,11 +250,12 @@ class Cat {
     this.lastPet = now;
     if (dbl && !this.away) {   // double-tap: a treat
       burstAt(this.x + W / 2 + this.dir * 14, this.y + 30, { kind: "star", n: 6, power: 0.3, size: 6 });
-      this.say("nom nom 🐟", 1600); this.idle("eat", 1.8);
+      this.say("nom nom 🐟", 1600); this.idle("eat", 1.8); play("treat");
       setTimeout(() => this.state === "eat" && this.idle("happy", 1.2), 1800);
       return;
     }
     this.pets = (this.pets || 0) + 1;
+    play("pet");
     burstAt(e.clientX, e.clientY - 10, { kind: "heart", n: 10, power: 0.55, size: 12 });
     navigator.vibrate?.([10, 30, 10]);
     if (this.pets % 5 === 0) { this.say("ZOOMIES!!", 1200); this.walkTo(this.x < innerWidth / 2 ? floor().right : floor().left, 220); return; }

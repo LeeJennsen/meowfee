@@ -31,12 +31,27 @@ export function distanceKm(a, b) {
 // CARTO's free basemaps (OpenStreetMap data): soft colours, a real dark version, and
 // made for apps. OSM's own volunteer servers block apps that send no Referer (voi's
 // privacy headers strip it), which showed up as "403 access blocked".
-function tiles() {
-  const dark = document.documentElement.dataset.mode === "dark";
-  return L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/${dark ? "dark_all" : "voyager"}/{z}/{x}/{y}{r}.png`, {
-    maxZoom: 20, subdomains: "abcd", referrerPolicy: "strict-origin-when-cross-origin", crossOrigin: true,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+const OSM_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const MAP_SOURCES = {
+  carto: () => L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/${document.documentElement.dataset.mode === "dark" ? "dark_all" : "voyager"}/{z}/{x}/{y}{r}.png`,
+    { maxZoom: 20, subdomains: "abcd", referrerPolicy: "strict-origin-when-cross-origin", attribution: `${OSM_ATTR} © <a href="https://carto.com/attributions">CARTO</a>` }),
+  // OSM's own servers need the site in the Referer (voi's privacy header strips it by default)
+  osm: () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, referrerPolicy: "strict-origin-when-cross-origin", attribution: OSM_ATTR }),
+};
+const SRC_KEY = "voi.mapsrc";
+const mapSource = () => { try { return MAP_SOURCES[localStorage.getItem(SRC_KEY)] ? localStorage.getItem(SRC_KEY) : "carto"; } catch { return "carto"; } };
+// The tile layer for `map`; if its tiles keep failing, switch to the other source by itself.
+function tiles(map, src = mapSource()) {
+  const layer = MAP_SOURCES[src]();
+  let errors = 0;
+  layer.on("tileerror", () => {
+    if (++errors !== 6 || !map) return;
+    const other = src === "carto" ? "osm" : "carto";
+    try { localStorage.setItem(SRC_KEY, other); } catch {}
+    map.removeLayer(layer); tiles(map, other).addTo(map);
+    toast(`Map tiles failed to load, switched to ${other === "osm" ? "OpenStreetMap" : "CARTO"}`);
   });
+  return layer;
 }
 const kmText = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`);
 // Rough travel times, straight line × 1.3 for real roads.
@@ -55,7 +70,7 @@ export function miniMap(el) {
   const p = store.live.partner?.location;
   if (!p) return;
   const m = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false }).setView([p.lat, p.lng], 15);
-  tiles().addTo(m);
+  tiles(m).addTo(m);
   L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)") }).addTo(m);
   const me = store.live.me?.location;
   if (me) {
@@ -76,11 +91,12 @@ async function renderMap(view) {
       h("button.chip", { onclick: () => focus("me") }, "🙋 Me"),
       h("button.chip", { onclick: () => focus("both") }, "💞 Both"),
       h("button.chip", { id: "trail-chip", onclick: async (e) => { showTrail = !showTrail; e.target.classList.toggle("on", showTrail); await drawTrail(); } }, "〰️ Their day"),
-      h("button.chip", { onclick: () => addPlace() }, "➕ Save place")),
+      h("button.chip", { onclick: () => addPlace() }, "➕ Save place"),
+      h("button.chip", { title: "Change the map style", onclick: () => { const next = mapSource() === "carto" ? "osm" : "carto"; try { localStorage.setItem(SRC_KEY, next); } catch {} map.eachLayer((l) => l instanceof L.TileLayer && map.removeLayer(l)); tiles(map).addTo(map); toast(next === "osm" ? "Map: OpenStreetMap" : "Map: CARTO"); } }, "🗺️ Map style")),
     box, info);
 
   const map = L.map(box, { zoomControl: true }).setView([20, 0], 2);
-  tiles().addTo(map);
+  tiles(map).addTo(map);
   const layers = { partner: null, partnerAcc: null, me: null, link: null, trail: null, places: L.layerGroup().addTo(map) };
   // Your own dot from this device, even if you don't share your location with your partner.
   let here = null;

@@ -1,6 +1,7 @@
 // core/ui
 import { add, h } from "./dom.js";
 import { backLayer } from "./back.js";
+import { play } from "../fx/sound.js";
 
 // ── UI primitives ──────────────────────────────────────────────────────────
 // `action`: {label, fn} adds a button (e.g. Undo) and keeps the toast up longer.
@@ -10,13 +11,14 @@ export function toast(text, { big = false, ms = 2600, action } = {}) {
   document.getElementById("toasts").append(t);
   setTimeout(() => t.remove(), action ? Math.max(ms, 6000) : ms);
 }
-export function fail(e) { toast("⚠️ " + (e?.message || e)); }
+export function fail(e) { play("error"); toast("⚠️ " + (e?.message || e)); }
 
 export function sheet(title, build, { onClose } = {}) {
   const box = h("div.sheet", h("div.grab"), title ? h("h2", title) : null);
   const bg = h("div.sheet-bg", { onclick: (e) => { if (e.target === bg) close(); } }, box);
   let closed = false;
   const release = backLayer(() => close(true));   // phone Back closes the sheet, not the page
+  play("open");
   function close(fromBack) {
     if (closed) return; closed = true;
     bg.remove(); onClose?.(); document.removeEventListener("keydown", onKey);

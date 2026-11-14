@@ -1,10 +1,12 @@
 // core/effects
 import { h } from "./dom.js";
 import { burstAt, confetti } from "../fx/particles.js";
+import { play } from "../fx/sound.js";
 
 // ── effects ───
 // Hearts/emoji floating up the screen.
 export function burst(emoji, n = 12) {
+  play("success");
   for (let i = 0; i < n; i++) {
     const b = h("div.burst", emoji);
     b.style.left = `${10 + Math.random() * 80}vw`;

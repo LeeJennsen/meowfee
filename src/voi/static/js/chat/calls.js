@@ -1,5 +1,6 @@
 // chat/calls — voice and video calls (WebRTC, signalled over the voi socket).
 import { h, $, clear, post, store, bus, send, toast, fail } from "../core.js";
+import { mediaConstraints, useSpeaker } from "../app/devices.js";
 import { avatarFill } from "../app/layout.js";
 
 // ── calls ──────────────────────────────────────────────────────────────────
@@ -44,13 +45,13 @@ function callUI({ incoming, video }) {
 function btn(label, cls, fn) { return h("button" + (cls ? "." + cls : ""), { onclick: fn, title: label }, label); }
 
 async function getMedia(video, facing = "user") {
-  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: video ? { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } : false });
+  return navigator.mediaDevices.getUserMedia(mediaConstraints(video, facing));   // your chosen camera/mic
 }
 
 function newPeer() {
   const pc = new RTCPeerConnection({ iceServers: ICE });
   pc.onicecandidate = (e) => { if (e.candidate) send({ t: "rtc", type: "ice", candidate: e.candidate }); };
-  pc.ontrack = (e) => { if (call) { call.ui.remote.srcObject = e.streams[0]; } };
+  pc.ontrack = (e) => { if (call) { call.ui.remote.srcObject = e.streams[0]; useSpeaker(call.ui.remote); } };
   pc.onconnectionstatechange = () => {
     if (!call) return;
     if (pc.connectionState === "connected") connected();

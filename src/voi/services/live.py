@@ -51,7 +51,7 @@ async def visible(ctx: Ctx, user: User) -> dict[str, Any]:
     if s["battery"] and "battery" in data:
         out["battery"] = data["battery"]
     if s["activity"]:
-        out |= {k: data[k] for k in ("activity", "status", "app_state") if k in data}
+        out |= {k: data[k] for k in ("activity", "status", "app_state", "screen") if k in data}
     if s["location"] and "location" in data:
         out["location"] = data["location"]
         out["place"] = data.get("place")
@@ -126,6 +126,8 @@ async def update(ctx: Ctx, user: User, patch: dict[str, Any]) -> None:
     for k in ("battery", "activity", "status", "app_state"):
         if k in patch:
             data[k] = patch[k]
+    if isinstance(patch.get("screen"), str):  # the part of voi last used (e.g. "Chat")
+        data["screen"] = patch["screen"].strip()[:40]
     note: str | None = None
     coords = _coords(patch.get("location")) if s["location"] else None
     if coords:

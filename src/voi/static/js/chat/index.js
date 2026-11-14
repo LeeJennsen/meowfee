@@ -18,6 +18,7 @@ import { expressionPanel, renderSticker, saveToLibrary } from "./panel.js";
 import { EFFECTS, playEffect, effectFor, bigEmojiAnim } from "./effects.js";
 import { openEditor } from "./editor.js";
 import { eventSheet, eventBlock, checklistSheet, checklistBlock, remindSheet, recordVideoNote, quickReplies } from "./extras.js";
+import { play } from "../fx/sound.js";
 
 const DEFAULT_QUICK = ["❤️", "😂", "😮", "😢", "🙏", "👍"];
 const DRAFT = "voi.chat.draft";
@@ -616,6 +617,7 @@ async function renderChat(view) {
     const fx = S.effect;
     const payload = { kind, body, meta: fx && ["text", "sticker", "gif", "photo", "nudge"].includes(kind) ? { ...meta, effect: fx } : meta, ...replyRef() };
     S.effect = null; paintEffect(); setReply(null);
+    play("send");
     const item = queue(payload);
     draw(); msgs.scrollTop = msgs.scrollHeight;
     await item; draw();

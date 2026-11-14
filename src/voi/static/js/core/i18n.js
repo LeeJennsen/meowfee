@@ -1,0 +1,147 @@
+// core/i18n — voi in 简体中文 (zh) and Bahasa Melayu (ms).
+// Interface text is written in English throughout the app; this swaps known
+// strings for the chosen language as screens appear (text, placeholders, button
+// labels). It never touches what people write: messages, notes, names.
+// Add a string: put its exact English text below with "zh" and "ms".
+const KEY = "voi.lang";
+export const LANGS = [["en", "English"], ["zh", "简体中文"], ["ms", "Bahasa Melayu"]];
+export function lang() { try { return localStorage.getItem(KEY) || "en"; } catch { return "en"; } }
+
+// [English, 中文, Melayu]
+const T = [
+  // menu & places
+  ["Home", "首页", "Utama"], ["Chat", "聊天", "Sembang"], ["Map", "地图", "Peta"], ["Life", "生活", "Kehidupan"], ["Play", "游戏", "Main"],
+  ["Settings", "设置", "Tetapan"], ["Search", "搜索", "Cari"], ["What's new", "最新动态", "Terkini"], ["Menu", "菜单", "Menu"],
+  ["Collapse menu", "收起菜单", "Kecilkan menu"], ["Us", "我们", "Kita"], ["Together", "一起", "Bersama"], ["Body", "身体", "Badan"],
+  ["Words & feelings", "文字与心情", "Kata & perasaan"],
+  // life tools
+  ["Our story", "我们的故事", "Kisah kita"], ["Insights", "数据洞察", "Wawasan"], ["Calendar", "日历", "Kalendar"], ["Money", "理财", "Kewangan"],
+  ["Food", "饮食", "Makanan"], ["Exercise", "运动", "Senaman"], ["Sleep", "睡眠", "Tidur"], ["Water", "喝水", "Air"], ["Weight", "体重", "Berat badan"],
+  ["Diary", "日记", "Diari"], ["Memos", "便签", "Memo"], ["Lists", "清单", "Senarai"], ["Photos", "相册", "Foto"], ["Moods", "心情", "Mood"],
+  ["Countdowns", "倒数日", "Kira detik"], ["Letters", "情书", "Surat"], ["Habits", "习惯", "Tabiat"], ["Wishlist", "心愿单", "Senarai hajat"],
+  ["Days together, milestones, your timeline", "在一起的日子、里程碑和时间线", "Hari bersama, detik penting, garis masa"],
+  ["The two of you in numbers", "用数字看你们俩", "Anda berdua dalam angka"],
+  ["Plans, reminders, free time together", "计划、提醒、共同空闲时间", "Rancangan, peringatan, masa lapang bersama"],
+  ["Meals & calories", "餐食与卡路里", "Hidangan & kalori"], ["Workouts & timer", "锻炼与计时", "Senaman & pemasa"],
+  ["Bedtime & sleep quality", "就寝时间与睡眠质量", "Waktu tidur & kualiti tidur"], ["Drinks, goal, pace & streak", "饮品、目标、进度与连续天数", "Minuman, sasaran, rentak & rekod"],
+  ["Body weight & BMI", "体重与 BMI", "Berat badan & BMI"], ["Private or shared entries", "私密或共享的日记", "Catatan peribadi atau dikongsi"],
+  ["Sticky notes for both", "两人共用的便签", "Nota lekat untuk berdua"], ["Shopping, to-do, bucket list", "购物、待办、愿望清单", "Beli-belah, tugasan, senarai impian"],
+  ["Your shared album", "你们的共享相册", "Album kongsi anda"], ["How you've both felt", "你们俩的心情", "Perasaan anda berdua"],
+  ["Days until…", "距离……还有几天", "Hari lagi sehingga…"], ["“Open when…” notes", "“……时打开”的信", "Nota “Buka bila…”"],
+  ["Build streaks together", "一起坚持打卡", "Bina rekod bersama"], ["Gift ideas for each other", "给彼此的礼物灵感", "Idea hadiah untuk satu sama lain"],
+  ["Find a tool", "查找工具", "Cari alat"], ["Pinned", "已置顶", "Disematkan"],
+  // games
+  ["Tic-tac-toe", "井字棋", "Tic-tac-toe"], ["Connect Four", "四子棋", "Empat Sebaris"], ["Draw together", "一起画画", "Lukis bersama"],
+  ["Memory match", "记忆配对", "Padanan memori"], ["Would you rather", "你更愿意", "Lebih suka mana"], ["Talk cards", "聊天卡片", "Kad sembang"],
+  ["Rock paper scissors", "石头剪刀布", "Batu kertas gunting"], ["Guess my word", "猜我的词", "Teka perkataan saya"],
+  ["New game", "新游戏", "Permainan baru"], ["Next round", "下一轮", "Pusingan seterusnya"], ["📨 Invite", "📨 邀请", "📨 Jemput"],
+  ["It's a draw 🤝", "平局 🤝", "Seri 🤝"], ["You win! 🎉", "你赢了！🎉", "Anda menang! 🎉"], ["You win this round! 🎉", "这一轮你赢了！🎉", "Anda menang pusingan ini! 🎉"],
+  ["Same pick: a draw 🤝", "出的一样：平局 🤝", "Pilihan sama: seri 🤝"], ["Guess a letter", "猜一个字母", "Teka satu huruf"], ["Out of hearts", "爱心用完了", "Hati sudah habis"],
+  ["You got it! 🎉", "猜对了！🎉", "Betul! 🎉"], ["Start the round", "开始这一轮", "Mulakan pusingan"],
+  ["Choose a secret word for them to guess", "选一个秘密词让对方猜", "Pilih perkataan rahsia untuk diteka"],
+  // home
+  ["Today's question", "今日问题", "Soalan hari ini"], ["Answer", "回答", "Jawab"], ["Your answer", "你的回答", "Jawapan anda"],
+  ["Share answer", "分享回答", "Kongsi jawapan"], ["Answers stay hidden until you've both replied.", "两人都回答后才会显示答案。", "Jawapan disembunyikan sehingga kedua-dua anda menjawab."],
+  ["Coming up", "即将到来", "Akan datang"], ["Your day in numbers", "今天的数据", "Hari anda dalam angka"], ["Tool shortcuts", "工具快捷方式", "Pintasan alat"],
+  ["Date idea", "约会灵感", "Idea janji temu"], ["Your mood today", "你今天的心情", "Mood anda hari ini"], ["Check in today", "今天打卡", "Daftar masuk hari ini"],
+  ["Online", "在线", "Dalam talian"], ["In voi right now", "正在使用 voi", "Sedang dalam voi"], ["Hasn't been online yet", "还没上线过", "Belum pernah dalam talian"],
+  ["Last seen hidden", "已隐藏最后上线时间", "Kali terakhir dilihat disembunyikan"], ["Not shared", "未分享", "Tidak dikongsi"], ["On the map", "在地图上", "Di peta"],
+  ["Finding…", "定位中……", "Mencari…"], ["Set status", "设置状态", "Tetapkan status"], ["Clear status", "清除状态", "Kosongkan status"],
+  ["What are you up to?", "你在做什么？", "Anda sedang buat apa?"], ["See all", "查看全部", "Lihat semua"], ["Nothing planned", "暂无计划", "Tiada rancangan"],
+  ["Today", "今天", "Hari ini"], ["This week", "本周", "Minggu ini"], ["You", "你", "Anda"], ["Your partner", "你的另一半", "Pasangan anda"],
+  // common actions
+  ["Save", "保存", "Simpan"], ["💾 Save", "💾 保存", "💾 Simpan"], ["Cancel", "取消", "Batal"], ["Delete", "删除", "Padam"], ["Add", "添加", "Tambah"],
+  ["Edit", "编辑", "Sunting"], ["Remove", "移除", "Buang"], ["Change", "更改", "Tukar"], ["Yes", "是", "Ya"], ["Continue", "继续", "Teruskan"],
+  ["Try again", "重试", "Cuba lagi"], ["Not now", "以后再说", "Bukan sekarang"], ["Show", "显示", "Tunjuk"], ["Join", "加入", "Sertai"],
+  ["Loading…", "加载中……", "Memuatkan…"], ["Saved", "已保存", "Disimpan"], ["Directions", "导航", "Arah"], ["↩ Undo", "↩ 撤销", "↩ Buat asal"],
+  ["Turn off", "关闭", "Matikan"], ["Send something", "发点什么", "Hantar sesuatu"],
+  // sign in
+  ["Sign in", "登录", "Log masuk"], ["Create account", "创建账户", "Cipta akaun"], ["Username", "用户名", "Nama pengguna"],
+  ["Password (8+ characters)", "密码（至少 8 位）", "Kata laluan (8+ aksara)"], ["Your name (what your partner sees)", "你的名字（对方看到的）", "Nama anda (yang pasangan lihat)"],
+  ["Invite code", "邀请码", "Kod jemputan"], ["Create our space", "创建我们的空间", "Cipta ruang kita"], ["I have a code", "我有邀请码", "Saya ada kod"],
+  ["Sign out", "退出登录", "Log keluar"], ["Can't reach the server.", "无法连接服务器。", "Tidak dapat menghubungi pelayan."],
+  // settings
+  ["Your profile", "个人资料", "Profil anda"], ["Change profile picture", "更换头像", "Tukar gambar profil"], ["Change password", "修改密码", "Tukar kata laluan"],
+  ["Couple name & anniversary", "情侣名与纪念日", "Nama pasangan & ulang tahun"], ["🎨 Look and colours", "🎨 外观与颜色", "🎨 Rupa & warna"],
+  ["Calm notebook", "安静笔记本", "Buku nota tenang"], ["Candy café", "糖果咖啡馆", "Kafe gula-gula"],
+  ["Soft paper, quiet colours, a little smaller", "柔和纸张、安静色彩、更紧凑", "Kertas lembut, warna tenang, lebih kecil"],
+  ["Glossy buttons, gingham, big and bubbly", "亮面按钮、格子布、大而可爱", "Butang berkilat, kotak-kotak, besar dan comel"],
+  ["Pastel", "粉彩", "Pastel"], ["Café", "咖啡馆", "Kafe"], ["Background", "背景", "Latar belakang"], ["📓 Dot paper", "📓 点阵纸", "📓 Kertas titik"],
+  ["✨ Effects", "✨ 特效", "✨ Kesan"], ["✨ Full café", "✨ 完整咖啡馆", "✨ Kafe penuh"], ["🌸 Gentle", "🌸 柔和", "🌸 Lembut"], ["🍃 Still", "🍃 静止", "🍃 Tenang"],
+  ["🎵 Sound", "🎵 声音", "🎵 Bunyi"], ["Volume", "音量", "Kelantangan"], ["Camera", "摄像头", "Kamera"], ["Microphone", "麦克风", "Mikrofon"], ["Speaker", "扬声器", "Pembesar suara"],
+  ["🔔 Notifications", "🔔 通知", "🔔 Pemberitahuan"], ["Turn on notifications", "开启通知", "Hidupkan pemberitahuan"], ["🔐 App lock", "🔐 应用锁", "🔐 Kunci aplikasi"],
+  ["Turn on app lock", "开启应用锁", "Hidupkan kunci aplikasi"], ["📱 Signed-in devices", "📱 已登录设备", "📱 Peranti log masuk"], ["🏠 Home screen", "🏠 首页布局", "🏠 Skrin utama"],
+  ["Choose what shows on Home.", "选择首页显示的内容。", "Pilih apa yang dipaparkan di Utama."], ["Your cat 🐾", "你的猫 🐾", "Kucing anda 🐾"], ["Cat's name", "猫的名字", "Nama kucing"],
+  ["Unpair", "解除配对", "Nyahpasang"], ["Language", "语言", "Bahasa"],
+  // map
+  ["Open the map", "打开地图", "Buka peta"], ["Save a place", "保存地点", "Simpan tempat"], ["➕ Save place", "➕ 保存地点", "➕ Simpan tempat"],
+  ["🙋 Me", "🙋 我", "🙋 Saya"], ["💞 Both", "💞 两人", "💞 Berdua"], ["〰️ Their day", "〰️ 对方的轨迹", "〰️ Hari mereka"], ["🗺️ Map style", "🗺️ 地图样式", "🗺️ Gaya peta"],
+  ["No location yet", "暂无位置", "Belum ada lokasi"], ["Couldn't get your location", "无法获取你的位置", "Tidak dapat dapatkan lokasi anda"],
+  // calendar
+  ["Everyone", "所有人", "Semua"], ["Mine", "我的", "Saya"], ["Theirs", "对方的", "Mereka"], ["New plan", "新计划", "Rancangan baru"], ["Search plans", "搜索计划", "Cari rancangan"],
+  ["Holidays on the calendar", "日历上的节假日", "Cuti dalam kalendar"], ["Country", "国家", "Negara"], ["Show on calendar", "显示在日历上", "Papar dalam kalendar"],
+  ["National public holidays", "全国公共假日", "Cuti umum kebangsaan"], ["Public + state/regional holidays", "公共假日 + 州/地区假日", "Cuti umum + cuti negeri"],
+  ["💰 Paydays & bills", "💰 发薪日与账单", "💰 Hari gaji & bil"], ["Our anniversary", "我们的纪念日", "Ulang tahun kita"],
+  // water & food
+  ["Daily water goal", "每日饮水目标", "Sasaran air harian"], ["Goals per drink", "各饮品目标", "Sasaran setiap minuman"], ["🎯 Goals per drink", "🎯 各饮品目标", "🎯 Sasaran setiap minuman"],
+  ["Set goals", "设置目标", "Tetapkan sasaran"], ["Save goals", "保存目标", "Simpan sasaran"], ["Streak", "连续天数", "Rekod berturut"], ["Goal", "目标", "Sasaran"],
+  ["Last 14 days", "最近 14 天", "14 hari lepas"], ["Work it out from my weight", "根据体重计算", "Kira daripada berat saya"],
+  ["Breakfast", "早餐", "Sarapan"], ["Lunch", "午餐", "Makan tengah hari"], ["Dinner", "晚餐", "Makan malam"], ["Snack", "零食", "Snek"],
+  ["+ Add food", "+ 添加食物", "+ Tambah makanan"], ["✏️ Custom food", "✏️ 自定义食物", "✏️ Makanan sendiri"], ["Your usual", "你常吃的", "Kebiasaan anda"],
+  ["Protein", "蛋白质", "Protein"], ["Carbs", "碳水", "Karbohidrat"], ["Fat", "脂肪", "Lemak"], ["Calories (kcal)", "卡路里（千卡）", "Kalori (kcal)"],
+];
+const DICT = new Map(T.map(([en, zh, ms]) => [en, { zh, ms }]));
+// a few patterns with numbers in them
+const PATTERNS = [
+  [/^In (\d+) days$/, { zh: "$1 天后", ms: "Dalam $1 hari" }], [/^Tomorrow$/, { zh: "明天", ms: "Esok" }],
+  [/^(\d+) min$/, { zh: "$1 分钟", ms: "$1 min" }], [/^updated (.+)$/, { zh: "更新于 $1", ms: "dikemas kini $1" }],
+];
+const SKIP = "input, textarea, select option, script, style, code, pre, [contenteditable], .msg, .no-i18n, .cat, .memo, .letter, .note-body, .diary-body";
+
+function tr(s, l) {
+  const t = s.trim();
+  if (!t) return null;
+  const hit = DICT.get(t)?.[l];
+  if (hit) return s.replace(t, hit);
+  for (const [re, out] of PATTERNS) if (re.test(t)) return s.replace(t, t.replace(re, out[l]));
+  return null;
+}
+function translate(root, l) {
+  if (root.nodeType === 3) { if (!root.parentElement?.closest(SKIP)) { const v = tr(root.nodeValue, l); if (v) root.nodeValue = v; } return; }
+  if (root.nodeType !== 1 || root.closest?.(SKIP)) return;
+  for (const a of ["placeholder", "title", "aria-label"]) for (const el of [root, ...root.querySelectorAll(`[${a}]`)]) {
+    const v = el.getAttribute?.(a); if (v && !el.closest(SKIP)) { const x = tr(v, l); if (x) el.setAttribute(a, x); }
+  }
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (n.parentElement?.closest(SKIP)) continue;
+    const v = tr(n.nodeValue, l); if (v) n.nodeValue = v;
+  }
+}
+
+let observer = null;
+export function startI18n() {
+  const l = lang();
+  document.documentElement.lang = l === "zh" ? "zh-Hans" : l;
+  observer?.disconnect(); observer = null;
+  if (l === "en") return;
+  translate(document.body, l);
+  let queued = new Set(), raf = 0;
+  observer = new MutationObserver((muts) => {
+    for (const m of muts) {
+      if (m.type === "characterData") queued.add(m.target);
+      else for (const n of m.addedNodes) queued.add(n);
+    }
+    if (!raf) raf = requestAnimationFrame(() => {
+      raf = 0; const batch = queued; queued = new Set();
+      observer.disconnect();                       // don't react to our own changes
+      for (const n of batch) if (n.isConnected) translate(n, l);
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+export function setLang(l) {
+  try { localStorage.setItem(KEY, l); } catch {}
+  location.reload();   // simplest way to bring every screen back in the new language
+}

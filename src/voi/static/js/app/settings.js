@@ -26,6 +26,9 @@ import { THEMES } from "../data.js";
 import { authScreen, logout, pairScreen, refreshMe } from "./session.js";
 import { themeGet, themeSet } from "./theme.js";
 import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper } from "./layout.js";
+import { devicesCard } from "./devices.js";
+import { soundPrefs, setSound, play } from "../fx/sound.js";
+import { LANGS, lang, setLang } from "../core/i18n.js";
 import { rerender, updatePill } from "./router.js";
 import { stopDevice, syncGeo } from "./device.js";
 import { fxGet, fxSet, startCats, stopCats, COATS, ACCESSORIES, confetti } from "../fx/index.js";
@@ -108,9 +111,14 @@ export function renderSettings(view) {
           sel.addEventListener("change", () => saveSharing({ history_days: Number(sel.value) }).then(() => toast("Saved")).catch(fail));
           return sel;
         })())),
+    h("div.card", h("h3", "🌐 ", h("span", "Language")),
+      h("div.chips.no-i18n", LANGS.map(([k, l]) => h("button.chip" + (lang() === k ? ".on" : ""), { onclick: () => lang() !== k && setLang(k) }, l))),
+      h("small.muted", "Menus, buttons and main screens so far; more screens follow.")),
     h("div.card", h("h3", "🎨 Look and colours"), lookPick, h("div.spacer"), themeBox, h("div.spacer"), modeChips,
       h("div.theme-group", "Background"), backgroundRow(view)),
     effectsCard(view),
+    soundCard(),
+    devicesCard(),
     h("div.card", h("h3", "💞 Us"),
       h("p", `Paired with ${store.partner?.display_name}`),
       h("button.btn.ghost.block", { onclick: coupleSheet }, "Couple name & anniversary"),
@@ -201,6 +209,20 @@ function effectsCard(view) {
       h("div.grow", h("b", "Your cat"), h("br"),
         h("small", `${store.me.profile?.cat_name || COATS[store.me.profile?.cat_coat]?.name || "Surprise coat"}: name, coat and accessory. Double-tap a cat for a treat.`)),
       h("button.btn.ghost", { onclick: () => catSheet(view) }, "Change"))));
+}
+
+// Sound effects and ambient music (made live in the browser; saved on this device).
+function soundCard() {
+  const p = soundPrefs();
+  const sw = (key, on) => { const i = h("input", { type: "checkbox", checked: on }); i.addEventListener("change", () => { setSound({ [key]: i.checked }); if (key === "effects" && i.checked) play("success"); }); return h("label.switch", i, h("span")); };
+  const vol = h("input", { type: "range", min: 0, max: 1, step: 0.05, value: p.volume, "aria-label": "Volume" });
+  vol.addEventListener("input", () => setSound({ volume: Number(vol.value) }));
+  vol.addEventListener("change", () => play("receive"));
+  return h("div.card", h("h3", "🎵 Sound"),
+    h("ul.list",
+      h("li", h("span", { style: { fontSize: "1.4rem" } }, "🔔"), h("div.grow", h("b", "Sound effects"), h("br"), h("small", "Soft chimes for messages, sending, celebrations and the cats")), sw("effects", p.effects)),
+      h("li", h("span", { style: { fontSize: "1.4rem" } }, "🎶"), h("div.grow", h("b", "Calm music"), h("br"), h("small", "Gentle ambient chimes while voi is open")), sw("music", p.music))),
+    h("label.field", { style: { marginTop: "8px" } }, h("span", "Volume"), vol));
 }
 
 // Your own photos: profile picture (your partner sees it) and app background (only you).

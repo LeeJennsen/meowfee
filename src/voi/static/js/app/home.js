@@ -108,7 +108,8 @@ export function partnerCard() {
   const paused = l.paused_until > Date.now() / 1000;
   const act = l.activity;
   const seen = l.sharing?.last_seen === false ? "Last seen hidden"
-    : l.online ? (l.app_state === "active" ? "In voi right now" : "Online") : l.last_seen ? `Last seen ${ago(l.last_seen)}` : "Hasn't been online yet";
+    : l.online ? (l.app_state === "active" ? `In voi right now${l.screen ? ` · ${l.screen}` : ""}` : `Online${l.screen ? ` · last in ${l.screen}` : ""}`)
+      : l.last_seen ? `Last seen ${ago(l.last_seen)}${l.screen ? ` · in ${l.screen}` : ""}` : "Hasn't been online yet";
   const where = l.place || distanceText(distanceNow()) || (l.location ? "On the map" : l.sharing?.location ? "Finding…" : "Not shared");
   const card = h("section.card.partner-card",
     h("div.row",

@@ -130,7 +130,46 @@ async def notify_self(
     asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload))
 
 
-async def _deliver(ctx: Ctx, targets: list[tuple[str, str, str]], payload: dict[str, Any]) -> None:
+async def notify_call(ctx: Ctx, caller: User, callee: User, *, video: bool) -> None:
+    """Ring the other phone: a notification that stays until answered or declined."""
+    subs = list(await ctx.db.scalars(select(PushSubscription).where(PushSubscription.user_id == callee.id)))
+    if not subs:
+        return
+    payload = {
+        "title": f"{'🎥' if video else '📞'} {caller.display_name} is calling",
+        "body": f"Incoming {'video' if video else 'voice'} call. Tap to answer.",
+        "tag": "call", "url": "/#/chat", "call": True,
+    }  # fmt: skip
+    targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
+    asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload, urgency="high", ttl=CALL_PUSH_TTL))
+
+
+async def notify_call_ended(ctx: Ctx, caller: User, callee: User) -> None:
+    """The caller hung up: replace the ringing notification with a missed call."""
+    subs = list(await ctx.db.scalars(select(PushSubscription).where(PushSubscription.user_id == callee.id)))
+    if not subs:
+        return
+    payload = {
+        "title": f"Missed call from {caller.display_name}",
+        "body": "Tap to call back.",
+        "tag": "call",
+        "url": "/#/chat",
+        "ended": True,
+    }
+    targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
+    asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload, urgency="high", ttl=CALL_PUSH_TTL))
+
+
+CALL_PUSH_TTL = 45  # a ringing notification is useless once the caller has given up
+
+
+async def _deliver(
+    ctx: Ctx,
+    targets: list[tuple[str, str, str]],
+    payload: dict[str, Any],
+    urgency: str = "normal",
+    ttl: int = 86400,
+) -> None:
     from pywebpush import WebPushException, webpush
 
     try:
@@ -148,7 +187,8 @@ async def _deliver(ctx: Ctx, targets: list[tuple[str, str, str]], payload: dict[
                     data=json.dumps(payload),
                     vapid_private_key=vapid,
                     vapid_claims={"sub": ctx.settings.push_contact},
-                    ttl=86_400,
+                    ttl=ttl,
+                    headers={"Urgency": urgency},  # "high" wakes a sleeping phone right away (calls)
                     timeout=10,
                 )
             except WebPushException as e:
