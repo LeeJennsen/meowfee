@@ -14,9 +14,22 @@ export const COATS = {
   grey: { name: "Cloud", fur: "#cdc6d4", line: "#9d95a7", patch: "#aaa1b5", eye: "#4a2a35" },
   calico: { name: "Calico", fur: "#ffffff", line: "#e2b49a", patch: "#f2a65a", patch2: "#4d3c40", eye: "#4a2a35" },
 };
+// Accessories drawn on the cat, coloured with the current theme's accent.
+export const ACCESSORIES = {
+  none: "No accessory", bow: "Bow", bell: "Bell collar", flower: "Flower", scarf: "Scarf", beret: "Beret",
+};
+const A = "fill:var(--me)", A2 = "fill:var(--you)";
+const ACC_SVG = {
+  bow: `<g class="acc"><path d="M50 9l-5-4v8z" style="${A}"/><path d="M50 9l5-4v8z" style="${A}"/><circle cx="50" cy="9" r="1.8" style="${A2}"/></g>`,
+  bell: `<g class="acc"><path d="M36 33q11 6 22 0" fill="none" stroke-width="3" stroke-linecap="round" style="stroke:var(--me)"/>
+    <circle cx="47" cy="37" r="2.6" fill="#f2cc6b" stroke="#c99a35" stroke-width=".8"/></g>`,
+  flower: `<g class="acc">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${(39 + 3 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(12 + 3 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="2.3" style="${A}"/>`).join("")}<circle cx="39" cy="12" r="1.6" fill="#f2cc6b"/></g>`,
+  scarf: `<g class="acc"><path d="M35 32q12 7 24-1l1 4q-12 8-26 1z" style="${A}"/><path d="M39 35l-3 9 5-1 1-7z" style="${A2}"/></g>`,
+  beret: `<g class="acc"><ellipse cx="46" cy="12" rx="11" ry="4.5" style="${A}"/><circle cx="46" cy="7.5" r="1.6" style="${A}"/></g>`,
+};
 const W = 64, H = 56, G = 1500;
 
-function catSVG(c) {
+function catSVG(c, acc) {
   const p = c.patch ? `<path d="M22 30c5-4 12-4 16 1-4 5-11 6-16-1z" fill="${c.patch}"/>` : "";
   const p2 = c.patch2 ? `<path d="M41 13l5 6-6 2z" fill="${c.patch2}"/><circle cx="24" cy="40" r="4" fill="${c.patch2}"/>` : "";
   const s = `stroke="${c.line}" stroke-width="1.6"`;
@@ -38,6 +51,7 @@ function catSVG(c) {
       <path d="M45 28.5q1.2 1.4 2.3 0q1.1 1.4 2.3 0" fill="none" stroke="${c.eye}" stroke-width="1.2" stroke-linecap="round"/>
       <rect class="paw-up" x="40" y="30" width="6" height="9" rx="3" fill="${c.fur}" ${s}/>
       <text class="zzz" x="56" y="6" font-size="9" font-weight="800" fill="#9b6b7d">z z</text>
+      ${ACC_SVG[acc] || ""}
     </g>
     <rect class="leg front a" x="35" y="43" width="6" height="10" rx="3" fill="${c.fur}" ${s}/>
     <rect class="leg front b" x="42" y="43" width="6" height="10" rx="3" fill="${c.fur}" ${s}/>
@@ -56,13 +70,13 @@ function floor() {
 }
 
 class Cat {
-  constructor({ id, coat, name, lines, entering = false, away = false }) {
+  constructor({ id, coat, name, acc, lines, entering = false, away = false }) {
     this.id = id; this.lines = lines; this.name = name; this.away = away;
     this.el = document.createElement("div");
     this.el.className = "cat sit";
     this.el.setAttribute("role", "img");
     this.el.setAttribute("aria-label", `${name} the cat`);
-    this.el.innerHTML = catSVG(COATS[coat] || COATS.white) + `<span class="cat-name">${name.replace(/[<>&]/g, "")}</span>`;
+    this.el.innerHTML = catSVG(COATS[coat] || COATS.white, acc) + `<span class="cat-name">${name.replace(/[<>&]/g, "")}</span>`;
     document.body.append(this.el);
     const f = floor();
     this.x = entering ? (Math.random() < 0.5 ? -W : innerWidth) : f.left + Math.random() * (f.right - f.left);
@@ -99,6 +113,15 @@ class Cat {
   decide(now) {
     if (this.away) { this.idle("sleep", 30); return; }
     const f = floor(), r = Math.random();
+    const hour = new Date().getHours(), night = hour >= 23 || hour < 6;
+    if (night && r < 0.55) { this.idle("sleep", 15 + Math.random() * 20); return; }      // night owls get sleepy
+    const other = this === mine ? theirs : mine;
+    if (this === mine && other && !other.away && ["sit", "groom", "walk", "stretch"].includes(other.state) && r < 0.08) {
+      this.say("tag!", 1200); this.walkTo(other.x, 170);                                // play tag: chase…
+      other.walkTo(other.x < innerWidth / 2 ? f.right : f.left, 165); other.say("!", 900);  // …and run away
+      return;
+    }
+    if (r > 0.94) { this.idle("stretch", 2.2); return; }
     const atEdge = this.x <= f.left + 2 || this.x >= f.right - 2;
     if (atEdge && r < 0.35) {               // climb the wall
       this.wall = this.x <= f.left + 2 ? 0 : innerWidth - W;
@@ -211,6 +234,14 @@ class Cat {
   }
 
   pet(e) {
+    const now = performance.now(), dbl = now - (this.lastPet || 0) < 320;
+    this.lastPet = now;
+    if (dbl && !this.away) {   // double-tap: a treat
+      burstAt(this.x + W / 2 + this.dir * 14, this.y + 30, { kind: "star", n: 6, power: 0.3, size: 6 });
+      this.say("nom nom 🐟", 1600); this.idle("eat", 1.8);
+      setTimeout(() => this.state === "eat" && this.idle("happy", 1.2), 1800);
+      return;
+    }
     this.pets = (this.pets || 0) + 1;
     burstAt(e.clientX, e.clientY - 10, { kind: "heart", n: 10, power: 0.55, size: 12 });
     navigator.vibrate?.([10, 30, 10]);
@@ -229,7 +260,7 @@ let mine = null, theirs = null, raf = 0, last = 0, lastMeet = 0;
 function catFor(user, fallbackCoat) {
   const prof = user?.profile || {};
   const coat = prof.cat_coat || fallbackCoat;
-  return { coat, name: prof.cat_name || COATS[coat]?.name || "Kitty" };
+  return { coat, name: prof.cat_name || COATS[coat]?.name || "Kitty", acc: prof.cat_acc || "none" };
 }
 function defaultCoat(user) {
   // Stable per person, so both phones show the same cat for the same person.

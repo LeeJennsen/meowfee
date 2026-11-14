@@ -501,6 +501,14 @@ input[type=checkbox] { accent-color: var(--me); width: 22px; height: 22px; }
 .cat.climb .leg.b { animation: leg .5s ease-in-out infinite reverse; }
 .cat.land .body-g { animation: squash .45s var(--spring); }
 .cat.happy .body-g { animation: purr .12s linear 6; }
+.cat.stretch .body-g { animation: stretch 2.2s ease-in-out; transform-origin: 30% 100%; }
+.cat.stretch .leg.front { animation: reach 2.2s ease-in-out; }
+.cat.eat .body-g { animation: munch .3s ease-in-out infinite alternate; transform-origin: 70% 100%; }
+.cat.eat .eye-open { display: none; } .cat.eat .eye-closed { display: block; }
+.cat .acc { pointer-events: none; }
+@keyframes stretch { 0%, 100% { transform: none; } 35%, 70% { transform: scaleX(1.12) scaleY(.88) translateY(3px); } }
+@keyframes reach { 0%, 100% { transform: none; } 35%, 70% { transform: translateX(4px) rotate(-20deg); } }
+@keyframes munch { to { transform: translateY(2px) rotate(3deg); } }
 .cat-bubble {
   position: absolute; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); white-space: nowrap;
   background: #fff; color: var(--ink); font: 800 .78rem var(--text); padding: 4px 10px; border-radius: 12px; border: 2px solid var(--me-tint);

@@ -1,8 +1,8 @@
 // voi service worker: caches the app shell so it opens offline and installs as an app.
 // API calls always go to the network.
-const CACHE = "voi-v36";
+const CACHE = "voi-v37";
 // The minimum to open offline. Every other file is cached the first time it loads.
-const SHELL = ["/", "/static/css/app.css", "/static/css/stickers.css", "/static/css/effects.css", "/static/css/editor.css", "/static/icon.svg", "/static/manifest.webmanifest",
+const SHELL = ["/", "/static/css/app.css", "/static/css/stickers.css", "/static/css/effects.css", "/static/css/editor.css", "/static/css/calm.css", "/static/icon.svg", "/static/manifest.webmanifest",
   "/static/js/theme-boot.js", "/static/js/app.js", "/static/vendor/leaflet/leaflet.js", "/static/vendor/leaflet/leaflet.css"];
 
 self.addEventListener("install", (e) => {

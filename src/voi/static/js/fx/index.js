@@ -12,6 +12,6 @@ export function initFx() {
 }
 export { enter } from "./interact.js";
 export { burstAt, confetti } from "./particles.js";
-export { startCats, stopCats, COATS } from "./shimeji.js";
+export { startCats, stopCats, COATS, ACCESSORIES } from "./shimeji.js";
 export { fxGet, fxSet } from "./state.js";
 export { mountCafe } from "./cafe3d.js";

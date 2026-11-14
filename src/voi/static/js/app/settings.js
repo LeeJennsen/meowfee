@@ -27,7 +27,7 @@ import { authScreen, logout, pairScreen, refreshMe } from "./session.js";
 import { themeGet, themeSet } from "./theme.js";
 import { rerender, updatePill } from "./router.js";
 import { stopDevice, syncGeo } from "./device.js";
-import { fxGet, fxSet, startCats, stopCats, COATS, confetti } from "../fx/index.js";
+import { fxGet, fxSet, startCats, stopCats, COATS, ACCESSORIES, confetti } from "../fx/index.js";
 
 // ── sharing ────────────────────────────────────────────────────────────────
 export async function saveSharing(patchData) {
@@ -79,9 +79,18 @@ export function renderSettings(view) {
   clear(view);
   const me = store.me, prof = me.profile || {}, t = themeGet();
   const current = THEMES.some((x) => x[0] === t.theme) ? t.theme : THEMES[0][0];
-  const themeBox = h("div.theme-swatches", THEMES.map(([k, l, a, b]) => h("button" + (current === k ? ".on" : ""), {
+  const swatch = ([k, l, a, b, paper]) => h("button" + (current === k ? ".on" : ""), {
     onclick: async () => { themeSet({ theme: k }); renderSettings(clear(view)); patch("/api/me", { profile: { theme: k } }).catch(() => {}); },
-  }, h("i.venn", h("b", { style: { background: a } }), h("b", { style: { background: b } })), l)));
+  }, h("i.venn", h("b", { style: { background: a } }), h("b", { style: { background: b } })), h("i.paper", { style: { background: paper } }), l);
+  const themeBox = h("div",
+    h("div.theme-group", "Pastel"), h("div.theme-swatches", THEMES.filter((x) => x[5] === "pastel").map(swatch)),
+    h("div.theme-group", "Café"), h("div.theme-swatches", THEMES.filter((x) => x[5] === "cafe").map(swatch)));
+  const look = t.look === "cafe" ? "cafe" : "calm";
+  const lookPick = h("div.look-pick", [
+    ["calm", "Calm notebook", "Soft paper, quiet colours, a little smaller"],
+    ["cafe", "Candy café", "Glossy buttons, gingham, big and bubbly"],
+  ].map(([k, name, desc]) => h("button" + (look === k ? ".on" : ""), { onclick: () => { themeSet({ look: k }); renderSettings(clear(view)); } },
+    h("b", name), h("small", desc))));
   const modeChips = h("div.chips", [["auto", "🌓 Auto"], ["light", "☀️ Light"], ["dark", "🌙 Dark"]].map(([k, l]) =>
     h("button.chip" + ((t.mode || "auto") === k ? ".on" : ""), { onclick: () => { themeSet({ mode: k }); renderSettings(clear(view)); } }, l)));
   const notifState = !("Notification" in window) ? "Not supported on this browser" : Notification.permission;
@@ -97,7 +106,7 @@ export function renderSettings(view) {
           sel.addEventListener("change", () => saveSharing({ history_days: Number(sel.value) }).then(() => toast("Saved")).catch(fail));
           return sel;
         })())),
-    h("div.card", h("h3", "🎨 Flavour"), themeBox, h("div.spacer"), modeChips),
+    h("div.card", h("h3", "🎨 Look and colours"), lookPick, h("div.spacer"), themeBox, h("div.spacer"), modeChips),
     effectsCard(view),
     h("div.card", h("h3", "💞 Us"),
       h("p", `Paired with ${store.partner?.display_name}`),
@@ -187,7 +196,7 @@ function effectsCard(view) {
     h("li",
       h("span", { style: { fontSize: "1.5rem" } }, "🎀"),
       h("div.grow", h("b", "Your cat"), h("br"),
-        h("small", `${store.me.profile?.cat_name || COATS[store.me.profile?.cat_coat]?.name || "Surprise coat"} · name and coat (your partner sees it too)`)),
+        h("small", `${store.me.profile?.cat_name || COATS[store.me.profile?.cat_coat]?.name || "Surprise coat"}: name, coat and accessory. Double-tap a cat for a treat.`)),
       h("button.btn.ghost", { onclick: () => catSheet(view) }, "Change"))));
 }
 
@@ -197,6 +206,7 @@ export function catSheet(view) {
   formSheet("Your cat 🐾", [
     { name: "cat_name", label: "Cat's name", value: p.cat_name || "", placeholder: "Mochi" },
     { name: "cat_coat", label: "Coat", type: "chips", value: p.cat_coat || "", options: [["", "Surprise me"], ...Object.entries(COATS).map(([k, c]) => [k, c.name])] },
+    { name: "cat_acc", label: "Accessory (in your theme's colour)", type: "chips", value: p.cat_acc || "none", options: Object.entries(ACCESSORIES) },
   ], async (profile) => {
     const r = await patch("/api/me", { profile });
     store.me = r.user;
