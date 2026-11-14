@@ -44,7 +44,13 @@ def rows_of(data, name="s.csv", today=date(2026, 11, 13)):
 def test_maybank_debit_credit_columns_and_junk_lines():
     out = rows_of(MAYBANK)
     got = [(x["date"].isoformat(), x["amount"]) for x in out["items"]]
-    assert got == [("2026-10-02", 6000.0), ("2026-10-03", -12.5), ("2026-10-03", -180.2), ("2026-10-05", -100.0), ("2026-10-06", -1234.56)]
+    assert got == [
+        ("2026-10-02", 6000.0),
+        ("2026-10-03", -12.5),
+        ("2026-10-03", -180.2),
+        ("2026-10-05", -100.0),
+        ("2026-10-06", -1234.56),
+    ]
     assert out["skipped"] == 1  # the opening balance line has no amount
     assert out["closing_balance"] == {"date": "2026-10-06", "balance": 9472.74}
 
@@ -52,10 +58,17 @@ def test_maybank_debit_credit_columns_and_junk_lines():
 def test_tng_signed_amounts_with_times_and_currency():
     header, rows = st.read(TNG, "t.csv")
     mp = st.guess_mapping(header, rows)
-    assert header[mp["desc"]] == "Description" and header[mp["desc2"]] == "Details" and header[mp["sign"]] == "Transaction Type"
+    assert (
+        header[mp["desc"]] == "Description"
+        and header[mp["desc2"]] == "Details"
+        and header[mp["sign"]] == "Transaction Type"
+    )
     out = rows_of(TNG)
     assert [x["desc"] for x in out["items"]] == ["Reload Maybank", "Toll PLUS Highway"]
-    assert [(x["date"].isoformat(), x["amount"], x["balance"]) for x in out["items"]] == [("2026-11-12", 100.0, 100.0), ("2026-11-13", -2.5, 97.5)]
+    assert [(x["date"].isoformat(), x["amount"], x["balance"]) for x in out["items"]] == [
+        ("2026-11-12", 100.0, 100.0),
+        ("2026-11-13", -2.5, 97.5),
+    ]
     assert out["closing_balance"]["balance"] == 97.5  # newest line, though the file is newest-first
 
 
@@ -63,7 +76,11 @@ def test_unsigned_amounts_take_their_sign_from_the_balance():
     out = rows_of(UNSIGNED)
     assert out["signs_from_balance"] is True
     assert [x["amount"] for x in out["items"]] == [-100.0, 500.0, -20.0]
-    assert [x.get("uncertain", False) for x in out["items"]] == [True, False, False]  # first line: no earlier balance
+    assert [x.get("uncertain", False) for x in out["items"]] == [
+        True,
+        False,
+        False,
+    ]  # first line: no earlier balance
 
 
 def test_no_way_to_tell_in_from_out_counts_as_spending_and_says_so():
@@ -79,10 +96,22 @@ def test_money(text, value):
 
 
 def test_dates_day_first_month_names_malay_and_no_year():
-    d = st._dates(["03/04/2026", "13 Nov 2026", "5 Mei 2026", "2026-01-31", "Nov 2, 2026", "7/8/26"], date(2026, 11, 13))
-    assert [x.isoformat() for x in d] == ["2026-04-03", "2026-11-13", "2026-05-05", "2026-01-31", "2026-11-02", "2026-08-07"]
+    d = st._dates(
+        ["03/04/2026", "13 Nov 2026", "5 Mei 2026", "2026-01-31", "Nov 2, 2026", "7/8/26"], date(2026, 11, 13)
+    )
+    assert [x.isoformat() for x in d] == [
+        "2026-04-03",
+        "2026-11-13",
+        "2026-05-05",
+        "2026-01-31",
+        "2026-11-02",
+        "2026-08-07",
+    ]
     # Only month-first makes sense when the second number is above 12.
-    assert [x.isoformat() for x in st._dates(["04/13/2026", "04/03/2026"], date(2026, 11, 13))] == ["2026-04-13", "2026-04-03"]
+    assert [x.isoformat() for x in st._dates(["04/13/2026", "04/03/2026"], date(2026, 11, 13))] == [
+        "2026-04-13",
+        "2026-04-03",
+    ]
     # "20 Dec" with no year, read in November: last year's December.
     assert st._dates(["20 Dec"], date(2026, 11, 13))[0] == date(2025, 12, 20)
 
@@ -98,7 +127,10 @@ def test_excel():
     buf = io.BytesIO()
     wb.save(buf)
     out = rows_of(buf.getvalue(), "s.xlsx")
-    assert [(x["date"].isoformat(), x["desc"], x["amount"]) for x in out["items"]] == [("2026-11-01", "NETFLIX.COM", -55.0), ("2026-11-02", "INTEREST PAID", 1.23)]
+    assert [(x["date"].isoformat(), x["desc"], x["amount"]) for x in out["items"]] == [
+        ("2026-11-01", "NETFLIX.COM", -55.0),
+        ("2026-11-02", "INTEREST PAID", 1.23),
+    ]
 
 
 def _pdf(lines: list[str]) -> bytes:
@@ -112,7 +144,9 @@ def _pdf(lines: list[str]) -> bytes:
         offs.append(len(out))
         out += f"{i} 0 obj\n{o}\nendobj\n".encode()
     xref = len(out)
-    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode() + b"".join(f"{o:010d} 00000 n \n".encode() for o in offs)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode() + b"".join(
+        f"{o:010d} 00000 n \n".encode() for o in offs
+    )
     return out + f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF".encode()
 
 
@@ -126,7 +160,9 @@ def test_pdf_statement_lines_and_wrapped_descriptions():
     out = st.normalise(header, rows, st.guess_mapping(header, rows), date(2026, 11, 13))
     got = {x["desc"]: x["amount"] for x in out["items"]}
     assert got["SHOPEE PAY"] == -45.9 and got["GRABFOOD"] == -23.0  # signs from the falling balance
-    assert got["DUITNOW TRANSFER FROM LEE SALARY"] == -2500.0  # first line: no earlier balance, flagged to check
+    assert (
+        got["DUITNOW TRANSFER FROM LEE SALARY"] == -2500.0
+    )  # first line: no earlier balance, flagged to check
     assert out["closing_balance"]["balance"] == 2931.10
 
 
@@ -156,12 +192,26 @@ def test_suggestions():
 
 def test_preview_and_commit_endpoints(pair):
     a, b = pair
-    mb = a.post("/api/items/account", json={"name": "Maybank", "type": "bank", "opening": 5000, "currency": "MYR"}, headers=H).json()["id"]
-    tng = a.post("/api/items/account", json={"name": "Touch n Go eWallet", "type": "ewallet", "institution": "TNG"}, headers=H).json()["id"]
+    mb = a.post(
+        "/api/items/account",
+        json={"name": "Maybank", "type": "bank", "opening": 5000, "currency": "MYR"},
+        headers=H,
+    ).json()["id"]
+    tng = a.post(
+        "/api/items/account",
+        json={"name": "Touch n Go eWallet", "type": "ewallet", "institution": "TNG"},
+        headers=H,
+    ).json()["id"]
     a.post("/api/items/fincfg", json={"base_currency": "MYR"}, headers=H)
     # Typed in by hand already: the TNB bill, a day off from the statement.
-    typed = a.post("/api/items/expense", json={"amount": 180.20, "title": "Electric", "cat": "Bills", "account": mb, "date": "2026-10-04"}, headers=H).json()
-    p = a.post(f"/api/finance/import/preview?account={mb}&name=m.csv&today=2026-11-13", content=MAYBANK, headers=H)
+    typed = a.post(
+        "/api/items/expense",
+        json={"amount": 180.20, "title": "Electric", "cat": "Bills", "account": mb, "date": "2026-10-04"},
+        headers=H,
+    ).json()
+    p = a.post(
+        f"/api/finance/import/preview?account={mb}&name=m.csv&today=2026-11-13", content=MAYBANK, headers=H
+    )
     assert p.status_code == 200, p.text
     pv = p.json()
     assert pv["counts"] == {"new": 4, "match": 1, "imported": 0}
@@ -170,7 +220,11 @@ def test_preview_and_commit_endpoints(pair):
     reload_ = next(x for x in pv["rows"] if "TOUCH" in x["desc"])
     assert reload_["type"] == "transfer" and reload_["to_account"] == tng
     rows = [{**x, "link": x["match"]["id"] if x["match"] else None} for x in pv["rows"]]
-    c = a.post("/api/finance/import/commit", json={"account": mb, "rows": rows, "learn": [{"match": "AEON BIG", "cat": "Groceries"}]}, headers=H).json()
+    c = a.post(
+        "/api/finance/import/commit",
+        json={"account": mb, "rows": rows, "learn": [{"match": "AEON BIG", "cat": "Groceries"}]},
+        headers=H,
+    ).json()
     assert c == {**c, "added": 4, "linked": 1, "skipped": 0}
     ex = a.get("/api/items/expense").json()
     assert len(ex) == 5  # 4 new + the one typed in, not 6
@@ -179,15 +233,36 @@ def test_preview_and_commit_endpoints(pair):
     sal = next(x for x in ex if "SALARY" in (x.get("title") or ""))
     assert sal["type"] == "income" and sal["cat"] == "Salary" and sal["currency"] == "MYR"
     # Importing the same file again adds nothing; the partner sees it all too.
-    again = a.post(f"/api/finance/import/preview?account={mb}&name=m.csv&today=2026-11-13", content=MAYBANK, headers=H).json()
+    again = a.post(
+        f"/api/finance/import/preview?account={mb}&name=m.csv&today=2026-11-13", content=MAYBANK, headers=H
+    ).json()
     assert again["counts"]["imported"] == 5 and again["counts"]["new"] == 0
-    assert a.post("/api/finance/import/commit", json={"account": mb, "rows": again["rows"]}, headers=H).json()["added"] == 0
+    assert (
+        a.post("/api/finance/import/commit", json={"account": mb, "rows": again["rows"]}, headers=H).json()[
+            "added"
+        ]
+        == 0
+    )
     assert len(b.get("/api/items/expense").json()) == 5
     # The rule you taught it is remembered.
     cfg = a.get("/api/items/fincfg").json()[0]
     assert any(r["match"] == "AEON BIG" and r["cat"] == "Groceries" for r in cfg["import_rules"])
     # Nonsense is refused: spending can't be money in; someone else's private account can't be imported into.
-    bad = a.post("/api/finance/import/commit", json={"account": mb, "rows": [{"ref": "x1", "date": "2026-10-09", "amount": 50, "type": "expense", "desc": "?"}]}, headers=H)
+    bad = a.post(
+        "/api/finance/import/commit",
+        json={
+            "account": mb,
+            "rows": [{"ref": "x1", "date": "2026-10-09", "amount": 50, "type": "expense", "desc": "?"}],
+        },
+        headers=H,
+    )
     assert bad.status_code == 400
-    lee = b.post("/api/items/account", json={"name": "Lee secret", "type": "bank", "private": True}, headers=H).json()["id"]
-    assert a.post(f"/api/finance/import/preview?account={lee}&name=m.csv", content=MAYBANK, headers=H).status_code == 404
+    lee = b.post(
+        "/api/items/account", json={"name": "Lee secret", "type": "bank", "private": True}, headers=H
+    ).json()["id"]
+    assert (
+        a.post(
+            f"/api/finance/import/preview?account={lee}&name=m.csv", content=MAYBANK, headers=H
+        ).status_code
+        == 404
+    )

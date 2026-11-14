@@ -122,7 +122,9 @@ async def recurring_received(rec_id: int, user: UserDep, ctx: CtxDep, body: Rece
     """Record this period's income as received (or bill as paid) on the day it
     actually happened, with its payday transfers; moves on to the next period."""
     b = body or ReceivedIn()
-    return await finance.receive_now(ctx, user, rec_id, on=b.received_on, amount=b.amount, account=b.account, today=_phone_today(b.today))
+    return await finance.receive_now(
+        ctx, user, rec_id, on=b.received_on, amount=b.amount, account=b.account, today=_phone_today(b.today)
+    )
 
 
 @router.get("/rules-feed")
@@ -133,7 +135,15 @@ async def rules_updates(request: Request, user: UserDep):
 
 
 @router.post("/import/preview")
-async def import_preview(request: Request, user: UserDep, ctx: CtxDep, account: int, name: str = "", mapping: str = "", today: date | None = None):
+async def import_preview(
+    request: Request,
+    user: UserDep,
+    ctx: CtxDep,
+    account: int,
+    name: str = "",
+    mapping: str = "",
+    today: date | None = None,
+):
     """Read a statement file (raw body: CSV, Excel or PDF) and show what importing it would do."""
     import json
 
@@ -152,7 +162,15 @@ async def import_preview(request: Request, user: UserDep, ctx: CtxDep, account: 
         cols = json.loads(mapping) if mapping else None
     except ValueError as e:
         raise BadRequest("mapping must be JSON") from e
-    return await imports.preview(ctx, user, account, b"".join(chunks), name, cols if isinstance(cols, dict) else None, _phone_today(today))
+    return await imports.preview(
+        ctx,
+        user,
+        account,
+        b"".join(chunks),
+        name,
+        cols if isinstance(cols, dict) else None,
+        _phone_today(today),
+    )
 
 
 class ImportLine(BaseModel):

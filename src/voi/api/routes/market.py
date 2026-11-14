@@ -26,7 +26,7 @@ async def quotes(request: Request, user: UserDep, s: str = ""):
 
 
 @router.get("/chart")
-async def chart(request: Request, user: UserDep, s: str, range: str = "1mo"):  # noqa: A002
+async def chart(request: Request, user: UserDep, s: str, range: str = "1mo"):
     try:
         return await market.chart(_base(request), s, range)
     except market.MarketError as e:

@@ -34,7 +34,9 @@ async def read_text(image: bytes) -> str:
     if len(image) > MAX_BYTES:
         raise ReceiptError("The photo is larger than 10 MB")
     if not available():
-        raise ReceiptError("Receipt reading isn't installed on this server (Tesseract). Rebuild the Docker image to add it, or type the amount.")
+        raise ReceiptError(
+            "Receipt reading isn't installed on this server (Tesseract). Rebuild the Docker image to add it, or type the amount."
+        )
     for langs in ("eng+msa", "eng"):
         proc = await asyncio.create_subprocess_exec(
             "tesseract", "stdin", "stdout", "-l", langs, "--psm", "6",
@@ -52,13 +54,26 @@ async def read_text(image: bytes) -> str:
     raise ReceiptError("Couldn't read that photo")
 
 
-TOTAL = re.compile(r"\b(grand\s*total|net\s*total|total\s*(?:amount|due|payable|rm|incl)?|jumlah(?:\s*besar|\s*bersih)?|amount\s*due|amaun|balance\s*due|to\s*pay)\b", re.I)
-NOT_TOTAL = re.compile(r"\b(sub\s*-?\s*total|subtotal|tax|sst|gst|service\s*(?:charge|tax)|rounding|change|baki|cash|tunai|tendered|discount|diskaun|items?|qty|kuantiti|saving)\b", re.I)
-CASH_LINE = re.compile(r"\b(cash|tunai|tendered|change|baki|paid|bayar|card|kad|visa|master|debit|credit|ewallet|e-wallet|tng|grabpay|boost)\b", re.I)  # money handed over, not the total
+TOTAL = re.compile(
+    r"\b(grand\s*total|net\s*total|total\s*(?:amount|due|payable|rm|incl)?|jumlah(?:\s*besar|\s*bersih)?|amount\s*due|amaun|balance\s*due|to\s*pay)\b",
+    re.I,
+)
+NOT_TOTAL = re.compile(
+    r"\b(sub\s*-?\s*total|subtotal|tax|sst|gst|service\s*(?:charge|tax)|rounding|change|baki|cash|tunai|tendered|discount|diskaun|items?|qty|kuantiti|saving)\b",
+    re.I,
+)
+CASH_LINE = re.compile(
+    r"\b(cash|tunai|tendered|change|baki|paid|bayar|card|kad|visa|master|debit|credit|ewallet|e-wallet|tng|grabpay|boost)\b",
+    re.I,
+)  # money handed over, not the total
 TAX = re.compile(r"\b(sst|gst|service\s*tax|tax|cukai)\b", re.I)
 AMOUNT = re.compile(r"(?:RM|MYR|\$)?\s?(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})\b")
-DATE = re.compile(r"\b(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4})\b")
-SKIP_NAME = re.compile(r"receipt|resit|invoice|invois|tax|cukai|sdn|bhd|tel|phone|www|http|gst|sst|reg|no\.|^\W*$", re.I)
+DATE = re.compile(
+    r"\b(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4})\b"
+)
+SKIP_NAME = re.compile(
+    r"receipt|resit|invoice|invois|tax|cukai|sdn|bhd|tel|phone|www|http|gst|sst|reg|no\.|^\W*$", re.I
+)
 
 
 def parse(text: str, today: date | None = None) -> dict[str, Any]:
@@ -66,7 +81,9 @@ def parse(text: str, today: date | None = None) -> dict[str, Any]:
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     total = None
     for ln in lines:  # the labelled total; the last one wins (after discounts and rounding)
-        if TOTAL.search(ln) and not NOT_TOTAL.search(ln.split(TOTAL.search(ln).group(0))[0] + TOTAL.search(ln).group(0)):
+        if TOTAL.search(ln) and not NOT_TOTAL.search(
+            ln.split(TOTAL.search(ln).group(0))[0] + TOTAL.search(ln).group(0)
+        ):
             amounts = [money(a) for a in AMOUNT.findall(ln)]
             amounts = [a for a in amounts if a]
             if amounts:
@@ -87,5 +104,17 @@ def parse(text: str, today: date | None = None) -> dict[str, Any]:
         if d and d <= today and (today - d).days < 400:
             when = d.isoformat()
             break
-    merchant = next((re.sub(r"\s{2,}", " ", ln)[:60] for ln in lines[:6] if len(re.sub(r"[^A-Za-z]", "", ln)) >= 3 and not SKIP_NAME.search(ln)), None)
-    return {"amount": round(total, 2) if total else None, "tax": round(tax, 2) if tax else None, "date": when, "merchant": merchant}
+    merchant = next(
+        (
+            re.sub(r"\s{2,}", " ", ln)[:60]
+            for ln in lines[:6]
+            if len(re.sub(r"[^A-Za-z]", "", ln)) >= 3 and not SKIP_NAME.search(ln)
+        ),
+        None,
+    )
+    return {
+        "amount": round(total, 2) if total else None,
+        "tax": round(tax, 2) if tax else None,
+        "date": when,
+        "merchant": merchant,
+    }

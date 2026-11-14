@@ -15,7 +15,20 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from voi import __version__
-from voi.api.routes import auth, chat, couple, finance, items, live, market, media, messages, overview, system, ws
+from voi.api.routes import (
+    auth,
+    chat,
+    couple,
+    finance,
+    items,
+    live,
+    market,
+    media,
+    messages,
+    overview,
+    system,
+    ws,
+)
 from voi.config import Settings, get_settings
 from voi.core.errors import AppError
 from voi.core.logging import request_id, setup_logging
@@ -46,10 +59,8 @@ CSP = "; ".join([
 
 async def _background_jobs(app: FastAPI, every: float = 15) -> None:
     """Send scheduled messages and clear disappeared ones. Safe to run on every instance."""
-    from voi.services import messages
+    from voi.services import alerts, checkin, messages, reminders
     from voi.services.context import Ctx
-
-    from voi.services import alerts, checkin, reminders
 
     st = app.state
     tick = 0

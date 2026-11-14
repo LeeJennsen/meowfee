@@ -112,7 +112,9 @@ async def _metas(base: str, symbols: list[str], fetch) -> dict[str, dict[str, An
 
     async def one(sym: str) -> None:
         try:
-            data = await _fetch(fetch, f"{base}/v8/finance/chart/{urllib.parse.quote(sym)}?range=1d&interval=1d")
+            data = await _fetch(
+                fetch, f"{base}/v8/finance/chart/{urllib.parse.quote(sym)}?range=1d&interval=1d"
+            )
             m = data["chart"]["result"][0]["meta"]
             _meta[sym] = (now, {
                 "name": m.get("longName") or m.get("shortName") or sym, "short": m.get("shortName") or sym,
@@ -128,7 +130,9 @@ async def _metas(base: str, symbols: list[str], fetch) -> dict[str, dict[str, An
     return {s: _meta[s][1] for s in symbols if s in _meta}
 
 
-async def quotes(base: str | None, symbols: list[str], fetch=_get, *, details: bool = True) -> dict[str, dict[str, Any]]:
+async def quotes(
+    base: str | None, symbols: list[str], fetch=_get, *, details: bool = True
+) -> dict[str, dict[str, Any]]:
     """Latest price, change since the previous close and today's line, per symbol.
     details=False skips names and trading hours (one extra request per new
     symbol): exchange rates only need the price."""
@@ -142,7 +146,11 @@ async def quotes(base: str | None, symbols: list[str], fetch=_get, *, details: b
         async with _lock:
             now = time.time()
             need = [s for s in need if not (s in _quotes and now - _quotes[s][0] < QUOTE_TTL)]
-            metas = await _metas(base, need, fetch) if need and details else {s: _meta[s][1] for s in need if s in _meta}
+            metas = (
+                await _metas(base, need, fetch)
+                if need and details
+                else {s: _meta[s][1] for s in need if s in _meta}
+            )
             for i in range(0, len(need), BATCH):
                 part = need[i : i + BATCH]
                 url = f"{base}/v8/finance/spark?{urllib.parse.urlencode({'symbols': ','.join(part), 'range': '1d', 'interval': '5m'})}"
@@ -163,7 +171,11 @@ async def quotes(base: str | None, symbols: list[str], fetch=_get, *, details: b
                                                                    "unknown": bool(meta.get("unknown"))})  # fmt: skip
                         continue
                     prev = d.get("previousClose") or d.get("chartPreviousClose")
-                    stamps = [t for t, c in zip(d.get("timestamp") or [], d.get("close") or [], strict=False) if c is not None]
+                    stamps = [
+                        t
+                        for t, c in zip(d.get("timestamp") or [], d.get("close") or [], strict=False)
+                        if c is not None
+                    ]
                     _quotes[sym] = (now, {
                         "symbol": sym, "name": meta.get("name", sym), "short": meta.get("short", sym),
                         "currency": meta.get("currency"), "exchange": meta.get("exchange"), "type": meta.get("type"),
@@ -189,10 +201,17 @@ async def chart(base: str | None, symbol: str, rng: str = "1mo", fetch=_get) -> 
     if hit and now - hit[0] < ttl:
         return hit[1]
     try:
-        data = await _fetch(fetch, f"{base}/v8/finance/chart/{urllib.parse.quote(symbol)}?{urllib.parse.urlencode({'range': rng, 'interval': interval})}")
+        data = await _fetch(
+            fetch,
+            f"{base}/v8/finance/chart/{urllib.parse.quote(symbol)}?{urllib.parse.urlencode({'range': rng, 'interval': interval})}",
+        )
         res = data["chart"]["result"][0]
         closes = (res.get("indicators", {}).get("quote") or [{}])[0].get("close") or []
-        points = [[t, round(float(c), 6)] for t, c in zip(res.get("timestamp") or [], closes, strict=False) if c is not None]
+        points = [
+            [t, round(float(c), 6)]
+            for t, c in zip(res.get("timestamp") or [], closes, strict=False)
+            if c is not None
+        ]
         m = res.get("meta", {})
         out = {"symbol": symbol, "range": rng, "points": points, "currency": m.get("currency"),
                "prev_close": m.get("chartPreviousClose"), "high": max((p[1] for p in points), default=None),
@@ -216,7 +235,10 @@ async def search(base: str | None, q: str, fetch=_get) -> list[dict[str, Any]]:
     if hit and now - hit[0] < SEARCH_TTL:
         return hit[1]
     try:
-        data = await _fetch(fetch, f"{base}/v1/finance/search?{urllib.parse.urlencode({'q': q, 'quotesCount': 12, 'newsCount': 0})}")
+        data = await _fetch(
+            fetch,
+            f"{base}/v1/finance/search?{urllib.parse.urlencode({'q': q, 'quotesCount': 12, 'newsCount': 0})}",
+        )
         out = [{"symbol": x["symbol"], "name": x.get("longname") or x.get("shortname") or x["symbol"],
                 "exchange": x.get("exchDisp") or x.get("exchange"), "type": x.get("typeDisp") or x.get("quoteType")}
                for x in data.get("quotes", []) if x.get("symbol") and SYMBOL.match(x["symbol"])]  # fmt: skip

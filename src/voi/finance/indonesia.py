@@ -128,15 +128,19 @@ def calculate(inp: PayInput) -> dict:
         {"key": "jabatan", "label": "Biaya jabatan (5%, max Rp6 juta)", "group": "Allowances", "kind": "auto", "cap": R["biaya_jabatan"]["max"], "claimed": full.get("biaya_jabatan", 0), "allowed": full.get("biaya_jabatan", 0)},
         *([{"key": "pension", "label": "Your JHT + JP", "group": "Allowances", "kind": "auto", "cap": pension_ee_year, "claimed": pension_ee_year, "allowed": pension_ee_year}] if local else []),
     ]  # fmt: skip
-    notes = [
-        "Paid by a company outside Indonesia: no BPJS and no PPh 21 is taken from pay. As an Indonesian tax resident you "
-        "still owe tax on it: pay it yourself (PPh 25 instalments) and report it in your annual SPT by 31 March.",
-        "BPJS Kesehatan is still compulsory for residents: register as an independent member (PBPU) and pay it yourself.",
-    ] if not local else [
-        "Monthly PPh 21 uses the TER tables, so January–November can differ a little from this even split; December settles the year.",
-        "The taxable gross includes the JKK, JKM and BPJS Kesehatan premiums your employer pays.",
-        f"JP wage cap Rp{R['jp_cap']:,.0f} (from 1 March 2026). It changes every March.",
-    ]
+    notes = (
+        [
+            "Paid by a company outside Indonesia: no BPJS and no PPh 21 is taken from pay. As an Indonesian tax resident you "
+            "still owe tax on it: pay it yourself (PPh 25 instalments) and report it in your annual SPT by 31 March.",
+            "BPJS Kesehatan is still compulsory for residents: register as an independent member (PBPU) and pay it yourself.",
+        ]
+        if not local
+        else [
+            "Monthly PPh 21 uses the TER tables, so January–November can differ a little from this even split; December settles the year.",
+            "The taxable gross includes the JKK, JKM and BPJS Kesehatan premiums your employer pays.",
+            f"JP wage cap Rp{R['jp_cap']:,.0f} (from 1 March 2026). It changes every March.",
+        ]
+    )
     return result(
         country="ID", currency=CURRENCY, year=R["meta"]["label"], gross_month=gross, basic=inp.basic, allowances=allow,
         deductions=[*ee_lines, ("pph21", "PPh 21", pph_month)] if local else [], employer=er_lines, bonus=inp.bonus,

@@ -187,7 +187,9 @@ async def insights(ctx: Ctx, user: User, days: int = 30) -> dict[str, Any]:
             case "water":
                 # Litres a day (older entries only counted 250 ml glasses).
                 ml = data.get("ml")
-                p["water"].append(round((float(ml) if ml is not None else int(data.get("glasses") or 0) * 250) / 1000, 2))
+                p["water"].append(
+                    round((float(ml) if ml is not None else int(data.get("glasses") or 0) * 250) / 1000, 2)
+                )
             case "food":
                 p["kcal_days"][d] += float(data.get("kcal") or 0)
             case "expense":

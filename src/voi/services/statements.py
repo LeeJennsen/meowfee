@@ -72,7 +72,11 @@ def _csv(data: bytes) -> list[list[str]]:
         dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
     except csv.Error:
         dialect = csv.excel
-    return [[c.strip() for c in row] for row in csv.reader(io.StringIO(text), dialect) if any(c.strip() for c in row)]
+    return [
+        [c.strip() for c in row]
+        for row in csv.reader(io.StringIO(text), dialect)
+        if any(c.strip() for c in row)
+    ]
 
 
 def _xlsx(data: bytes) -> list[list[str]]:
@@ -85,7 +89,16 @@ def _xlsx(data: bytes) -> list[list[str]]:
     ws = wb.worksheets[0]
     out = []
     for row in ws.iter_rows(values_only=True):
-        cells = ["" if v is None else v.date().isoformat() if isinstance(v, datetime) else v.isoformat() if isinstance(v, date) else str(v).strip() for v in row]
+        cells = [
+            ""
+            if v is None
+            else v.date().isoformat()
+            if isinstance(v, datetime)
+            else v.isoformat()
+            if isinstance(v, date)
+            else str(v).strip()
+            for v in row
+        ]
         if any(cells):
             out.append(cells)
         if len(out) > MAX_ROWS + 50:
@@ -144,7 +157,10 @@ DATE_START = re.compile(
 MONEY = r"[-+]?\(?(?:RM\s?)?\d{1,3}(?:,\d{3})*(?:\.\d{2})\)?(?:\s?(?:DR|CR|Dr|Cr|-|\+))?"
 AMOUNTS_END = re.compile(rf"((?:\s+{MONEY}){{1,3}})\s*$")
 # Page furniture that must never be glued onto a transaction's description.
-NOT_DESC = re.compile(r"\b(page|halaman|muka surat|balance|baki|total|jumlah|statement|penyata|date|tarikh|account|akaun|continued|bersambung)\b", re.I)
+NOT_DESC = re.compile(
+    r"\b(page|halaman|muka surat|balance|baki|total|jumlah|statement|penyata|date|tarikh|account|akaun|continued|bersambung)\b",
+    re.I,
+)
 
 
 def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
@@ -153,7 +169,9 @@ def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
     try:
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
-            raise StatementError("This PDF is password-protected: open it and save or print it as a new PDF without a password, then import that")
+            raise StatementError(
+                "This PDF is password-protected: open it and save or print it as a new PDF without a password, then import that"
+            )
         lines = [ln for page in reader.pages for ln in (page.extract_text() or "").splitlines()]
     except StatementError:
         raise
@@ -184,15 +202,28 @@ def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
             if partial is not None and len(partial[1]) < 160:
                 partial[1] = f"{partial[1]} {ln}".strip()
                 continue
-        if pending is not None and not tail and len(pending[1]) < 160 and len(ln) < 70 and not NOT_DESC.search(ln):
+        if (
+            pending is not None
+            and not tail
+            and len(pending[1]) < 160
+            and len(ln) < 70
+            and not NOT_DESC.search(ln)
+        ):
             pending[1] = f"{pending[1]} {ln}".strip()  # a description wrapped onto the next line
     if not rows:
-        raise StatementError("No transactions found in this PDF. If it's a scanned image, export the statement as CSV or Excel from your bank's website instead.")
+        raise StatementError(
+            "No transactions found in this PDF. If it's a scanned image, export the statement as CSV or Excel from your bank's website instead."
+        )
     return ["Date", "Description", "Amount", "Balance"], rows[:MAX_ROWS]
 
 
 # ── understanding values ───────────────────────────────────────────────────
-MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
+MONTHS = {
+    m: i + 1
+    for i, m in enumerate(
+        ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+    )
+}
 MONTHS.update({"mei": 5, "ogo": 8, "okt": 10, "dis": 12, "sept": 9})  # Malay and variants
 
 
@@ -201,7 +232,12 @@ def money(text: str) -> float | None:
     t = str(text or "").strip()
     if not t:
         return None
-    neg = t.startswith("-") or t.endswith("-") or (t.startswith("(") and t.endswith(")")) or bool(re.search(r"\bDR\b|\bD\b$", t, re.I))
+    neg = (
+        t.startswith("-")
+        or t.endswith("-")
+        or (t.startswith("(") and t.endswith(")"))
+        or bool(re.search(r"\bDR\b|\bD\b$", t, re.I))
+    )
     num = re.sub(r"[^\d.,]", "", t)
     if not num or not re.search(r"\d", num):
         return None
@@ -299,20 +335,26 @@ def guess_mapping(header: list[str], rows: list[list[str]]) -> dict[str, int | N
                 mapping["balance"] = nums[-1]
                 used.add(nums[-1])
     if mapping["desc"] is None:
-        texts = [i for i in cols if i not in used and share(i, lambda v: money(v) is None and _date_parts(v) is None) > 0.6]
+        texts = [
+            i
+            for i in cols
+            if i not in used and share(i, lambda v: money(v) is None and _date_parts(v) is None) > 0.6
+        ]
         if texts:
             mapping["desc"] = max(texts, key=lambda i: sum(len(str(r[i])) for r in sample if i < len(r)))
     return mapping
 
 
-def normalise(header: list[str], rows: list[list[str]], mapping: dict[str, int | None], today: date | None = None) -> dict[str, Any]:
+def normalise(
+    header: list[str], rows: list[list[str]], mapping: dict[str, int | None], today: date | None = None
+) -> dict[str, Any]:
     """Rows -> [{date, desc, amount (+ in / − out), balance}] with problems noted."""
     today = today or date.today()
     if mapping.get("date") is None:
         raise StatementError("Pick which column has the date")
     if all(mapping.get(k) is None for k in ("amount", "debit", "credit")):
         raise StatementError("Pick which column has the amount (or the debit and credit columns)")
-    col = lambda r, k: (r[mapping[k]] if mapping.get(k) is not None and mapping[k] < len(r) else "")  # noqa: E731
+    col = lambda r, k: r[mapping[k]] if mapping.get(k) is not None and mapping[k] < len(r) else ""  # noqa: E731
     dates = _dates([col(r, "date") for r in rows], today)
     items, skipped = [], 0
     for idx, (r, d) in enumerate(zip(rows, dates, strict=True)):
@@ -321,7 +363,7 @@ def normalise(header: list[str], rows: list[list[str]], mapping: dict[str, int |
             continue
         if mapping.get("debit") is not None or mapping.get("credit") is not None:
             dr, cr = money(col(r, "debit")), money(col(r, "credit"))
-            if dr is None and cr is None:
+            if dr is None and cr is None:  # noqa: SIM108 - clearer than a nested ternary
                 amt = money(col(r, "amount")) if mapping.get("amount") is not None else None
             else:
                 amt = (abs(cr) if cr else 0.0) - (abs(dr) if dr else 0.0)
@@ -336,10 +378,25 @@ def normalise(header: list[str], rows: list[list[str]], mapping: dict[str, int |
         if amt is None or amt == 0:
             skipped += 1
             continue
-        parts = [str(col(r, "desc")).strip(), str(col(r, "desc2")).strip() if mapping.get("desc2") is not None else ""]
+        parts = [
+            str(col(r, "desc")).strip(),
+            str(col(r, "desc2")).strip() if mapping.get("desc2") is not None else "",
+        ]
         desc = re.sub(r"\s+", " ", " ".join(p for p in parts if p))[:200] or "(no description)"
-        items.append({"date": d, "desc": desc, "amount": round(amt, 2), "balance": money(col(r, "balance")) if mapping.get("balance") is not None else None, "i": idx})
-    explicit = bool(mapping.get("debit") is not None or mapping.get("credit") is not None or mapping.get("sign") is not None) or any(x["amount"] < 0 for x in items)
+        items.append(
+            {
+                "date": d,
+                "desc": desc,
+                "amount": round(amt, 2),
+                "balance": money(col(r, "balance")) if mapping.get("balance") is not None else None,
+                "i": idx,
+            }
+        )
+    explicit = bool(
+        mapping.get("debit") is not None
+        or mapping.get("credit") is not None
+        or mapping.get("sign") is not None
+    ) or any(x["amount"] < 0 for x in items)
     signed_by_balance = False if explicit else _signs_from_balance(items)
     # Nothing tells money in from out: count everything as spending and say so.
     unknown = not explicit and not signed_by_balance and bool(items)
@@ -349,7 +406,13 @@ def normalise(header: list[str], rows: list[list[str]], mapping: dict[str, int |
             x["uncertain"] = True
     closing = _closing(items)
     items.sort(key=lambda x: (x["date"], x["i"]))
-    return {"items": items, "skipped": skipped, "signs_from_balance": signed_by_balance, "signs_unknown": unknown, "closing_balance": closing}
+    return {
+        "items": items,
+        "skipped": skipped,
+        "signs_from_balance": signed_by_balance,
+        "signs_unknown": unknown,
+        "closing_balance": closing,
+    }
 
 
 def _closing(items: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -366,7 +429,11 @@ def _closing(items: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 def _signs_from_balance(items: list[dict[str, Any]]) -> bool:
     """Only unsigned amounts but a running balance: the balance tells in from out."""
-    if not items or any(x["amount"] < 0 for x in items) or sum(1 for x in items if x["balance"] is not None) < 2:
+    if (
+        not items
+        or any(x["amount"] < 0 for x in items)
+        or sum(1 for x in items if x["balance"] is not None) < 2
+    ):
         return False
     for order in (items, list(reversed(items))):  # statements run oldest- or newest-first
         prev = None
@@ -395,29 +462,66 @@ def _signs_from_balance(items: list[dict[str, Any]]) -> bool:
 # ── suggestions ────────────────────────────────────────────────────────────
 DEFAULT_RULES: list[tuple[str, str, str | None]] = [
     # (pattern, category, type) — checked in order; first match wins
-    (r"GRAB\s*FOOD|FOODPANDA|SHOPEEFOOD|MCDONALD|\bKFC\b|STARBUCKS|TEALIVE|\bZUS\b|MAMAK|RESTORAN|RESTAURANT|NASI|KOPITIAM|PIZZA|SUBWAY|MARRYBROWN|SECRET RECIPE|BOOST JUICE|CAFE", "Food", "expense"),
-    (r"GRAB|AIRASIA RIDE|MAXIM|PETRONAS|SHELL|PETRON|CALTEX|\bBHP\b|TOLL|\bPLUS\b|SMART\s?TAG|PARKING|PARKIR|\bMRT\b|\bLRT\b|RAPID ?KL|KTM|EASYPARCEL", "Transport", "expense"),
+    (
+        r"GRAB\s*FOOD|FOODPANDA|SHOPEEFOOD|MCDONALD|\bKFC\b|STARBUCKS|TEALIVE|\bZUS\b|MAMAK|RESTORAN|RESTAURANT|NASI|KOPITIAM|PIZZA|SUBWAY|MARRYBROWN|SECRET RECIPE|BOOST JUICE|CAFE",
+        "Food",
+        "expense",
+    ),
+    (
+        r"GRAB|AIRASIA RIDE|MAXIM|PETRONAS|SHELL|PETRON|CALTEX|\bBHP\b|TOLL|\bPLUS\b|SMART\s?TAG|PARKING|PARKIR|\bMRT\b|\bLRT\b|RAPID ?KL|KTM|EASYPARCEL",
+        "Transport",
+        "expense",
+    ),
     (r"SHOPEE|LAZADA|TAOBAO|ZALORA|UNIQLO|IKEA|MR\.? ?DIY|DAISO|H&M|DECATHLON", "Shopping", "expense"),
-    (r"\bTNB\b|TENAGA|SYABAS|AIR SELANGOR|INDAH WATER|UNIFI|TIME DOTCOM|\bTM\b|MAXIS|CELCOM|\bDIGI\b|U ?MOBILE|YES 4G|\bSESB\b|\bSAJ\b|RANHILL|CUKAI|ASSESSMENT", "Bills", "expense"),
-    (r"NETFLIX|SPOTIFY|YOUTUBE|DISNEY|APPLE\.COM|ITUNES|GOOGLE ?\*|GOOGLE PLAY|ASTRO|VIU|ICLOUD|CHATGPT|OPENAI|ADOBE|MICROSOFT", "Subscriptions", "expense"),
-    (r"AEON|JAYA GROCER|LOTUS|TESCO|GIANT|MYDIN|99 ?SPEEDMART|VILLAGE GROCER|\bNSK\b|TF VALUE|ECONSAVE|HERO MARKET|COLD STORAGE|MERCATO|FAMILYMART|7-?ELEVEN|KK MART|GROCER", "Groceries", "expense"),
-    (r"GUARDIAN|WATSONS|CARING|CLINIC|KLINIK|HOSPITAL|PHARMACY|FARMASI|DENTAL|BIG PHARMACY|ALPRO", "Health", "expense"),
-    (r"INSURANCE|TAKAFUL|PRUDENTIAL|\bAIA\b|GREAT EASTERN|ALLIANZ|ETIQA|ZURICH|TOKIO MARINE", "Insurance", "expense"),
+    (
+        r"\bTNB\b|TENAGA|SYABAS|AIR SELANGOR|INDAH WATER|UNIFI|TIME DOTCOM|\bTM\b|MAXIS|CELCOM|\bDIGI\b|U ?MOBILE|YES 4G|\bSESB\b|\bSAJ\b|RANHILL|CUKAI|ASSESSMENT",
+        "Bills",
+        "expense",
+    ),
+    (
+        r"NETFLIX|SPOTIFY|YOUTUBE|DISNEY|APPLE\.COM|ITUNES|GOOGLE ?\*|GOOGLE PLAY|ASTRO|VIU|ICLOUD|CHATGPT|OPENAI|ADOBE|MICROSOFT",
+        "Subscriptions",
+        "expense",
+    ),
+    (
+        r"AEON|JAYA GROCER|LOTUS|TESCO|GIANT|MYDIN|99 ?SPEEDMART|VILLAGE GROCER|\bNSK\b|TF VALUE|ECONSAVE|HERO MARKET|COLD STORAGE|MERCATO|FAMILYMART|7-?ELEVEN|KK MART|GROCER",
+        "Groceries",
+        "expense",
+    ),
+    (
+        r"GUARDIAN|WATSONS|CARING|CLINIC|KLINIK|HOSPITAL|PHARMACY|FARMASI|DENTAL|BIG PHARMACY|ALPRO",
+        "Health",
+        "expense",
+    ),
+    (
+        r"INSURANCE|TAKAFUL|PRUDENTIAL|\bAIA\b|GREAT EASTERN|ALLIANZ|ETIQA|ZURICH|TOKIO MARINE",
+        "Insurance",
+        "expense",
+    ),
     (r"AIRASIA|MALAYSIA AIRLINES|BATIK|AGODA|BOOKING\.COM|AIRBNB|TRIP\.COM|KLOOK|HOTEL", "Travel", "expense"),
     (r"\bGSC\b|\bTGV\b|CINEMA|STEAM|PLAYSTATION|NINTENDO", "Fun", "expense"),
     (r"ZAKAT|DERMA|DONATION|MASJID|SURAU|CHARITY", "Charity & zakat", "expense"),
     (r"\bLHDN\b|HASIL|INCOME TAX|CP ?500", "Tax", "expense"),
-    (r"SERVICE CHARGE|ANNUAL FEE|\bSST\b|STAMP DUTY|LATE CHARGE|LATE PAYMENT|\bFEE\b|CAJ|COMMISSION", "Fees & charges", "expense"),
+    (
+        r"SERVICE CHARGE|ANNUAL FEE|\bSST\b|STAMP DUTY|LATE CHARGE|LATE PAYMENT|\bFEE\b|CAJ|COMMISSION",
+        "Fees & charges",
+        "expense",
+    ),
     (r"SALARY|GAJI|PAYROLL|\bPAY\b.*\bSAL", "Salary", "income"),
     (r"BONUS", "Bonus", "income"),
     (r"DIVIDEND|DIVIDEN|\bASB\b.*(PROFIT|DIV)", "Dividends", "income"),
     (r"INTEREST|FAEDAH|PROFIT PAID|HIBAH|\bPROFIT\b", "Interest", "income"),
     (r"REFUND|REVERSAL|CASHBACK|RETURN", "Refund", "income"),
 ]
-TRANSFER_WORDS = re.compile(r"TRANSFER|TRF|\bIBG\b|IBFT|DUITNOW|INSTANT TRANSFER|FUND TRANSFER|RELOAD|TOP ?UP|TOPUP|FPX|JOMPAY|PAYMENT TO|PAY TO|E-?WALLET|TNG|TOUCH ?N ?GO|BOOST|SHOPEEPAY|SETEL|BIGPAY", re.I)
+TRANSFER_WORDS = re.compile(
+    r"TRANSFER|TRF|\bIBG\b|IBFT|DUITNOW|INSTANT TRANSFER|FUND TRANSFER|RELOAD|TOP ?UP|TOPUP|FPX|JOMPAY|PAYMENT TO|PAY TO|E-?WALLET|TNG|TOUCH ?N ?GO|BOOST|SHOPEEPAY|SETEL|BIGPAY",
+    re.I,
+)
 
 
-def suggest(desc: str, amount: float, rules: list[dict[str, Any]], accounts: list[dict[str, Any]], account_id: int) -> dict[str, Any]:
+def suggest(
+    desc: str, amount: float, rules: list[dict[str, Any]], accounts: list[dict[str, Any]], account_id: int
+) -> dict[str, Any]:
     """Type, category and (for transfers) the other account, for one line."""
     up = desc.upper()
     # Your own rules first ("GRAB" -> Transport), longest match wins.
@@ -425,7 +529,12 @@ def suggest(desc: str, amount: float, rules: list[dict[str, Any]], accounts: lis
         m = str(r.get("match") or "").strip().upper()
         if m and m in up:
             if r.get("type") == "transfer" and r.get("to_account"):
-                return {"type": "transfer", "cat": "Savings", "to_account": r["to_account"], "why": f"your rule “{r['match']}”"}
+                return {
+                    "type": "transfer",
+                    "cat": "Savings",
+                    "to_account": r["to_account"],
+                    "why": f"your rule “{r['match']}”",
+                }
             t = r.get("type") or ("income" if amount > 0 else "expense")
             return {"type": t, "cat": r.get("cat") or None, "why": f"your rule “{r['match']}”"}
     # Money moving to or from another account of yours: a transfer.
@@ -434,22 +543,33 @@ def suggest(desc: str, amount: float, rules: list[dict[str, Any]], accounts: lis
             if a["id"] == account_id:
                 continue
             keys = [k for k in (a.get("name"), a.get("institution")) if k and len(k) >= 3]
-            if any(k.upper() in up for k in keys) or (re.search(r"TNG|TOUCH ?N ?GO", up) and re.search(r"TOUCH|TNG", str(a.get("name", "")).upper())):
-                return {"type": "transfer", "cat": "Savings", "to_account": a["id"], "why": f"looks like a transfer {'to' if amount < 0 else 'from'} {a.get('name')}"}
+            if any(k.upper() in up for k in keys) or (
+                re.search(r"TNG|TOUCH ?N ?GO", up) and re.search(r"TOUCH|TNG", str(a.get("name", "")).upper())
+            ):
+                return {
+                    "type": "transfer",
+                    "cat": "Savings",
+                    "to_account": a["id"],
+                    "why": f"looks like a transfer {'to' if amount < 0 else 'from'} {a.get('name')}",
+                }
     for pat, cat, typ in DEFAULT_RULES:
         if re.search(pat, up):
             if typ == "income" and amount < 0:
                 continue  # "INTEREST CHARGED" on a loan is spending, not income
             if typ == "expense" and amount > 0 and cat != "Fees & charges":
                 return {"type": "income", "cat": "Refund", "why": f"money back from {cat.lower()}"}
-            return {"type": typ or ("income" if amount > 0 else "expense"), "cat": cat, "why": "recognised merchant"}
+            return {
+                "type": typ or ("income" if amount > 0 else "expense"),
+                "cat": cat,
+                "why": "recognised merchant",
+            }
     return {"type": "income" if amount > 0 else "expense", "cat": None, "why": ""}
 
 
 def ref(account_id: int, d: date, amount: float, desc: str, n: int) -> str:
     """Stable id for a statement line; n separates identical lines on the same day."""
     key = f"{account_id}|{d.isoformat()}|{amount:.2f}|{re.sub(r'[^A-Z0-9]', '', desc.upper())[:60]}|{n}"
-    return hashlib.sha1(key.encode()).hexdigest()[:20]
+    return hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()[:20]  # an id, not security
 
 
 def effect(x: dict[str, Any], account_id: int) -> float | None:
@@ -478,7 +598,14 @@ def preview(items: list[dict[str, Any]], existing: list[dict[str, Any]], account
             continue
         e = effect(x, account_id)
         if e is not None:
-            pool.append({"id": x["id"], "date": date.fromisoformat(x["date"][:10]), "effect": round(e, 2), "title": x.get("title") or x.get("cat") or ""})
+            pool.append(
+                {
+                    "id": x["id"],
+                    "date": date.fromisoformat(x["date"][:10]),
+                    "effect": round(e, 2),
+                    "title": x.get("title") or x.get("cat") or "",
+                }
+            )
     used: set[int] = set()
     seen: dict[str, int] = {}
     out = []
@@ -489,7 +616,13 @@ def preview(items: list[dict[str, Any]], existing: list[dict[str, Any]], account
         r = ref(account_id, it["date"], it["amount"], it["desc"], n)
         match = None
         if r not in imported:
-            cands = [p for p in pool if p["id"] not in used and abs(p["effect"] - it["amount"]) < 0.005 and abs((p["date"] - it["date"]).days) <= 3]
+            cands = [
+                p
+                for p in pool
+                if p["id"] not in used
+                and abs(p["effect"] - it["amount"]) < 0.005
+                and abs((p["date"] - it["date"]).days) <= 3
+            ]
             if cands:
                 match = min(cands, key=lambda p: abs((p["date"] - it["date"]).days))
                 used.add(match["id"])
@@ -506,4 +639,6 @@ def preview(items: list[dict[str, Any]], existing: list[dict[str, Any]], account
 def window(items: list[dict[str, Any]]) -> tuple[date, date] | None:
     if not items:
         return None
-    return min(x["date"] for x in items) - timedelta(days=4), max(x["date"] for x in items) + timedelta(days=4)
+    return min(x["date"] for x in items) - timedelta(days=4), max(x["date"] for x in items) + timedelta(
+        days=4
+    )

@@ -35,8 +35,12 @@ class Event(_Doc):
     until: DateStr | None = None  # stop repeating after this day
     skip: Annotated[list[DateStr], Field(max_length=200)] = []  # single occurrences removed
     category: Annotated[str, Field(max_length=30)] | None = None
-    remind: Annotated[int, Field(ge=0, le=20_160)] | None = None  # minutes before (needs a time; all-day = 9 am)
-    reminded: Annotated[list[Annotated[str, Field(max_length=10)]], Field(max_length=400)] = []  # occurrence days already notified
+    remind: Annotated[int, Field(ge=0, le=20_160)] | None = (
+        None  # minutes before (needs a time; all-day = 9 am)
+    )
+    reminded: Annotated[
+        list[Annotated[str, Field(max_length=10)]], Field(max_length=400)
+    ] = []  # occurrence days already notified
     location: Annotated[str, Field(max_length=200)] = ""
     note: Annotated[str, Field(max_length=2_000)] = ""
 
@@ -68,7 +72,9 @@ class Expense(_Doc):
     # Income only: who earned it, when it isn't the person who recorded it.
     earner: Literal["me", "partner"] | None = None
     import_ref: Annotated[str, Field(max_length=40)] | None = None  # the statement line it came from
-    relief: Annotated[str, Field(max_length=40)] | None = None  # tax relief this spending counts towards (e.g. "lifestyle")
+    relief: Annotated[str, Field(max_length=40)] | None = (
+        None  # tax relief this spending counts towards (e.g. "lifestyle")
+    )
 
     @field_validator("to_account")
     @classmethod
@@ -220,7 +226,10 @@ class Envelope(_Doc):
     emoji: Annotated[str, Field(max_length=16)] = ""
     cats: Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=40)] = []
     monthly: Money = 0  # the usual amount to assign each month
-    assigned: Annotated[dict[Annotated[str, Field(pattern=r"^\d{4}-\d{2}$")], Annotated[float, Field(ge=-1e12, le=1e12)]], Field(max_length=360)] = {}
+    assigned: Annotated[
+        dict[Annotated[str, Field(pattern=r"^\d{4}-\d{2}$")], Annotated[float, Field(ge=-1e12, le=1e12)]],
+        Field(max_length=360),
+    ] = {}
     rollover: bool = True  # leftovers (and overspending) carry into next month
     joint: bool = False
     order: int = 0
@@ -230,8 +239,17 @@ class MoneyDate(_Doc):
     """A couple's monthly money review: steps each of you ticked, and shared notes."""
 
     month: Annotated[str, Field(pattern=r"^\d{4}-\d{2}$")]
-    ticks: Annotated[dict[Annotated[str, Field(max_length=12)], Annotated[list[Annotated[str, Field(max_length=20)]], Field(max_length=20)]], Field(max_length=4)] = {}
-    notes: Annotated[dict[Annotated[str, Field(max_length=20)], Annotated[str, Field(max_length=2000)]], Field(max_length=10)] = {}
+    ticks: Annotated[
+        dict[
+            Annotated[str, Field(max_length=12)],
+            Annotated[list[Annotated[str, Field(max_length=20)]], Field(max_length=20)],
+        ],
+        Field(max_length=4),
+    ] = {}
+    notes: Annotated[
+        dict[Annotated[str, Field(max_length=20)], Annotated[str, Field(max_length=2000)]],
+        Field(max_length=10),
+    ] = {}
     finished: Annotated[dict[Annotated[str, Field(max_length=12)], int], Field(max_length=4)] = {}
 
 
@@ -378,7 +396,9 @@ class Sleep(_Doc):
     quality: Annotated[int, Field(ge=1, le=5)] | None = None
     bed: float | None = None  # epoch seconds
     wake: float | None = None
-    tags: Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=12)] = []  # late coffee, screens, alcohol, workout…
+    tags: Annotated[
+        list[Annotated[str, Field(max_length=40)]], Field(max_length=12)
+    ] = []  # late coffee, screens, alcohol, workout…
     note: Annotated[str, Field(max_length=2_000)] = ""
 
 
@@ -402,7 +422,9 @@ class Mood(_Doc):
     emoji: Annotated[str, Field(max_length=16)]
     score: Annotated[int, Field(ge=1, le=5)] | None = None
     feelings: Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=12)] = []
-    factors: Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=12)] = []  # what affected it: work, sleep, us…
+    factors: Annotated[
+        list[Annotated[str, Field(max_length=40)]], Field(max_length=12)
+    ] = []  # what affected it: work, sleep, us…
     note: Annotated[str, Field(max_length=2_000)] = ""
 
 

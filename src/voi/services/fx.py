@@ -49,7 +49,15 @@ LIVE_TTL = 120
 _live: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
-async def rates(url: str | None, base: str, fetch=_fetch, *, live: bool = False, market_url: str | None = None, market_fetch=None) -> dict[str, Any]:
+async def rates(
+    url: str | None,
+    base: str,
+    fetch=_fetch,
+    *,
+    live: bool = False,
+    market_url: str | None = None,
+    market_fetch=None,
+) -> dict[str, Any]:
     """Rates for `base`: units of each currency per 1 `base`."""
     ecb = await _ecb(url, base, fetch)
     if not live or not market_url:

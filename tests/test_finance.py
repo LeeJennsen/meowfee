@@ -510,7 +510,9 @@ def test_foreign_employer_tax_has_no_contribution_relief():
 
 def test_payroll_endpoint_takes_local_employer(pair):
     a, _ = pair
-    r = a.post("/api/finance/payroll/id", json={"basic": 8_800_000, "local_employer": False}, headers=H).json()
+    r = a.post(
+        "/api/finance/payroll/id", json={"basic": 8_800_000, "local_employer": False}, headers=H
+    ).json()
     assert r["monthly"]["net"] == 8_800_000 and r["withholding"] == "none" and r["local_employer"] is False
     s = a.post("/api/items/salary", json={"basic": 2500, "country": "ID", "currency": "MYR", "employment": "foreign",
                                           "employer_country": "Singapore", "fx_rate": 3520.5}, headers=H)  # fmt: skip
@@ -541,7 +543,11 @@ def test_recurring_run_uses_the_phones_date_within_a_day(pair):
     a, _ = pair
     utc = utcnow().date()
     tomorrow = (utc + timedelta(days=1)).isoformat()
-    a.post("/api/items/recurring", json={"title": "Rent", "amount": 1800, "every": "monthly", "next": tomorrow}, headers=H)
+    a.post(
+        "/api/items/recurring",
+        json={"title": "Rent", "amount": 1800, "every": "monthly", "next": tomorrow},
+        headers=H,
+    )
     # A date too far from the server's is ignored (clamped to UTC today): nothing due.
     far = (utc + timedelta(days=5)).isoformat()
     assert a.post(f"/api/finance/recurring/run?today={far}", headers=H).json()["posted"] == []
@@ -557,8 +563,14 @@ def _acc(c, name, **kw):
 
 def test_payday_transfers_post_with_the_salary_once(pair):
     a, b = pair
-    pay_acc, edu, home = _acc(a, "Maybank"), _acc(a, "Edu fund", joint=True), _acc(a, "Home loan acc", joint=True)
-    goal = a.post("/api/items/goal", json={"title": "Kids' education", "target": 100000}, headers=H).json()["id"]
+    pay_acc, edu, home = (
+        _acc(a, "Maybank"),
+        _acc(a, "Edu fund", joint=True),
+        _acc(a, "Home loan acc", joint=True),
+    )
+    goal = a.post("/api/items/goal", json={"title": "Kids' education", "target": 100000}, headers=H).json()[
+        "id"
+    ]
     start = date.today() - timedelta(days=35)  # two paydays to catch up
     sal = a.post("/api/items/recurring", json={"title": "Salary", "type": "income", "amount": 6000, "currency": "MYR",
                                                "account": pay_acc, "every": "monthly", "next": start.isoformat()}, headers=H).json()  # fmt: skip
@@ -571,7 +583,12 @@ def test_payday_transfers_post_with_the_salary_once(pair):
     assert len(by("Salary")) == 2 and len(by("Education")) == 2 and len(by("Home loan")) == 2
     assert {x["date"] for x in by("Education")} == {x["date"] for x in by("Salary")}
     edu_tx = by("Education")[0]
-    assert edu_tx["type"] == "transfer" and edu_tx["account"] == pay_acc and edu_tx["to_account"] == edu and edu_tx["goal"] == goal
+    assert (
+        edu_tx["type"] == "transfer"
+        and edu_tx["account"] == pay_acc
+        and edu_tx["to_account"] == edu
+        and edu_tx["goal"] == goal
+    )
     assert by("Home loan")[0]["amount"] == 1500 and by("Home loan")[0]["currency"] == "MYR"  # 25% of 6,000
     # Nothing twice, from either phone.
     assert a.post("/api/finance/recurring/run", headers=H).json()["posted"] == []
@@ -590,7 +607,9 @@ def test_partner_sets_aside_from_a_salary_recorded_for_them(pair):
     move = next(x for x in posted if x["title"] == "Household")
     lee_rec = next(x for x in b.get("/api/items/recurring").json() if x["title"] == "Household")
     salary = next(x for x in posted if x["title"] == "Lee salary")
-    assert move["user_id"] == lee_rec["user_id"] != salary["user_id"]  # Lee's own transfer, Jen recorded the salary
+    assert (
+        move["user_id"] == lee_rec["user_id"] != salary["user_id"]
+    )  # Lee's own transfer, Jen recorded the salary
     assert move["account"] == lee_acc and move["to_account"] == joint
 
 
@@ -603,8 +622,13 @@ def test_received_now_posts_reminder_income_with_its_transfers(pair):
     a.post("/api/items/recurring", json={"title": "Save 10%", "type": "transfer", "amount": 1, "percent": 10, "account": acc,
                                          "to_account": save, "after": sal["id"], "next": day}, headers=H)  # fmt: skip
     assert a.post("/api/finance/recurring/run", headers=H).json()["posted"] == []  # a reminder: not automatic
-    posted = b.post(f"/api/finance/recurring/{sal['id']}/received", json={"received_on": day}, headers=H).json()["posted"]
-    assert sorted((x["title"], x["amount"], x["date"]) for x in posted) == [("Freelance", 2000, day), ("Save 10%", 200, day)]
+    posted = b.post(
+        f"/api/finance/recurring/{sal['id']}/received", json={"received_on": day}, headers=H
+    ).json()["posted"]
+    assert sorted((x["title"], x["amount"], x["date"]) for x in posted) == [
+        ("Freelance", 2000, day),
+        ("Save 10%", 200, day),
+    ]
     inc = next(x for x in posted if x["title"] == "Freelance")
     assert inc["earner"] == "partner"  # Lee tapped it, but it's still Jen's income
     nxt = next(x for x in a.get("/api/items/recurring").json() if x["id"] == sal["id"])["next"]
@@ -631,9 +655,15 @@ def test_salary_received_early_moves_to_next_months_payday(pair):
     today = date.today()
     payday = today + timedelta(days=4)
     sal = _salary(a, payday, auto=False)
-    r = a.post(f"/api/finance/recurring/{sal['id']}/received", json={"amount": 5300, "today": today.isoformat()}, headers=H).json()["posted"]
+    r = a.post(
+        f"/api/finance/recurring/{sal['id']}/received",
+        json={"amount": 5300, "today": today.isoformat()},
+        headers=H,
+    ).json()["posted"]
     inc = next(x for x in r if x["type"] == "income")
-    assert inc["date"] == today.isoformat() and inc["amount"] == 5300  # on the day it came, the amount that came
+    assert (
+        inc["date"] == today.isoformat() and inc["amount"] == 5300
+    )  # on the day it came, the amount that came
     assert next(x for x in r if x["type"] == "transfer")["amount"] == 530  # 10% of what actually arrived
     nxt = date.fromisoformat(_rec(a, sal["id"])["next"])
     assert nxt > payday and nxt.day == payday.day  # next month's payday, same day of the month
@@ -647,11 +677,17 @@ def test_salary_late_not_yet_then_received(pair):
     payday = today - timedelta(days=2)
     sal = _salary(a, payday)  # automatic
     # "Not yet": hold it until tomorrow; the automatic run waits.
-    a.patch(f"/api/items/recurring/{sal['id']}", json={"hold_until": (today + timedelta(days=1)).isoformat()}, headers=H)
+    a.patch(
+        f"/api/items/recurring/{sal['id']}",
+        json={"hold_until": (today + timedelta(days=1)).isoformat()},
+        headers=H,
+    )
     assert a.post("/api/finance/recurring/run", headers=H).json()["posted"] == []
     assert b.post("/api/finance/recurring/run", headers=H).json()["posted"] == []
     # The day after the hold, it posts on that day and the delay is cleared.
-    posted = a.post(f"/api/finance/recurring/run?today={(today + timedelta(days=1)).isoformat()}", headers=H).json()["posted"]
+    posted = a.post(
+        f"/api/finance/recurring/run?today={(today + timedelta(days=1)).isoformat()}", headers=H
+    ).json()["posted"]
     assert [x["date"] for x in posted if x["type"] == "income"] == [(today + timedelta(days=1)).isoformat()]
     rec = _rec(a, sal["id"])
     assert rec["hold_until"] is None and date.fromisoformat(rec["next"]).day == payday.day
@@ -662,11 +698,25 @@ def test_received_dates_are_checked(pair):
     today = date.today()
     sal = _salary(a, today + timedelta(days=3), auto=False)
     tomorrow = (today + timedelta(days=2)).isoformat()
-    assert a.post(f"/api/finance/recurring/{sal['id']}/received", json={"received_on": tomorrow}, headers=H).status_code == 400
+    assert (
+        a.post(
+            f"/api/finance/recurring/{sal['id']}/received", json={"received_on": tomorrow}, headers=H
+        ).status_code
+        == 400
+    )
     old = (today - timedelta(days=90)).isoformat()
-    assert a.post(f"/api/finance/recurring/{sal['id']}/received", json={"received_on": old}, headers=H).status_code == 400
+    assert (
+        a.post(
+            f"/api/finance/recurring/{sal['id']}/received", json={"received_on": old}, headers=H
+        ).status_code
+        == 400
+    )
     late = (today + timedelta(days=3) - timedelta(days=1)).isoformat()
-    ok = a.post(f"/api/finance/recurring/{sal['id']}/received", json={"received_on": min(late, today.isoformat())}, headers=H)
+    ok = a.post(
+        f"/api/finance/recurring/{sal['id']}/received",
+        json={"received_on": min(late, today.isoformat())},
+        headers=H,
+    )
     assert ok.status_code == 200
     # Tapping twice records it once: the second is for next month (and too early by more than two months is refused only past 62 days).
     assert len(a.get("/api/items/expense").json()) == 2  # salary + its 10% transfer
@@ -675,7 +725,9 @@ def test_received_dates_are_checked(pair):
 def test_gift_reservations_stay_private(pair):
     a, b = pair
     wish = a.post("/api/items/wish", json={"title": "Camera", "price": 1200}, headers=H).json()
-    g = b.post("/api/items/gift", json={"wish": wish["id"], "status": "reserved", "private": False}, headers=H).json()
+    g = b.post(
+        "/api/items/gift", json={"wish": wish["id"], "status": "reserved", "private": False}, headers=H
+    ).json()
     assert g["private"] is True
     b.patch(f"/api/items/gift/{g['id']}", json={"private": False, "status": "bought"}, headers=H)
     assert a.get("/api/items/gift").json() == []  # the wisher never sees it

@@ -68,12 +68,31 @@ async def check(ctx: Ctx, fetch=None) -> int:
         user = await ctx.db.get(User, row.user_id)
         fresh = await ctx.db.get(Item, row.id)
         if fresh is not None:
-            await ctx.hub.send([row.user_id], {"t": "items", "kind": "watch", "by": row.user_id, "action": "update", "item": item_out(fresh)})
+            await ctx.hub.send(
+                [row.user_id],
+                {
+                    "t": "items",
+                    "kind": "watch",
+                    "by": row.user_id,
+                    "action": "update",
+                    "item": item_out(fresh),
+                },
+            )
         for a, q in hits:
             fired += 1
             name = (data.get("names") or {}).get(a["symbol"]) or q.get("short") or a["symbol"]
             cur = f" {q['currency']}" if q.get("currency") else ""
-            body = f"{name} is {_fmt(q['price'])}{cur}, {'above' if a['op'] == 'above' else 'below'} your {_fmt(a['price'])}." + (f" {a['note']}" if a.get("note") else "")
+            body = (
+                f"{name} is {_fmt(q['price'])}{cur}, {'above' if a['op'] == 'above' else 'below'} your {_fmt(a['price'])}."
+                + (f" {a['note']}" if a.get("note") else "")
+            )
             if user is not None:
-                await notify_self(ctx, user, "📈 Price alert" if a["op"] == "above" else "📉 Price alert", body, url="/#/life/budget/live", tag=f"alert-{a['symbol']}")
+                await notify_self(
+                    ctx,
+                    user,
+                    "📈 Price alert" if a["op"] == "above" else "📉 Price alert",
+                    body,
+                    url="/#/life/budget/live",
+                    tag=f"alert-{a['symbol']}",
+                )
     return fired

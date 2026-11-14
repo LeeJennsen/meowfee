@@ -150,13 +150,17 @@ def calculate(inp: PayInput) -> dict:
     employer = (
         [("CPF (employer)", er), ("Skills Development Levy", sdl(gross, R))]
         if in_cpf
-        else [("Skills Development Levy", sdl(gross, R))] if local else []
+        else [("Skills Development Levy", sdl(gross, R))]
+        if local
+        else []
     )
     notes = [
         "Singapore doesn't deduct income tax from pay. IRAS bills you the following year, so set aside the monthly amount shown."
     ]
     if not local:
-        notes.append("Paid by a company outside Singapore: no CPF. Work done in Singapore is still taxed here; declare it in your yearly return.")
+        notes.append(
+            "Paid by a company outside Singapore: no CPF. Work done in Singapore is still taxed here; declare it in your yearly return."
+        )
     elif not in_cpf:
         notes.append("Foreigners don't pay CPF. Employers may pay foreign worker levy instead.")
     return result(

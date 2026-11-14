@@ -23,7 +23,14 @@ def fake_yahoo(prices: dict[str, tuple[float, float]], calls: list[str] | None =
         if fail:
             raise OSError("offline")
         if "/spark?" in url:
-            syms = url.split("symbols=")[1].split("&")[0].replace("%2C", ",").replace("%3D", "=").replace("%5E", "^").split(",")
+            syms = (
+                url.split("symbols=")[1]
+                .split("&")[0]
+                .replace("%2C", ",")
+                .replace("%3D", "=")
+                .replace("%5E", "^")
+                .split(",")
+            )
             now = int(time.time())
             return {s: {"symbol": s, "timestamp": [now - 600, now - 300, now], "close": [p[1], None, p[0]], "previousClose": p[1]}
                     for s, p in prices.items() if s in syms}  # fmt: skip
@@ -63,8 +70,17 @@ def test_quotes_change_names_and_cache():
     f = fake_yahoo({"1155.KL": (9.93, 9.91), "BTC-USD": (69000, 70000)}, calls)
     q = run(market.quotes(BASE, ["1155.kl", "BTC-USD"], fetch=f))
     m = q["1155.KL"]
-    assert m["price"] == 9.93 and m["prev_close"] == 9.91 and m["name"] == "1155.KL Corp" and m["currency"] == "MYR"
-    assert m["change"] == pytest.approx(0.02) and m["change_pct"] == pytest.approx(0.202, abs=0.001) and m["open"] is True
+    assert (
+        m["price"] == 9.93
+        and m["prev_close"] == 9.91
+        and m["name"] == "1155.KL Corp"
+        and m["currency"] == "MYR"
+    )
+    assert (
+        m["change"] == pytest.approx(0.02)
+        and m["change_pct"] == pytest.approx(0.202, abs=0.001)
+        and m["open"] is True
+    )
     assert q["BTC-USD"]["change_pct"] < 0 and m["spark"] == [9.91, 9.93]
     n = len(calls)
     run(market.quotes(BASE, ["1155.KL"], fetch=f))
@@ -98,7 +114,9 @@ def test_chart_and_search():
 
 
 def test_live_exchange_rates_override_ecb_within_reason():
-    ecb = lambda url, base: {"base": base, "date": "2026-11-12", "rates": {"USD": 0.245, "SGD": 0.3165, "IDR": 3900.0}}  # noqa: E731
+    def ecb(url, base):
+        return {"base": base, "date": "2026-11-12", "rates": {"USD": 0.245, "SGD": 0.3165, "IDR": 3900.0}}
+
     live = fake_yahoo({"MYRUSD=X": (0.2449, 0.2445), "MYRSGD=X": (0.5, 0.5), "MYRVND=X": (6200.0, 6190.0)})
     r = run(fx.rates("https://ecb.test", "MYR", ecb, live=True, market_url=BASE, market_fetch=live))
     assert r["rates"]["USD"] == 0.2449  # live
@@ -122,7 +140,11 @@ def test_rules_feed_validates_and_describes_changes():
     ch = out["changes"][0]
     assert ch["diff"] == [{"path": "reliefs.lifestyle.cap", "from": 2500, "to": 3000.0}]
     assert out["sets"] == {"MY": {"YA2026": {"reliefs": {"lifestyle": {"cap": 3000}}}}}
-    assert len(out["problems"]) == 2 and any("rate" in p for p in out["problems"]) and any("YA2099" in p for p in out["problems"])
+    assert (
+        len(out["problems"]) == 2
+        and any("rate" in p for p in out["problems"])
+        and any("YA2099" in p for p in out["problems"])
+    )
     with pytest.raises(ValueError):
         rules_feed.check({"version": "two"})
 
@@ -130,7 +152,11 @@ def test_rules_feed_validates_and_describes_changes():
 def test_rules_feed_remote_then_offline_keeps_last(tmp_path):
     feed = {"version": 2, "changes": [{"country": "SG", "year": "2026", "set": {"relief_cap": 90000}}]}
     got = run(rules_feed.latest("https://rules.test/feed.json", "tok", fetch=lambda u, t: feed))
-    assert got["version"] == 2 and got["source"] == "your rules file" and got["changes"][0]["diff"][0]["to"] == 90000.0
+    assert (
+        got["version"] == 2
+        and got["source"] == "your rules file"
+        and got["changes"][0]["diff"][0]["to"] == 90000.0
+    )
     rules_feed._cache["https://rules.test/feed.json"] = (0, got)  # expire
 
     def down(u, t):
@@ -163,11 +189,19 @@ def test_alerts_fire_once(client, pair):
 
     async def go():
         async with st.db.session() as s:
-            ctx = Ctx(db=s, hub=st.hub, settings=st.settings.model_copy(update={"market_url": BASE}), storage=st.storage, limiter=st.limiter)
+            ctx = Ctx(
+                db=s,
+                hub=st.hub,
+                settings=st.settings.model_copy(update={"market_url": BASE}),
+                storage=st.storage,
+                limiter=st.limiter,
+            )
             return await alerts.check(ctx, fetch=fake_yahoo({"1155.KL": (9.93, 9.91)}))
 
     assert client.portal.call(go) == 1
     saved = next(x for x in a.get("/api/items/watch").json() if x["id"] == w["id"])
-    assert [x.get("fired", False) for x in saved["alerts"]] == [True, False] and saved["alerts"][0]["fired_price"] == 9.93
+    assert [x.get("fired", False) for x in saved["alerts"]] == [True, False] and saved["alerts"][0][
+        "fired_price"
+    ] == 9.93
     assert client.portal.call(go) == 0  # once only
     assert json.dumps(saved)  # still valid JSON shape for the app

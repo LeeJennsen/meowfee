@@ -70,7 +70,9 @@ def check(feed: dict[str, Any]) -> dict[str, Any]:
         mod = payroll.COUNTRIES.get(c, {}).get("module")
         official = getattr(mod, "RULES", {}).get(y) if mod else None
         if official is None:
-            problems.append(f"Change {i + 1}: no {c} {y} rules in this version of voi (update the app for new years)")
+            problems.append(
+                f"Change {i + 1}: no {c} {y} rules in this version of voi (update the app for new years)"
+            )
             continue
         try:
             merged = merge(official, ch.get("set") or {})
@@ -81,7 +83,15 @@ def check(feed: dict[str, Any]) -> dict[str, Any]:
         diff = [{"path": k, "from": before.get(k), "to": v} for k, v in after.items() if before.get(k) != v]
         if not diff:
             continue
-        changes.append({"country": c, "year": y, "note": str(ch.get("note") or "")[:500], "source": str(ch.get("source") or "")[:300], "diff": diff})
+        changes.append(
+            {
+                "country": c,
+                "year": y,
+                "note": str(ch.get("note") or "")[:500],
+                "source": str(ch.get("source") or "")[:300],
+                "diff": diff,
+            }
+        )
         sets.setdefault(c, {}).setdefault(y, {}).update(ch.get("set") or {})
     return {"version": feed["version"], "updated": str(feed.get("updated") or ""), "title": str(feed.get("title") or "")[:200],
             "changes": changes, "sets": sets, "problems": problems}  # fmt: skip
@@ -94,7 +104,12 @@ async def latest(url: str | None, token: str | None = None, fetch=_get) -> dict[
         return hit[1]
     try:
         raw = await asyncio.to_thread(fetch, url, token) if url else json.loads(BUNDLED.read_text())
-        out = {**check(raw), "source": "your rules file" if url else "built into voi", "checked": int(now), "error": None}
+        out = {
+            **check(raw),
+            "source": "your rules file" if url else "built into voi",
+            "checked": int(now),
+            "error": None,
+        }
     except Exception as e:  # unreachable, not JSON, bad shape…
         log.warning("rules file unavailable: %s", e)
         if hit:

@@ -110,7 +110,13 @@ async def run_recurring(ctx: Ctx, user: User, today: date | None = None) -> dict
             due = next_due(due, d.get("every", "monthly"), anchor)
         if not dates:
             continue
-        new_data = {**d, "next": due.isoformat(), "anchor_day": anchor, "last_posted": dates[-1].isoformat(), "hold_until": None}
+        new_data = {
+            **d,
+            "next": due.isoformat(),
+            "anchor_day": anchor,
+            "last_posted": dates[-1].isoformat(),
+            "hold_until": None,
+        }
         # A delayed payment is recorded on the day it was delayed to.
         if hold is not None and hold > dates[0]:
             dates[0] = hold
@@ -128,7 +134,15 @@ async def run_recurring(ctx: Ctx, user: User, today: date | None = None) -> dict
         if d.get("type") == "income":
             posts += _set_asides(snaps, snap, dates)
         for (_, _, _, by, priv), tx in posts:
-            item = Item(couple_id=cid, user_id=by, kind="expense", private=priv, data=tx, created_at=utcnow(), updated_at=utcnow())
+            item = Item(
+                couple_id=cid,
+                user_id=by,
+                kind="expense",
+                private=priv,
+                data=tx,
+                created_at=utcnow(),
+                updated_at=utcnow(),
+            )
             ctx.db.add(item)
             posted.append(item)
         await ctx.db.commit()
@@ -137,8 +151,14 @@ async def run_recurring(ctx: Ctx, user: User, today: date | None = None) -> dict
 
 
 async def receive_now(
-    ctx: Ctx, user: User, rec_id: int, *, on: date | None = None, amount: float | None = None,
-    account: int | None = None, today: date | None = None,
+    ctx: Ctx,
+    user: User,
+    rec_id: int,
+    *,
+    on: date | None = None,
+    amount: float | None = None,
+    account: int | None = None,
+    today: date | None = None,
 ) -> dict[str, Any]:
     """Record this period's income as received (or a bill as paid), now.
 
@@ -161,28 +181,48 @@ async def receive_now(
     if day > today:
         raise BadRequest("It can't have arrived in the future: pick today or earlier")
     if day < scheduled - timedelta(days=62):
-        raise BadRequest("That's more than two months before its payday: is it last period's? Record it as a transaction instead")
+        raise BadRequest(
+            "That's more than two months before its payday: is it last period's? Record it as a transaction instead"
+        )
     if account is not None and account not in await _account_ids(ctx, cid, user):
         raise BadRequest("Pick one of your accounts")
-    got = {**d, **({"amount": round(float(amount), 2)} if amount is not None else {}), **({"account": account} if account is not None else {})}
+    got = {
+        **d,
+        **({"amount": round(float(amount), 2)} if amount is not None else {}),
+        **({"account": account} if account is not None else {}),
+    }
     anchor = int(d.get("anchor_day") or scheduled.day)
     new_data = {**d, "next": next_due(scheduled, d.get("every", "monthly"), anchor).isoformat(), "anchor_day": anchor,
                 "last_posted": day.isoformat(), "hold_until": None}  # fmt: skip
     if d.get("until") and date.fromisoformat(new_data["next"]) > date.fromisoformat(d["until"]):
         new_data["active"] = False
-    claimed = await ctx.db.execute(update(Item).where(Item.id == rec_id, Item.updated_at == stamp).values(data=new_data, updated_at=utcnow()))
+    claimed = await ctx.db.execute(
+        update(Item)
+        .where(Item.id == rec_id, Item.updated_at == stamp)
+        .values(data=new_data, updated_at=utcnow())
+    )
     if claimed.rowcount != 1:
         await ctx.db.rollback()
         raise Conflict("It was just recorded on the other phone")
     got_snap: Snap = (rec_id, got, stamp, author, private)
-    posts = [(got_snap, _tx(got, rec_id, day))] + (_set_asides(snaps, got_snap, [day]) if d.get("type") == "income" else [])
+    posts = [(got_snap, _tx(got, rec_id, day))] + (
+        _set_asides(snaps, got_snap, [day]) if d.get("type") == "income" else []
+    )
     posted = []
     for (_, _, _, by, priv), tx in posts:
         # Recorded by whoever tapped it, so keep "whose income" the same person.
         if by != user.id and tx.get("type") == "income":
             tx["earner"] = None if tx.get("earner") == "partner" else "partner"
             by = user.id
-        item = Item(couple_id=cid, user_id=by, kind="expense", private=priv, data=tx, created_at=utcnow(), updated_at=utcnow())
+        item = Item(
+            couple_id=cid,
+            user_id=by,
+            kind="expense",
+            private=priv,
+            data=tx,
+            created_at=utcnow(),
+            updated_at=utcnow(),
+        )
         ctx.db.add(item)
         posted.append(item)
     await ctx.db.commit()

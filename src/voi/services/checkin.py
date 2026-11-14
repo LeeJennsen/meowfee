@@ -13,6 +13,7 @@ Sunday notification and the card in the app say the same thing:
 
 from __future__ import annotations
 
+import logging
 import re
 import statistics
 from datetime import date, timedelta
@@ -26,6 +27,8 @@ from voi.db import Item, User
 from . import fx
 from .context import Ctx
 from .people import require_couple
+
+log = logging.getLogger("voi.checkin")
 
 CHECK_DAY, CHECK_HOUR = 6, 20  # Sunday (Monday = 0), 8 pm local time
 
@@ -48,7 +51,14 @@ async def digest(ctx: Ctx, user: User, today: date | None = None) -> dict[str, A
     cfg_row = (await _items(ctx, user, "fincfg"))[:1]
     cfg = (cfg_row[0].data or {}) if cfg_row else {}
     base = (cfg.get("base_currency") or "MYR").upper()
-    rates = (await fx.rates(ctx.settings.fx_url, base, live=cfg.get("fx_live", True) is not False, market_url=ctx.settings.market_url))["rates"]
+    rates = (
+        await fx.rates(
+            ctx.settings.fx_url,
+            base,
+            live=cfg.get("fx_live", True) is not False,
+            market_url=ctx.settings.market_url,
+        )
+    )["rates"]
     for k, v in (cfg.get("fx_manual") or {}).items():
         if v and v > 0:
             rates[k] = v
@@ -59,7 +69,13 @@ async def digest(ctx: Ctx, user: User, today: date | None = None) -> dict[str, A
         return a / r if cur != base and r else a if cur == base else 0.0
 
     rows = [(i, i.data or {}) for i in await _items(ctx, user, "expense")]
-    spend = [(i, d) for i, d in rows if d.get("type", "expense") == "expense" and "adjustment" not in (d.get("tags") or []) and d.get("date")]
+    spend = [
+        (i, d)
+        for i, d in rows
+        if d.get("type", "expense") == "expense"
+        and "adjustment" not in (d.get("tags") or [])
+        and d.get("date")
+    ]
 
     def share(i: Item, d: dict[str, Any]) -> float:
         a = to_base(float(d.get("amount") or 0), d.get("currency"))
@@ -81,7 +97,14 @@ async def digest(ctx: Ctx, user: User, today: date | None = None) -> dict[str, A
         by_cat.setdefault(d.get("cat") or "Other", [0.0, 0.0])[0] += share(i, d)
     for i, d in prev:
         by_cat.setdefault(d.get("cat") or "Other", [0.0, 0.0])[1] += share(i, d)
-    movers = sorted(({"cat": c, "now": round(a, 2), "before": round(b, 2), "change": round(a - b, 2)} for c, (a, b) in by_cat.items() if abs(a - b) >= 1), key=lambda x: -abs(x["change"]))[:4]
+    movers = sorted(
+        (
+            {"cat": c, "now": round(a, 2), "before": round(b, 2), "change": round(a - b, 2)}
+            for c, (a, b) in by_cat.items()
+            if abs(a - b) >= 1
+        ),
+        key=lambda x: -abs(x["change"]),
+    )[:4]
 
     # Budgets: the household's month so far against each monthly limit.
     month = today.strftime("%Y-%m")
@@ -96,16 +119,30 @@ async def digest(ctx: Ctx, user: User, today: date | None = None) -> dict[str, A
         limit = float(bd.get("amount") or 0)
         used = month_cat.get(bd.get("cat"), 0)
         if limit > 0 and used >= 0.8 * limit:
-            budgets.append({"cat": bd.get("cat"), "used": round(used, 2), "limit": limit, "pct": round(used / limit, 3)})
+            budgets.append(
+                {"cat": bd.get("cat"), "used": round(used, 2), "limit": limit, "pct": round(used / limit, 3)}
+            )
 
     # Unusual: this week's charges far above their category's usual (last 90 days, 5+ charges).
     unusual = []
     history = window(7, 90)
     for i, d in week:
-        same = [to_base(float(x.get("amount") or 0), x.get("currency")) for _j, x in history if (x.get("cat") or "Other") == (d.get("cat") or "Other")]
+        same = [
+            to_base(float(x.get("amount") or 0), x.get("currency"))
+            for _j, x in history
+            if (x.get("cat") or "Other") == (d.get("cat") or "Other")
+        ]
         a = to_base(float(d.get("amount") or 0), d.get("currency"))
         if len(same) >= 5 and a >= 50 and a > 3 * statistics.median(same):
-            unusual.append({"id": i.id, "title": d.get("title") or d.get("cat"), "amount": round(a, 2), "usual": round(statistics.median(same), 2), "date": d["date"][:10]})
+            unusual.append(
+                {
+                    "id": i.id,
+                    "title": d.get("title") or d.get("cat"),
+                    "amount": round(a, 2),
+                    "usual": round(statistics.median(same), 2),
+                    "date": d["date"][:10],
+                }
+            )
 
     # Price rises: the latest charge from a repeating bill vs the one before.
     increases = []
@@ -118,20 +155,45 @@ async def digest(ctx: Ctx, user: User, today: date | None = None) -> dict[str, A
         if len(lst) >= 2 and lst[-1]["date"][:10] >= (today - timedelta(days=31)).isoformat():
             new, old = float(lst[-1].get("amount") or 0), float(lst[-2].get("amount") or 0)
             if old > 0 and new > old * 1.01:
-                increases.append({"title": lst[-1].get("title"), "from": old, "to": new, "currency": lst[-1].get("currency") or base, "pct": round(new / old - 1, 3)})
+                increases.append(
+                    {
+                        "title": lst[-1].get("title"),
+                        "from": old,
+                        "to": new,
+                        "currency": lst[-1].get("currency") or base,
+                        "pct": round(new / old - 1, 3),
+                    }
+                )
 
     # Possible double charges in the last 14 days.
     dupes, seen = [], set()
     recent = sorted(window(0, 14), key=lambda x: x[1]["date"])
     for n, (i, d) in enumerate(recent):
         for j, e in recent[n + 1 :]:
-            if (i.id, j.id) in seen or d.get("account") != e.get("account") or d.get("recurring") or e.get("recurring"):
+            if (
+                (i.id, j.id) in seen
+                or d.get("account") != e.get("account")
+                or d.get("recurring")
+                or e.get("recurring")
+            ):
                 continue
-            same = abs(float(d.get("amount") or 0) - float(e.get("amount") or 0)) < 0.005 and _norm(d.get("title")) == _norm(e.get("title")) and _norm(d.get("title"))
+            same = (
+                abs(float(d.get("amount") or 0) - float(e.get("amount") or 0)) < 0.005
+                and _norm(d.get("title")) == _norm(e.get("title"))
+                and _norm(d.get("title"))
+            )
             close = abs((date.fromisoformat(e["date"][:10]) - date.fromisoformat(d["date"][:10])).days) <= 2
             if same and close:
                 seen.add((i.id, j.id))
-                dupes.append({"ids": [i.id, j.id], "title": d.get("title"), "amount": float(d.get("amount") or 0), "currency": d.get("currency") or base, "dates": [d["date"][:10], e["date"][:10]]})
+                dupes.append(
+                    {
+                        "ids": [i.id, j.id],
+                        "title": d.get("title"),
+                        "amount": float(d.get("amount") or 0),
+                        "currency": d.get("currency") or base,
+                        "dates": [d["date"][:10], e["date"][:10]],
+                    }
+                )
 
     # Bills in the next 7 days.
     upcoming = []
@@ -140,7 +202,14 @@ async def digest(ctx: Ctx, user: User, today: date | None = None) -> dict[str, A
         if rd.get("type", "expense") != "expense" or not rd.get("active", True) or not rd.get("next"):
             continue
         if today.isoformat() <= rd["next"] <= (today + timedelta(days=7)).isoformat():
-            upcoming.append({"title": rd.get("title"), "date": rd["next"], "amount": float(rd.get("amount") or 0), "currency": rd.get("currency") or base})
+            upcoming.append(
+                {
+                    "title": rd.get("title"),
+                    "date": rd["next"],
+                    "amount": float(rd.get("amount") or 0),
+                    "currency": rd.get("currency") or base,
+                }
+            )
     upcoming.sort(key=lambda x: x["date"])
 
     return {
@@ -156,7 +225,15 @@ def summary(d: dict[str, Any]) -> str:
     def m(v: float) -> str:
         return f"{d['currency']} {v:,.2f}".replace("MYR ", "RM")
 
-    parts = [f"You spent {m(d['spent'])} this week" + (f" ({'+' if d['change'] >= 0 else '−'}{abs(d['change']) * 100:.0f}% vs last week)" if d["change"] is not None else "") + "."]
+    parts = [
+        f"You spent {m(d['spent'])} this week"
+        + (
+            f" ({'+' if d['change'] >= 0 else '−'}{abs(d['change']) * 100:.0f}% vs last week)"
+            if d["change"] is not None
+            else ""
+        )
+        + "."
+    ]
     looks = []
     for b in d["budgets"][:2]:
         looks.append(f"{b['cat']} budget at {b['pct'] * 100:.0f}%")
@@ -189,11 +266,19 @@ async def send_weekly(ctx: Ctx, now_local=None) -> int:
         try:
             d = await digest(ctx, user, now.date())
         except Exception:
+            log.exception("weekly money check-in failed for user %s", user.id)
             continue
         prof["checkin_sent"] = week
         user.profile = prof
         await ctx.db.commit()
         if d["spent"] or d["to_look_at"] or d["upcoming"]:
-            await notify_self(ctx, user, "📋 Your weekly money check-in", summary(d), url="/#/life/budget/overview", tag="checkin")
+            await notify_self(
+                ctx,
+                user,
+                "📋 Your weekly money check-in",
+                summary(d),
+                url="/#/life/budget/overview",
+                tag="checkin",
+            )
             sent += 1
     return sent

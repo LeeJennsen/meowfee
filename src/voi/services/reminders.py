@@ -78,18 +78,38 @@ async def check_habits(ctx: Ctx, now: datetime) -> int:
         if not t or not habit_due_today(hb, now.date()):
             continue
         hh, mm = (int(x) for x in t.split(":"))
-        if now < datetime(now.year, now.month, now.day, hh, mm) or now > datetime(now.year, now.month, now.day, hh, mm) + timedelta(hours=3):
+        if now < datetime(now.year, now.month, now.day, hh, mm) or now > datetime(
+            now.year, now.month, now.day, hh, mm
+        ) + timedelta(hours=3):
             continue
         today = now.date().isoformat()
-        people = [row.user_id] if not hb.get("together", True) or row.private else list(await ctx.db.scalars(select(User.id).where(User.couple_id == row.couple_id)))
+        people = (
+            [row.user_id]
+            if not hb.get("together", True) or row.private
+            else list(await ctx.db.scalars(select(User.id).where(User.couple_id == row.couple_id)))
+        )
         if hb.get("schedule") == "weekly":  # already met this week's target: no nudge
             monday = (now.date() - timedelta(days=now.date().weekday())).isoformat()
-            people = [u for u in people if sum(1 for d in (hb.get("done") or {}).get(str(u), []) if monday <= d <= today) < int(hb.get("times") or 3)]
-        todo = [u for u in people if today not in (hb.get("done") or {}).get(str(u), []) and (hb.get("reminded") or {}).get(str(u)) != today]
+            people = [
+                u
+                for u in people
+                if sum(1 for d in (hb.get("done") or {}).get(str(u), []) if monday <= d <= today)
+                < int(hb.get("times") or 3)
+            ]
+        todo = [
+            u
+            for u in people
+            if today not in (hb.get("done") or {}).get(str(u), [])
+            and (hb.get("reminded") or {}).get(str(u)) != today
+        ]
         if not todo:
             continue
         new = {**hb, "reminded": {**(hb.get("reminded") or {}), **{str(u): today for u in todo}}}
-        done = await ctx.db.execute(update(Item).where(Item.id == row.id, Item.updated_at == row.updated_at).values(data=new, updated_at=utcnow()))
+        done = await ctx.db.execute(
+            update(Item)
+            .where(Item.id == row.id, Item.updated_at == row.updated_at)
+            .values(data=new, updated_at=utcnow())
+        )
         if done.rowcount != 1:
             await ctx.db.rollback()
             continue
@@ -97,7 +117,14 @@ async def check_habits(ctx: Ctx, now: datetime) -> int:
         for uid in todo:
             user = await ctx.db.get(User, uid)
             if user is not None:
-                await notify_self(ctx, user, f"{hb.get('emoji') or '🔥'} {hb.get('name')}", "Time for today's one. Keep the streak going!", url="/#/life/habits", tag=f"habit-{row.id}")
+                await notify_self(
+                    ctx,
+                    user,
+                    f"{hb.get('emoji') or '🔥'} {hb.get('name')}",
+                    "Time for today's one. Keep the streak going!",
+                    url="/#/life/habits",
+                    tag=f"habit-{row.id}",
+                )
                 sent += 1
     return sent
 
@@ -118,19 +145,46 @@ async def check(ctx: Ctx, now_local: datetime | None = None) -> int:
             if not (fire <= now < start + timedelta(minutes=10)):
                 continue
             new = {**e, "reminded": ([*(e.get("reminded") or []), day.isoformat()])[-60:]}
-            done = await ctx.db.execute(update(Item).where(Item.id == row.id, Item.updated_at == row.updated_at).values(data=new, updated_at=utcnow()))
+            done = await ctx.db.execute(
+                update(Item)
+                .where(Item.id == row.id, Item.updated_at == row.updated_at)
+                .values(data=new, updated_at=utcnow())
+            )
             if done.rowcount != 1:
                 await ctx.db.rollback()
                 break
             await ctx.db.commit()
             e = new
-            who = [row.user_id] if e.get("who") == "me" or row.private else list(await ctx.db.scalars(select(User.id).where(User.couple_id == row.couple_id)))
+            who = (
+                [row.user_id]
+                if e.get("who") == "me" or row.private
+                else list(await ctx.db.scalars(select(User.id).where(User.couple_id == row.couple_id)))
+            )
             mins = int((start - now).total_seconds() // 60)
-            soon = "now" if mins <= 0 else f"in {mins} min" if mins < 60 else f"in {mins // 60}h{mins % 60:02d}" if mins < 24 * 60 else "tomorrow"
-            body = f"{e.get('emoji') or '📅'} {e.get('title')} {soon}" + (f" at {e['time']}" if e.get("time") else "") + (f" · {e['location']}" if e.get("location") else "")
+            soon = (
+                "now"
+                if mins <= 0
+                else f"in {mins} min"
+                if mins < 60
+                else f"in {mins // 60}h{mins % 60:02d}"
+                if mins < 24 * 60
+                else "tomorrow"
+            )
+            body = (
+                f"{e.get('emoji') or '📅'} {e.get('title')} {soon}"
+                + (f" at {e['time']}" if e.get("time") else "")
+                + (f" · {e['location']}" if e.get("location") else "")
+            )
             for uid in who:
                 user = await ctx.db.get(User, uid)
                 if user is not None:
-                    await notify_self(ctx, user, "📅 Reminder", body, url="/#/life/calendar", tag=f"event-{row.id}-{day.isoformat()}")
+                    await notify_self(
+                        ctx,
+                        user,
+                        "📅 Reminder",
+                        body,
+                        url="/#/life/calendar",
+                        tag=f"event-{row.id}-{day.isoformat()}",
+                    )
                     sent += 1
     return sent

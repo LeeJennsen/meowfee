@@ -40,7 +40,9 @@ async def _account(ctx: Ctx, user: User, account_id: int) -> tuple[Item, list[di
 
 
 async def _cfg(ctx: Ctx, user: User) -> Item | None:
-    return await ctx.db.scalar(select(Item).where(Item.couple_id == require_couple(user), Item.kind == "fincfg").order_by(Item.id))
+    return await ctx.db.scalar(
+        select(Item).where(Item.couple_id == require_couple(user), Item.kind == "fincfg").order_by(Item.id)
+    )
 
 
 async def preview(ctx: Ctx, user: User, account_id: int, data: bytes, name: str, mapping: dict[str, Any] | None,
@@ -49,7 +51,11 @@ async def preview(ctx: Ctx, user: User, account_id: int, data: bytes, name: str,
     try:
         header, rows = st.read(data, name)
         guessed = st.guess_mapping(header, rows)
-        use = {k: (int(v) if v not in (None, "") else None) for k, v in {**guessed, **(mapping or {})}.items() if k in guessed}
+        use = {
+            k: (int(v) if v not in (None, "") else None)
+            for k, v in {**guessed, **(mapping or {})}.items()
+            if k in guessed
+        }
         norm = st.normalise(header, rows, use, today)
     except st.StatementError as e:
         raise BadRequest(str(e)) from e
@@ -65,7 +71,9 @@ async def preview(ctx: Ctx, user: User, account_id: int, data: bytes, name: str,
     }  # fmt: skip
 
 
-async def commit(ctx: Ctx, user: User, account_id: int, rows: list[dict[str, Any]], learn: list[dict[str, Any]]) -> dict[str, Any]:
+async def commit(
+    ctx: Ctx, user: User, account_id: int, rows: list[dict[str, Any]], learn: list[dict[str, Any]]
+) -> dict[str, Any]:
     """Add the chosen lines. A line matched to a transaction you typed in is
     linked to it instead of added again; a line already imported is skipped."""
     if len(rows) > st.MAX_ROWS:
@@ -100,7 +108,11 @@ async def commit(ctx: Ctx, user: User, account_id: int, rows: list[dict[str, Any
             raise BadRequest("Each line needs a date and an amount") from e
         if not amount:
             continue
-        typ = r.get("type") if r.get("type") in ("expense", "income", "transfer") else ("income" if amount > 0 else "expense")
+        typ = (
+            r.get("type")
+            if r.get("type") in ("expense", "income", "transfer")
+            else ("income" if amount > 0 else "expense")
+        )
         doc: dict[str, Any] = {"type": typ, "amount": abs(amount), "title": str(r.get("desc") or "")[:200], "date": day, "import_ref": ref,
                                "cat": (str(r.get("cat") or "")[:40] or None), "split": "mine"}  # fmt: skip
         if cur:
@@ -110,16 +122,33 @@ async def commit(ctx: Ctx, user: User, account_id: int, rows: list[dict[str, Any
             other = by_id.get(int(r.get("to_account") or 0))
             if other is None or other["id"] == account_id:
                 raise BadRequest(f"Pick the other account for “{doc['title'][:40]}”")
-            doc["account"], doc["to_account"] = (account_id, other["id"]) if amount < 0 else (other["id"], account_id)
+            doc["account"], doc["to_account"] = (
+                (account_id, other["id"]) if amount < 0 else (other["id"], account_id)
+            )
             doc["cat"] = doc["cat"] or "Savings"
-            private = acc_private and bool(other.get("private")) and not other.get("joint") and other.get("user_id") == user.id
+            private = (
+                acc_private
+                and bool(other.get("private"))
+                and not other.get("joint")
+                and other.get("user_id") == user.id
+            )
         else:
             doc["account"] = account_id
-            if typ == "income" and amount < 0 or typ == "expense" and amount > 0:
-                raise BadRequest(f"“{doc['title'][:40]}” is money {'out' if amount < 0 else 'in'}: it can't be {'income' if typ == 'income' else 'spending'}")
+            if (typ == "income" and amount < 0) or (typ == "expense" and amount > 0):
+                raise BadRequest(
+                    f"“{doc['title'][:40]}” is money {'out' if amount < 0 else 'in'}: it can't be {'income' if typ == 'income' else 'spending'}"
+                )
         if r.get("earner") == "partner" and typ == "income":
             doc["earner"] = "partner"
-        item = Item(couple_id=cid, user_id=user.id, kind="expense", private=private, data=_check(ctx, "expense", doc), created_at=now, updated_at=now)
+        item = Item(
+            couple_id=cid,
+            user_id=user.id,
+            kind="expense",
+            private=private,
+            data=_check(ctx, "expense", doc),
+            created_at=now,
+            updated_at=now,
+        )
         ctx.db.add(item)
         added.append(item)
     # Remember categories you chose ("GRAB" -> Transport) for next time.
@@ -139,4 +168,9 @@ async def commit(ctx: Ctx, user: User, account_id: int, rows: list[dict[str, Any
     await notify_couple(ctx, cid, {"t": "items", "kind": "expense", "by": user.id, "action": "reload"})
     if learn:
         await notify_couple(ctx, cid, {"t": "items", "kind": "fincfg", "by": user.id, "action": "reload"})
-    return {"added": len(added), "linked": linked, "skipped": skipped, "items": [item_out(i) for i in added[:50]]}
+    return {
+        "added": len(added),
+        "linked": linked,
+        "skipped": skipped,
+        "items": [item_out(i) for i in added[:50]],
+    }

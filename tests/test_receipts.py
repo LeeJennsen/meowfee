@@ -37,12 +37,19 @@ Item B 12.00
 
 def test_total_is_the_labelled_total_not_cash_or_change():
     r = receipts.parse(AEON, date(2026, 11, 13))
-    assert r == {"amount": 41.4, "tax": None, "date": "2026-11-12", "merchant": "AEON MALL SHAH ALAM"}  # "… BHD" line is the company, skipped
+    assert r == {
+        "amount": 41.4,
+        "tax": None,
+        "date": "2026-11-12",
+        "merchant": "AEON MALL SHAH ALAM",
+    }  # "… BHD" line is the company, skipped
 
 
 def test_malay_total_and_service_charge():
     r = receipts.parse(MAMAK, date(2026, 11, 13))
-    assert r["amount"] == 19.36 and r["date"] == "2026-11-13" and r["merchant"] == "RESTORAN NASI KANDAR PELITA"
+    assert (
+        r["amount"] == 19.36 and r["date"] == "2026-11-13" and r["merchant"] == "RESTORAN NASI KANDAR PELITA"
+    )
 
 
 def test_without_a_total_line_the_biggest_amount():
@@ -59,4 +66,3 @@ def test_endpoint_explains_when_ocr_is_missing(pair, monkeypatch):
     monkeypatch.setattr(receipts, "available", lambda: False)
     r = a.post("/api/finance/receipt", content=b"\\x89PNG fake", headers={"x-voi": "1"})
     assert r.status_code == 400 and "isn't installed" in r.json()["detail"]
-

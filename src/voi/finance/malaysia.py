@@ -366,11 +366,15 @@ def calculate(inp: PayInput) -> dict[str, Any]:
     tax_reserve = 0.0 if local else _r2(annual["tax_payable"] / 12)
     cost_month = gross_month + epf_er + socso_er + eis_er
 
-    lines = [
-        {"key": "epf", "label": f"EPF ({round(ee_rate * 100)}%)", "amount": epf_ee},
-        {"key": "socso", "label": "SOCSO", "amount": socso_ee},
-        {"key": "eis", "label": "EIS", "amount": eis_ee},
-    ] if local else []
+    lines = (
+        [
+            {"key": "epf", "label": f"EPF ({round(ee_rate * 100)}%)", "amount": epf_ee},
+            {"key": "socso", "label": "SOCSO", "amount": socso_ee},
+            {"key": "eis", "label": "EIS", "amount": eis_ee},
+        ]
+        if local
+        else []
+    )
     if use_lindung:
         lines.append(
             {
@@ -381,13 +385,17 @@ def calculate(inp: PayInput) -> dict[str, Any]:
         )
     if local:
         lines.append({"key": "pcb", "label": "Monthly tax (PCB)", "amount": _r2(pcb_month)})
-    notes = [
-        "PCB follows the official formula for a steady salary; it can differ a little in months when pay changes."
-    ] if local else [
-        "Paid by a company outside Malaysia: no EPF, SOCSO, EIS or PCB is taken. You still owe Malaysian tax on work done here. "
-        "Register with LHDN, pay by instalments (CP500) or set the monthly amount aside, and file by 30 April (form BE).",
-        "EPF is optional for you: contribute voluntarily (i-Saraan or self-contribution) and it still counts for the EPF tax relief.",
-    ]
+    notes = (
+        [
+            "PCB follows the official formula for a steady salary; it can differ a little in months when pay changes."
+        ]
+        if local
+        else [
+            "Paid by a company outside Malaysia: no EPF, SOCSO, EIS or PCB is taken. You still owe Malaysian tax on work done here. "
+            "Register with LHDN, pay by instalments (CP500) or set the monthly amount aside, and file by 30 April (form BE).",
+            "EPF is optional for you: contribute voluntarily (i-Saraan or self-contribution) and it still counts for the EPF tax relief.",
+        ]
+    )
     if not inp.resident:
         notes.insert(
             0,

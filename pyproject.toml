@@ -52,6 +52,11 @@ ignore = [
   "B008",   # FastAPI's Body(...) in defaults is the framework idiom
 ]
 
+[tool.ruff.lint.pycodestyle]
+# The formatter wraps code at line-length (110). Tables, regexes and result dicts
+# kept on one line with "# fmt: skip" may run longer; only flag the extreme ones.
+max-line-length = 200
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "B"]
 "src/voi/migrations/versions/*" = ["E501"]
