@@ -100,8 +100,8 @@ async function onSignal(m) {
     if (call.pc?.remoteDescription) call.pc.addIceCandidate(m.candidate).catch(() => {});
     else call.pending.push(m.candidate);
   } else if (m.type === "hangup") endCall("Call ended");
-  else if (m.type === "decline") { logCall(`📞 ${store.partner.display_name} declined the call`, { missed: true, video: !!call?.video }); endCall("Declined"); }
-  else if (m.type === "busy") endCall(`${store.partner.display_name} is on another call`);
+  else if (m.type === "decline") { logCall(`📞 ${(store.partner?.display_name ?? "your partner")} declined the call`, { missed: true, video: !!call?.video }); endCall("Declined"); }
+  else if (m.type === "busy") endCall(`${(store.partner?.display_name ?? "your partner")} is on another call`);
   else if (m.type === "video") { if (call.ui.remote) call.ui.info.classList.toggle("hidden", !!m.on); }
 }
 

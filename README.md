@@ -49,6 +49,22 @@ Chrome, full screen, with notifications, calls, camera and location. The GitHub 
 `VOI_REGISTRATION=open` (default), `code` (sign-up needs `VOI_REGISTRATION_CODE`) or `closed`.
 Use `code` or `closed` whenever voi can be reached from the internet.
 
+### Sign in with Google or Microsoft (optional)
+
+People can always sign in with their email, phone number or username plus a password.
+To add "Continue with Google / Microsoft", set `VOI_PUBLIC_URL` (voi's public https address) and:
+
+- **Google:** in Google Cloud Console → APIs & Services → Credentials, create an *OAuth client ID*
+  (Web application) with the redirect URI `<VOI_PUBLIC_URL>/api/oauth/google/callback`. Set
+  `VOI_GOOGLE_CLIENT_ID` and `VOI_GOOGLE_CLIENT_SECRET`.
+- **Microsoft:** in Microsoft Entra → App registrations, register an app for "any organisational
+  directory and personal Microsoft accounts" with the Web redirect URI
+  `<VOI_PUBLIC_URL>/api/oauth/microsoft/callback`, then add a client secret. Set
+  `VOI_MICROSOFT_CLIENT_ID` and `VOI_MICROSOFT_CLIENT_SECRET`.
+
+The buttons appear on the sign-in screen and under Settings → Sign-in & security once configured.
+Phone numbers sign in with a password; one-time SMS codes would need an SMS provider.
+
 ### First steps
 
 1. Each of you creates an account.

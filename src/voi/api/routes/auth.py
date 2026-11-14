@@ -1,20 +1,28 @@
 import hmac
+import logging
+import urllib.parse
 
 from fastapi import APIRouter, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from voi.api.deps import COOKIE, CtxDep, UserDep, client_ip
-from voi.core.errors import Forbidden, TooMany
+from voi.core.errors import AppError, Forbidden, TooMany
 from voi.schemas.api import LoginIn, MePatch, RegisterIn
-from voi.services import accounts
+from voi.services import accounts, oauth
 
 router = APIRouter(prefix="/api", tags=["auth"])
+log = logging.getLogger("voi.auth")
 
 
-def _with_cookie(request: Request, token: str) -> Response:
+def _secure(request: Request) -> bool:
     settings = request.app.state.settings
-    secure = settings.cookie_secure if settings.cookie_secure is not None else request.url.scheme == "https"
-    resp = JSONResponse({"ok": True})
+    return settings.cookie_secure if settings.cookie_secure is not None else request.url.scheme == "https"
+
+
+def _with_cookie(request: Request, token: str, resp: Response | None = None) -> Response:
+    settings = request.app.state.settings
+    secure = _secure(request)
+    resp = resp or JSONResponse({"ok": True})
     resp.set_cookie(
         COOKIE, token, httponly=True, samesite="lax", secure=secure,
         max_age=settings.session_days * 86400, path="/",
@@ -37,7 +45,67 @@ def _signup_mode(settings) -> str:
 @router.get("/signup")
 async def signup_mode(request: Request):
     """Tells the sign-up screen whether to ask for an invite code."""
-    return {"mode": _signup_mode(request.app.state.settings)}
+    settings = request.app.state.settings
+    return {"mode": _signup_mode(settings), "providers": oauth.enabled(settings)}
+
+
+# ── Google / Microsoft ───────────────────────────────────────────────────────
+OAUTH_COOKIE = "voi_oauth"
+
+
+@router.get("/oauth/{provider}/start")
+async def oauth_start(provider: str, request: Request, link: int = 0):
+    url, state = oauth.start_url(request.app.state.settings, provider)
+    resp = RedirectResponse(url, status_code=303)
+    resp.set_cookie(
+        OAUTH_COOKIE, f"{provider}:{state}:{1 if link else 0}", httponly=True, samesite="lax",
+        secure=_secure(request), max_age=600, path="/api/oauth",
+    )  # fmt: skip
+    return resp
+
+
+@router.get("/oauth/{provider}/callback")
+async def oauth_callback(provider: str, request: Request, ctx: CtxDep, code: str = "", state: str = "", error: str = ""):
+    kept = request.cookies.get(OAUTH_COOKIE, "").split(":")
+    link = len(kept) == 3 and kept[2] == "1"
+    back = "/#/settings/account" if link else "/"
+
+    def oops(msg: str) -> Response:
+        r = RedirectResponse(f"{back}{'&' if '?' in back else '?'}signin_error={urllib.parse.quote(msg)}", status_code=303)
+        r.delete_cookie(OAUTH_COOKIE, path="/api/oauth")
+        return r
+
+    if error:
+        return oops("Sign-in was cancelled")
+    if len(kept) != 3 or kept[0] != provider or not code or not hmac.compare_digest(kept[1], state):
+        return oops("That sign-in link expired. Try again.")
+    try:
+        info = await oauth.claims(ctx, provider, code)
+        device = (request.headers.get("user-agent", ""), client_ip(request))
+        if link:
+            user = await accounts.user_for_token(ctx, request.cookies.get(COOKIE))
+            if not user:
+                return oops("Sign in to voi first")
+            await oauth.link(ctx, user, provider, info)
+            resp = RedirectResponse(back, status_code=303)
+        else:
+            can = _signup_mode(request.app.state.settings) == "open"
+            token = await oauth.sign_in(ctx, provider, info, device, can)
+            resp = _with_cookie(request, token, RedirectResponse(back, status_code=303))
+    except AppError as e:
+        return oops(e.detail)
+    except Exception:  # network trouble, odd replies: log it, show something kind
+        log.exception("oauth %s sign-in failed", provider)
+        return oops(f"Couldn't finish signing in with {oauth.PROVIDERS[provider]['name']}. Try again.")
+    resp.delete_cookie(OAUTH_COOKIE, path="/api/oauth")
+    return resp
+
+
+@router.delete("/oauth/{provider}")
+async def oauth_unlink(provider: str, request: Request, user: UserDep, ctx: CtxDep):
+    _csrf(request)
+    await oauth.unlink(ctx, user, provider)
+    return await accounts.me(ctx, user)
 
 
 @router.post("/register")
@@ -53,7 +121,9 @@ async def register(body: RegisterIn, request: Request, ctx: CtxDep):
         if not hmac.compare_digest(body.invite_code.encode(), settings.registration_code.encode()):
             raise Forbidden("That invite code isn't right")
     device = (request.headers.get("user-agent", ""), client_ip(request))
-    token = await accounts.register(ctx, body.username, body.password, body.display_name, device)
+    token = await accounts.register(
+        ctx, body.username, body.password, body.display_name, device, email=body.email, phone=body.phone
+    )
     return _with_cookie(request, token)
 
 

@@ -104,7 +104,7 @@ function itemSheet(list, i) {
   formSheet("Edit item", [
     { name: "text", label: "Item", value: x.text, required: true },
     ...(k === "shopping" ? [{ name: "qty", label: "Quantity", type: "number", value: x.qty || 1, min: 1 }, { name: "price", label: "Price each (optional)", type: "number", step: "0.01", value: x.price ?? "" }] : []),
-    ...(k === "todo" || k === "packing" ? [{ name: "who", label: "Who's doing it", type: "chips", value: x.who ? String(x.who) : "", options: [["", "Anyone"], [String(store.me.id), "Me"], ...(store.partner ? [[String(store.partner.id), store.partner.display_name]] : [])] }] : []),
+    ...(k === "todo" || k === "packing" ? [{ name: "who", label: "Who's doing it", type: "chips", value: x.who ? String(x.who) : "", options: [["", "Anyone"], [String(store.me.id), "Me"], ...(store.partner ? [[String(store.partner?.id), (store.partner?.display_name ?? "your partner")]] : [])] }] : []),
     ...(k === "todo" ? [{ name: "due", label: "Due", type: "date", value: x.due || "" }, { name: "prio", label: "Priority", type: "chips", value: String(x.prio || 0), options: [["0", "Normal"], ["1", "Soon"], ["2", "Urgent"]] }] : []),
     { name: "note", label: "Note", value: x.note || "" },
   ], async (d) => {

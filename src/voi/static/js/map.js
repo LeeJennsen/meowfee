@@ -87,7 +87,7 @@ async function renderMap(view) {
   let showTrail = false;
   view.append(
     h("div.chips", { style: { marginBottom: "10px" } },
-      h("button.chip", { onclick: () => focus("partner") }, `📍 ${store.partner.display_name}`),
+      h("button.chip", { onclick: () => focus("partner") }, `📍 ${(store.partner?.display_name ?? "your partner")}`),
       h("button.chip", { onclick: () => focus("me") }, "🙋 Me"),
       h("button.chip", { onclick: () => focus("both") }, "💞 Both"),
       h("button.chip", { id: "trail-chip", onclick: async (e) => { showTrail = !showTrail; e.target.classList.toggle("on", showTrail); await drawTrail(); } }, "〰️ Their day"),
@@ -111,7 +111,7 @@ async function renderMap(view) {
     if (p) {
       layers.partnerAcc = L.circle([p.lat, p.lng], { radius: Math.min(p.acc || 0, 500), color: accent(), weight: 1, fillOpacity: 0.08 }).addTo(map);
       layers.partner = L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)"), zIndexOffset: 1000 }).addTo(map)
-        .bindPopup(`<b>${store.partner.display_name}</b><br>${store.live.partner.place ? "At " + store.live.partner.place + "<br>" : ""}Updated ${ago(p.at)}`);
+        .bindPopup(`<b>${(store.partner?.display_name ?? "your partner")}</b><br>${store.live.partner.place ? "At " + store.live.partner.place + "<br>" : ""}Updated ${ago(p.at)}`);
     }
     if (me) layers.me = L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).addTo(map).bindPopup("You");
     if (p && me) {   // a dashed line between you two, with the distance in the middle
@@ -127,15 +127,15 @@ async function renderMap(view) {
   function drawInfo() {
     const l = store.live.partner || {}, p = l.location, me = here || store.live.me?.location;
     clear(info);
-    if (l.paused_until > Date.now() / 1000) { info.append(h("p", `⏸ ${store.partner.display_name} paused sharing.`)); return; }
+    if (l.paused_until > Date.now() / 1000) { info.append(h("p", `⏸ ${(store.partner?.display_name ?? "your partner")} paused sharing.`)); return; }
     if (!p) {
-      info.append(h("p", l.sharing?.location ? `Waiting for ${store.partner.display_name}'s location…` : `${store.partner.display_name} isn't sharing their location.`));
+      info.append(h("p", l.sharing?.location ? `Waiting for ${(store.partner?.display_name ?? "your partner")}'s location…` : `${(store.partner?.display_name ?? "your partner")} isn't sharing their location.`));
     } else {
       const km = me ? distanceKm(p, me) : null, b = l.battery;
       const stat = (big, small) => h("div.map-stat", h("b", big), h("small", small));
       info.append(
         h("div.row",
-          h("div.grow", h("b", store.partner.display_name), h("br"),
+          h("div.grow", h("b", (store.partner?.display_name ?? "your partner")), h("br"),
             h("small", `${l.place ? `At ${l.place} · ` : ""}updated ${ago(p.at)} · ±${Math.round(p.acc || 0)} m`)),
           h("a.btn.small", { href: `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`, target: "_blank", rel: "noopener" }, "Directions")),
         h("div.map-stats",

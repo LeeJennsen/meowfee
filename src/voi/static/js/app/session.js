@@ -18,8 +18,8 @@ export async function boot() {
     if (e.status === 401) return authScreen();
     return renderOffline(e);
   }
-  if (!store.couple || !store.partner) return pairScreen();
-  startApp();
+  if (!store.couple) return pairScreen();
+  startApp();  // with or without a partner: on your own, the couple parts are greyed out
 }
 export function renderOffline(e) {
   clear(app).append(h("div.auth", h("div.logo", h("span", "voi")), h("p.center", "Can't reach the server."), h("p.center.muted", e.message),
@@ -28,7 +28,7 @@ export function renderOffline(e) {
 
 export async function refreshMe() {
   const r = await api("/api/me", { quiet: true });
-  store.me = r.user; store.partner = r.partner; store.couple = r.couple; store.sharing = r.sharing;
+  store.me = r.user; store.partner = r.partner; store.couple = r.couple; store.sharing = r.sharing; store.account = r.account || {};
   if (r.user.profile?.theme && !themeGet().theme) themeSet({ theme: r.user.profile.theme });
   return r;
 }
@@ -36,68 +36,90 @@ export async function refreshMe() {
 bus.on("signedout", () => { disconnect(); stopDevice(); stopCats(); store.items = {}; authScreen(); });
 
 // ── auth ───────────────────────────────────────────────────────────────────
+// Sign in with your email, phone or username; sign up with whichever you like;
+// or continue with Google / Microsoft when this server has them set up.
+const PROVIDER_ICON = {
+  google: '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.5 5.8c4.4-4 6.8-10 6.8-17.2z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>',
+  microsoft: '<svg viewBox="0 0 23 23" width="18" height="18" aria-hidden="true"><path fill="#F35325" d="M1 1h10v10H1z"/><path fill="#81BC06" d="M12 1h10v10H12z"/><path fill="#05A6F0" d="M1 12h10v10H1z"/><path fill="#FFBA08" d="M12 12h10v10H12z"/></svg>',
+};
+export function providerButton(p, link = false) {
+  const icon = h("span.prov-icon"); icon.innerHTML = PROVIDER_ICON[p.key] || "";
+  return h("a.btn.ghost.block.prov-btn", { href: `/api/oauth/${p.key}/start${link ? "?link=1" : ""}` }, icon,
+    link ? `Link ${p.name}` : `Continue with ${p.name}`);
+}
+function signinError() {  // after a Google/Microsoft round trip
+  const q = new URLSearchParams(location.search || location.hash.split("?")[1] || "");
+  const msg = q.get("signin_error");
+  if (msg) { toast(msg); history.replaceState(null, "", location.pathname + location.hash.split("?")[0]); }
+}
+
 export async function authScreen(mode = "login") {
-  let signup = "open";
-  if (mode === "register") { try { signup = (await api("/api/signup", { quiet: true })).mode; } catch { /* older server */ } }
-  const code = signup === "code" ? h("input", { type: "text", placeholder: "Invite code", autocomplete: "off", autocapitalize: "none" }) : null;
-  const u = h("input", { type: "text", placeholder: "Username", autocomplete: "username", autocapitalize: "none" });
-  const n = h("input", { type: "text", placeholder: "Your name (what your partner sees)" });
-  const p = h("input", { type: "password", placeholder: "Password (8+ characters)", autocomplete: mode === "login" ? "current-password" : "new-password" });
+  let info = { mode: "open", providers: [] };
+  try { info = { ...info, ...(await api("/api/signup", { quiet: true })) }; } catch { /* older server */ }
+  signinError();
+  let method = "email";
+  const code = info.mode === "code" ? h("input", { type: "text", placeholder: "Invite code", autocomplete: "off", autocapitalize: "none" }) : null;
+  const who = h("input", { type: "text", placeholder: "Email, phone or username", autocomplete: "username", autocapitalize: "none", inputmode: "email" });
+  const id = h("input", { autocapitalize: "none" });
+  const n = h("input", { type: "text", placeholder: "Your name", autocomplete: "name" });
+  const p = h("input", { type: "password", placeholder: mode === "login" ? "Password" : "Password (8+ characters)", autocomplete: mode === "login" ? "current-password" : "new-password" });
+  const show = h("button.linkish.pw-show", { type: "button", onclick: () => { p.type = p.type === "password" ? "text" : "password"; show.textContent = p.type === "password" ? "Show" : "Hide"; } }, "Show");
+  const methodField = () => {
+    const [type, ph, ac, im] = { email: ["email", "you@example.com", "email", "email"], phone: ["tel", "Phone, e.g. 012-345 6789", "tel", "tel"], username: ["text", "Username (letters, numbers, . _)", "username", "text"] }[method];
+    Object.assign(id, { type, placeholder: ph, autocomplete: ac, inputMode: im, value: "" });
+  };
+  methodField();
+  const chips = h("div.chips.auth-method", { role: "tablist" }, [["email", "✉️ Email"], ["phone", "📱 Phone"], ["username", "👤 Username"]].map(([k, l]) =>
+    h("button.chip" + (k === method ? ".on" : ""), { type: "button", role: "tab", onclick: (e) => { method = k; chips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === e.currentTarget)); methodField(); id.focus(); } }, l)));
+  const submit = h("button.btn.block", { type: "submit" }, mode === "login" ? "Sign in" : "Create account");
   const form = h("form.stack", {
     onsubmit: async (e) => {
       e.preventDefault();
+      submit.disabled = true;
       try {
-        await post(mode === "login" ? "/api/login" : "/api/register", { username: u.value, password: p.value, display_name: n.value, invite_code: code ? code.value : "" });
+        if (mode === "login") await post("/api/login", { username: who.value, password: p.value });
+        else await post("/api/register", { [method]: id.value, password: p.value, display_name: n.value, invite_code: code ? code.value : "" });
         boot();
-      } catch (err) { fail(err); }
+      } catch (err) { fail(err); } finally { submit.disabled = false; }
     },
-  }, mode === "register" ? code : null, u, mode === "register" ? n : null, p,
-  h("button.btn.block", { type: "submit" }, mode === "login" ? "Sign in" : "Create account"));
-  if (mode === "register" && signup === "closed") {
-    form.replaceChildren(h("p.center.muted", "Sign-up is closed on this server. Ask whoever runs it to let you in."));
-  }
+  },
+  mode === "login" ? who : [chips, id, n, code],
+  h("div.pw-wrap", p, show),
+  submit);
+  const closed = mode === "register" && info.mode === "closed";
+  if (closed) form.replaceChildren(h("p.center.muted", "Sign-up is closed on this server. Ask whoever runs it to let you in."));
+  const social = info.providers.length && !(mode === "register" && info.mode !== "open")
+    ? [h("div.or-line", h("span", "or")), h("div.stack", info.providers.map((x) => providerButton(x)))] : null;
   clear(app).append(h("div.auth",
     h("div.logo", h("span", "voi")),
-    h("p.center.muted", "Just the two of you — share your day, your plans and your world."),
-    h("div.spacer"), form, h("div.spacer"),
-    h("button.btn.ghost.block", { onclick: () => authScreen(mode === "login" ? "register" : "login") },
-      mode === "login" ? "New here? Create an account" : "I already have an account"),
+    h("p.center.muted", mode === "login" ? "Welcome back." : "Your day, your plans, your world: on your own or with your person."),
+    h("div.seg.auth-tabs", h("button" + (mode === "login" ? ".on" : ""), { onclick: () => mode !== "login" && authScreen("login") }, "Sign in"),
+      h("button" + (mode === "register" ? ".on" : ""), { onclick: () => mode !== "register" && authScreen("register") }, "Create account")),
+    form, social,
+    mode === "login" ? h("p.center.muted", h("small", "Signed up with a username? That still works. Add your email or phone later in Settings.")) : null,
   ));
+  (mode === "login" ? who : id).focus?.();
 }
 
-// ── pairing ────────────────────────────────────────────────────────────────
+// ── first run: your own space, or join your partner's ────────────────────────
+export const single = () => !store.partner;
 export function pairScreen() {
-  const box = h("div.auth");
-  const render = () => {
-    clear(box);
-    box.append(h("div.logo", h("span", "voi")), h("p.center", `Hi ${store.me.display_name}! Let's connect you with your partner.`));
-    if (store.couple?.invite_code) {
-      box.append(
-        h("p.center.muted", "Give your partner this code. They sign up, then tap “I have a code”."),
-        h("div.code", store.couple.invite_code),
-        h("div.spacer"),
-        h("button.btn.ghost.block", { onclick: () => navigator.share?.({ text: `Join me on voi with code ${store.couple.invite_code}`, url: location.origin }) || navigator.clipboard?.writeText(store.couple.invite_code).then(() => toast("Code copied")) }, "Share code"),
-        h("p.center.muted", "Waiting for your partner…"),
-      );
-    } else {
-      const code = h("input", { type: "text", placeholder: "6-letter code", maxlength: 6, autocapitalize: "characters", style: { textAlign: "center", letterSpacing: ".3em", fontWeight: 800 } });
-      box.append(
-        h("div.spacer"),
-        h("button.btn.block", { onclick: async () => { try { await post("/api/couple"); await refreshMe(); render(); } catch (e) { fail(e); } } }, "Create our space"),
-        h("p.center.muted", "— or —"),
-        code,
-        h("div.spacer"),
-        h("button.btn.ghost.block", { onclick: async () => { try { await post("/api/couple/join", { code: code.value }); await refreshMe(); startApp(); } catch (e) { fail(e); } } }, "I have a code"),
-      );
-    }
-    box.append(h("div.spacer"), h("button.btn.line.block", { onclick: logout }, "Sign out"));
-  };
-  render();
-  clear(app).append(box);
-  connect();
+  const code = h("input", { type: "text", placeholder: "6-letter code", maxlength: 6, autocapitalize: "characters", style: { textAlign: "center", letterSpacing: ".3em", fontWeight: 800 } });
+  const start = async () => { try { await post("/api/couple"); await refreshMe(); startApp(); } catch (e) { fail(e); } };
+  const join = async () => { try { await post("/api/couple/join", { code: code.value }); await refreshMe(); burst("💞"); startApp(); } catch (e) { fail(e); } };
+  clear(app).append(h("div.auth",
+    h("div.logo", h("span", "voi")),
+    h("p.center", `Hi ${store.me.display_name}!`),
+    h("p.center.muted", "Use voi on your own, or link with your partner. You can link (or unlink) any time in Settings."),
+    h("div.spacer"),
+    h("button.btn.block", { onclick: start }, "Start on my own"),
+    h("p.center.muted", "— or, if your partner gave you a code —"),
+    code,
+    h("button.btn.ghost.block", { onclick: join }, "Link with my partner"),
+    h("div.spacer"), h("button.btn.line.block", { onclick: logout }, "Sign out")));
 }
 bus.on("ws:paired", async () => { await refreshMe(); toast("💞 You're connected!", { big: true }); burst("💞"); startApp(); });
-bus.on("ws:unpaired", async () => { await refreshMe(); toast("Your partner disconnected"); stopDevice(); stopCats(); pairScreen(); });
+bus.on("ws:unpaired", async () => { await refreshMe(); toast("You're no longer linked. voi carries on with just you."); stopDevice(); startApp(); });
 
 export async function logout() {
   try { await post("/api/logout"); } catch {}

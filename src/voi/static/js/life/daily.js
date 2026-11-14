@@ -45,7 +45,7 @@ export async function weather() {
   const [mine, theirs] = await Promise.all([myWeather().catch((e) => ({ error: e.message })), store.partner ? partnerWeather().catch(() => ({ shared: false })) : null]);
   return h("div.life-tool",
     mine.error ? h("section.card", h("h3", "Your weather"), h("p.muted", mine.error)) : weatherCard(mine, "Your weather"),
-    theirs ? (theirs.shared ? weatherCard(theirs, `${store.partner.display_name}'s weather`) : h("section.card", h("h3", `${store.partner.display_name}'s weather`), h("p.muted", "Shows when they share their location."))) : null,
+    theirs ? (theirs.shared ? weatherCard(theirs, `${(store.partner?.display_name ?? "your partner")}'s weather`) : h("section.card", h("h3", `${(store.partner?.display_name ?? "your partner")}'s weather`), h("p.muted", "Shows when they share their location."))) : null,
     h("p.center.muted", h("small", "Weather by Open-Meteo.com, fetched by your voi server.")));
 }
 

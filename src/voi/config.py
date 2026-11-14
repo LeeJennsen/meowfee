@@ -64,6 +64,13 @@ class Settings(BaseSettings):
     registration_code: str | None = Field(
         default=None, description="Invite code needed to sign up when registration=code. Keep it in .env."
     )
+    public_url: str | None = Field(
+        default=None, description="voi's public address (e.g. https://voi.example.net), for Google/Microsoft sign-in"
+    )
+    google_client_id: str | None = Field(default=None, description="Google sign-in OAuth client id")
+    google_client_secret: str | None = Field(default=None, description="Google sign-in OAuth client secret. Keep it in .env.")
+    microsoft_client_id: str | None = Field(default=None, description="Microsoft sign-in (Entra app) client id")
+    microsoft_client_secret: str | None = Field(default=None, description="Microsoft sign-in client secret. Keep it in .env.")
     android_package: str | None = Field(
         default=None, description="Android app id (e.g. com.example.voi) for /.well-known/assetlinks.json"
     )

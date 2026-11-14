@@ -179,6 +179,30 @@ async def notify_alarm(ctx: Ctx, user: User, item_id: int, label: str, at: str) 
     asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload, urgency="high", ttl=600))
 
 
+async def notify_medicine(ctx: Ctx, user: User, item_id: int, med: dict[str, Any], slot: str) -> None:
+    """Time for a medicine: with Taken / Snooze buttons."""
+    subs = list(await ctx.db.scalars(select(PushSubscription).where(PushSubscription.user_id == user.id)))
+    if not subs:
+        return
+    how = {"before": "before food", "with": "with food", "after": "after food"}.get(
+        med.get("with_food") or "", ""
+    )
+    left = med.get("stock")
+    low = left is not None and med.get("refill_at") is not None and left <= med["refill_at"]
+    body = " · ".join(x for x in [med.get("dose") or "", how, f"for {med['reason']}" if med.get("reason") else "",
+                                  f"only {left:g} left, time to refill" if low else ""] if x)  # fmt: skip
+    payload = {
+        "title": f"{med.get('emoji') or '💊'} {med.get('name') or 'Medicine'} · {slot}",
+        "body": body or "Time for your medicine",
+        "tag": f"med-{item_id}",
+        "url": "/#/life/health",
+        "medicine": item_id,
+        "slot": slot,
+    }
+    targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
+    asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload, urgency="high", ttl=3600))
+
+
 async def _deliver(
     ctx: Ctx,
     targets: list[tuple[str, str, str]],

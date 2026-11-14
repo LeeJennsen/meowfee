@@ -555,6 +555,60 @@ class Alarm(_Doc):
     snooze: float | None = None  # epoch seconds: ring again then
 
 
+HHMM = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+
+
+class Medicine(_Doc):
+    """A medicine or supplement, what it's for, and when to take it."""
+
+    name: Annotated[str, Field(min_length=1, max_length=80)]
+    dose: Annotated[str, Field(max_length=60)] = ""  # "500 mg", "1 tablet", "5 ml"
+    reason: Annotated[str, Field(max_length=120)] = ""  # what it's for: "fever", "blood pressure"
+    form: Annotated[str, Field(max_length=20)] = ""  # tablet, capsule, syrup, drops, inhaler, cream…
+    times: Annotated[list[HHMM], Field(max_length=8)] = []  # reminder times; none = only when needed
+    days: Annotated[
+        list[Annotated[int, Field(ge=0, le=6)]], Field(max_length=7)
+    ] = []  # 0 = Monday; none = every day
+    with_food: Annotated[str, Field(max_length=12)] = ""  # before, with, after, ""
+    start: DateStr | None = None
+    end: DateStr | None = None  # a course ends (antibiotics: finish it)
+    stock: Annotated[float, Field(ge=0, le=100_000)] | None = None  # doses left
+    per_dose: Annotated[float, Field(gt=0, le=100)] = 1
+    refill_at: Annotated[float, Field(ge=0, le=10_000)] | None = None
+    prn: bool = False  # "as needed" (no schedule)
+    min_gap_h: Annotated[float, Field(ge=0, le=72)] | None = None  # e.g. paracetamol: 4–6 h apart
+    max_per_day: Annotated[int, Field(ge=0, le=50)] | None = None
+    notes: Annotated[str, Field(max_length=1000)] = ""
+    emoji: Annotated[str, Field(max_length=8)] = ""
+    on: bool = True
+    fired: Annotated[str, Field(max_length=16)] = ""  # last reminder slot sent: "YYYY-MM-DDTHH:MM"
+    snooze: float | None = None
+    snooze_slot: Annotated[str, Field(max_length=5)] = ""
+
+
+class Dose(_Doc):
+    """A dose taken (or skipped)."""
+
+    medicine: int
+    name: Annotated[str, Field(max_length=80)] = ""
+    day: DateStr
+    slot: Annotated[str, Field(max_length=5)] = ""  # the scheduled time it was for; "" = as needed
+    at: float  # epoch seconds
+    status: Literal["taken", "skipped"] = "taken"
+
+
+class Symptom(_Doc):
+    """A temperature reading and/or how you feel, for tracking a fever or illness."""
+
+    day: DateStr
+    at: float | None = None
+    temp: Annotated[float, Field(ge=30, le=45)] | None = None  # °C
+    symptoms: Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=30)] = []
+    severity: Annotated[int, Field(ge=0, le=5)] | None = None
+    episode: Annotated[str, Field(max_length=60)] = ""  # "Flu, Nov 2026"
+    notes: Annotated[str, Field(max_length=2000)] = ""
+
+
 SCHEMAS: dict[str, type[_Doc]] = {
     "event": Event, "expense": Expense, "budget": Budget, "food": Food, "exercise": Exercise,
     "sleep": Sleep, "water": Water, "weight": Weight, "mood": Mood, "place": Place,
@@ -563,7 +617,7 @@ SCHEMAS: dict[str, type[_Doc]] = {
     "moment": Moment, "account": Account, "goal": Goal, "recurring": Recurring,
     "salary": Salary, "fincfg": FinanceSettings, "holding": Holding, "itx": InvestTx,
     "asset": Asset, "watch": Watchlist, "envelope": Envelope, "moneydate": MoneyDate, "gift": Gift,
-    "outfit": Outfit, "alarm": Alarm,
+    "outfit": Outfit, "alarm": Alarm, "medicine": Medicine, "dose": Dose, "symptom": Symptom,
 }  # fmt: skip
 KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.

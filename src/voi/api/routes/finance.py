@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Request
@@ -101,7 +101,7 @@ async def run_recurring(user: UserDep, ctx: CtxDep, today: date | None = None):
     """Post due recurring items. `today` is the phone's own date, so a bill due
     "today" in Kuala Lumpur posts at local midnight rather than 08:00 (UTC). It
     may differ from the server's UTC date by at most a day either way."""
-    return await finance.run_recurring(ctx, user, _phone_today(today))
+    return await finance.run_recurring(ctx, user, _phone_today(today, ctx.settings.tz_offset_hours))
 
 
 class ReceivedIn(BaseModel):
@@ -112,9 +112,9 @@ class ReceivedIn(BaseModel):
     account: int | None = None  # where it actually went, if different
 
 
-def _phone_today(today: date | None) -> date:
-    utc_today = utcnow().date()
-    return today if today is not None and abs((today - utc_today).days) <= 1 else utc_today
+def _phone_today(today: date | None, tz_hours: float = 0) -> date:
+    local = (utcnow() + timedelta(hours=tz_hours)).date()  # this server's home time zone
+    return today if today is not None and abs((today - local).days) <= 1 else local
 
 
 @router.post("/recurring/{rec_id}/received")
@@ -123,7 +123,13 @@ async def recurring_received(rec_id: int, user: UserDep, ctx: CtxDep, body: Rece
     actually happened, with its payday transfers; moves on to the next period."""
     b = body or ReceivedIn()
     return await finance.receive_now(
-        ctx, user, rec_id, on=b.received_on, amount=b.amount, account=b.account, today=_phone_today(b.today)
+        ctx,
+        user,
+        rec_id,
+        on=b.received_on,
+        amount=b.amount,
+        account=b.account,
+        today=_phone_today(b.today, ctx.settings.tz_offset_hours),
     )
 
 
@@ -169,7 +175,7 @@ async def import_preview(
         b"".join(chunks),
         name,
         cols if isinstance(cols, dict) else None,
-        _phone_today(today),
+        _phone_today(today, ctx.settings.tz_offset_hours),
     )
 
 

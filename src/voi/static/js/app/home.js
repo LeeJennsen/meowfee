@@ -103,6 +103,16 @@ function cafeSub() {
     milestone ? `, day ${milestone} in ${milestone - days}.` : ".");
 }
 
+// On your own: a gentle card to link a partner whenever you're ready.
+export function linkCard() {
+  return h("section.card.link-card",
+    h("div.row", h("div.avatar.lg", "💞"),
+      h("div.grow", h("h2", "Just you, for now"),
+        h("small.muted", "Everything works on your own. Link a partner any time to share chat, the map, games and plans."))),
+    h("div.spacer"),
+    h("a.btn.small", { href: "#/settings/partner" }, "Link a partner"));
+}
+
 export function partnerCard() {
   const p = store.partner, l = store.live.partner || {};
   const paused = l.paused_until > Date.now() / 1000;
@@ -168,16 +178,16 @@ export async function renderHome(view) {
       .map((e) => ({ ...e, in: daysBetween(new Date(), fromKey(e.date)) }))
       .filter((e) => e.in >= 0).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || a.in - b.in).slice(0, 4);
     const st = myStatus();
-    const name = store.partner.display_name;
+    const name = (store.partner?.display_name ?? "your partner");
     const hidden = homeHidden();
     const show = (k) => !hidden.includes(k);
     const news = recentActivity(3);
     fill(view,
       hero.el,
       cafeSub(),
-      show("partner") ? partnerCard() : null,
+      show("partner") ? (store.partner ? partnerCard() : linkCard()) : null,
 
-      show("nudges") ? [h("h2.section-title", `Send ${name} something`), stamps()] : null,
+      show("nudges") && store.partner ? [h("h2.section-title", `Send ${name} something`), stamps()] : null,
 
       show("news") && news.length ? [h("div.row.between", h("h2.section-title", "What's new"), h("button.btn.small.ghost", { onclick: openActivity }, "See all")),
         h("ul.list.card.news", news.map((x) => activityRow(x, (href) => (location.hash = href))))] : null,
@@ -185,7 +195,7 @@ export async function renderHome(view) {
       show("today") ? [h("h2.section-title", "You, today"),
       h("div.card",
         h("div.row.between",
-          h("div", st ? h("b", `${st.emoji} ${st.text}`) : h("span.muted", `${name} can see what you're up to`),
+          h("div", st ? h("b", `${st.emoji} ${st.text}`) : h("span.muted", store.partner ? `${name} can see what you're up to` : "What are you up to?"),
             st?.until ? h("small", ` until ${hhmm(st.until)}`) : null),
           h("button.btn.small.ghost", { onclick: statusSheet }, st ? "Change" : "Set status")),
         h("div.spacer"),
@@ -198,7 +208,7 @@ export async function renderHome(view) {
             } catch (err) { fail(err); }
           },
         }, `${e} ${l}`))),
-        h("small", theirMood ? `${name} is feeling ${theirMood.emoji} ${(theirMood.label || MOODS.find((x) => x[0] === theirMood.emoji)?.[1] || "").toLowerCase()}`.trim() : `${name} hasn't checked in yet`))] : null,
+        store.partner ? h("small", theirMood ? `${name} is feeling ${theirMood.emoji} ${(theirMood.label || MOODS.find((x) => x[0] === theirMood.emoji)?.[1] || "").toLowerCase()}`.trim() : `${name} hasn't checked in yet`) : null)] : null,
 
       show("question") ? h("div.slip",
         h("small", "Today's question"),

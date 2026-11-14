@@ -98,6 +98,39 @@ const T = [
   ["Breakfast", "早餐", "Sarapan"], ["Lunch", "午餐", "Makan tengah hari"], ["Dinner", "晚餐", "Makan malam"], ["Snack", "零食", "Snek"],
   ["+ Add food", "+ 添加食物", "+ Tambah makanan"], ["✏️ Custom food", "✏️ 自定义食物", "✏️ Makanan sendiri"], ["Your usual", "你常吃的", "Kebiasaan anda"],
   ["Protein", "蛋白质", "Protein"], ["Carbs", "碳水", "Karbohidrat"], ["Fat", "脂肪", "Lemak"], ["Calories (kcal)", "卡路里（千卡）", "Kalori (kcal)"],
+  // on your own / linking
+  ["Start on my own", "先自己使用", "Mula sendiri"], ["Link with my partner", "与另一半连接", "Hubungkan dengan pasangan"], ["Link a partner", "连接另一半", "Hubungkan pasangan"],
+  ["Just you, for now", "目前只有你", "Hanya anda, buat masa ini"], ["Share my code", "分享我的代码", "Kongsi kod saya"], ["Their 6-letter code", "对方的 6 位代码", "Kod 6 huruf mereka"],
+  ["Uncouple", "解除连接", "Putuskan pasangan"], ["Chat and calls need a partner", "聊天和通话需要连接另一半", "Sembang dan panggilan perlukan pasangan"],
+  ["The live map need a partner", "实时地图需要连接另一半", "Peta langsung perlukan pasangan"], ["Live games need a partner", "实时游戏需要连接另一半", "Permainan langsung perlukan pasangan"],
+  ["What are you up to?", "你在做什么？", "Apa yang anda buat?"],
+  // sign in (new)
+  ["Email, phone or username", "邮箱、手机号或用户名", "E-mel, telefon atau nama pengguna"], ["Password", "密码", "Kata laluan"], ["Your name", "你的名字", "Nama anda"],
+  ["✉️ Email", "✉️ 邮箱", "✉️ E-mel"], ["📱 Phone", "📱 手机", "📱 Telefon"], ["👤 Username", "👤 用户名", "👤 Nama pengguna"], ["Welcome back.", "欢迎回来。", "Selamat kembali."],
+  ["Continue with Google", "使用 Google 继续", "Teruskan dengan Google"], ["Continue with Microsoft", "使用 Microsoft 继续", "Teruskan dengan Microsoft"], ["or", "或", "atau"],
+  // settings (new)
+  ["Account", "账户", "Akaun"], ["Personal info", "个人信息", "Maklumat peribadi"], ["Sign-in & security", "登录与安全", "Log masuk & keselamatan"],
+  ["You & your partner", "你和另一半", "Anda & pasangan"], ["Preferences", "偏好设置", "Keutamaan"], ["Appearance", "外观", "Paparan"],
+  ["Sound & notifications", "声音与通知", "Bunyi & pemberitahuan"], ["Privacy", "隐私", "Privasi"], ["Privacy & data", "隐私与数据", "Privasi & data"],
+  ["Finish your profile", "完善个人资料", "Lengkapkan profil anda"], ["Basics", "基本信息", "Asas"], ["Gender", "性别", "Jantina"], ["Male", "男", "Lelaki"], ["Female", "女", "Perempuan"],
+  ["Other", "其他", "Lain-lain"], ["Prefer not to say", "不愿透露", "Tidak mahu nyatakan"], ["Pronouns", "代称", "Kata ganti diri"], ["Birthday", "生日", "Hari jadi"],
+  ["Where you're from", "来自哪里", "Asal anda"], ["Nationality", "国籍", "Kewarganegaraan"], ["Languages", "语言", "Bahasa"], ["Address", "地址", "Alamat"],
+  ["Body & goals", "身体与目标", "Badan & matlamat"], ["Health basics", "健康基本信息", "Asas kesihatan"], ["Blood type", "血型", "Jenis darah"], ["Allergies", "过敏", "Alahan"],
+  ["Emergency contact", "紧急联系人", "Hubungan kecemasan"], ["Not set", "未设置", "Belum ditetapkan"], ["Ways to sign in", "登录方式", "Cara log masuk"],
+  ["Email", "邮箱", "E-mel"], ["Phone", "手机", "Telefon"], ["Linked accounts", "已关联账户", "Akaun dipautkan"], ["Not added", "未添加", "Belum ditambah"],
+  ["Set a password", "设置密码", "Tetapkan kata laluan"], ["Your data", "你的数据", "Data anda"], ["Download my data", "下载我的数据", "Muat turun data saya"], ["Delete account", "删除账户", "Padam akaun"],
+  // health
+  ["Health", "健康", "Kesihatan"], ["Medicine reminders, fever & symptoms, self-care guide", "用药提醒、发烧与症状、自我护理指南", "Peringatan ubat, demam & simptom, panduan penjagaan diri"],
+  ["Medicines", "药物", "Ubat-ubatan"], ["Fever", "发烧", "Demam"], ["Guide", "指南", "Panduan"], ["Today's medicines", "今天的药", "Ubat hari ini"],
+  ["Taken", "已服用", "Sudah makan"], ["Skip", "跳过", "Langkau"], ["Take now", "现在服用", "Makan sekarang"], ["When needed", "需要时", "Bila perlu"],
+  ["Add a medicine", "添加药物", "Tambah ubat"], ["Medicine", "药物", "Ubat"], ["What it's for", "用途", "Untuk apa"], ["Dose", "剂量", "Dos"],
+  ["How often", "频率", "Berapa kerap"], ["Once a day", "每天一次", "Sekali sehari"], ["Twice", "两次", "Dua kali"], ["3 times", "三次", "3 kali"], ["4 times", "四次", "4 kali"],
+  ["At night", "晚上", "Waktu malam"], ["My times", "自定时间", "Masa saya"], ["Before food", "饭前", "Sebelum makan"], ["With food", "随餐", "Semasa makan"], ["After food", "饭后", "Selepas makan"],
+  ["Any time", "任何时间", "Bila-bila masa"], ["Common medicines", "常用药物", "Ubat biasa"], ["What may help", "可能有帮助", "Apa yang mungkin membantu"], ["Log", "记录", "Log"],
+  ["How are you feeling?", "你感觉怎么样？", "Bagaimana perasaan anda?"], ["Temperature (°C)", "体温（°C）", "Suhu (°C)"], ["Symptoms", "症状", "Simptom"], ["How unwell", "不适程度", "Tahap tidak sihat"],
+  ["Common illnesses", "常见疾病", "Penyakit biasa"], ["Staying well", "保持健康", "Kekal sihat"], ["Nothing scheduled today.", "今天没有安排。", "Tiada jadual hari ini."],
+  ["Usually helps", "通常有帮助", "Biasanya membantu"], ["See a doctor if", "如出现以下情况请看医生", "Jumpa doktor jika"], ["Time to refill", "该补药了", "Masa untuk tambah stok"],
+  ["Normal", "正常", "Normal"], ["High fever", "高烧", "Demam tinggi"], ["Very high fever", "超高烧", "Demam sangat tinggi"],
 ];
 const DICT = new Map(T.map(([en, zh, ms]) => [en, { zh, ms }]));
 // a few patterns with numbers in them

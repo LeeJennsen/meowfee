@@ -82,7 +82,7 @@ export function garden(m) {
   const earned = p.badges.filter((b) => b[3]);
   return h("div.garden",
     h("section.card.center",
-      h("small.muted", store.partner ? `${store.me.display_name} & ${store.partner.display_name}'s garden` : "Your garden"),
+      h("small.muted", store.partner ? `${store.me.display_name} & ${(store.partner?.display_name ?? "your partner")}'s garden` : "Your garden"),
       scene(p),
       h("h3", `Level ${p.level}`),
       h("div.progress.good", h("i", { style: { width: `${Math.round(into * 100)}%` } })),

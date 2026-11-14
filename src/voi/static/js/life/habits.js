@@ -116,7 +116,7 @@ function detail(hb, state, draw, toggle, doneOf) {
     h("section.card", monthNav(state, "hbMonth", draw),
       heatmap(state.hbMonth, (k) => (set.has(k) ? 4 : due(hb, k) && k < dayKey() ? 0 : null), { onPick: (k) => k <= dayKey() && toggle(hb, k), title: (k) => (set.has(k) ? "done" : "") }),
       h("small.muted", "Tap a day to mark it done or undo it (for days you forgot to tick).")),
-    hb.together !== false && store.partner ? h("p.muted.center", `${store.partner.display_name}: ${habitStreak(hb, theirs).n} ${habitStreak(hb, theirs).unit}s · ${Math.round(completion(hb, theirs) * 100)}% in 30 days`) : null,
+    hb.together !== false && store.partner ? h("p.muted.center", `${(store.partner?.display_name ?? "your partner")}: ${habitStreak(hb, theirs).n} ${habitStreak(hb, theirs).unit}s · ${Math.round(completion(hb, theirs) * 100)}% in 30 days`) : null,
     h("div.row", { style: { gap: "6px" } },
       h("button.btn.ghost.grow", { onclick: () => habitForm(hb) }, "Edit"),
       h("button.btn.ghost.grow", { onclick: async () => { await saveItem("habit", hb.id, { paused: true }).catch(fail); state.openHabit = null; toast("Paused"); } }, "Pause"),

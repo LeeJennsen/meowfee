@@ -84,7 +84,7 @@ async def run_recurring(ctx: Ctx, user: User, today: date | None = None) -> dict
     the same claim, so they can't run twice or without it.
     """
     cid = require_couple(user)
-    today = today or utcnow().date()
+    today = today or (utcnow() + timedelta(hours=ctx.settings.tz_offset_hours)).date()
     rows = await ctx.db.scalars(select(Item).where(Item.couple_id == cid, Item.kind == "recurring"))
     # Plain snapshots: a rollback below expires ORM objects, and an expired
     # attribute can't be lazy-loaded in async code.
@@ -169,7 +169,7 @@ async def receive_now(
     transfers given as a percentage use it. Clears any "not yet" delay.
     """
     cid = require_couple(user)
-    today = today or utcnow().date()
+    today = today or (utcnow() + timedelta(hours=ctx.settings.tz_offset_hours)).date()
     rows = await ctx.db.scalars(select(Item).where(Item.couple_id == cid, Item.kind == "recurring"))
     snaps: list[Snap] = [(r.id, dict(r.data or {}), r.updated_at, r.user_id, r.private) for r in rows]
     snap = next((x for x in snaps if x[0] == rec_id and (not x[4] or x[3] == user.id)), None)

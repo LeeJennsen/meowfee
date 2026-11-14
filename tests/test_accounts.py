@@ -1,0 +1,108 @@
+"""Sign in with username, email or phone; account details stay private; Google/Microsoft."""
+
+import urllib.parse
+
+from .conftest import H, user
+
+
+def _reg(new_client, **body):
+    c = new_client()
+    r = c.post("/api/register", json={"password": "password123", **body}, headers=H)
+    return c, r
+
+
+def test_signup_and_login_with_email_or_phone(new_client):
+    c, r = _reg(new_client, email="Mei.Ling@Example.com", phone="012-345 6789", display_name="Mei")
+    assert r.status_code == 200, r.text
+    acc = c.get("/api/me").json()["account"]
+    assert acc == {
+        "email": "mei.ling@example.com",
+        "phone": "+60123456789",
+        "has_password": True,
+        "linked": [],
+    }
+    assert c.get("/api/me").json()["user"]["username"].startswith("mei.ling")
+    for who in ("MEI.LING@example.com", "+60 12-345 6789", "0123456789"):
+        assert (
+            new_client()
+            .post("/api/login", json={"username": who, "password": "password123"}, headers=H)
+            .status_code
+            == 200
+        ), who
+    assert (
+        new_client()
+        .post("/api/login", json={"username": "0123456789", "password": "nope-nope"}, headers=H)
+        .status_code
+        == 401
+    )
+    # taken
+    assert _reg(new_client, email="mei.ling@example.com")[1].status_code == 409
+    assert _reg(new_client)[1].status_code == 400  # nothing to sign in with
+    assert _reg(new_client, email="not-an-email")[1].status_code == 400
+
+
+def test_existing_user_adds_details_later_and_partner_cannot_see_them(pair):
+    a, b = pair
+    r = a.patch("/api/me", json={"email": "alice@example.org", "phone": "+44 7700 900123"}, headers=H)
+    assert r.status_code == 200, r.text
+    assert r.json()["account"]["email"] == "alice@example.org"
+    seen = b.get("/api/me").json()["partner"]
+    assert "email" not in seen and "phone" not in seen
+    assert b.patch("/api/me", json={"email": "alice@example.org"}, headers=H).status_code == 409
+    assert a.patch("/api/me", json={"email": ""}, headers=H).json()["account"]["email"] == ""
+
+
+def test_google_sign_in_creates_then_reuses_account(client, monkeypatch, new_client):
+    from voi.services import oauth
+
+    s = client.app.state.settings
+    for k, v in {
+        "public_url": "https://voi.test",
+        "google_client_id": "cid",
+        "google_client_secret": "sec",
+    }.items():
+        monkeypatch.setattr(s, k, v)
+    claims = {"sub": "g-123", "email": "Sam@gmail.com", "email_verified": True, "name": "Sam"}
+    monkeypatch.setattr(oauth, "_exchange_sync", lambda *_: claims)
+    assert client.get("/api/signup").json()["providers"] == [{"key": "google", "name": "Google"}]
+
+    def sign_in(link_token=None):
+        client.cookies.clear()
+        r = client.get(f"/api/oauth/google/start?link={1 if link_token else 0}", follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"].startswith("https://accounts.google.com/")
+        state = urllib.parse.parse_qs(urllib.parse.urlparse(r.headers["location"]).query)["state"][0]
+        cookie = f"voi_oauth={r.cookies['voi_oauth']}" + (f"; voi_session={link_token}" if link_token else "")
+        client.cookies.clear()
+        r = client.get(
+            f"/api/oauth/google/callback?code=x&state={state}",
+            headers={"cookie": cookie},
+            follow_redirects=False,
+        )
+        client.cookies.clear()
+        return r
+
+    r = sign_in()
+    assert r.status_code == 303 and r.headers["location"] == "/", r.headers
+    tok = r.cookies["voi_session"]
+    me = client.get("/api/me", headers={"cookie": f"voi_session={tok}"}).json()
+    assert me["account"]["email"] == "sam@gmail.com" and me["account"]["has_password"] is False
+    assert me["account"]["linked"][0]["provider"] == "google"
+    client.cookies.clear()
+    r2 = sign_in()  # same Google account → same voi account
+    uid2 = client.get("/api/me", headers={"cookie": f"voi_session={r2.cookies['voi_session']}"}).json()[
+        "user"
+    ]["id"]
+    client.cookies.clear()
+    assert uid2 == me["user"]["id"]
+    # a bad state is refused
+    client.cookies.clear()
+    bad = client.get("/api/oauth/google/callback?code=x&state=nope", follow_redirects=False)
+    assert "signin_error" in bad.headers["location"]
+
+    # linking Google to an existing account
+    claims.update(sub="g-999", email="other@gmail.com")
+    c = user("linker")
+    r = sign_in(link_token=c.token)
+    assert r.headers["location"] == "/#/settings/account", r.headers
+    assert c.get("/api/me").json()["account"]["linked"][0]["email"] == "other@gmail.com"
+    assert c.delete("/api/oauth/google", headers=H).json()["account"]["linked"] == []

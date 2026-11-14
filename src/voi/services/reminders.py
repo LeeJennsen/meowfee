@@ -229,3 +229,48 @@ async def check_alarms(ctx: Ctx, now: datetime | None = None) -> int:
             await notify_alarm(ctx, user, row.id, a.get("label") or "Alarm", a.get("time") or "")
             rung += 1
     return rung
+
+
+async def check_medicines(ctx: Ctx, now: datetime | None = None) -> int:
+    """Medicine times that are due (and snoozes): one push per slot, Taken / Snooze."""
+    from .push import notify_medicine
+
+    now = now or (utcnow() + timedelta(hours=ctx.settings.tz_offset_hours)).replace(tzinfo=None)
+    epoch = utcnow().timestamp()
+    today = now.date().isoformat()
+    sent = 0
+    for row in list(await ctx.db.scalars(select(Item).where(Item.kind == "medicine"))):
+        m = dict(row.data or {})
+        new, slot = None, ""
+        if m.get("snooze") and epoch >= m["snooze"]:
+            slot = m.get("snooze_slot") or ""
+            new = {**m, "snooze": None}
+        elif m.get("on", True) and not m.get("prn") and m.get("times"):
+            if (m.get("start") and today < m["start"]) or (m.get("end") and today > m["end"]):
+                continue
+            days = m.get("days") or []
+            if days and now.weekday() not in days:
+                continue
+            for t in m["times"]:
+                hh, mm = (int(x) for x in t.split(":"))
+                at = datetime(now.year, now.month, now.day, hh, mm)
+                key = f"{today}T{t}"
+                if at <= now <= at + timedelta(minutes=2) and m.get("fired", "") < key:
+                    new, slot = {**m, "fired": key}, t
+                    break
+        if new is None:
+            continue
+        done = await ctx.db.execute(
+            update(Item)
+            .where(Item.id == row.id, Item.updated_at == row.updated_at)
+            .values(data=new, updated_at=utcnow())
+        )
+        if done.rowcount != 1:
+            await ctx.db.rollback()
+            continue
+        await ctx.db.commit()
+        user = await ctx.db.get(User, row.user_id)
+        if user is not None:
+            await notify_medicine(ctx, user, row.id, m, slot)
+            sent += 1
+    return sent

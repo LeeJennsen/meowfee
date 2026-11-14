@@ -1,6 +1,6 @@
 // voi service worker: caches the app shell so it opens offline and installs as an app.
 // API calls always go to the network.
-const CACHE = "voi-v42";
+const CACHE = "voi-v43";
 // The minimum to open offline. Every other file is cached the first time it loads.
 const SHELL = ["/", "/static/css/app.css", "/static/css/stickers.css", "/static/css/effects.css", "/static/css/editor.css", "/static/css/calm.css", "/static/css/layout.css", "/static/icon.svg", "/static/manifest.webmanifest",
   "/static/js/theme-boot.js", "/static/js/app.js", "/static/vendor/leaflet/leaflet.js", "/static/vendor/leaflet/leaflet.css"];
@@ -32,6 +32,16 @@ self.addEventListener("notificationclick", (e) => {
     e.waitUntil(fetch(`/api/alarms/${e.notification.data.alarm}/snooze?minutes=10`, { method: "POST", headers: { "x-voi": "1" }, credentials: "same-origin" }).catch(() => {}));
     return;
   }
+  // Medicine: log the dose or snooze straight from the notification
+  const med = e.notification.data?.medicine;
+  if (med && (e.action === "taken" || e.action === "msnooze")) {
+    const slot = e.notification.data.slot || "";
+    const req = e.action === "taken"
+      ? fetch(`/api/medicines/${med}/dose`, { method: "POST", headers: { "x-voi": "1", "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ slot }) })
+      : fetch(`/api/medicines/${med}/snooze?minutes=10&slot=${encodeURIComponent(slot)}`, { method: "POST", headers: { "x-voi": "1" }, credentials: "same-origin" });
+    e.waitUntil(req.catch(() => {}));
+    return;
+  }
   if (e.action === "decline") {   // tell the caller straight away; voi stays closed
     e.waitUntil(fetch("/api/calls/decline", { method: "POST", headers: { "x-voi": "1" }, credentials: "same-origin" }).catch(() => {}));
     return;
@@ -53,6 +63,14 @@ self.addEventListener("push", (e) => {
     if (d.ended) {
       for (const n of await self.registration.getNotifications({ tag: "call" })) n.close();
       return self.registration.showNotification(d.title, { body: d.body, tag: "call-missed", icon: "/static/icon.svg", badge: "/static/icon.svg", data: { url: d.url || "/#/chat" } });
+    }
+    // Medicine time: shown even while voi is open, stays until you answer it.
+    if (d.medicine) {
+      return self.registration.showNotification(d.title, {
+        body: d.body, tag: d.tag, renotify: true, requireInteraction: true, icon: "/static/icon.svg", badge: "/static/icon.svg",
+        vibrate: [300, 150, 300, 150, 300], data: { url: d.url, medicine: d.medicine, slot: d.slot },
+        actions: [{ action: "taken", title: "✅ Taken" }, { action: "msnooze", title: "⏰ In 10 min" }],
+      });
     }
     // If voi is open and on screen, the app shows it itself.
     if (cs.some((c) => c.visibilityState === "visible" && c.focused)) return;

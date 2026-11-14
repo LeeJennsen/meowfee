@@ -13,13 +13,13 @@ def _register(client, username, **extra):
 
 
 def test_signup_is_open_by_default(client):
-    assert client.get("/api/signup").json() == {"mode": "open"}
+    assert client.get("/api/signup").json()["mode"] == "open"
     assert _register(client, "openuser1").status_code == 200
 
 
 def test_signup_closed(client, monkeypatch):
     monkeypatch.setattr(client.app.state.settings, "registration", "closed")
-    assert client.get("/api/signup").json() == {"mode": "closed"}
+    assert client.get("/api/signup").json()["mode"] == "closed"
     assert _register(client, "closeduser1").status_code == 403
 
 
@@ -27,7 +27,7 @@ def test_signup_with_invite_code(client, monkeypatch):
     s = client.app.state.settings
     monkeypatch.setattr(s, "registration", "code")
     monkeypatch.setattr(s, "registration_code", "let-us-in")
-    assert client.get("/api/signup").json() == {"mode": "code"}
+    assert client.get("/api/signup").json()["mode"] == "code"
     assert _register(client, "codeuser1").status_code == 403
     assert _register(client, "codeuser2", invite_code="wrong").status_code == 403
     assert _register(client, "codeuser3", invite_code="let-us-in").status_code == 200
@@ -37,7 +37,7 @@ def test_code_mode_without_a_code_is_closed(client, monkeypatch):
     s = client.app.state.settings
     monkeypatch.setattr(s, "registration", "code")
     monkeypatch.setattr(s, "registration_code", None)
-    assert client.get("/api/signup").json() == {"mode": "closed"}
+    assert client.get("/api/signup").json()["mode"] == "closed"
     assert _register(client, "codeuser4", invite_code="").status_code == 403
 
 

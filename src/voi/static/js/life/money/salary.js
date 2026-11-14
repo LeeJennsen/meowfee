@@ -16,7 +16,7 @@ export async function salary(m, state, draw) {
   state.who ||= "me";
   const s = state.who === "me" ? mySalary(m) : partnerS;
   const own = s && mine(s);
-  const chooser = partnerS ? h("div.chips", [["me", "You"], ["partner", store.partner.display_name]].map(([k, l]) =>
+  const chooser = partnerS ? h("div.chips", [["me", "You"], ["partner", (store.partner?.display_name ?? "your partner")]].map(([k, l]) =>
     h("button.chip" + (state.who === k ? ".on" : ""), { onclick: () => { state.who = k; draw(); } }, l))) : null;
 
   if (!s) {
@@ -42,7 +42,7 @@ export async function salary(m, state, draw) {
   const overridden = Object.keys(ruleState.overrides?.[country.code]?.[year] || {}).length > 0;
   const cur = r.currency, M = (v) => money(v, cur);
   const mo = r.monthly, an = r.annual, er = r.employer;
-  const name = own ? "Your" : `${store.partner.display_name}'s`;
+  const name = own ? "Your" : `${(store.partner?.display_name ?? "your partner")}'s`;
   const noWithholding = r.withholding === "none";
   const slices = [{ value: mo.net - (mo.tax_reserve || 0), color: "#6fb886" }, ...mo.lines.map((l, i) => ({ value: l.amount, color: COLORS[i % COLORS.length] })),
     ...(mo.tax_reserve ? [{ value: mo.tax_reserve, color: "#f0679a" }] : [])];
@@ -111,7 +111,7 @@ export async function salary(m, state, draw) {
     own && country.reliefs.length ? reliefCard(s, r, country) : null,
     own ? incrementCard(m, s, r) : null,
     historyCard(m, s, own, cur),
-    own ? h("section.card", h("div.row.between", h("div", h("b", "Share with " + store.partner.display_name), h("br"), h("small.muted", s.private ? "Only you can see your pay." : `${store.partner.display_name} can see your pay and tax.`)),
+    own ? h("section.card", h("div.row.between", h("div", h("b", "Share with " + (store.partner?.display_name ?? "your partner")), h("br"), h("small.muted", s.private ? "Only you can see your pay." : `${(store.partner?.display_name ?? "your partner")} can see your pay and tax.`)),
       (() => { const inp = h("input", { type: "checkbox", checked: !s.private }); inp.addEventListener("change", () => saveItem("salary", s.id, { private: !inp.checked }).catch(fail)); return h("label.switch", inp, h("span")); })())) : null,
     disclaimer());
 }

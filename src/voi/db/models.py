@@ -49,11 +49,27 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(32), unique=True)  # stored lower-case
+    email: Mapped[str | None] = mapped_column(String(254), unique=True, index=True)  # lower-case; sign in with it
+    phone: Mapped[str | None] = mapped_column(String(20), unique=True, index=True)  # +60123456789; sign in with it
     display_name: Mapped[str] = mapped_column(String(40))
     password_hash: Mapped[str] = mapped_column(String(255))
     couple_id: Mapped[int | None] = mapped_column(ForeignKey("couples.id", ondelete="SET NULL"), index=True)
     profile: Mapped[dict[str, Any]] = mapped_column(default=dict)
     sharing: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class Identity(Base):
+    """A linked sign-in from another app (Google, Microsoft)."""
+
+    __tablename__ = "identities"
+    __table_args__ = (UniqueConstraint("provider", "subject"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(20))
+    subject: Mapped[str] = mapped_column(String(255))
+    email: Mapped[str | None] = mapped_column(String(254))
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 

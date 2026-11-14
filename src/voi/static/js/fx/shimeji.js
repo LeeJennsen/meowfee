@@ -308,8 +308,8 @@ function syncPartnerCat() {
   if (!theirs) {
     const c = catFor(store.partner, defaultCoat(store.partner));
     theirs = new Cat({ id: "partner", ...c, entering: online, away: !online,
-      lines: [`${store.partner.display_name} is here!`, "mew!", "♥", "hello~", "mrrrp"] });
-    if (online) theirs.say(`${store.partner.display_name}'s ${c.name}`, 2500);
+      lines: [`${(store.partner?.display_name ?? "your partner")} is here!`, "mew!", "♥", "hello~", "mrrrp"] });
+    if (online) theirs.say(`${(store.partner?.display_name ?? "your partner")}'s ${c.name}`, 2500);
     run();
   } else if (theirs.away === online) {
     theirs.setAway(!online);

@@ -15,14 +15,18 @@ class _In(BaseModel):
 
 
 class RegisterIn(_In):
-    username: Username
+    """Sign up with any of username, email or phone (at least one)."""
+
+    username: Username | Literal[""] = ""
+    email: Annotated[str, Field(max_length=254)] = ""
+    phone: Annotated[str, Field(max_length=24)] = ""
     password: Password
     display_name: Annotated[str, Field(max_length=40)] = ""
     invite_code: Annotated[str, Field(max_length=128)] = ""
 
 
 class LoginIn(_In):
-    username: Annotated[str, Field(max_length=32)]
+    username: Annotated[str, Field(max_length=254)]  # username, email or phone
     password: Annotated[str, Field(max_length=256)]
 
 
@@ -41,6 +45,9 @@ class MePatch(_In):
     sharing: SharingIn | None = None
     old_password: str | None = None
     password: Password | None = None
+    email: Annotated[str, Field(max_length=254)] | None = None  # "" removes it
+    phone: Annotated[str, Field(max_length=24)] | None = None
+    username: Username | None = None
 
     @field_validator("profile")
     @classmethod

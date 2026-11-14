@@ -348,7 +348,7 @@ async function renderChat(view) {
     const atBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 90;
     const prevH = msgs.scrollHeight, prevTop = msgs.scrollTop;
     const frag = document.createDocumentFragment();
-    if (!S.list.length && !pending().length) frag.append(h("div.empty", h("span.big", "💌"), `Say hi to ${store.partner.display_name}!`,
+    if (!S.list.length && !pending().length) frag.append(h("div.empty", h("span.big", "💌"), `Say hi to ${(store.partner?.display_name ?? "your partner")}!`,
       h("small.muted", { style: { display: "block", marginTop: "6px" } }, "Messages stay on your own server.")));
     if (S.doneOld && S.list.length) frag.append(h("div.msg.system", "🔒 This is the start of your chat"));
     let day = null, section = null;

@@ -145,7 +145,7 @@ async def insights(ctx: Ctx, user: User, days: int = 30) -> dict[str, Any]:
     cid = require_couple(user)
     partner = await partner_of(ctx, user)
     people = [user.id] + ([partner.id] if partner else [])
-    today = utcnow().date()
+    today = (utcnow() + timedelta(hours=ctx.settings.tz_offset_hours)).date()  # local day
     first = today - timedelta(days=days - 1)
     since = utcnow() - timedelta(days=days + 1)  # created_at prefilter; exact day check below
 
@@ -225,7 +225,7 @@ async def insights(ctx: Ctx, user: User, days: int = 30) -> dict[str, Any]:
     ).all()
     msgs_per_day: dict[str, int] = defaultdict(int)
     for (at,) in msg_days_rows:
-        msgs_per_day[at.date().isoformat()] += 1
+        msgs_per_day[(at + timedelta(hours=ctx.settings.tz_offset_hours)).date().isoformat()] += 1
 
     def avg(xs: list[float]) -> float | None:
         return round(sum(xs) / len(xs), 2) if xs else None

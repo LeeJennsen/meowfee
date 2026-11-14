@@ -7,6 +7,7 @@ export const empty = (icon, text) => h("div.empty", h("span.big", icon), text);
 export const mine = (x) => x.user_id === store.me.id;
 export const who = (x) => mine(x) ? "You" : store.partner?.display_name;
 export function personChips(state, draw, { both = true } = {}) {
+  if (!store.partner) { state.person = "me"; return null; }  // on your own: nothing to switch
   const opts = [["me", "You"], ["partner", store.partner?.display_name], ...(both ? [["both", "Both"]] : [])];
   state.person ||= "me";
   return h("div.chips", opts.map(([k, l]) => h("button.chip" + (state.person === k ? ".on" : ""), { onclick: () => { state.person = k; draw(); } }, l)));

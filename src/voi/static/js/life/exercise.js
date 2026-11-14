@@ -64,7 +64,7 @@ export async function exercise(_, state, draw) {
         } }, `${e} ${t}`))))),
     h("section.card",
       h("div.row.between", h("h3", "This week"), h("button.btn.small.ghost", { onclick: () => goalSheet(goal) }, `Goal ${goal} min`)),
-      h("div.ex-week", [["You", myWeek, goal, "var(--me)"], ...(store.partner ? [[store.partner.display_name, theirWeek, pgoal, "var(--you)"]] : [])].map(([n, v, g, c]) =>
+      h("div.ex-week", [["You", myWeek, goal, "var(--me)"], ...(store.partner ? [[(store.partner?.display_name ?? "your partner"), theirWeek, pgoal, "var(--you)"]] : [])].map(([n, v, g, c]) =>
         h("div", h("div.row.between", h("b", n), h("small.muted", `${Math.round(v)} / ${g} min${v >= g ? " ✅" : ""}`)), h("div.progress", h("i", { style: { width: `${Math.min(100, (100 * v) / g)}%`, background: c } }))))),
       h("small.muted", "WHO recommends at least 150 minutes of moderate activity a week (or 75 vigorous), plus strength work twice a week.")),
     h("div.kpis",

@@ -20,6 +20,7 @@ from voi.api.routes import (
     chat,
     couple,
     finance,
+    health,
     items,
     live,
     market,
@@ -73,6 +74,7 @@ async def _background_jobs(app: FastAPI, every: float = 15) -> None:
                 await messages.send_due(ctx)
                 await messages.purge_expired(ctx)
                 await reminders.check_alarms(ctx)  # every tick (~15 s), so alarms ring on time
+                await reminders.check_medicines(ctx)
                 # Price alerts every ~2 minutes (prices are cached for a minute).
                 if tick % max(1, int(120 // every)) == 0:
                     await alerts.check(ctx)
@@ -175,7 +177,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             h.setdefault("Cache-Control", "no-store")
         return resp
 
-    for r in (auth, couple, live, items, messages, chat, media, overview, finance, market, system, ws):
+    for r in (auth, couple, live, items, messages, chat, media, overview, finance, health, market, system, ws):
         app.include_router(r.router)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

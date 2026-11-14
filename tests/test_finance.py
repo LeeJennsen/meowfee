@@ -537,18 +537,19 @@ def test_recurring_income_keeps_currency_and_whose_it_is(pair):
     assert seen["user_id"] == a.get("/api/items/recurring").json()[0]["user_id"]
 
 
-def test_recurring_run_uses_the_phones_date_within_a_day(pair):
+def test_recurring_run_uses_the_phones_date_within_a_day(pair, client):
     from voi.core.time import utcnow
 
     a, _ = pair
-    utc = utcnow().date()
+    # the server's local day (its home time zone), which a far-off phone date falls back to
+    utc = (utcnow() + timedelta(hours=client.app.state.settings.tz_offset_hours)).date()
     tomorrow = (utc + timedelta(days=1)).isoformat()
     a.post(
         "/api/items/recurring",
         json={"title": "Rent", "amount": 1800, "every": "monthly", "next": tomorrow},
         headers=H,
     )
-    # A date too far from the server's is ignored (clamped to UTC today): nothing due.
+    # A date too far from the server's is ignored (clamped to its local today): nothing due.
     far = (utc + timedelta(days=5)).isoformat()
     assert a.post(f"/api/finance/recurring/run?today={far}", headers=H).json()["posted"] == []
     # Already "tomorrow" on the phone (e.g. after midnight in Kuala Lumpur): posts now.

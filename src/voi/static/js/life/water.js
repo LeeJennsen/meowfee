@@ -97,7 +97,7 @@ export async function water(_, state, draw) {
       tile("Goal", L(goal), store.me.profile?.water_ml ? "you set it" : store.me.profile?.weight ? "35 ml × your weight" : "set it in your profile"),
       tile("Goal days (30)", `${daysBack(30).filter(met(myDays)).length} / 30`)),
     store.partner ? h("section.card",
-      h("div.row.between", h("h3", `💧 ${store.partner.display_name} today`), h("small.muted", `${L(tml)} of ${L(pgoal)}`)),
+      h("div.row.between", h("h3", `💧 ${(store.partner?.display_name ?? "your partner")} today`), h("small.muted", `${L(tml)} of ${L(pgoal)}`)),
       h("div.progress", h("i", { style: { width: `${Math.min(100, (100 * tml) / pgoal)}%` } })),
       h("button.btn.small.ghost", { style: { marginTop: "8px" }, onclick: () => sendNudge("💧", "Drink some water!") }, "Remind them 💧")) : null,
     h("section.card", h("h3", "Last 14 days"),

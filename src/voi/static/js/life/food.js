@@ -27,8 +27,10 @@ import { planDay } from "./suggest.js";
 export function calorieGoal(user = store.me) {
   const p = user?.profile || {};
   if (p.kcal) return Number(p.kcal);
-  if (p.weight && p.height && p.age && p.sex) {
-    const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === "m" ? 5 : -161);
+  const sex = p.sex || { male: "m", female: "f" }[p.gender];
+  const age = p.age || (p.birthday ? Math.floor((Date.now() - new Date(p.birthday + "T00:00")) / 31557600000) : null);
+  if (p.weight && p.height && age && sex) {
+    const bmr = 10 * p.weight + 6.25 * p.height - 5 * age + (sex === "m" ? 5 : -161);
     const tdee = bmr * Number(p.activity || 1.375);
     return Math.round(tdee + (p.goal === "lose" ? -500 : p.goal === "gain" ? 300 : 0));
   }
@@ -54,7 +56,7 @@ export async function todayCalories(day = dayKey(), uid = store.me.id) {
 }
 export async function food(_, state, draw) {
   state.person ||= "me";
-  const uid = state.person === "me" ? store.me.id : store.partner.id;
+  const uid = state.person === "me" ? store.me.id : store.partner?.id;
   const user = state.person === "me" ? store.me : store.partner;
   const d = await todayCalories(state.day || dayKey(), uid);
   const goal = calorieGoal(user);

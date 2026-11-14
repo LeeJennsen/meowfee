@@ -8,9 +8,9 @@ export const GAMES = [
   { key: "ttt", icon: "⭕", name: "Tic-tac-toe", desc: "Live, against each other", render: tictactoe },
   { key: "c4", icon: "🟡", name: "Connect Four", desc: "Live, four in a row wins", render: connect4 },
   { key: "draw", icon: "🎨", name: "Draw together", desc: "One canvas, both of you", render: drawTogether },
-  { key: "memory", icon: "🃏", name: "Memory match", desc: "Beat each other's best", render: memory },
-  { key: "wyr", icon: "🤔", name: "Would you rather", desc: "See how alike you are", render: wouldYouRather },
-  { key: "cards", icon: "💬", name: "Talk cards", desc: "Questions for date night", render: talkCards },
+  { key: "memory", solo: true, icon: "🃏", name: "Memory match", desc: "Beat each other's best", render: memory },
+  { key: "wyr", solo: true, icon: "🤔", name: "Would you rather", desc: "See how alike you are", render: wouldYouRather },
+  { key: "cards", solo: true, icon: "💬", name: "Talk cards", desc: "Questions for date night", render: talkCards },
   { key: "rps", icon: "✊", name: "Rock paper scissors", desc: "Live: pick in secret, reveal together", render: rockPaperScissors },
   { key: "word", icon: "🔤", name: "Guess my word", desc: "Live: one sets a word, the other guesses", render: guessMyWord },
 ];
@@ -22,9 +22,9 @@ export const playRoutes = {
 
 function hub(view) {
   view.append(
-    h("div.grid2", GAMES.map((g) => h("a.card", { href: `#/play/${g.key}`, style: { textDecoration: "none", color: "inherit", textAlign: "center", marginBottom: 0 } },
+    h("div.grid2", GAMES.map((g) => h("a.card" + (!store.partner && !g.solo ? ".locked" : ""), { href: `#/play/${g.key}`, style: { textDecoration: "none", color: "inherit", textAlign: "center", marginBottom: 0 } },
       h("div", { style: { fontSize: "2.4rem" } }, g.icon), h("b", g.name), h("br"), h("small", g.desc)))),
-    h("p.center.muted", { style: { marginTop: "16px" } }, h("small", "Live games work when you both have the game open — send an invite and they'll get a tap-to-join.")));
+    h("p.center.muted", { style: { marginTop: "16px" } }, h("small", store.partner ? "Live games work when you both have the game open — send an invite and they'll get a tap-to-join." : "Memory match, Would you rather and Talk cards work on your own. Link a partner in Settings for the live games.")));
 }
 
 // Invites from the partner, wherever you are in the app.
@@ -33,7 +33,7 @@ bus.on("ws:game", (m) => {
   const g = GAMES.find((x) => x.key === m.g);
   if (!g || currentRoute() === `play/${g.key}`) return;
   navigator.vibrate?.(80);
-  sheet(`${store.partner.display_name} wants to play ${g.name} ${g.icon}`, (close) => h("div.grid2",
+  sheet(`${(store.partner?.display_name ?? "your partner")} wants to play ${g.name} ${g.icon}`, (close) => h("div.grid2",
     h("button.btn.ghost", { onclick: close }, "Not now"),
     h("button.btn", { onclick: () => { close(); location.hash = `#/play/${g.key}`; } }, "Join")));
 });
@@ -66,14 +66,14 @@ function liveBoard(view, g, fresh, renderBoard) {
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 function tictactoe(view) {
   return liveBoard(view, "ttt",
-    (prev) => { const x = prev ? (prev.x === store.me.id ? store.partner.id : store.me.id) : store.me.id; return { board: Array(9).fill(null), x, turn: x, score: prev?.score || {} }; },
+    (prev) => { const x = prev ? (prev.x === store.me.id ? store.partner?.id : store.me.id) : store.me.id; return { board: Array(9).fill(null), x, turn: x, score: prev?.score || {} }; },
     (s, update, status) => {
       const mark = (uid) => (uid === s.x ? "❌" : "⭕");
       const win = LINES.find(([a, b, c]) => s.board[a] && s.board[a] === s.board[b] && s.board[a] === s.board[c]);
       const full = s.board.every(Boolean);
       const winner = win ? s.board[win[0]] : null;
-      status.textContent = winner ? (winner === store.me.id ? "You win! 🎉" : `${store.partner.display_name} wins!`)
-        : full ? "It's a draw 🤝" : s.turn === store.me.id ? `Your turn (${mark(store.me.id)})` : `${store.partner.display_name}'s turn…`;
+      status.textContent = winner ? (winner === store.me.id ? "You win! 🎉" : `${(store.partner?.display_name ?? "your partner")} wins!`)
+        : full ? "It's a draw 🤝" : s.turn === store.me.id ? `Your turn (${mark(store.me.id)})` : `${(store.partner?.display_name ?? "your partner")}'s turn…`;
       if (winner === store.me.id && !s.celebrated) { burst("🎉", 10); s.celebrated = true; }
       return h("div",
         h("div.ttt", s.board.map((v, i) => h("button" + (win?.includes(i) ? ".win" : ""), {
@@ -82,10 +82,10 @@ function tictactoe(view) {
             const board = [...s.board]; board[i] = store.me.id;
             const w = LINES.find(([a, b, c]) => board[a] && board[a] === board[b] && board[a] === board[c]);
             const score = { ...s.score }; if (w) score[store.me.id] = (score[store.me.id] || 0) + 1;
-            update({ ...s, board, turn: store.partner.id, score, celebrated: false });
+            update({ ...s, board, turn: store.partner?.id, score, celebrated: false });
           },
         }, v ? mark(v) : ""))),
-        h("p.center.muted", `You ${s.score[store.me.id] || 0} – ${s.score[store.partner.id] || 0} ${store.partner.display_name}`));
+        h("p.center.muted", `You ${s.score[store.me.id] || 0} – ${s.score[store.partner?.id] || 0} ${(store.partner?.display_name ?? "your partner")}`));
     });
 }
 
@@ -103,13 +103,13 @@ function c4Winner(b) {
 }
 function connect4(view) {
   return liveBoard(view, "c4",
-    (prev) => { const first = prev ? (prev.first === store.me.id ? store.partner.id : store.me.id) : store.me.id; return { board: Array(42).fill(null), first, turn: first, score: prev?.score || {} }; },
+    (prev) => { const first = prev ? (prev.first === store.me.id ? store.partner?.id : store.me.id) : store.me.id; return { board: Array(42).fill(null), first, turn: first, score: prev?.score || {} }; },
     (s, update, status) => {
       const w = c4Winner(s.board);
       const full = s.board.every(Boolean);
       const color = (uid) => (uid === s.first ? "🟡" : "⚫");
-      status.textContent = w ? (w.v === store.me.id ? "Four in a row — you win! 🎉" : `${store.partner.display_name} wins!`)
-        : full ? "Board full — draw" : s.turn === store.me.id ? `Your turn ${color(store.me.id)}` : `${store.partner.display_name}'s turn…`;
+      status.textContent = w ? (w.v === store.me.id ? "Four in a row — you win! 🎉" : `${(store.partner?.display_name ?? "your partner")} wins!`)
+        : full ? "Board full — draw" : s.turn === store.me.id ? `Your turn ${color(store.me.id)}` : `${(store.partner?.display_name ?? "your partner")}'s turn…`;
       const drop = (col) => {
         if (w || s.turn !== store.me.id) return;
         for (let r = 5; r >= 0; r--) {
@@ -117,14 +117,14 @@ function connect4(view) {
             const board = [...s.board]; board[r * 7 + col] = store.me.id;
             const won = c4Winner(board);
             const score = { ...s.score }; if (won) { score[store.me.id] = (score[store.me.id] || 0) + 1; burst("🎉", 10); }
-            update({ ...s, board, turn: store.partner.id, score });
+            update({ ...s, board, turn: store.partner?.id, score });
             return;
           }
         }
       };
       return h("div",
         h("div.c4", s.board.map((v, i) => h("button" + (v ? (v === s.first ? ".p1" : ".p2") : "") + (w?.cells.includes(i) ? ".win" : ""), { onclick: () => drop(i % 7), "aria-label": `column ${(i % 7) + 1}` }))),
-        h("p.center.muted", `You ${s.score[store.me.id] || 0} – ${s.score[store.partner.id] || 0} ${store.partner.display_name}`));
+        h("p.center.muted", `You ${s.score[store.me.id] || 0} – ${s.score[store.partner?.id] || 0} ${(store.partner?.display_name ?? "your partner")}`));
     });
 }
 
@@ -169,7 +169,7 @@ async function memory(view) {
   const board = h("div.memory");
   const top = h("div.grid2",
     h("div.stat", h("b", best((s) => s.user_id === store.me.id)?.moves ?? "—"), h("small", "your best (moves)")),
-    h("div.stat", h("b", best((s) => s.user_id !== store.me.id)?.moves ?? "—"), h("small", `${store.partner.display_name}'s best`)));
+    h("div.stat", h("b", best((s) => s.user_id !== store.me.id)?.moves ?? "—"), h("small", `${(store.partner?.display_name ?? "your partner")}'s best`)));
   let timer;
   const start = () => {
     clearInterval(timer);
@@ -226,13 +226,13 @@ async function wouldYouRather(view) {
         const t = theirs.get(i);
         return h("div.card", h("h2.center", "Would you rather…"),
           h("div.choice", [a, b].map((opt, k) => h("button", { onclick: async () => {
-            try { await addItem("answer", { game: "wyr", q: i, pick: k }); if (t) toast(t.pick === k ? `💞 ${store.partner.display_name} picked the same!` : `😮 ${store.partner.display_name} picked the other one`); draw(); } catch (e) { fail(e); }
+            try { await addItem("answer", { game: "wyr", q: i, pick: k }); if (t) toast(t.pick === k ? `💞 ${(store.partner?.display_name ?? "your partner")} picked the same!` : `😮 ${(store.partner?.display_name ?? "your partner")} picked the other one`); draw(); } catch (e) { fail(e); }
           } }, opt))),
-          h("p.center.muted", h("small", t ? `${store.partner.display_name} already answered this one — pick to see!` : "")));
+          h("p.center.muted", h("small", t ? `${(store.partner?.display_name ?? "your partner")} already answered this one — pick to see!` : "")));
       })(),
       both.length ? h("div.card", h("h3", "Your answers side by side"), h("ul.list", both.slice(-10).reverse().map((q) => {
         const [a, b] = WOULD_YOU_RATHER[q], m = mineA.get(q).pick, p = theirs.get(q).pick;
-        return h("li", h("span", m === p ? "💞" : "🤷"), h("div.grow", h("small", `${a} / ${b}`), h("br"), `You: ${[a, b][m]} · ${store.partner.display_name}: ${[a, b][p]}`));
+        return h("li", h("span", m === p ? "💞" : "🤷"), h("div.grow", h("small", `${a} / ${b}`), h("br"), `You: ${[a, b][m]} · ${(store.partner?.display_name ?? "your partner")}: ${[a, b][p]}`));
       }))) : null);
   };
   await draw();
@@ -269,7 +269,7 @@ function rockPaperScissors(view) {
   return liveBoard(view, "rps",
     (prev) => ({ picks: {}, score: prev?.score || {}, round: (prev?.round || 0) + 1 }),
     (s, update, status) => {
-      const me = store.me.id, them = store.partner.id, p = store.partner.display_name;
+      const me = store.me.id, them = store.partner?.id, p = (store.partner?.display_name ?? "your partner");
       const mine = s.picks[me], theirs = s.picks[them], both = mine && theirs;
       const result = both ? (mine === theirs ? "draw" : RPS[mine][1] === theirs ? "win" : "lose") : null;
       status.textContent = both ? { win: "You win this round! 🎉", lose: `${p} wins this round`, draw: "Same pick: a draw 🤝" }[result]
@@ -297,9 +297,9 @@ const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const HEARTS = 7;
 function guessMyWord(view) {
   return liveBoard(view, "word",
-    (prev) => ({ setter: prev ? (prev.setter === store.me.id ? store.partner.id : store.me.id) : store.me.id, word: "", hint: "", guessed: [], score: prev?.score || {} }),
+    (prev) => ({ setter: prev ? (prev.setter === store.me.id ? store.partner?.id : store.me.id) : store.me.id, word: "", hint: "", guessed: [], score: prev?.score || {} }),
     (s, update, status) => {
-      const me = store.me.id, them = store.partner.id, p = store.partner.display_name;
+      const me = store.me.id, them = store.partner?.id, p = (store.partner?.display_name ?? "your partner");
       const setting = s.setter === me;
       if (!s.word) {
         status.textContent = setting ? "Choose a secret word for them to guess" : `${p} is choosing a word…`;

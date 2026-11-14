@@ -27,8 +27,8 @@ export async function insights(_, state, draw) {
   state.days ||= 30;
   const data = await api(`/api/insights?days=${state.days}`);
   const me = data.people[String(store.me.id)] || {};
-  const them = data.people[String(store.partner.id)] || {};
-  const name = store.partner.display_name;
+  const them = data.people[String(store.partner?.id)] || {};
+  const name = (store.partner?.display_name ?? "your partner");
   const t = data.totals;
   const msgs = data.series.reduce((s, x) => s + x.messages, 0);
 
@@ -42,7 +42,7 @@ export async function insights(_, state, draw) {
     await wellbeing(state.days),
     h("h2.section-title", "You and " + name),
     h("div.card.compare",
-      h("div.compare-head", h("span.avatar.sm", store.me.profile?.emoji || initial(store.me)), h("span.grow"), h("span.avatar.sm.you", store.partner.profile?.emoji || initial(store.partner))),
+      h("div.compare-head", h("span.avatar.sm", store.me.profile?.emoji || initial(store.me)), h("span.grow"), h("span.avatar.sm.you", store.partner?.profile?.emoji || initial(store.partner))),
       ROWS.map(([key, label, fmt, cap]) => {
         const a = me[key] ?? 0, b = them[key] ?? 0;
         const top = cap || Math.max(1, a, b);
@@ -80,7 +80,7 @@ function moodGrid(data) {
     const s = d.moods[String(uid)];
     return h("i", { title: `${fromKey(d.day).toLocaleDateString()}: ${s ? `${s}/5` : "no check-in"}`, style: { background: s ? MOOD_COLOR[s] : "var(--paper-2)" } });
   })));
-  return h("div", row(store.me.id, "You"), row(store.partner.id, store.partner.display_name),
+  return h("div", row(store.me.id, "You"), row(store.partner?.id, (store.partner?.display_name ?? "your partner")),
     h("div.mood-legend", h("small", "low"), MOOD_COLOR.slice(1).map((c) => h("i", { style: { background: c } })), h("small", "great")));
 }
 
@@ -114,7 +114,7 @@ async function wellbeing(days) {
     return { score: parts.length >= 2 ? Math.round(avg(parts) * 100) : null, sleep: sl.length ? avg(sl) : null, water: wa.length ? avg(wa) : null, ex, mood: mo.length ? avg(mo) : null };
   };
   const me = person(store.me.id, store.me, range), mePrev = person(store.me.id, store.me, prev);
-  const them = store.partner ? person(store.partner.id, store.partner, range) : null;
+  const them = store.partner ? person(store.partner?.id, store.partner, range) : null;
   const notes = [];
   const say = (cond, text) => cond && notes.push(text);
   if (me.sleep != null && mePrev.sleep != null) say(Math.abs(me.sleep - mePrev.sleep) >= 0.25, `You slept ${Math.round(Math.abs(me.sleep - mePrev.sleep) * 60)} min ${me.sleep > mePrev.sleep ? "more" : "less"} a night than the period before.`);
@@ -130,7 +130,7 @@ async function wellbeing(days) {
     h("small.muted", [w.sleep != null ? `😴 ${round(w.sleep, 1)}h` : null, w.water != null ? `💧 ${round(w.water / 1000, 1)}L` : null, `🏃 ${Math.round(w.ex * 7)} min/wk`, w.mood != null ? `🙂 ${round(w.mood, 1)}` : null].filter(Boolean).join(" · ")));
   return h("section.card",
     h("h3", "🌿 Wellbeing"),
-    h("div.wb-row", tile("You", me), them ? tile(store.partner.display_name, them) : null),
+    h("div.wb-row", tile("You", me), them ? tile((store.partner?.display_name ?? "your partner"), them) : null),
     h("small.muted", "Out of 100: sleep, water and activity against your own goals, plus mood. Needs at least two of them logged."),
     notes.length ? h("ul.wb-notes", notes.map((t) => h("li", t))) : h("p.muted", "Keep logging and voi will point out what's changing."));
 }

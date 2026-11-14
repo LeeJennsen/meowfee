@@ -81,7 +81,7 @@ export async function moneyDate(m, state, draw, ctx) {
     h("div.month-nav", h("button.icon-btn", { onclick: () => { state.dateMonth = shiftMonth(key, -1); draw(); }, "aria-label": "Previous month" }, "‹"),
       h("b", `💞 ${monthLabel(key)}`), h("button.icon-btn", { onclick: () => { state.dateMonth = shiftMonth(key, 1); draw(); }, "aria-label": "Next month" }, "›")),
     h("section.card.center",
-      h("p", both ? "✅ Done together. See you next month!" : `Sit down together for 20 minutes${store.partner ? ` with ${store.partner.display_name}` : ""}: tea, snacks, both phones.`),
+      h("p", both ? "✅ Done together. See you next month!" : `Sit down together for 20 minutes${store.partner ? ` with ${(store.partner?.display_name ?? "your partner")}` : ""}: tea, snacks, both phones.`),
       h("div.kpis", kpi("In", money(st.income), { tone: "in" }), kpi("Spent", money(st.spendOnly)), kpi("Saved", money(st.saved), { tone: st.saved > 0 ? "in" : "" }))),
     h("section.card", h("ul.list.date-steps", STEPS.map(([k, icon, title, hint, go]) => {
       const box = h("input", { type: "checkbox", checked: myTicks.has(k), "aria-label": `${title} (you)` });
@@ -90,7 +90,7 @@ export async function moneyDate(m, state, draw, ctx) {
         box,
         h("div.grow", h("b", `${icon} ${title}`), h("br"), h("small.muted", detail[k] || hint),
           go ? h("button.linkish", { onclick: () => ctx.go(go) }, "Open") : null),
-        h("span.date-who", h("span" + (myTicks.has(k) ? ".on" : ""), "You"), store.partner ? h("span" + (theirTicks.has(k) ? ".on" : ""), store.partner.display_name) : null));
+        h("span.date-who", h("span" + (myTicks.has(k) ? ".on" : ""), "You"), store.partner ? h("span" + (theirTicks.has(k) ? ".on" : ""), (store.partner?.display_name ?? "your partner")) : null));
     }))),
     h("section.card",
       h("h3", "💬 Notes for this month"),

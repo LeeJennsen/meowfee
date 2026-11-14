@@ -27,7 +27,7 @@ const incomeAccountOptions = (m, earner = "me") => {
 // Picking whose it is re-orders the accounts and moves to one of theirs.
 const earnerField = (x, m) => (store.partner ? { name: "earner", label: "Whose income", type: "chips",
   value: x.id ? (x.earner === "partner" ? (mine(x) ? "partner" : "me") : mine(x) ? "me" : "partner") : x.earner || "me",
-  options: [["me", "💰 Mine"], ["partner", `💰 ${store.partner.display_name}'s`]],
+  options: [["me", "💰 Mine"], ["partner", `💰 ${(store.partner?.display_name ?? "your partner")}'s`]],
   onPick: (v, inputs) => {
     const sel = inputs.account; if (!sel) return;
     const opts = incomeAccountOptions(m, v);
