@@ -6,6 +6,7 @@
 import { h, store, fail, formSheet, loadItems, addItem, saveItem, removeItem, dayKey, dateLabel, patch, toast, confirmBox } from "../core.js";
 import { empty, fab, mine, itemDay } from "./common.js";
 import { avg, round, tile, lineChart, daysBack, addDays, trend } from "./kit.js";
+import { weightTips } from "./suggest.js";
 
 const LB = 2.20462;
 const unit = () => (store.me.profile?.weight_unit === "lb" ? "lb" : "kg");
@@ -46,6 +47,9 @@ export async function weight(_, state, draw) {
   const raw = days.map((k) => [k, (() => { const e = all.find((x) => x.day === k); return e ? round((unit() === "lb" ? LB : 1) * e.kg, 2) : null; })()]);
 
   return h("div.life-tool.weight",
+    h("details.card.suggest", h("summary", h("b", "💡 What helps")),
+      h("ul.sg-tips", weightTips(bmi).map((t) => h("li", t))),
+      healthy ? h("small.muted", `Healthy weight for your height: ${round(healthy[0], 1)}–${round(healthy[1], 1)} kg (BMI 18.5–22.9, Asian cut-offs). General guidance, not medical advice.`) : null),
     h("div.kpis",
       tile("Now (7-day avg)", show(now7), last ? `last weigh-in ${show(last.kg)} · ${dateLabel(last.day)}` : "log your first weigh-in"),
       tile("BMI", bmi ? `${round(bmi, 1)}` : "—", height ? h("span.mpill." + tone, band) : "add your height in your profile"),

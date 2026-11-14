@@ -16,6 +16,7 @@ import { showLock, watchLock } from "./lock.js";
 import { logout } from "./session.js";
 import { initLayout, toggleSidebar, closeDrawer, applyWallpaper, avatarFill } from "./layout.js";
 import { startI18n } from "../core/i18n.js";
+import { initSleepDetect } from "../life/sleepdetect.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
@@ -44,6 +45,7 @@ export function startApp() {
   applyWallpaper();
   route();
   startCats();
+  initSleepDetect();
   loadActivity();
   showLock({ onForgot: logout });
 }

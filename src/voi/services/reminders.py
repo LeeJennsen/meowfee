@@ -188,3 +188,44 @@ async def check(ctx: Ctx, now_local: datetime | None = None) -> int:
                     )
                     sent += 1
     return sent
+
+
+async def check_alarms(ctx: Ctx, now: datetime | None = None) -> int:
+    """Ring alarms (and snoozes) that are due: a push that stays until stopped."""
+    from .push import notify_alarm
+
+    now = now or (utcnow() + timedelta(hours=ctx.settings.tz_offset_hours)).replace(tzinfo=None)
+    epoch = utcnow().timestamp()
+    today = now.date().isoformat()
+    rung = 0
+    for row in list(await ctx.db.scalars(select(Item).where(Item.kind == "alarm"))):
+        a = dict(row.data or {})
+        new = None
+        if a.get("snooze") and epoch >= a["snooze"]:
+            new = {**a, "snooze": None}
+        elif a.get("on", True) and a.get("fired") != today and a.get("time"):
+            hh, mm = (int(x) for x in a["time"].split(":"))
+            at = datetime(now.year, now.month, now.day, hh, mm)
+            days = a.get("days") or []
+            if at <= now <= at + timedelta(minutes=2) and (not days or now.weekday() in days):
+                new = {
+                    **a,
+                    "fired": today,
+                    **({} if days else {"on": False}),
+                }  # a one-off alarm switches itself off
+        if new is None:
+            continue
+        done = await ctx.db.execute(
+            update(Item)
+            .where(Item.id == row.id, Item.updated_at == row.updated_at)
+            .values(data=new, updated_at=utcnow())
+        )
+        if done.rowcount != 1:
+            await ctx.db.rollback()
+            continue
+        await ctx.db.commit()
+        user = await ctx.db.get(User, row.user_id)
+        if user is not None:
+            await notify_alarm(ctx, user, row.id, a.get("label") or "Alarm", a.get("time") or "")
+            rung += 1
+    return rung

@@ -536,6 +536,25 @@ class Photo(_Doc):
     likes: list[int] = []
 
 
+class Outfit(_Doc):
+    day: DateStr
+    items: Annotated[list[Annotated[str, Field(max_length=60)]], Field(max_length=12)] = []
+    occasion: Annotated[str, Field(max_length=40)] = ""
+    weather: Annotated[str, Field(max_length=60)] = ""
+    note: Annotated[str, Field(max_length=500)] = ""
+
+
+class Alarm(_Doc):
+    time: Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+    days: Annotated[
+        list[Annotated[int, Field(ge=0, le=6)]], Field(max_length=7)
+    ] = []  # 0 = Monday; none = once
+    label: Annotated[str, Field(max_length=80)] = ""
+    on: bool = True
+    fired: DateStr | None = None  # last day it rang
+    snooze: float | None = None  # epoch seconds: ring again then
+
+
 SCHEMAS: dict[str, type[_Doc]] = {
     "event": Event, "expense": Expense, "budget": Budget, "food": Food, "exercise": Exercise,
     "sleep": Sleep, "water": Water, "weight": Weight, "mood": Mood, "place": Place,
@@ -544,12 +563,13 @@ SCHEMAS: dict[str, type[_Doc]] = {
     "moment": Moment, "account": Account, "goal": Goal, "recurring": Recurring,
     "salary": Salary, "fincfg": FinanceSettings, "holding": Holding, "itx": InvestTx,
     "asset": Asset, "watch": Watchlist, "envelope": Envelope, "moneydate": MoneyDate, "gift": Gift,
+    "outfit": Outfit, "alarm": Alarm,
 }  # fmt: skip
 KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.
 # Kinds that are always private to their author, whatever the request says
 # (a gift you're buying from your partner's wishlist must stay a surprise).
-ALWAYS_PRIVATE = frozenset({"gift"})
+ALWAYS_PRIVATE = frozenset({"gift", "alarm"})
 AUTHOR_ONLY_DELETE = frozenset({"diary", "photo", "answer", "mood", "letter", "salary"})
 
 

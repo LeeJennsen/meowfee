@@ -20,9 +20,13 @@ import { story } from "./story.js";
 import { insights } from "./insights.js";
 import { monthSpend } from "./budget.js";
 import { todayCalories } from "./food.js";
+import { weather, outfit, alarms } from "./daily.js";
 
 export const TOOLS = [
   { key: "story", icon: "💞", name: "Our story", desc: "Days together, milestones, your timeline", render: story },
+  { key: "weather", icon: "🌤️", name: "Weather", desc: "Live forecast for you and your partner", render: weather },
+  { key: "outfit", icon: "👗", name: "Outfit", desc: "What to wear today, from the weather", render: outfit },
+  { key: "alarms", icon: "⏰", name: "Alarms", desc: "Wake-up and reminder alarms with snooze", render: alarms },
   { key: "insights", icon: "📊", name: "Insights", desc: "The two of you in numbers", render: insights },
   { key: "calendar", icon: "📅", name: "Calendar", desc: "Plans, reminders, free time together", render: calendar },
   { key: "budget", icon: "💰", name: "Money", desc: "Spending, pay & tax, investments, goals, calculators", render: budget },
@@ -49,7 +53,7 @@ export const lifeRoutes = {
 
 export const KINDS = { story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
   water: ["water"], weight: ["weight"], diary: ["diary"], memos: ["memo"], lists: ["list"], photos: ["photo"], moods: ["mood"],
-  countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish", "gift"] };
+  countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish", "gift"], outfit: ["outfit"], alarms: ["alarm"] };
 
 // Re-render a tool when its data changes (also when the partner changes it).
 export async function withRefresh(view, params, tool) {
@@ -83,6 +87,7 @@ export const TOOL_GROUPS = [
   ["Together", ["budget", "lists", "habits", "wishes"]],
   ["Body", ["food", "exercise", "sleep", "water", "weight"]],
   ["Words & feelings", ["diary", "memos", "moods"]],
+  ["Every day", ["weather", "outfit", "alarms"]],
 ];
 export const toolsIn = (keys) => keys.map((k) => TOOLS.find((t) => t.key === k)).filter(Boolean);
 

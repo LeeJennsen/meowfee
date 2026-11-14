@@ -7,6 +7,7 @@ import { EXERCISES } from "../data.js";
 import { setAutoActivity } from "../app.js";
 import { empty, fab, forPerson, itemDay, mine, personChips, who } from "./common.js";
 import { daysBack, streak, bestStreak, tile, heatmap, monthNav, round, addDays } from "./kit.js";
+import { burnIdeas, WEEKLY_ACTIVE_MIN } from "./suggest.js";
 
 export const kcalFor = (met, minutes, kg) => Math.round((met * 3.5 * (kg || 65) * minutes) / 200);
 export function workoutState() { try { return JSON.parse(localStorage.getItem("voi.workout") || "null"); } catch { return null; } }
@@ -47,7 +48,11 @@ export async function exercise(_, state, draw) {
   state.person ||= "both";
   const shown = all.filter(forPerson(state)).sort((a, b) => b.day.localeCompare(a.day) || (b.created_at || 0) - (a.created_at || 0)).slice(0, 40);
 
+  const kg = Number(store.me.profile?.weight) || 65;
   return h("div.life-tool.exercise",
+    h("details.card.suggest", h("summary", h("b", "💡 Ideas: burn about 300 kcal today")),
+      h("ul.list", burnIdeas(kg, 300).map((x) => h("li", h("span.sg-e", x.icon), h("div.grow", x.name), h("b", `${x.minutes} min`)))),
+      h("small.muted", `Worked out for ${kg} kg${store.me.profile?.weight ? "" : " (add your weight in your profile)"}. WHO suggests ${WEEKLY_ACTIVE_MIN}+ minutes of moderate activity a week, plus strength training twice.`)),
     h("section.card", wo
       ? h("div.stack.center", h("h3", `${wo.emoji} ${wo.type} in progress`), timer,
         h("button.btn.block", { onclick: () => finish(wo, draw) }, "Finish & save"),

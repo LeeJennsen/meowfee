@@ -187,7 +187,7 @@ export async function money(params, state, draw) {
       h("button.btn.small", { onclick: () => { state.liveTab = "rules"; ctx.go("live"); } }, "Review")) : null,
     key === "overview" && moneyDateDue(m) ? h("div.rate-alert.date-alert", h("span", `💞 Time for your ${monthLabel(moneyDateDue(m))} money date with ${store.partner?.display_name}.`),
       h("button.btn.small", { onclick: () => { state.dateMonth = moneyDateDue(m); ctx.go("date"); } }, "Start")) : null,
-    key === "overview" ? sectionGrid(key, ctx.go, { compact: true }) : null,
+    sectionGrid(key, ctx.go, { compact: true }),   // every section, one tap away, on every Money page
     SCOPED.has(key) && store.partner ? viewSwitch(state, draw) : null,
     body,
     ["overview", "tx"].includes(key) ? h("button.fab", { onclick: () => quickAdd(m), "aria-label": "Add money in or out" }, "+") : null);

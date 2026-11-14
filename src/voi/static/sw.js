@@ -1,6 +1,6 @@
 // voi service worker: caches the app shell so it opens offline and installs as an app.
 // API calls always go to the network.
-const CACHE = "voi-v41";
+const CACHE = "voi-v42";
 // The minimum to open offline. Every other file is cached the first time it loads.
 const SHELL = ["/", "/static/css/app.css", "/static/css/stickers.css", "/static/css/effects.css", "/static/css/editor.css", "/static/css/calm.css", "/static/css/layout.css", "/static/icon.svg", "/static/manifest.webmanifest",
   "/static/js/theme-boot.js", "/static/js/app.js", "/static/vendor/leaflet/leaflet.js", "/static/vendor/leaflet/leaflet.css"];
@@ -27,6 +27,11 @@ self.addEventListener("fetch", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  if (e.action === "stop") return;   // alarm stopped
+  if (e.action === "snooze" && e.notification.data?.alarm) {
+    e.waitUntil(fetch(`/api/alarms/${e.notification.data.alarm}/snooze?minutes=10`, { method: "POST", headers: { "x-voi": "1" }, credentials: "same-origin" }).catch(() => {}));
+    return;
+  }
   if (e.action === "decline") {   // tell the caller straight away; voi stays closed
     e.waitUntil(fetch("/api/calls/decline", { method: "POST", headers: { "x-voi": "1" }, credentials: "same-origin" }).catch(() => {}));
     return;
@@ -51,6 +56,14 @@ self.addEventListener("push", (e) => {
     }
     // If voi is open and on screen, the app shows it itself.
     if (cs.some((c) => c.visibilityState === "visible" && c.focused)) return;
+    // Alarm: stays until stopped, long vibration, Snooze / Stop.
+    if (d.alarm) {
+      return self.registration.showNotification(d.title, {
+        body: d.body, tag: d.tag, renotify: true, requireInteraction: true, icon: "/static/icon.svg", badge: "/static/icon.svg",
+        vibrate: [800, 400, 800, 400, 800, 400, 800, 400, 800, 400, 800], data: { url: d.url, alarm: d.alarm },
+        actions: [{ action: "snooze", title: "😴 Snooze 10 min" }, { action: "stop", title: "Stop" }],
+      });
+    }
     // Incoming call: stays until answered or declined, rings in pulses, two buttons.
     if (d.call) {
       return self.registration.showNotification(d.title, {

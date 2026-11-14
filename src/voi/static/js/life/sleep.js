@@ -5,6 +5,7 @@
 // tags do to your sleep, both of you over 30 nights and a month heatmap.
 import { h, store, toast, fail, formSheet, loadItems, addItem, saveItem, removeItem, dayKey, dateLabel, confirmBox } from "../core.js";
 import { setAutoActivity } from "../app.js";
+import { sleepGuess, saveGuess, dismissGuess } from "./sleepdetect.js";
 import { empty, fab, mine, who } from "./common.js";
 import { daysBack, avg, round, tile, lineChart, heatmap, monthNav, nightMinutes, fromNightMinutes, sd, streak } from "./kit.js";
 
@@ -38,7 +39,16 @@ export async function sleep(_, state, draw) {
     await addItem("sleep", { day: dayKey(new Date(end * 1000)), bed: start, wake: end, hours: round(hours, 2), quality, ...extra });
   };
 
+  const guess = sleepGuess();
   return h("div.life-tool.sleep",
+    guess ? h("section.card.sleep-guess",
+      h("h3", "😴 Last night, detected"),
+      h("p", `${hm(guess.start)} → ${hm(guess.end)} · ${hrs(guess.hours)}`),
+      h("small.muted", "From when you left voi and came back. How did you sleep?"),
+      h("div.chips", { style: { marginTop: "6px" } }, [1, 2, 3, 4, 5].map((q) => h("button.chip", { onclick: async () => { await saveGuess(q).catch(fail); draw(); } }, FACES[q]))),
+      h("div.row", h("button.btn.small", { onclick: async () => { await saveGuess().catch(fail); draw(); } }, "Save"),
+        h("button.btn.small.ghost", { onclick: () => { const g = guess; dismissGuess(); nightSheet({ bed: g.start, wake: g.end, hours: g.hours, day: g.day, _new: true }); } }, "Adjust times"),
+        h("button.btn.small.line", { onclick: () => { dismissGuess(); draw(); } }, "Not a night"))) : null,
     h("section.card.center", bed
       ? h("div.stack", h("div", { style: { fontSize: "3rem" } }, "🌙"), h("h3", `In bed since ${hm(bed.start)}`),
         h("button.btn.block", { onclick: () => morning(bed, saveNight, draw) }, "I'm awake"),

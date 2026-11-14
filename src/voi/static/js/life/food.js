@@ -21,6 +21,7 @@ import {
 import { FOODS } from "../data.js";
 import { dayNav, itemDay, mine, personChips } from "./common.js";
 import { daysBack, streak, bestStreak, avg, tile, lineChart, addDays } from "./kit.js";
+import { planDay } from "./suggest.js";
 
 // ── food & calories ────────────────────────────────────────────────────────
 export function calorieGoal(user = store.me) {
@@ -65,8 +66,22 @@ export async function food(_, state, draw) {
   const loggedDays = new Set(allFood.filter((x) => x.user_id === uid).map(itemDay));
   const week7 = daysBack(7).map((k) => ({ k, v: allFood.filter((x) => x.user_id === uid && itemDay(x) === k).reduce((s, x) => s + (x.kcal || 0), 0) }));
   const yesterday = addDays(state.day || dayKey(), -1);
+  if (state.person === "me" && !state.plan) state.plan = planDay(goal);
+  const planCard = state.person === "me" ? h("details.card.suggest", { open: !!state.planOpen, ontoggle: (e) => { state.planOpen = e.target.open; } },
+    h("summary", h("b", `🥗 Plan my day: healthier picks for about ${goal} kcal`)),
+    state.plan.map((m) => h("div.sg-meal", h("div.row.between", h("b", m.meal), h("small", `${m.kcal} kcal`)), h("small.muted", m.items.map((x) => x[0]).join(" · ")))),
+    h("small.muted", "Half your plate vegetables, a quarter protein, a quarter rice (suku-suku-separuh)."),
+    h("div.row", { style: { marginTop: "8px" } },
+      h("button.btn.small.ghost", { onclick: () => { state.plan = planDay(goal); state.planOpen = true; draw(); } }, "🔀 Shuffle"),
+      h("button.btn.small", { onclick: async () => {
+        const day = state.day || dayKey();
+        try {
+          for (const m of state.plan) for (const x of m.items) await addItem("food", { name: x[0], serving: x[1], servings: 1, meal: m.meal, day, kcal: x[2], protein: x[3], carbs: x[4], fat: x[5] });
+          toast("Added your plan to the day"); draw();
+        } catch (e) { fail(e); }
+      } }, "Add all to this day"))) : null;
   return h("div",
-    personChips(state, draw, { both: false }), h("div.spacer"), dayNav(state, draw),
+    personChips(state, draw, { both: false }), h("div.spacer"), dayNav(state, draw), planCard,
     h("div.card", h("div.row",
       donut([{ value: Math.min(d.eaten, goal + d.burned), color: left < 0 ? "var(--bad)" : "var(--me)" }, { value: Math.max(0, left), color: "transparent" }], `${Math.round(Math.abs(left))}`),
       h("div.grow.stack",

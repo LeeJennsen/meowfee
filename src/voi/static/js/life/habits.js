@@ -5,6 +5,7 @@
 import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, fromKey, burst, toast } from "../core.js";
 import { empty, fab, mine } from "./common.js";
 import { addDays, daysBack, heatmap, monthNav, tile } from "./kit.js";
+import { GOOD_HABITS, BAD_HABITS } from "./suggest.js";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const wd = (k) => (fromKey(k).getDay() + 6) % 7; // 0 = Monday
@@ -87,7 +88,18 @@ export async function habits(_, state, draw) {
           shared && store.partner ? [h("small", p.slice(0, 6)), daysBack(7).map((k) => h("span.hb-dot.them" + (theirs.includes(k) ? ".on" : due(hb, k) ? "" : ".rest")))] : null));
     }) : empty("🔥", "Build a habit together: read, walk, drink water, no phones at dinner…"),
     paused.length ? h("details.card", h("summary", `Paused (${paused.length})`), h("ul.list", paused.map((hb) => h("li", h("div.grow", `${hb.emoji || "🔥"} ${hb.name}`), h("button.btn.small.ghost", { onclick: () => saveItem("habit", hb.id, { paused: false }).catch(fail) }, "Resume"))))) : null,
+    habitIdeas(all),
     fab(() => habitForm()));
+}
+
+// One tap to start a suggested habit (good ones to build, bad ones to break).
+function habitIdeas(all) {
+  const have = new Set(all.map((x) => x.name.toLowerCase()));
+  const add = (emoji, name) => addItem("habit", { name, emoji, schedule: "daily", together: false }).then(() => toast(`Started: ${name}`)).catch(fail);
+  const chips = (list) => h("div.chips", list.filter(([, n]) => !have.has(n.toLowerCase())).map(([e, n]) => h("button.chip", { onclick: () => add(e, n) }, `+ ${e} ${n}`)));
+  return h("details.card.suggest", h("summary", h("b", "💡 Habit ideas")),
+    h("small.muted", "Good habits to build:"), chips(GOOD_HABITS),
+    h("small.muted", "Bad habits to break (tick the days you managed it):"), chips(BAD_HABITS));
 }
 
 function detail(hb, state, draw, toggle, doneOf) {

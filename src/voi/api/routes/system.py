@@ -5,8 +5,8 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from voi.api.deps import UserDep
-from voi.services import foods
+from voi.api.deps import CtxDep, UserDep
+from voi.services import foods, live, weather
 from voi.services import holidays as hol
 
 router = APIRouter(tags=["system"])
@@ -81,3 +81,40 @@ async def holiday_countries(user: UserDep):
 async def food_search(user: UserDep, q: str = ""):
     """Packaged foods from Open Food Facts (cached; Malaysian products first)."""
     return await foods.search(q)
+
+
+@router.get("/api/weather")
+async def get_weather(user: UserDep, lat: float, lng: float):
+    """Forecast for a place (your own position, sent by your phone)."""
+    return await weather.forecast(lat, lng)
+
+
+@router.get("/api/weather/partner")
+async def partner_weather(user: UserDep, ctx: CtxDep):
+    """Your partner's weather, from the location they share (only if they share it)."""
+    from voi.services.people import partner_of
+
+    p = await partner_of(ctx, user)
+    seen = await live.visible(ctx, p) if p else {}  # respects their sharing switches
+    loc = seen.get("location")
+    if not loc:
+        return {"shared": False}
+    return {"shared": True, "place": seen.get("place"), **await weather.forecast(loc["lat"], loc["lng"])}
+
+
+@router.post("/api/alarms/{item_id}/snooze")
+async def snooze_alarm(item_id: int, request: Request, user: UserDep, ctx: CtxDep, minutes: int = 10):
+    """'Snooze' on a ringing alarm notification."""
+    from voi.core.errors import Forbidden, NotFound
+    from voi.core.time import utcnow
+    from voi.db import Item
+
+    if request.headers.get("x-voi") != "1":
+        raise Forbidden("Missing request header")
+    row = await ctx.db.get(Item, item_id)
+    if not row or row.kind != "alarm" or row.user_id != user.id:
+        raise NotFound("Not found")
+    row.data = {**(row.data or {}), "snooze": utcnow().timestamp() + max(1, min(minutes, 60)) * 60}
+    row.updated_at = utcnow()
+    await ctx.db.commit()
+    return {"ok": True}
