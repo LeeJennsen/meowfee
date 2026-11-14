@@ -496,17 +496,18 @@ input[type=checkbox] { accent-color: var(--me); width: 22px; height: 22px; }
 .cat.groom .leg.front.a { opacity: 0; }
 .cat.fall .leg, .cat.drag .leg { animation: flail .25s ease-in-out infinite alternate; }
 .cat.drag svg { transform: scaleX(var(--dir, 1)) rotate(-8deg); }
-.cat.climb svg { transform: scaleX(var(--dir, 1)) rotate(calc(var(--dir, 1) * -90deg)); }
+.cat.climb svg { transform: scaleX(var(--dir, 1)) rotate(-90deg); }   /* head up, feet on the wall (mirrored on the left) */
 .cat.climb .leg.a { animation: leg .5s ease-in-out infinite; }
 .cat.climb .leg.b { animation: leg .5s ease-in-out infinite reverse; }
 .cat.land .body-g { animation: squash .45s var(--spring); }
 .cat.happy .body-g { animation: purr .12s linear 6; }
 .cat-bubble {
-  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 4px; white-space: nowrap;
+  position: absolute; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); white-space: nowrap;
   background: #fff; color: var(--ink); font: 800 .78rem var(--text); padding: 4px 10px; border-radius: 12px; border: 2px solid var(--me-tint);
   box-shadow: 0 4px 10px var(--glow); animation: toast-in .4s var(--spring); pointer-events: none;
 }
-.cat-name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font: 800 .62rem var(--text); color: var(--ink-soft); white-space: nowrap; pointer-events: none; opacity: .8; }
+.cat-name { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 1px; padding: 0 5px; border-radius: 6px; background: color-mix(in srgb, var(--paper) 75%, transparent); font: 800 .62rem/1.4 var(--text); color: var(--ink-soft); white-space: nowrap; pointer-events: none; }
+.cat.away { opacity: .6; filter: saturate(.5); }   /* partner offline: their cat naps */
 
 /* ── page entrance: 3D stagger ────────────────────────── */
 .enter > * { animation: enter .7s var(--spring) both; animation-delay: calc(var(--i, 0) * 55ms); transform-origin: 50% 0; }

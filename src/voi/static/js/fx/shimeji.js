@@ -1,5 +1,6 @@
 // fx/shimeji — desktop-mascot cats that live on the screen.
-// Your cat is always around; your partner's cat walks in while they're online.
+// Your cat is always around; your partner's cat naps in a corner while they're
+// offline and wakes up and walks over when they come online.
 // They walk on top of the dock, sit, groom, nap, get the zoomies, climb the
 // screen edges and jump off. Grab one to carry it; let go to throw it.
 import { store, bus } from "../core.js";
@@ -55,8 +56,8 @@ function floor() {
 }
 
 class Cat {
-  constructor({ id, coat, name, lines, entering = false }) {
-    this.id = id; this.lines = lines; this.name = name;
+  constructor({ id, coat, name, lines, entering = false, away = false }) {
+    this.id = id; this.lines = lines; this.name = name; this.away = away;
     this.el = document.createElement("div");
     this.el.className = "cat sit";
     this.el.setAttribute("role", "img");
@@ -67,17 +68,25 @@ class Cat {
     this.x = entering ? (Math.random() < 0.5 ? -W : innerWidth) : f.left + Math.random() * (f.right - f.left);
     this.y = f.y; this.vx = 0; this.vy = 0; this.dir = 1;
     this.state = "sit"; this.until = 0; this.target = null;
-    if (entering) this.walkTo(f.left + Math.random() * (f.right - f.left), 70);
+    if (away) { this.x = f.right; this.idle("sleep", 30); }
+    else if (entering) this.walkTo(f.left + Math.random() * (f.right - f.left), 70);
     this.bind();
   }
 
   set(state) {
     this.state = state;
-    this.el.className = `cat ${state}`;
+    this.el.className = `cat ${state}${this.away ? " away" : ""}`;
     this.el.style.setProperty("--dir", this.dir);
   }
   walkTo(x, speed = 46) { this.target = x; this.speed = speed; this.dir = x >= this.x ? 1 : -1; this.set("walk"); }
   idle(state, secs) { this.set(state); this.until = performance.now() + secs * 1000; }
+
+  // Partner went offline / came online.
+  setAway(away) {
+    this.away = away;
+    if (away) { this.say("z z z", 1500); this.walkTo(floor().right, 60); }   // decide() puts it to sleep there
+    else { this.say(`${this.name} is awake!`, 2000); this.walkTo(floor().left + Math.random() * (floor().right - floor().left), 90); }
+  }
 
   say(text, ms = 1800) {
     this.el.querySelector(".cat-bubble")?.remove();
@@ -88,6 +97,7 @@ class Cat {
   }
 
   decide(now) {
+    if (this.away) { this.idle("sleep", 30); return; }
     const f = floor(), r = Math.random();
     const atEdge = this.x <= f.left + 2 || this.x >= f.right - 2;
     if (atEdge && r < 0.35) {               // climb the wall
@@ -205,7 +215,7 @@ class Cat {
     burstAt(e.clientX, e.clientY - 10, { kind: "heart", n: 10, power: 0.55, size: 12 });
     navigator.vibrate?.([10, 30, 10]);
     if (this.pets % 5 === 0) { this.say("ZOOMIES!!", 1200); this.walkTo(this.x < innerWidth / 2 ? floor().right : floor().left, 220); return; }
-    this.say(this.lines[Math.floor(Math.random() * this.lines.length)]);
+    this.say(this.away ? "zzz… (sleeping)" : this.lines[Math.floor(Math.random() * this.lines.length)]);
     this.idle("happy", 1.2);
     setTimeout(() => this.state === "happy" && this.idle("sit", 2), 1200);
   }
@@ -232,7 +242,7 @@ function loop(t) {
   last = t;
   for (const c of [mine, theirs]) c?.step(dt, t);
   // When the two cats meet on the floor, they nuzzle.
-  if (mine && theirs && t - lastMeet > 25000 && !["drag", "fall", "climb", "hang"].includes(mine.state) &&
+  if (mine && theirs && !theirs.away && t - lastMeet > 25000 && !["drag", "fall", "climb", "hang"].includes(mine.state) &&
       !["drag", "fall", "climb", "hang"].includes(theirs.state) && Math.abs(mine.x - theirs.x) < 60) {
     lastMeet = t;
     mine.dir = theirs.x > mine.x ? 1 : -1; theirs.dir = -mine.dir;
@@ -246,15 +256,19 @@ function run() { if (!raf && (mine || theirs)) { last = performance.now(); raf =
 
 function syncPartnerCat() {
   const s = fxGet();
-  const online = store.partner && store.live.partner?.online;
-  if (s.cats && s.level !== "off" && online && !theirs) {
+  if (!s.cats || s.level === "off" || !store.partner) {
+    if (theirs) { theirs.remove(); theirs = null; }
+    return;
+  }
+  const online = !!store.live.partner?.online;
+  if (!theirs) {
     const c = catFor(store.partner, defaultCoat(store.partner));
-    theirs = new Cat({ id: "partner", ...c, entering: true,
+    theirs = new Cat({ id: "partner", ...c, entering: online, away: !online,
       lines: [`${store.partner.display_name} is here!`, "mew!", "♥", "hello~", "mrrrp"] });
-    theirs.say(`${store.partner.display_name}'s ${c.name}`, 2500);
+    if (online) theirs.say(`${store.partner.display_name}'s ${c.name}`, 2500);
     run();
-  } else if ((!online || !s.cats || s.level === "off") && theirs) {
-    theirs.remove(); theirs = null;
+  } else if (theirs.away === online) {
+    theirs.setAway(!online);
   }
 }
 
