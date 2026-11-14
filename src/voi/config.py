@@ -55,17 +55,16 @@ class Settings(BaseSettings):
     # Sign-up and the Android app
     registration: Literal["open", "code", "closed"] = Field(
         default="open",
-        description="Who may create accounts: open (anyone who can reach voi), code (needs VOI_REGISTRATION_CODE) or closed",
+        description="Who may sign up: open (anyone who reaches voi), code (VOI_REGISTRATION_CODE) or closed",
     )
     registration_code: str | None = Field(
-        default=None, description="Invite code people must enter to sign up when registration=code. Keep it in .env."
+        default=None, description="Invite code needed to sign up when registration=code. Keep it in .env."
     )
     android_package: str | None = Field(
-        default=None, description="Android app id (e.g. com.example.voi) published in /.well-known/assetlinks.json"
+        default=None, description="Android app id (e.g. com.example.voi) for /.well-known/assetlinks.json"
     )
     android_cert_sha256: str | None = Field(
-        default=None,
-        description="Comma-separated SHA-256 fingerprints of the Android signing certificate(s) for assetlinks.json",
+        default=None, description="Comma-separated SHA-256 fingerprints of the Android signing certificate(s)"
     )
 
     # HTTP
