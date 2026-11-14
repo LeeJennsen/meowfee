@@ -3,7 +3,7 @@
 //    drawer on phones (opened from the ☰ button)
 //  - bars that slide away while you scroll down and come back when you scroll up
 //  - your own photos: profile picture (both of you see it) and app background
-import { h, store, api, initial } from "../core.js";
+import { h, store, api, initial, backLayer } from "../core.js";
 
 const root = document.documentElement;
 const SIDE_KEY = "voi.side";
@@ -70,11 +70,16 @@ export function setSideCollapsed(on) {
   root.classList.toggle("side-collapsed", on);
   try { localStorage.setItem(SIDE_KEY, on ? "collapsed" : "open"); } catch {}
 }
+let drawerRelease = null;
 export function toggleSidebar() {
   if (wide()) setSideCollapsed(!root.classList.contains("side-collapsed"));
-  else root.classList.toggle("drawer-open");
+  else if (root.classList.contains("drawer-open")) closeDrawer();
+  else { root.classList.add("drawer-open"); drawerRelease = backLayer(() => { drawerRelease = null; root.classList.remove("drawer-open"); }); }
 }
-export const closeDrawer = () => root.classList.remove("drawer-open");
+export function closeDrawer() {
+  root.classList.remove("drawer-open");
+  const r = drawerRelease; drawerRelease = null; r?.();
+}
 
 // ── bars that get out of the way while scrolling ───────────────────────────
 let barsOn = false;

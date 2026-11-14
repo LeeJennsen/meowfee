@@ -4,13 +4,15 @@ import { MEMORY_EMOJI, WOULD_YOU_RATHER, DAILY_QUESTIONS } from "./data.js";
 import { uploadPhoto } from "./chat.js";
 import { currentRoute } from "./app.js";
 
-const GAMES = [
+export const GAMES = [
   { key: "ttt", icon: "⭕", name: "Tic-tac-toe", desc: "Live, against each other", render: tictactoe },
   { key: "c4", icon: "🟡", name: "Connect Four", desc: "Live, four in a row wins", render: connect4 },
   { key: "draw", icon: "🎨", name: "Draw together", desc: "One canvas, both of you", render: drawTogether },
   { key: "memory", icon: "🃏", name: "Memory match", desc: "Beat each other's best", render: memory },
   { key: "wyr", icon: "🤔", name: "Would you rather", desc: "See how alike you are", render: wouldYouRather },
   { key: "cards", icon: "💬", name: "Talk cards", desc: "Questions for date night", render: talkCards },
+  { key: "rps", icon: "✊", name: "Rock paper scissors", desc: "Live: pick in secret, reveal together", render: rockPaperScissors },
+  { key: "word", icon: "🔤", name: "Guess my word", desc: "Live: one sets a word, the other guesses", render: guessMyWord },
 ];
 
 export const playRoutes = {
@@ -257,4 +259,82 @@ function talkCards(view) {
   view.append(chips, h("div.spacer"), card,
     h("div.grid2", h("button.btn.ghost", { onclick: () => post("/api/messages", { kind: "text", body: `💬 ${q}` }).then(() => toast("Sent to chat")).catch(fail) }, "Ask in chat"), h("button.btn", { onclick: next }, "Next card")));
   next();
+}
+
+
+// ── rock paper scissors (live) ─────────────────────────────────────────────
+// Both pick in secret; the picks show only when both are in.
+const RPS = { rock: ["✊", "scissors"], paper: ["✋", "rock"], scissors: ["✌️", "paper"] };
+function rockPaperScissors(view) {
+  return liveBoard(view, "rps",
+    (prev) => ({ picks: {}, score: prev?.score || {}, round: (prev?.round || 0) + 1 }),
+    (s, update, status) => {
+      const me = store.me.id, them = store.partner.id, p = store.partner.display_name;
+      const mine = s.picks[me], theirs = s.picks[them], both = mine && theirs;
+      const result = both ? (mine === theirs ? "draw" : RPS[mine][1] === theirs ? "win" : "lose") : null;
+      status.textContent = both ? { win: "You win this round! 🎉", lose: `${p} wins this round`, draw: "Same pick: a draw 🤝" }[result]
+        : mine ? `Waiting for ${p} to pick…` : theirs ? `${p} has picked: your move` : `Round ${s.round}: pick one`;
+      if (result === "win" && !s.celebrated) { burst("🎉", 8); s.celebrated = true; }
+      const pick = (k) => {
+        if (mine || both) return;
+        const picks = { ...s.picks, [me]: k }, score = { ...s.score };
+        if (theirs && k !== theirs) { const w = RPS[k][1] === theirs ? me : them; score[w] = (score[w] || 0) + 1; }
+        update({ ...s, picks, score, celebrated: false });
+      };
+      return h("div.rps",
+        h("div.rps-reveal", h("div", h("small", "You"), h("b", mine ? RPS[mine][0] : "❔")), h("span", "vs"),
+          h("div", h("small", p), h("b", both ? RPS[theirs][0] : theirs ? "✅" : "…"))),
+        both ? h("div.center", h("button.btn", { onclick: () => update({ picks: {}, score: s.score, round: s.round + 1 }) }, "Next round"))
+          : h("div.rps-picks", Object.entries(RPS).map(([k, [e]]) => h("button" + (mine === k ? ".on" : ""), { onclick: () => pick(k), disabled: !!mine, "aria-label": k }, e))),
+        h("p.center.muted", `You ${s.score[me] || 0} – ${s.score[them] || 0} ${p}`));
+    });
+}
+
+// ── guess my word (live, hangman-style) ────────────────────────────────────
+// One of you sets a secret word (+ a hint); the other guesses letters before the
+// hearts run out. Roles swap every round.
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+const HEARTS = 7;
+function guessMyWord(view) {
+  return liveBoard(view, "word",
+    (prev) => ({ setter: prev ? (prev.setter === store.me.id ? store.partner.id : store.me.id) : store.me.id, word: "", hint: "", guessed: [], score: prev?.score || {} }),
+    (s, update, status) => {
+      const me = store.me.id, them = store.partner.id, p = store.partner.display_name;
+      const setting = s.setter === me;
+      if (!s.word) {
+        status.textContent = setting ? "Choose a secret word for them to guess" : `${p} is choosing a word…`;
+        if (!setting) return h("p.center.muted", "⏳");
+        const w = h("input", { type: "text", placeholder: "Secret word (letters only)", maxlength: 24, autocomplete: "off", autocapitalize: "characters" });
+        const hint = h("input", { type: "text", placeholder: "A hint (optional)", maxlength: 60 });
+        return h("form.stack", { onsubmit: (e) => {
+          e.preventDefault();
+          const word = w.value.toUpperCase().replace(/[^A-Z ]/g, "").trim();
+          if (word.replace(/ /g, "").length < 2) { toast("Use at least 2 letters"); return; }
+          update({ ...s, word, hint: hint.value.trim(), guessed: [] });
+        } }, w, hint, h("button.btn.block", { type: "submit" }, "Start the round"));
+      }
+      const wrong = s.guessed.filter((l) => !s.word.includes(l)).length;
+      const solved = [...s.word].every((c) => c === " " || s.guessed.includes(c));
+      const lost = wrong >= HEARTS, over = solved || lost;
+      const guesser = setting ? them : me;
+      status.textContent = solved ? (setting ? `${p} got it!` : "You got it! 🎉") : lost ? (setting ? `${p} ran out of hearts: you win this round` : "Out of hearts") : setting ? `${p} is guessing…` : "Guess a letter";
+      if (solved && !setting && !s.celebrated) { burst("🎉", 10); s.celebrated = true; }
+      const guess = (l) => {
+        if (setting || over || s.guessed.includes(l)) return;
+        const guessed = [...s.guessed, l], score = { ...s.score };
+        const nowSolved = [...s.word].every((c) => c === " " || guessed.includes(c));
+        const nowLost = guessed.filter((x) => !s.word.includes(x)).length >= HEARTS;
+        if (nowSolved) score[guesser] = (score[guesser] || 0) + 1;
+        if (nowLost) score[s.setter] = (score[s.setter] || 0) + 1;
+        update({ ...s, guessed, score, celebrated: false });
+      };
+      return h("div.word-game",
+        s.hint ? h("p.center", h("small", `Hint: ${s.hint}`)) : null,
+        h("div.word-slots", [...s.word].map((c) => h("span" + (c === " " ? ".gap" : ""), c === " " ? "" : (s.guessed.includes(c) || over || setting ? c : "")))),
+        h("p.center", "❤️".repeat(HEARTS - Math.min(wrong, HEARTS)) + "🤍".repeat(Math.min(wrong, HEARTS))),
+        over ? null : h("div.word-keys", LETTERS.map((l) => h("button" + (s.guessed.includes(l) ? (s.word.includes(l) ? ".hit" : ".miss") : ""),
+          { onclick: () => guess(l), disabled: setting || s.guessed.includes(l) }, l))),
+        over ? h("div.center", h("button.btn", { onclick: () => update({ setter: s.setter === me ? them : me, word: "", hint: "", guessed: [], score: s.score }) }, "Next round: swap roles")) : null,
+        h("p.center.muted", `You ${s.score[me] || 0} – ${s.score[them] || 0} ${p}`));
+    });
 }

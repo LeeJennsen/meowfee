@@ -3,7 +3,7 @@
 // GIFs, stickers (packs, text, your own), effects, polls, events, checklists,
 // view once, pins, stars, reminders, disappearing messages, link previews,
 // formatting, drafts, quick replies, multi-select, offline outbox and send later.
-import { h, clear, api, post, patch, store, bus, send, toast, fail, sheet, confirmBox, timeOf, dateLabel, tsDay, ago, initial } from "../core.js";
+import { h, clear, api, post, patch, store, bus, send, toast, fail, sheet, confirmBox, timeOf, dateLabel, tsDay, ago, initial, backLayer } from "../core.js";
 import { currentRoute, updateBadge } from "../app.js";
 import { NUDGES } from "../data.js";
 import { rich, emojiCount, firstUrl, fileSize, clock, fileIcon, plain } from "./format.js";
@@ -523,7 +523,14 @@ async function renderChat(view) {
   }
 
   // ── reply / edit ──
+  // Back cancels a reply/edit being written instead of leaving the chat.
+  let barRelease = null;
+  function barLayer(on) {
+    if (on && !barRelease) barRelease = backLayer(() => { barRelease = null; const wasEdit = !!S.editing; setReply(null); if (wasEdit) { input.value = ""; paintComposer(); } });
+    else if (!on && barRelease) { const r = barRelease; barRelease = null; r(); }
+  }
   function setReply(m) {
+    barLayer(!!m);
     S.reply = m; S.editing = null;
     replyBar.classList.toggle("hidden", !m);
     if (m) replyBar.replaceChildren(h("div.grow", h("b", nameOf(m.user_id)), h("span", summary(m).slice(0, 90))),
@@ -531,6 +538,7 @@ async function renderChat(view) {
     if (m) input.focus();
   }
   function setEdit(m) {
+    barLayer(!!m);
     S.editing = m; S.reply = null;
     replyBar.classList.toggle("hidden", !m);
     if (m) {
@@ -824,9 +832,12 @@ async function renderChat(view) {
   }
 
   // ── emoji / GIF / sticker panel ──
+  let xpRelease = null;   // Back closes the panel instead of leaving the chat
   function toggleXp(force) {
     const open = force ?? xpBox.classList.contains("hidden");
     xpBox.classList.toggle("hidden", !open);
+    if (open && !xpRelease) xpRelease = backLayer(() => { xpRelease = null; xpBox.classList.add("hidden"); });
+    else if (!open && xpRelease) { const r = xpRelease; xpRelease = null; r(); }
     if (open && !xpBox.firstChild) xpBox.append(expressionPanel({
       onEmoji: (e) => { const s = input.selectionStart ?? input.value.length; input.value = input.value.slice(0, s) + e + input.value.slice(input.selectionEnd ?? s); input.selectionStart = input.selectionEnd = s + e.length; input.dispatchEvent(new Event("input")); },
       send: (m) => sendMsg(m),

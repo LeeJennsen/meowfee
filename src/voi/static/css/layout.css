@@ -91,3 +91,26 @@ html.has-wall body::before {
 }
 /* over a photo, surfaces turn into frosted paper */
 html.has-wall :is(.card, .topbar, .nav, .sidebar) { background: color-mix(in srgb, var(--raised) 84%, transparent); backdrop-filter: blur(14px) saturate(1.15); }
+
+/* ── collapsible sections in the sidebar (Life tools, Play games) ─────────── */
+.side-row { display: flex; align-items: center; }
+.side-row .side-link { flex: 1; min-width: 0; }
+.side-toggle {
+  width: 34px; height: 34px; flex: none; border: 0; border-radius: 10px; background: transparent; color: var(--ink-soft);
+  cursor: pointer; font-size: .9rem; transition: transform .2s, background .2s;
+}
+.side-toggle:hover { background: color-mix(in srgb, var(--me) 9%, transparent); }
+.side-group:not(.open) .side-toggle { transform: rotate(-90deg); }
+.side-sub { display: none; padding: 2px 0 6px 18px; margin-left: 18px; border-left: 1px solid var(--rule); }
+.side-group.open .side-sub { display: block; }
+.side-sub-h { font-size: .74rem; font-weight: 700; color: var(--ink-soft); margin: 8px 8px 2px; }
+.side-sublink {
+  display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 5px 10px; border-radius: 10px;
+  text-decoration: none; color: var(--ink); font-size: .88rem;
+}
+.side-sublink:hover { background: color-mix(in srgb, var(--me) 8%, transparent); }
+.side-sublink.active { background: var(--me-tint); color: var(--me-strong); font-weight: 700; }
+.side-sublink .e { width: 20px; text-align: center; flex: none; }
+@media (min-width: 900px) {
+  .side-collapsed .side-toggle, .side-collapsed .side-sub { display: none !important; }
+}

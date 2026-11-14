@@ -3,7 +3,7 @@
 // repeats every N days/weeks/months/years until a date, with single
 // occurrences skipped; reminders that reach your phone; free time you both
 // have; and birthdays, the anniversary, countdowns, paydays and bills.
-import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, dayKey, fromKey, dateLabel, nameOf, pad, sheet, toast } from "../core.js";
+import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, dayKey, fromKey, dateLabel, nameOf, pad, sheet, toast, api, patch } from "../core.js";
 import { EVENT_COLORS } from "../data.js";
 import { fab, mine } from "./common.js";
 import { addDays } from "./kit.js";
@@ -38,6 +38,41 @@ export function occursOn(e, key) {
   return false;
 }
 
+// ── public holidays of your country (server-cached Google holiday calendars) ──
+const TZ_COUNTRY = { "Asia/Kuala_Lumpur": "MY", "Asia/Kuching": "MY", "Asia/Singapore": "SG", "Asia/Jakarta": "ID", "Asia/Makassar": "ID",
+  "Asia/Jayapura": "ID", "Asia/Manila": "PH", "Asia/Bangkok": "TH", "Asia/Ho_Chi_Minh": "VN", "Asia/Tokyo": "JP", "Asia/Seoul": "KR",
+  "Asia/Shanghai": "CN", "Asia/Hong_Kong": "HK", "Asia/Taipei": "TW", "Asia/Kolkata": "IN", "Australia/Sydney": "AU", "Australia/Melbourne": "AU",
+  "Pacific/Auckland": "NZ", "Europe/London": "GB" };
+export function holidayPrefs() {
+  const p = store.me?.profile || {};
+  let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
+  return { country: p.holiday_country || TZ_COUNTRY[tz] || "MY", show: p.holiday_show || "public,regional" };
+}
+const holCache = new Map();
+async function holidayEvents() {
+  const { country, show } = holidayPrefs();
+  if (show === "none") return [];
+  if (!holCache.has(country)) holCache.set(country, api(`/api/holidays?country=${country}`).then((r) => r.items).catch(() => { holCache.delete(country); return []; }));
+  const kinds = new Set(show.split(","));
+  const look = { public: ["🎌", "#e05d6f"], regional: ["📍", "#d39a4b"], observance: ["✨", "#9a8fc4"] };
+  return (await holCache.get(country)).filter((x) => kinds.has(x.kind)).map((x) => ({
+    title: x.kind === "regional" && x.regions.length ? `${x.name} (${x.regions.join(", ")})` : x.name,
+    date: x.date, emoji: look[x.kind][0], color: look[x.kind][1], builtin: true, src: "holiday", category: "holiday", kind: x.kind,
+  }));
+}
+export function holidaySheet(draw) {
+  const { country, show } = holidayPrefs();
+  api("/api/holidays/countries").then((list) => formSheet("Holidays on the calendar", [
+    { name: "holiday_country", label: "Country", type: "select", value: country, options: list.map((c) => [c.code, c.name]) },
+    { name: "holiday_show", label: "Show", type: "select", value: show, options: [
+      ["public", "National public holidays"], ["public,regional", "Public + state/regional holidays"],
+      ["public,regional,observance", "Everything, incl. observances (Valentine's, Ramadan start…)"], ["none", "No holidays"]] },
+  ], async (d) => {
+    const r = await patch("/api/me", { profile: d });
+    store.me = r.user; holCache.clear(); draw?.();
+  }, { submit: "Show on calendar" })).catch(fail);
+}
+
 // Things that belong on the calendar without being added: birthdays, the
 // anniversary, countdowns, and (if you like) paydays and bills.
 export async function builtInEvents(withMoney = false) {
@@ -46,6 +81,7 @@ export async function builtInEvents(withMoney = false) {
   if (c?.anniversary) out.push({ title: "Our anniversary", date: c.anniversary, repeat: "yearly", emoji: "💞", color: "#e8577a", builtin: true, category: "date" });
   for (const u of [store.me, store.partner]) if (u?.profile?.birthday) out.push({ title: `${u.display_name}'s birthday`, date: u.profile.birthday, repeat: "yearly", emoji: "🎂", color: "#f59e0b", builtin: true, category: "family" });
   for (const x of await loadItems("countdown").catch(() => [])) out.push({ title: x.title, date: x.date, emoji: x.emoji || "⏳", color: "#b28ee0", builtin: true, repeat: x.yearly ? "yearly" : "", src: "countdown" });
+  out.push(...(await holidayEvents()));
   if (withMoney) for (const r of await loadItems("recurring").catch(() => [])) {
     if (r.active === false || !r.next || r.after || (r.private && !mine(r))) continue;
     out.push({ title: r.title, date: r.next, repeat: { monthly: "monthly", yearly: "yearly", weekly: "weekly" }[r.every] || "", every: r.every === "quarterly" ? 3 : 1, until: r.until,
@@ -68,7 +104,8 @@ export async function calendar(_, state, draw) {
     h("div.chips", [["month", "Month"], ["week", "Week"], ["agenda", "Agenda"]].map(([k, l]) => h("button.chip" + (state.view === k ? ".on" : ""), { onclick: () => { state.view = k; draw(); } }, l))),
     h("div.chips", [["all", "Everyone"], ["both", "Together"], ["me", "Mine"], ["them", store.partner?.display_name || "Theirs"]].map(([k, l]) => h("button.chip" + (state.who === k ? ".on" : ""), { onclick: () => { state.who = k; draw(); } }, l))),
     h("div.chips", [...CATEGORIES.map(([k, e, l]) => h("button.chip" + (state.cats?.has(k) ? ".on" : ""), { onclick: () => { state.cats ||= new Set(); state.cats.has(k) ? state.cats.delete(k) : state.cats.add(k); draw(); } }, `${e} ${l}`)),
-      h("button.chip" + (state.money ? ".on" : ""), { onclick: () => { state.money = !state.money; draw(); } }, "💰 Paydays & bills")]));
+      h("button.chip" + (state.money ? ".on" : ""), { onclick: () => { state.money = !state.money; draw(); } }, "💰 Paydays & bills"),
+      h("button.chip", { onclick: () => holidaySheet(draw), title: "Choose the country and which holidays to show" }, `🎌 Holidays: ${holidayPrefs().country}`)]));
   let body;
   if (q) {
     const hits = own.filter((e) => [e.title, e.location, e.note].some((v) => (v || "").toLowerCase().includes(q))).sort((a, b) => b.date.localeCompare(a.date));

@@ -28,9 +28,21 @@ export function distanceKm(a, b) {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
+// CARTO's free basemaps (OpenStreetMap data): soft colours, a real dark version, and
+// made for apps. OSM's own volunteer servers block apps that send no Referer (voi's
+// privacy headers strip it), which showed up as "403 access blocked".
 function tiles() {
-  // Dark mode inverts these same tiles in CSS, so no tile API key is needed.
-  return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+  const dark = document.documentElement.dataset.mode === "dark";
+  return L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/${dark ? "dark_all" : "voyager"}/{z}/{x}/{y}{r}.png`, {
+    maxZoom: 20, subdomains: "abcd", referrerPolicy: "strict-origin-when-cross-origin", crossOrigin: true,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+  });
+}
+const kmText = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`);
+// Rough travel times, straight line × 1.3 for real roads.
+function travel(km) {
+  const road = km * 1.3, t = (h) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.floor(h)} h ${Math.round((h % 1) * 60)} min`);
+  return road < 3 ? `🚶 ${t(road / 5)} walk · 🚗 ${t(road / 30)} drive` : `🚗 ${t(road / (road > 60 ? 80 : 40))} drive`;
 }
 
 function pin(user, color) {
@@ -69,37 +81,60 @@ async function renderMap(view) {
 
   const map = L.map(box, { zoomControl: true }).setView([20, 0], 2);
   tiles().addTo(map);
-  const layers = { partner: null, partnerAcc: null, me: null, trail: null, places: L.layerGroup().addTo(map) };
+  const layers = { partner: null, partnerAcc: null, me: null, link: null, trail: null, places: L.layerGroup().addTo(map) };
+  // Your own dot from this device, even if you don't share your location with your partner.
+  let here = null;
+  const watch = navigator.geolocation?.watchPosition((pos) => {
+    here = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, at: Date.now() / 1000 };
+    drawPins();
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
 
   function drawPins() {
-    const p = store.live.partner?.location, me = store.live.me?.location;
-    for (const k of ["partner", "partnerAcc", "me"]) if (layers[k]) { map.removeLayer(layers[k]); layers[k] = null; }
+    const p = store.live.partner?.location, me = here || store.live.me?.location;
+    for (const k of ["partner", "partnerAcc", "me", "link"]) if (layers[k]) { map.removeLayer(layers[k]); layers[k] = null; }
     if (p) {
       layers.partnerAcc = L.circle([p.lat, p.lng], { radius: Math.min(p.acc || 0, 500), color: accent(), weight: 1, fillOpacity: 0.08 }).addTo(map);
       layers.partner = L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)"), zIndexOffset: 1000 }).addTo(map)
         .bindPopup(`<b>${store.partner.display_name}</b><br>${store.live.partner.place ? "At " + store.live.partner.place + "<br>" : ""}Updated ${ago(p.at)}`);
     }
     if (me) layers.me = L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).addTo(map).bindPopup("You");
+    if (p && me) {   // a dashed line between you two, with the distance in the middle
+      const km = distanceKm(p, me);
+      layers.link = L.layerGroup([
+        L.polyline([[me.lat, me.lng], [p.lat, p.lng]], { color: accent(), weight: 3, opacity: 0.7, dashArray: "6 8" }),
+        L.marker([(p.lat + me.lat) / 2, (p.lng + me.lng) / 2], { interactive: false,
+          icon: L.divIcon({ className: "", html: `<div class="map-dist">💞 ${kmText(km)}</div>`, iconSize: [90, 26], iconAnchor: [45, 13] }) }),
+      ]).addTo(map);
+    }
     drawInfo();
   }
   function drawInfo() {
-    const l = store.live.partner || {}, p = l.location, me = store.live.me?.location;
+    const l = store.live.partner || {}, p = l.location, me = here || store.live.me?.location;
     clear(info);
     if (l.paused_until > Date.now() / 1000) { info.append(h("p", `⏸ ${store.partner.display_name} paused sharing.`)); return; }
     if (!p) {
       info.append(h("p", l.sharing?.location ? `Waiting for ${store.partner.display_name}'s location…` : `${store.partner.display_name} isn't sharing their location.`));
     } else {
-      info.append(h("div.row",
-        h("div.grow", h("b", store.partner.display_name), h("br"), h("small", `${l.place ? `At ${l.place} · ` : ""}updated ${ago(p.at)} · ±${Math.round(p.acc || 0)} m`),
-          me ? h("div", h("small", `${distanceKm(p, me).toFixed(2)} km from you`)) : null),
-        h("a.btn.small", { href: `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`, target: "_blank", rel: "noopener" }, "Directions")));
+      const km = me ? distanceKm(p, me) : null, b = l.battery;
+      const stat = (big, small) => h("div.map-stat", h("b", big), h("small", small));
+      info.append(
+        h("div.row",
+          h("div.grow", h("b", store.partner.display_name), h("br"),
+            h("small", `${l.place ? `At ${l.place} · ` : ""}updated ${ago(p.at)} · ±${Math.round(p.acc || 0)} m`)),
+          h("a.btn.small", { href: `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`, target: "_blank", rel: "noopener" }, "Directions")),
+        h("div.map-stats",
+          km != null ? stat(kmText(km), "apart") : stat("—", "share yours to see the distance"),
+          b ? stat(`${b.charging ? "⚡" : "🔋"} ${b.level}%`, b.charging ? "charging" : "battery") : null,
+          l.activity?.text ? stat(l.activity.emoji || "🏃", l.activity.text) : null,
+          stat(l.online ? "🟢" : "⚪", l.online ? "online" : l.last_seen ? `seen ${ago(l.last_seen)}` : "offline")),
+        km != null ? h("p.muted", h("small", travel(km))) : null);
     }
     if (!store.sharing?.location) info.append(h("p.muted", h("small", "You're not sharing your location. Turn it on from the sharing button at the top.")));
   }
   function focus(which) {
     const p = store.live.partner?.location, me = store.live.me?.location;
     if (which === "partner" && p) map.setView([p.lat, p.lng], 16);
-    else if (which === "me" && me) map.setView([me.lat, me.lng], 16);
+    else if (which === "me" && (here || me)) map.setView([(here || me).lat, (here || me).lng], 16);
     else if (which === "both" && p && me) map.fitBounds([[p.lat, p.lng], [me.lat, me.lng]], { padding: [40, 40], maxZoom: 16 });
     else if (which === "me" && navigator.geolocation) navigator.geolocation.getCurrentPosition((pos) => map.setView([pos.coords.latitude, pos.coords.longitude], 15), () => toast("Couldn't get your location"));
     else toast("No location yet");
@@ -148,5 +183,5 @@ async function renderMap(view) {
   focus(store.live.partner?.location && store.live.me?.location ? "both" : store.live.partner?.location ? "partner" : "me");
   setTimeout(() => map.invalidateSize(), 200);
   const offs = [bus.on("live", drawPins), bus.on("mylocation", drawPins), bus.on("items", ({ kind }) => kind === "place" && drawPlaces())];
-  return () => { offs.forEach((o) => o()); map.remove(); };
+  return () => { offs.forEach((o) => o()); if (watch != null) navigator.geolocation.clearWatch(watch); map.remove(); };
 }

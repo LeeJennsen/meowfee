@@ -1,5 +1,5 @@
 // chat/media — images, uploads with progress, and the full-screen viewer.
-import { h, api } from "../core.js";
+import { h, api, backLayer } from "../core.js";
 
 export async function compressImage(file, max = 1600, quality = 0.85) {
   if (file.type === "image/gif") return file;
@@ -60,7 +60,13 @@ export function viewPhoto(src, caption, extra, { video = false, noSave = false }
       noSave ? null : h("a.btn.small.ghost", { href: src, download: "" }, "Save"),
       h("button.btn.small", { onclick: () => close() }, "Close")));
   const onKey = (e) => { if (e.key === "Escape") close(); };
-  function close() { v.remove(); document.removeEventListener("keydown", onKey); if (src.startsWith("blob:") && noSave) URL.revokeObjectURL(src); }
+  let closed = false;
+  const release = backLayer(() => close(true));   // Back closes the photo, not the chat
+  function close(fromBack) {
+    if (closed) return; closed = true;
+    v.remove(); document.removeEventListener("keydown", onKey); if (src.startsWith("blob:") && noSave) URL.revokeObjectURL(src);
+    if (fromBack !== true) release();
+  }
   document.addEventListener("keydown", onKey);
   document.body.append(v);
   return close;

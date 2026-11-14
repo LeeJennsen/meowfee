@@ -1,7 +1,7 @@
 // chat/search — in-chat search like WhatsApp: a bar over the header with
 // ▲ ▼ to step through matches (newest first), "3 of 12", highlighted words in
 // the bubbles, filters (who sent it, what kind) and jump to a date.
-import { h, api, store, sheet, toast } from "../core.js";
+import { h, api, store, sheet, toast, backLayer } from "../core.js";
 
 const FILTERS = [["", "All"], ["me", "From me"], ["them", "From partner"], ["media", "📷 Photos"], ["link", "🔗 Links"], ["file", "📄 Docs"], ["event", "📅 Events"], ["checklist", "📝 Lists"]];
 
@@ -109,7 +109,13 @@ export function openSearch(ctx) {
       } }, "Go"));
     });
   }
-  function close() { ctx.setTerm(""); bar.remove(); ctx.header.classList.remove("hidden"); ctx.onClose?.(); }
+  let closed = false;
+  const release = backLayer(() => close(true));   // Back closes the search bar, not the chat
+  function close(fromBack) {
+    if (closed) return; closed = true;
+    ctx.setTerm(""); bar.remove(); ctx.header.classList.remove("hidden"); ctx.onClose?.();
+    if (fromBack !== true) release();
+  }
   input.addEventListener("input", () => { dirty = true; clearTimeout(timer); timer = setTimeout(run, 300); });
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); if (dirty) run(); else step(e.shiftKey ? -1 : 1); }

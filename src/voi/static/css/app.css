@@ -363,7 +363,11 @@ input[type=checkbox] { accent-color: var(--me); width: 22px; height: 22px; }
 .map-full { height: calc(100dvh - 260px); min-height: 320px; border-radius: var(--r); overflow: hidden; border: 4px solid #fff; box-shadow: 0 14px 30px var(--glow); }
 .map-pin { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-family: var(--display); font-size: 1.1rem; border: 3px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .3); animation: bob 2.4s ease-in-out infinite; }
 .leaflet-container { font-family: var(--text); background: var(--paper-2); }
-[data-mode="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.88) contrast(.92); }
+/* dark tiles come from CARTO's dark map: no inverting needed */
+.map-dist { display: inline-block; padding: 3px 10px; border-radius: 99px; background: var(--raised); color: var(--ink); font: 700 .78rem var(--text); white-space: nowrap; box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 18%, transparent); border: 1px solid var(--rule); }
+.map-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin: 10px 0 4px; }
+.map-stat { background: var(--paper-2); border-radius: 12px; padding: 8px 10px; text-align: center; }
+.map-stat b { display: block; font-size: 1rem; } .map-stat small { display: block; font-size: .74rem; }
 
 /* ── calendar ─────────────────────────────────────────── */
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
@@ -1646,3 +1650,22 @@ svg.garden-svg { width: 100%; height: auto; display: block; border-radius: 14px;
 .envelope:not(.opened):not(.locked) { border-color: color-mix(in srgb, var(--me) 55%, var(--rule)); }
 .letter-paper { background: repeating-linear-gradient(transparent 0 27px, color-mix(in srgb, var(--me) 12%, transparent) 27px 28px); padding: 6px 4px; }
 .memo-check { cursor: pointer; }
+
+/* ── rock paper scissors ── */
+.rps-reveal { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 8px 0 16px; }
+.rps-reveal div { display: grid; justify-items: center; gap: 4px; min-width: 84px; }
+.rps-reveal b { font-size: 3rem; line-height: 1; }
+.rps-reveal > span { color: var(--ink-soft); font-weight: 700; }
+.rps-picks { display: flex; justify-content: center; gap: 12px; }
+.rps-picks button { width: 76px; height: 76px; border-radius: 22px; border: 1px solid var(--rule); background: var(--raised); font-size: 2.2rem; cursor: pointer; transition: transform .2s; }
+.rps-picks button:active { transform: scale(.94); }
+.rps-picks button.on { border-color: var(--me); background: var(--me-tint); }
+.rps-picks button:disabled:not(.on) { opacity: .45; }
+/* ── guess my word ── */
+.word-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0; }
+.word-slots span { width: 30px; height: 40px; border-bottom: 3px solid var(--me); display: grid; place-items: center; font: 700 1.3rem var(--display); color: var(--ink); }
+.word-slots span.gap { border: 0; width: 14px; }
+.word-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; max-width: 420px; margin: 8px auto; }
+.word-keys button { height: 42px; border-radius: 10px; border: 1px solid var(--rule); background: var(--raised); color: var(--ink); font-weight: 700; cursor: pointer; }
+.word-keys button.hit { background: color-mix(in srgb, var(--good) 22%, var(--raised)); }
+.word-keys button.miss { opacity: .35; }

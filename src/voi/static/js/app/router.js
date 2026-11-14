@@ -2,8 +2,8 @@
 import { h, $, clear, api, store, bus, connect, fail } from "../core.js";
 import { chatRoutes, initCalls, unreadInit } from "../chat.js";
 import { mapRoutes } from "../map.js";
-import { lifeRoutes } from "../life.js";
-import { playRoutes } from "../games.js";
+import { lifeRoutes, TOOL_GROUPS, toolsIn } from "../life.js";
+import { playRoutes, GAMES } from "../games.js";
 import { app } from "./session.js";
 import { startDevice } from "./device.js";
 import { icon } from "./icons.js";
@@ -46,23 +46,49 @@ export function startApp() {
   showLock({ onForgot: logout });
 }
 
-// The full menu: a sidebar on wide screens, a drawer on phones.
+// The full menu: a sidebar on wide screens, a drawer on phones. Life and Play open
+// into their tools and games (collapsible; remembered on this device).
+const SUBS = {
+  life: () => TOOL_GROUPS.map(([g, keys]) => [g, toolsIn(keys).map((t) => [`life/${t.key}`, t.icon, t.name])]),
+  play: () => [[null, GAMES.map((g) => [`play/${g.key}`, g.icon, g.name])]],
+};
+const OPEN_KEY = "voi.side.open";
+const openGroups = () => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || []; } catch { return []; } };
+function toggleGroup(k, el) {
+  const open = !el.classList.contains("open");
+  el.classList.toggle("open", open);
+  el.querySelector(".side-toggle")?.setAttribute("aria-expanded", String(open));
+  const s = new Set(openGroups()); open ? s.add(k) : s.delete(k);
+  try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch {}
+}
 function sidebar() {
-  const link = (k, l) => h("a.side-link", { href: `#/${k}`, "data-k": k, onclick: closeDrawer }, h("span.i", icon(k)), h("span.l", l),
+  const sameClose = (e) => { if (e.currentTarget.getAttribute("href") === location.hash) closeDrawer(); };
+  const link = (k, l) => h("a.side-link", { href: `#/${k}`, "data-k": k, onclick: sameClose }, h("span.i", icon(k)), h("span.l", l),
     k === "chat" ? h("span.badge.hidden", { id: "side-chat-badge" }) : null);
   const act = (ic, l, fn) => h("button.side-link", { onclick: () => { closeDrawer(); fn(); } }, h("span.i", icon(ic)), h("span.l", l));
+  const group = (k, l) => {
+    const isOpen = openGroups().includes(k);
+    const el = h("div.side-group" + (isOpen ? ".open" : ""), { "data-k": k },
+      h("div.side-row", link(k, l),
+        h("button.side-toggle", { "aria-expanded": String(isOpen), "aria-label": `Show or hide ${l}`, onclick: () => toggleGroup(k, el) }, "▾")),
+      h("div.side-sub", SUBS[k]().map(([g, items]) => [
+        g ? h("div.side-sub-h", g) : null,
+        items.map(([href, ic, name]) => h("a.side-sublink", { href: `#/${href}`, "data-sub": href, onclick: sameClose }, h("span.e", ic), h("span.l", name))),
+      ])));
+    return el;
+  };
   const me = store.me;
   return h("aside.sidebar", { "aria-label": "Menu" },
     h("div.side-head",
-      h("a.side-brand", { href: "#/home", onclick: closeDrawer }, h("span.side-logo", "voi"), h("span.l.side-sub", store.partner ? `you & ${store.partner.display_name}` : "just us two")),
+      h("a.side-brand", { href: "#/home", onclick: sameClose }, h("span.side-logo", "voi"), h("span.l.side-sub", store.partner ? `you & ${store.partner.display_name}` : "just us two")),
       h("button.side-collapse", { onclick: toggleSidebar, "aria-label": "Collapse or expand the menu", title: "Collapse menu" }, "«")),
-    h("nav.side-nav", NAV.map(([k, , l]) => link(k, l))),
+    h("nav.side-nav", NAV.map(([k, , l]) => (SUBS[k] ? group(k, l) : link(k, l)))),
     h("div.side-sep"),
     h("div.side-nav",
       act("search", "Search", openSearch),
       act("bell", "What's new", openActivity),
       link("settings", "Settings")),
-    h("a.side-me", { href: "#/settings", onclick: closeDrawer }, h("span.avatar.sm", avatarFill(me)), h("span.l", me?.display_name || "")));
+    h("a.side-me", { href: "#/settings", onclick: sameClose }, h("span.avatar.sm", avatarFill(me)), h("span.l", me?.display_name || "")));
 }
 
 export function shell() {
@@ -116,6 +142,10 @@ export function route() {
   $(".topbar .title").textContent = r.title(params);
   $(".topbar .back").classList.toggle("hidden", !r.back);
   document.querySelectorAll(".nav a, .sidebar a[data-k]").forEach((a) => a.classList.toggle("active", key.split("/")[0] === a.dataset.k));
+  document.querySelectorAll(".sidebar a[data-sub]").forEach((a) => a.classList.toggle("active", key === a.dataset.sub));
+  // open the sidebar section of the page you're on
+  const grp = document.querySelector(`.side-group[data-k="${key.split("/")[0]}"]`);
+  if (grp && key.includes("/") && !grp.classList.contains("open")) toggleGroup(grp.dataset.k, grp);
   let result;
   try { result = r.render(view, params); } catch (e) { console.error(e); view.append(h("p", "Something went wrong: " + e.message)); }
   // A screen may return its cleanup function directly, or a promise of one.

@@ -5,6 +5,9 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
 
+from voi.api.deps import UserDep
+from voi.services import holidays as hol
+
 router = APIRouter(tags=["system"])
 STATIC = Path(__file__).resolve().parents[2] / "static"
 
@@ -60,3 +63,14 @@ async def assetlinks(request: Request):
             "sha256_cert_fingerprints": fingerprints,
         },
     }])  # fmt: skip
+
+
+@router.get("/api/holidays")
+async def get_holidays(user: UserDep, country: str = "MY", year: int | None = None):
+    """Public holidays and observances for a country (cached Google holiday calendars)."""
+    return await hol.holidays(country, year)
+
+
+@router.get("/api/holidays/countries")
+async def holiday_countries(user: UserDep):
+    return hol.countries()
