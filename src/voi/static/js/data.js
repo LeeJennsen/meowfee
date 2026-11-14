@@ -73,6 +73,27 @@ export const FOODS = [
   ["Pisang goreng", "2 pieces", 260, 2, 38, 12], ["Kuih (assorted)", "1 piece", 130, 2, 22, 4], ["Cendol", "1 bowl", 380, 3, 62, 14],
   ["Ais kacang (ABC)", "1 bowl", 300, 4, 65, 3], ["Teh tarik", "1 cup", 200, 4, 30, 7], ["Teh O ais", "1 glass", 85, 0, 21, 0],
   ["Kopi O", "1 cup", 60, 0, 15, 0], ["Milo ais", "1 glass", 220, 6, 34, 6], ["Sirap bandung", "1 glass", 230, 3, 46, 4],
+
+  // Malaysian & regional dishes (typical portions; approximate, adjust when adding)
+  ["Nasi goreng pattaya", "1 plate", 720, 24, 82, 32], ["Nasi kerabu", "1 plate", 600, 25, 85, 18], ["Nasi dagang", "1 plate", 680, 22, 90, 25],
+  ["Nasi tomato", "1 plate", 450, 9, 80, 10], ["Nasi campur (2 veg + 1 meat)", "1 plate", 650, 25, 85, 23], ["Chicken briyani", "1 plate", 700, 30, 85, 26],
+  ["Claypot chicken rice", "1 pot", 650, 28, 85, 22], ["Hokkien mee (KL)", "1 plate", 580, 20, 70, 24], ["Pan mee (soup)", "1 bowl", 475, 20, 65, 15],
+  ["Mee bandung", "1 bowl", 520, 25, 65, 18], ["Mee kari", "1 bowl", 560, 20, 60, 26], ["Mee soto", "1 bowl", 420, 22, 55, 12],
+  ["Bihun goreng", "1 plate", 450, 12, 70, 14], ["Har gow", "3 pcs", 130, 6, 18, 4], ["Siu mai", "3 pcs", 180, 10, 10, 11],
+  ["Char siu bao", "1 piece", 220, 8, 32, 7], ["Roti john", "1 piece", 600, 25, 60, 28], ["Murtabak", "1 serving", 600, 25, 55, 31],
+  ["Masala dosa", "1 piece", 390, 7, 55, 16], ["Idli", "2 pcs", 160, 5, 33, 1], ["Chapati", "1 piece", 120, 3.5, 20, 3.5],
+  ["Naan (plain)", "1 piece", 300, 9, 50, 7], ["Garlic naan", "1 piece", 330, 9, 52, 9], ["Tandoori chicken", "1 leg", 260, 28, 4, 15],
+  ["Dhal curry", "1 bowl", 200, 10, 25, 7], ["Satay ayam", "10 sticks", 380, 35, 8, 23], ["Satay sauce", "3 tbsp", 150, 5, 8, 11],
+  ["Rendang ayam", "1 serving", 280, 22, 6, 19], ["Beef rendang", "1 serving", 340, 24, 6, 24], ["Ayam goreng berempah", "1 piece", 330, 24, 9, 22],
+  ["Ikan bakar", "1 serving", 250, 30, 3, 13], ["Asam pedas ikan", "1 serving", 220, 25, 8, 10], ["Sambal sotong", "1 serving", 200, 18, 8, 11],
+  ["Kangkung belacan", "1 serving", 120, 3, 8, 9], ["Sup tulang", "1 bowl", 300, 25, 5, 20], ["Bubur ayam", "1 bowl", 240, 14, 35, 5],
+  ["Popiah (fresh)", "1 roll", 190, 6, 28, 6], ["Rojak buah", "1 plate", 260, 4, 45, 8], ["Pasembur", "1 plate", 450, 15, 45, 23],
+  ["Ramly burger", "1 piece", 450, 18, 40, 24], ["Keropok lekor", "5 pcs", 230, 8, 30, 9], ["Apam balik", "1 piece", 280, 6, 40, 11],
+  ["Kuih lapis", "1 piece", 120, 1, 22, 3.5], ["Onde-onde", "3 pcs", 150, 1.5, 30, 3], ["Kuih seri muka", "1 piece", 180, 3, 30, 6],
+  ["Lemang", "2 pcs", 280, 5, 45, 9], ["Ketupat", "3 pcs", 150, 3, 33, 0.5], ["Kaya toast", "2 slices", 300, 6, 40, 13],
+  ["Half-boiled eggs", "2 eggs", 150, 12, 1, 10], ["Tau fu fah", "1 bowl", 150, 7, 25, 3], ["Durian", "4 seeds", 360, 4, 66, 13],
+  ["Kopi (with condensed milk)", "1 cup", 120, 2, 20, 3.5], ["Kopi O (sweet)", "1 cup", 45, 0, 11, 0], ["Milo (kopitiam)", "1 glass", 180, 5, 30, 5],
+  ["Teh O ais limau", "1 glass", 90, 0, 23, 0], ["Barley drink", "1 glass", 110, 1, 27, 0], ["Teh C", "1 cup", 100, 3, 15, 3],
 ];
 
 // MET values → kcal/min ≈ MET × 3.5 × kg / 200

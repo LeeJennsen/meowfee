@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from voi.api.deps import UserDep
+from voi.services import foods
 from voi.services import holidays as hol
 
 router = APIRouter(tags=["system"])
@@ -74,3 +75,9 @@ async def get_holidays(user: UserDep, country: str = "MY", year: int | None = No
 @router.get("/api/holidays/countries")
 async def holiday_countries(user: UserDep):
     return hol.countries()
+
+
+@router.get("/api/food/search")
+async def food_search(user: UserDep, q: str = ""):
+    """Packaged foods from Open Food Facts (cached; Malaysian products first)."""
+    return await foods.search(q)

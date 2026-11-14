@@ -1,6 +1,7 @@
 // life/food
 import {
   h,
+  api,
   clear,
   store,
   toast,
@@ -94,7 +95,7 @@ export async function food(_, state, draw) {
 }
 export function addFood(meal, day) {
   sheet(`Add to ${meal}`, (close) => {
-    const q = h("input", { type: "search", placeholder: "Search foods… (e.g. rice, latte)" });
+    const q = h("input", { type: "search", placeholder: "Search dishes or products… (e.g. nasi lemak, Milo)" });
     const out = h("ul.list");
     // Your most-eaten foods first, then the most recent.
     const counts = {};
@@ -117,11 +118,34 @@ export function addFood(meal, day) {
       if (!term && recent.length) out.append(h("li", h("small", "Your usual")));
       for (const r of term ? [] : recent) out.append(h("li", { onclick: () => pick(r.name, r.serving, Math.round(r.kcal / (r.servings || 1)), (r.protein || 0) / (r.servings || 1), (r.carbs || 0) / (r.servings || 1), (r.fat || 0) / (r.servings || 1)), style: { cursor: "pointer" } }, h("div.grow", r.name), h("small", `${Math.round(r.kcal / (r.servings || 1))} kcal`)));
       for (const f of list.slice(0, 30)) out.append(h("li", { onclick: () => pick(...f), style: { cursor: "pointer" } }, h("div.grow", h("b", f[0]), h("br"), h("small", f[1])), h("small", `${f[2]} kcal`)));
-      if (term && !list.length) out.append(h("li.muted", "Not in the list — use “Custom food” below."));
+      if (term && !list.length) out.append(h("li.muted", "Not in the list. Looking up packaged foods…"));
+      liveSearch(term);
     };
+    // Packaged foods (Open Food Facts via this server), Malaysian products first.
+    let timer = 0, seq = 0;
+    const live = h("div");
+    function liveSearch(term) {
+      clearTimeout(timer); const mine = ++seq; clear(live);
+      if (term.length < 3) return;
+      timer = setTimeout(async () => {
+        const r = await api(`/api/food/search?q=${encodeURIComponent(term)}`).catch(() => ({ items: [] }));
+        if (mine !== seq) return;
+        if (!r.items.length) { live.append(h("p.muted", h("small", r.unavailable ? "Packaged-food search is unavailable right now; use “Custom food”." : "No packaged foods found; use “Custom food” below."))); return; }
+        live.append(h("ul.list", h("li", h("small", "Packaged foods (Open Food Facts)")),
+          r.items.slice(0, 15).map((x) => {
+            const perServing = x.kcal_serving != null;
+            const serving = perServing ? (x.serving || "1 serving") : "100 g";
+            const kcal = Math.round(perServing ? x.kcal_serving : x.kcal100);
+            const k = perServing && x.kcal100 ? x.kcal_serving / x.kcal100 : 1;   // scale macros from per-100 g
+            const name = x.brand && !x.name.toLowerCase().includes(x.brand.toLowerCase()) ? `${x.name} (${x.brand})` : x.name;
+            return h("li", { onclick: () => pick(name, serving, kcal, x.protein100 * k, x.carbs100 * k, x.fat100 * k), style: { cursor: "pointer" } },
+              h("div.grow", h("b", `${x.my ? "🇲🇾 " : ""}${name}`), h("br"), h("small", serving)), h("small", `${kcal} kcal`));
+          })));
+      }, 450);
+    }
     q.addEventListener("input", render);
     render();
-    return h("div", q, out, h("div.spacer"), h("button.btn.ghost.block", { onclick: () => formSheet("Custom food", [
+    return h("div", q, out, live, h("div.spacer"), h("button.btn.ghost.block", { onclick: () => formSheet("Custom food", [
       { name: "name", label: "Name", required: true, value: q.value }, { name: "kcal", label: "Calories (kcal)", type: "number", required: true },
       { name: "protein", label: "Protein (g)", type: "number" }, { name: "carbs", label: "Carbs (g)", type: "number" }, { name: "fat", label: "Fat (g)", type: "number" },
     ], async (d) => { await addItem("food", { ...d, serving: "serving", servings: 1, meal, day }); close(); }) }, "✏️ Custom food"));

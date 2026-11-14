@@ -49,6 +49,9 @@
 
 /* ── base ─────────────────────────────────────────────── */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* decorations drawn by CSS (the ☕ on Today's question, ribbons, dots…) never catch taps:
+   they used to sit on top of buttons such as "Answer" */
+*::before, *::after { pointer-events: none; }
 html, body { margin: 0; min-height: 100%; }
 body {
   font: 500 16px/1.55 var(--text); color: var(--ink); overscroll-behavior-y: contain; -webkit-font-smoothing: antialiased;
@@ -103,7 +106,9 @@ small, .muted { color: var(--ink-soft); font-size: .86rem; }
 .sharing-pill.on { color: var(--me-strong); border-color: color-mix(in srgb, var(--me) 50%, white); }
 .sharing-pill.on::before { content: "♥ "; color: var(--me); animation: beat 1.4s infinite; display: inline-block; }
 .sharing-pill.paused { color: var(--warn); border-style: dashed; }
-main { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 8px 18px calc(var(--nav-h) + 60px + env(safe-area-inset-bottom)); perspective: 1200px; }
+main { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 8px 18px calc(var(--nav-h) + 60px + env(safe-area-inset-bottom)); }
+/* (no `perspective` on main: it would make it the anchor of position:fixed children,
+   so the + button would start near the top and slide down as the list loads) */
 
 /* the dock: a white glass tray */
 .nav {
@@ -522,7 +527,7 @@ input[type=checkbox] { accent-color: var(--me); width: 22px; height: 22px; }
 .cat.away { opacity: .6; filter: saturate(.5); }   /* partner offline: their cat naps */
 
 /* ── page entrance: 3D stagger ────────────────────────── */
-.enter > * { animation: enter .7s var(--spring) both; animation-delay: calc(var(--i, 0) * 55ms); transform-origin: 50% 0; }
+.enter > *:not(.fab) { animation: enter .7s var(--spring) both; animation-delay: calc(var(--i, 0) * 55ms); transform-origin: 50% 0; }
 
 /* ── keyframes ────────────────────────────────────────── */
 @keyframes enter { from { opacity: 0; transform: perspective(900px) translateY(26px) rotateX(-18deg) scale(.96); } }
@@ -1669,3 +1674,14 @@ svg.garden-svg { width: 100%; height: auto; display: block; border-radius: 14px;
 .word-keys button { height: 42px; border-radius: 10px; border: 1px solid var(--rule); background: var(--raised); color: var(--ink); font-weight: 700; cursor: pointer; }
 .word-keys button.hit { background: color-mix(in srgb, var(--good) 22%, var(--raised)); }
 .word-keys button.miss { opacity: .35; }
+
+/* ── drink goals ── */
+.drink-goals .dg { gap: 10px; }
+.dg-e { font-size: 1.4rem; width: 28px; text-align: center; flex: none; }
+.dg .progress { margin-top: 6px; }
+.dg.ok .progress > i { background: var(--good); }
+.dg.over .progress > i { background: var(--bad); }
+.progress.limit > i { background: var(--warn); }
+.dg-row { display: grid; grid-template-columns: 28px 1fr auto 86px auto; align-items: center; gap: 8px; }
+.dg-row select, .dg-row input { min-height: 40px; padding: 6px 10px; }
+@media (max-width: 420px) { .dg-row { grid-template-columns: 28px 1fr 1fr; } .dg-row small { display: none; } .dg-row input { grid-column: 3; } .dg-row select { grid-column: 2; } }

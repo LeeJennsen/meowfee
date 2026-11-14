@@ -19,6 +19,19 @@ export function waterGoal(user) {
   return 2000;
 }
 const L = (ml) => (ml >= 1000 ? `${round(ml / 1000, 2)} L` : `${Math.round(ml)} ml`);
+
+// Goals per drink: {kind: {ml, mode: "min" (at least) | "max" (at most)}}.
+// Without any, there is one goal: water (all drinks) at least your daily goal.
+export function drinkGoals(user) {
+  const g = user?.profile?.drink_goals;
+  return g && typeof g === "object" ? Object.entries(g).filter(([k, v]) => KINDS.some((x) => x[0] === k) && v?.ml > 0) : [];
+}
+const kindTotals = (rec) => {
+  const t = {};
+  for (const d of rec?.drinks || []) t[d.kind || "water"] = (t[d.kind || "water"] || 0) + (d.ml || 0);
+  return t;
+};
+const goalMet = (total, g) => (g.mode === "max" ? total <= g.ml : total >= g.ml);
 // Where you'd usually be by now, drinking evenly from 7 am to 10 pm.
 function paceNow(goal) {
   const d = new Date(), mins = d.getHours() * 60 + d.getMinutes();
@@ -43,6 +56,16 @@ export async function water(_, state, draw) {
     try {
       rec ? await saveItem("water", rec.id, data) : await addItem("water", data);
       if (ml < goal && total >= goal) { burst("💧", 14); toast("Goal reached 💧"); }
+      const gs = drinkGoals(store.me);
+      if (gs.length) {
+        const before = kindTotals(rec), after = kindTotals({ drinks });
+        const was = gs.every(([k, g]) => goalMet(before[k] || 0, g)), now = gs.every(([k, g]) => goalMet(after[k] || 0, g));
+        const hit = gs.find(([k, g]) => g.mode !== "max" && (before[k] || 0) < g.ml && (after[k] || 0) >= g.ml);
+        const over = gs.find(([k, g]) => g.mode === "max" && (before[k] || 0) <= g.ml && (after[k] || 0) > g.ml);
+        if (now && !was) { burst("🎉", 16); toast("Every drink goal reached today 🎉"); }
+        else if (hit) toast(`${KINDS.find((x) => x[0] === hit[0])?.[1]} ${KINDS.find((x) => x[0] === hit[0])?.[2]} goal reached`);
+        if (over) toast(`Over your ${KINDS.find((x) => x[0] === over[0])?.[2].toLowerCase()} limit for today`);
+      }
     } catch (e) { fail(e); }
   };
   const undo = async () => {
@@ -67,6 +90,7 @@ export async function water(_, state, draw) {
         h("button.btn.ghost", { onclick: undo, disabled: !rec?.drinks?.length }, "↩ Undo"),
         h("button.btn", { onclick: () => log(state.cup) }, `+ ${state.cup} ml`)),
       rec?.drinks?.length ? h("small.muted", rec.drinks.slice(-6).map((d) => `${KINDS.find((x) => x[0] === d.kind)?.[1] || "💧"} ${d.ml} ml ${new Date(d.t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`).join(" · ")) : null),
+    goalsCard(rec, state, (amount, kind) => log(amount, kind), draw),
     h("div.kpis",
       tile("Streak", `🔥 ${streak(met(myDays))}`, `best ${bestStreak(goalDays)} days`),
       tile("7-day average", L(weekAvg || 0), trend(weekAvg, prevAvg, { unit: " ml", d: 0 })),
@@ -82,6 +106,50 @@ export async function water(_, state, draw) {
     h("section.card", monthNav(state, "waterMonth", draw),
       heatmap(state.waterMonth, (k) => { const v = mlOf(myDays[k]); return myDays[k] ? Math.min(4, Math.floor((v / goal) * 4)) : null; }, { title: (k) => (myDays[k] ? L(mlOf(myDays[k])) : "") })),
     h("button.btn.small.ghost.block", { onclick: () => goalSheet(goal) }, "Change my daily goal"));
+}
+
+function goalsCard(rec, state, log, draw) {
+  const gs = drinkGoals(store.me), t = kindTotals(rec);
+  if (!gs.length) return h("section.card.drink-goals",
+    h("div.row.between", h("h3", "🎯 Goals per drink"), h("button.btn.small.ghost", { onclick: () => drinkGoalsSheet(draw) }, "Set goals")),
+    h("small.muted", "e.g. at least 2 L of water, at most 2 coffees, a cup of milk. Each drink gets its own bar."));
+  const done = gs.filter(([k, g]) => goalMet(t[k] || 0, g)).length;
+  return h("section.card.drink-goals",
+    h("div.row.between", h("h3", done === gs.length ? "🎯 All drink goals reached 🎉" : `🎯 Drink goals: ${done} of ${gs.length}`),
+      h("button.btn.small.ghost", { onclick: () => drinkGoalsSheet(draw) }, "Edit")),
+    h("ul.list", gs.map(([k, g]) => {
+      const [, e, label] = KINDS.find((x) => x[0] === k), v = t[k] || 0, ok = goalMet(v, g);
+      const pct = Math.min(100, (100 * v) / g.ml);
+      return h("li.dg" + (ok ? ".ok" : "") + (g.mode === "max" && v > g.ml ? ".over" : ""),
+        h("span.dg-e", e),
+        h("div.grow",
+          h("div.row.between", h("b", label), h("small", g.mode === "max" ? `${L(v)} · at most ${L(g.ml)}` : `${L(v)} of ${L(g.ml)}`)),
+          h("div.progress" + (g.mode === "max" ? ".limit" : ""), h("i", { style: { width: `${pct}%` } }))),
+        h("button.icon-btn", { "aria-label": `Add ${state.cup} ml of ${label}`, title: `+ ${state.cup} ml`, onclick: () => log(state.cup, k) }, ok && g.mode !== "max" ? "✓" : "+"));
+    })));
+}
+
+function drinkGoalsSheet(draw) {
+  const cur = Object.fromEntries(drinkGoals(store.me));
+  sheet("Goals per drink", (close) => {
+    const rows = KINDS.map(([k, e, label]) => {
+      const mode = h("select", { "aria-label": `${label} goal type` },
+        [["", "No goal"], ["min", "At least"], ["max", "At most"]].map(([v, l]) => h("option", { value: v, selected: (cur[k]?.mode || "") === v || (!cur[k] && v === "") }, l)));
+      const ml = h("input", { type: "number", min: 50, max: 6000, step: 50, value: cur[k]?.ml || "", placeholder: "ml", "aria-label": `${label} ml a day` });
+      return { k, mode, ml, el: h("div.dg-row", h("span.dg-e", e), h("b", label), mode, ml, h("small", "ml")) };
+    });
+    return h("div.stack",
+      h("p.muted", "Set what you want to hit each day. “At most” is for things like coffee. A cup is about 250 ml."),
+      ...rows.map((r) => r.el),
+      h("button.btn.block", { onclick: async () => {
+        const goals = {};
+        for (const r of rows) if (r.mode.value && Number(r.ml.value) > 0) goals[r.k] = { ml: Number(r.ml.value), mode: r.mode.value };
+        try {
+          const res = await patch("/api/me", { profile: { drink_goals: goals } });
+          store.me = res.user; close(); toast("Drink goals saved"); draw?.();
+        } catch (e) { fail(e); }
+      } }, "Save goals"));
+  });
 }
 
 function goalSheet(current) {
