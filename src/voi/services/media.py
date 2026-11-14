@@ -9,13 +9,13 @@ from typing import Any
 
 from sqlalchemy import select
 
-from voi.core.errors import Gone, NotFound, TooLarge, Unsupported
+from voi.core.errors import BadRequest, Gone, NotFound, TooLarge, Unsupported
 from voi.core.time import utcnow
 from voi.db import Item, Media, User
 
 from . import messages
 from .context import Ctx
-from .people import require_couple
+from .people import notify_partner, require_couple
 from .serialize import item_out
 
 TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
@@ -197,3 +197,68 @@ async def delete_file(ctx: Ctx, name: str | None) -> None:
     if m:
         await ctx.db.delete(m)
     await ctx.storage.delete(name)
+
+
+# Profile pictures: not album items. avatar is seen by both of you; wallpaper
+# (your app background) only by you.
+PICTURES = {"avatar": False, "wallpaper": True}
+
+
+async def set_picture(ctx: Ctx, user: User, kind: str, content_type: str, body: bytes) -> dict[str, Any]:
+    if kind not in PICTURES:
+        raise BadRequest("Unknown picture")
+    cid = require_couple(user)
+    ext = TYPES.get(content_type.split(";")[0].strip())
+    if not ext:
+        raise Unsupported("Send a JPEG, PNG, WebP or GIF")
+    if len(body) > ctx.settings.max_upload_mb * 1024 * 1024:
+        raise TooLarge(f"Photo is larger than {ctx.settings.max_upload_mb} MB")
+    if not _looks_like_image(body[:12]):
+        raise Unsupported("That file isn't an image")
+    name = f"{uuid.uuid4().hex}.{ext}"
+    await ctx.storage.save(name, body)
+    old = (user.profile or {}).get(kind)
+    try:
+        ctx.db.add(
+            Media(
+                id=name,
+                couple_id=cid,
+                user_id=user.id,
+                content_type=content_type,
+                size=len(body),
+                private=PICTURES[kind],
+            )
+        )
+        user.profile = {**(user.profile or {}), kind: f"/media/{name}"}
+        await ctx.db.commit()
+    except Exception:
+        await ctx.storage.delete(name)  # no orphan files
+        raise
+    await _drop_old_picture(ctx, user, old)
+    if kind == "avatar":
+        await notify_partner(ctx, user, {"t": "profile"})
+    return dict(user.profile)
+
+
+async def clear_picture(ctx: Ctx, user: User, kind: str) -> dict[str, Any]:
+    if kind not in PICTURES:
+        raise BadRequest("Unknown picture")
+    prof = dict(user.profile or {})
+    old = prof.pop(kind, None)
+    user.profile = prof
+    await ctx.db.commit()
+    await _drop_old_picture(ctx, user, old)
+    if kind == "avatar":
+        await notify_partner(ctx, user, {"t": "profile"})
+    return prof
+
+
+async def _drop_old_picture(ctx: Ctx, user: User, url: str | None) -> None:
+    """Delete a replaced picture, but only one this user uploaded."""
+    if not url or not url.startswith("/media/"):
+        return
+    name = url.rsplit("/", 1)[-1]
+    m = await ctx.db.get(Media, name)
+    if m and m.user_id == user.id:
+        await delete_file(ctx, name)
+        await ctx.db.commit()

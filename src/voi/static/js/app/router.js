@@ -14,6 +14,7 @@ import { openSearch } from "./search.js";
 import { loadActivity, openActivity, unseenCount } from "./activity.js";
 import { showLock, watchLock } from "./lock.js";
 import { logout } from "./session.js";
+import { initLayout, toggleSidebar, closeDrawer, applyWallpaper, avatarFill } from "./layout.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
@@ -36,16 +37,41 @@ export function startApp() {
     watchLock({ onForgot: logout });
     bus.on("activity", updateBell);
   }
+  initLayout();
   shell();
+  applyWallpaper();
   route();
   startCats();
   loadActivity();
   showLock({ onForgot: logout });
 }
 
+// The full menu: a sidebar on wide screens, a drawer on phones.
+function sidebar() {
+  const link = (k, l) => h("a.side-link", { href: `#/${k}`, "data-k": k, onclick: closeDrawer }, h("span.i", icon(k)), h("span.l", l),
+    k === "chat" ? h("span.badge.hidden", { id: "side-chat-badge" }) : null);
+  const act = (ic, l, fn) => h("button.side-link", { onclick: () => { closeDrawer(); fn(); } }, h("span.i", icon(ic)), h("span.l", l));
+  const me = store.me;
+  return h("aside.sidebar", { "aria-label": "Menu" },
+    h("div.side-head",
+      h("a.side-brand", { href: "#/home", onclick: closeDrawer }, h("span.side-logo", "voi"), h("span.l.side-sub", store.partner ? `you & ${store.partner.display_name}` : "just us two")),
+      h("button.side-collapse", { onclick: toggleSidebar, "aria-label": "Collapse or expand the menu", title: "Collapse menu" }, "«")),
+    h("nav.side-nav", NAV.map(([k, , l]) => link(k, l))),
+    h("div.side-sep"),
+    h("div.side-nav",
+      act("search", "Search", openSearch),
+      act("bell", "What's new", openActivity),
+      link("settings", "Settings")),
+    h("a.side-me", { href: "#/settings", onclick: closeDrawer }, h("span.avatar.sm", avatarFill(me)), h("span.l", me?.display_name || "")));
+}
+
 export function shell() {
   clear(app).append(
-    h("header.topbar", h("button.back.hidden", { onclick: () => history.back() }, "‹"), h("div.title", "voi"), sharingPill(),
+    sidebar(),
+    h("div.drawer-bg", { onclick: closeDrawer }),
+    h("header.topbar",
+      h("button.icon-btn.menu-btn", { onclick: toggleSidebar, "aria-label": "Menu", title: "Menu" }, "☰"),
+      h("button.back.hidden", { onclick: () => history.back() }, "‹"), h("div.title", "voi"), sharingPill(),
       h("div.top-actions",
         h("button.icon-btn", { onclick: openSearch, title: "Search", "aria-label": "Search everything" }, icon("search")),
         h("button.icon-btn.bell", { onclick: openActivity, title: "What's new", "aria-label": "What's new" }, icon("bell"), h("span.badge.hidden", { id: "bell-badge" })),
@@ -89,7 +115,7 @@ export function route() {
   current = key;
   $(".topbar .title").textContent = r.title(params);
   $(".topbar .back").classList.toggle("hidden", !r.back);
-  document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", key.split("/")[0] === a.dataset.k));
+  document.querySelectorAll(".nav a, .sidebar a[data-k]").forEach((a) => a.classList.toggle("active", key.split("/")[0] === a.dataset.k));
   let result;
   try { result = r.render(view, params); } catch (e) { console.error(e); view.append(h("p", "Something went wrong: " + e.message)); }
   // A screen may return its cleanup function directly, or a promise of one.
@@ -105,9 +131,10 @@ export const currentRoute = () => current;
 export function rerender() { route(); }
 
 export function updateBadge() {
-  const b = $("#chat-badge");
-  if (!b) return;
-  b.textContent = store.unread > 99 ? "99+" : store.unread;
-  b.classList.toggle("hidden", !store.unread || current === "chat");
+  for (const b of [$("#chat-badge"), $("#side-chat-badge")]) {
+    if (!b) continue;
+    b.textContent = store.unread > 99 ? "99+" : store.unread;
+    b.classList.toggle("hidden", !store.unread || current === "chat");
+  }
 }
 bus.on("unread", updateBadge);

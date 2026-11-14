@@ -6,6 +6,7 @@ import { fileSize, fileIcon, firstUrl, clock } from "./format.js";
 import { viewPhoto, uploadChatFile, compressImage } from "./media.js";
 import { pushSupported, pushOn, enablePush, disablePush } from "./push.js";
 import { emojiPicker } from "./emoji.js";
+import { avatarFill } from "../app/layout.js";
 import { quickRepliesEditor, insightsSheet } from "./extras.js";
 
 // [key, label, bubble colour] — Messenger-style chat themes
@@ -92,7 +93,7 @@ export function chatInfo(ctx) {
     }).catch(() => {});
 
     const box = h("div.chat-info",
-      h("div.center", h("div.avatar.lg.you", { style: { margin: "0 auto" } }, p.profile?.emoji || initial(p)), h("h2", p.display_name), h("small.muted", `@${p.username}`)),
+      h("div.center", h("div.avatar.lg.you", { style: { margin: "0 auto" } }, avatarFill(p)), h("h2", p.display_name), h("small.muted", `@${p.username}`)),
       tabs, body,
       h("h3", "⏱ Disappearing messages"), h("small.muted", "New messages vanish for both of you after this time. Tap 🔖 Keep in chat on any message to save it."), timerChips,
       h("h3", "📊 Insights"),

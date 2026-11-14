@@ -25,6 +25,7 @@ import { nextCountdownDate } from "../life/countdowns.js";
 import { miniMap, distanceKm } from "../map.js";
 import { TOOL_GROUPS, toolsIn, todayCalories, monthSpend } from "../life.js";
 import { rerender } from "./router.js";
+import { avatarFill } from "./layout.js";
 import { mountCafe } from "../fx/index.js";
 import { myStatus, sendNudge, setStatus } from "./device.js";
 import { recentActivity, activityRow, openActivity } from "./activity.js";
@@ -111,7 +112,7 @@ export function partnerCard() {
   const where = l.place || distanceText(distanceNow()) || (l.location ? "On the map" : l.sharing?.location ? "Finding…" : "Not shared");
   const card = h("section.card.partner-card",
     h("div.row",
-      h("div.avatar.lg.you", p.profile?.emoji || initial(p), h("i.dot" + (l.online ? ".on" : ""))),
+      h("div.avatar.lg.you", avatarFill(p), h("i.dot" + (l.online ? ".on" : ""))),
       h("div.grow.who",
         h("h2", p.display_name),
         paused ? h("div.doing", `Sharing paused until ${hhmm(l.paused_until)}`)

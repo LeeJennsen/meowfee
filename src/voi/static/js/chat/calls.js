@@ -1,5 +1,6 @@
 // chat/calls — voice and video calls (WebRTC, signalled over the voi socket).
 import { h, $, clear, post, store, bus, send, toast, fail } from "../core.js";
+import { avatarFill } from "../app/layout.js";
 
 // ── calls ──────────────────────────────────────────────────────────────────
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
@@ -32,7 +33,7 @@ function callUI({ incoming, video }) {
   const local = h("video.local", { autoplay: true, playsinline: true, muted: true });
   const status = h("div", incoming ? `Incoming ${video ? "video" : "voice"} call…` : "Calling…");
   const timer = h("small");
-  const avatar = h("div.avatar.lg.pulse", store.partner?.profile?.emoji || (store.partner?.display_name || "?")[0]);
+  const avatar = h("div.avatar.lg.pulse", avatarFill(store.partner));
   const info = h("div.info", avatar, h("h2", { style: { marginTop: "12px" } }, store.partner?.display_name), status, timer);
   const controls = h("div.controls");
   const ui = h("div.call", remote, video ? local : null, info, controls);

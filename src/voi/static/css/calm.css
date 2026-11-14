@@ -152,3 +152,16 @@
 @media (min-width: 900px) {
   [data-look="calm"] main { max-width: 860px; }
 }
+
+/* ── refinements: hover for mouse users, centred sheets on big screens ───── */
+@media (hover: hover) {
+  [data-look="calm"] .btn.ghost:hover, [data-look="calm"] .chip:not(.on):hover { background: color-mix(in srgb, var(--me) 7%, var(--raised)); }
+  [data-look="calm"] .btn:not(.ghost):not(.line):hover { filter: brightness(1.03) saturate(1.05); }
+  [data-look="calm"] .list > li:has(> a, > button):hover { background: color-mix(in srgb, var(--me) 4%, transparent); }
+}
+@media (min-width: 700px) {
+  [data-look="calm"] .sheet-bg { align-items: center; padding: 24px; }
+  [data-look="calm"] .sheet { border-radius: 22px; border: 1px solid var(--rule); max-height: 86dvh; box-shadow: 0 24px 60px color-mix(in srgb, var(--ink) 18%, transparent); }
+}
+[data-look="calm"] { scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent; scrollbar-width: thin; }
+[data-look="calm"] ::selection { background: color-mix(in srgb, var(--me) 35%, transparent); }

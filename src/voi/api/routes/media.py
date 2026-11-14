@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
 from voi.api.deps import COOKIE, CtxDep, UserDep
-from voi.core.errors import NotFound, TooLarge
+from voi.core.errors import Forbidden, NotFound, TooLarge
 from voi.services import accounts, media
 
 router = APIRouter(tags=["media"])
@@ -26,6 +26,35 @@ async def upload(
         ctx, user, request.headers.get("content-type", ""), b"".join(chunks),
         caption=caption, album=album, to_chat=bool(to_chat), private=bool(private),
     )  # fmt: skip
+
+
+@router.post("/api/me/picture/{kind}")
+async def set_picture(kind: str, request: Request, user: UserDep, ctx: CtxDep):
+    """Your profile picture (kind=avatar) or app background (kind=wallpaper)."""
+    _csrf(request)
+    limit = ctx.settings.max_upload_mb * 1024 * 1024
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limit:
+            raise TooLarge(f"Photo is larger than {ctx.settings.max_upload_mb} MB")
+        chunks.append(chunk)
+    return {
+        "profile": await media.set_picture(
+            ctx, user, kind, request.headers.get("content-type", ""), b"".join(chunks)
+        )
+    }
+
+
+@router.delete("/api/me/picture/{kind}")
+async def clear_picture(kind: str, request: Request, user: UserDep, ctx: CtxDep):
+    _csrf(request)
+    return {"profile": await media.clear_picture(ctx, user, kind)}
+
+
+def _csrf(request: Request) -> None:
+    if request.headers.get("x-voi") != "1":
+        raise Forbidden("Missing request header")
 
 
 @router.get("/media/{name}")

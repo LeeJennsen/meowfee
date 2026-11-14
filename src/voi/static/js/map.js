@@ -15,6 +15,7 @@ import {
   ago,
   initial,
 } from "./core.js";
+import { avatarHTML } from "./app/layout.js";
 
 export const mapRoutes = { map: { title: () => "Map", render: renderMap } };
 
@@ -34,7 +35,7 @@ function tiles() {
 
 function pin(user, color) {
   return L.divIcon({ className: "", iconSize: [42, 42], iconAnchor: [21, 21],
-    html: `<div class="map-pin" style="background:${color}">${(user?.profile?.emoji || initial(user)).replace(/[<>&]/g, "")}</div>` });
+    html: `<div class="map-pin" style="background:${color}">${avatarHTML(user)}</div>` });
 }
 
 export function miniMap(el) {

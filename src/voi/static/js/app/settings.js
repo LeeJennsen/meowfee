@@ -25,6 +25,7 @@ import { HOME_SECTIONS, homeHidden, setHomeHidden } from "./home.js";
 import { THEMES } from "../data.js";
 import { authScreen, logout, pairScreen, refreshMe } from "./session.js";
 import { themeGet, themeSet } from "./theme.js";
+import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper } from "./layout.js";
 import { rerender, updatePill } from "./router.js";
 import { stopDevice, syncGeo } from "./device.js";
 import { fxGet, fxSet, startCats, stopCats, COATS, ACCESSORIES, confetti } from "../fx/index.js";
@@ -96,8 +97,9 @@ export function renderSettings(view) {
   const notifState = !("Notification" in window) ? "Not supported on this browser" : Notification.permission;
   fill(view,
     h("div.card", h("div.row",
-      h("div.avatar.lg", prof.emoji || initial(me)),
-      h("div.grow", h("h2", me.display_name), h("small", `@${me.username}`)),
+      h("button.avatar.lg.av-edit", { onclick: () => changePicture("avatar", view), "aria-label": "Change profile picture", title: "Change profile picture" }, avatarFill(me), h("i.av-cam", "📷")),
+      h("div.grow", h("h2", me.display_name), h("small", `@${me.username}`),
+        prof.avatar ? h("button.linkish", { onclick: async () => { await removePicture("avatar").catch(fail); toast("Profile picture removed"); renderSettings(view); } }, "Remove picture") : null),
       h("button.btn.small.ghost", { onclick: profileSheet }, "Edit"))),
     h("div.card", h("h3", "🔒 Sharing"), h("p.muted", "Choose exactly what your partner can see."), h("button.btn.ghost.block", { onclick: sharingSheet }, "Manage sharing"),
       h("label.field", { style: { marginTop: "10px" } }, h("span", "Keep my location history for"),
@@ -106,7 +108,8 @@ export function renderSettings(view) {
           sel.addEventListener("change", () => saveSharing({ history_days: Number(sel.value) }).then(() => toast("Saved")).catch(fail));
           return sel;
         })())),
-    h("div.card", h("h3", "🎨 Look and colours"), lookPick, h("div.spacer"), themeBox, h("div.spacer"), modeChips),
+    h("div.card", h("h3", "🎨 Look and colours"), lookPick, h("div.spacer"), themeBox, h("div.spacer"), modeChips,
+      h("div.theme-group", "Background"), backgroundRow(view)),
     effectsCard(view),
     h("div.card", h("h3", "💞 Us"),
       h("p", `Paired with ${store.partner?.display_name}`),
@@ -198,6 +201,31 @@ function effectsCard(view) {
       h("div.grow", h("b", "Your cat"), h("br"),
         h("small", `${store.me.profile?.cat_name || COATS[store.me.profile?.cat_coat]?.name || "Surprise coat"}: name, coat and accessory. Double-tap a cat for a treat.`)),
       h("button.btn.ghost", { onclick: () => catSheet(view) }, "Change"))));
+}
+
+// Your own photos: profile picture (your partner sees it) and app background (only you).
+async function changePicture(kind, view) {
+  const file = await pickImage();
+  if (!file) return;
+  try {
+    toast(kind === "avatar" ? "Uploading your picture…" : "Setting your background…");
+    await uploadPicture(kind, file);
+    if (kind === "wallpaper") applyWallpaper();
+    toast(kind === "avatar" ? "Profile picture updated" : "Background updated");
+    renderSettings(view);
+  } catch (e) { fail(e); }
+}
+
+function backgroundRow(view) {
+  const p = store.me.profile || {};
+  const dim = h("input", { type: "range", min: 0.1, max: 0.9, step: 0.05, value: p.wall_dim ?? 0.55, "aria-label": "Photo dimming" });
+  dim.addEventListener("input", () => { store.me.profile = { ...p, wall_dim: Number(dim.value) }; applyWallpaper(); });
+  dim.addEventListener("change", () => patch("/api/me", { profile: { wall_dim: Number(dim.value) } }).catch(fail));
+  return h("div.stack",
+    h("div.chips",
+      h("button.chip" + (p.wallpaper ? "" : ".on"), { onclick: async () => { if (p.wallpaper) { await removePicture("wallpaper").catch(fail); applyWallpaper(); renderSettings(view); } } }, "📓 Dot paper"),
+      h("button.chip" + (p.wallpaper ? ".on" : ""), { onclick: () => changePicture("wallpaper", view) }, p.wallpaper ? "🖼️ Change photo" : "🖼️ My photo")),
+    p.wallpaper ? h("label.field", h("span", "Dim the photo so text stays easy to read"), dim) : h("small", "Use one of your photos behind everything. Only you see it."));
 }
 
 // Name and coat of your cat (also in "Your profile", at the bottom).

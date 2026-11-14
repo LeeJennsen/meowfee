@@ -59,14 +59,23 @@ function catSVG(c, acc) {
 }
 
 // ── the world: the dock is the floor, screen sides are walls ───────────────
+// The left wall is the sidebar's edge on wide screens (it stays visible there).
+function leftWall() {
+  const sb = document.querySelector(".sidebar");
+  if (!sb || !matchMedia("(min-width: 900px)").matches) return 0;
+  return Math.max(0, sb.getBoundingClientRect().right);
+}
 function floor() {
   const nav = document.querySelector(".nav");
   const r = nav?.getBoundingClientRect();
   // (offsetParent is always null for position:fixed, so measure the box instead)
-  if (r && r.height > 0) {
+  // The dock is the floor while it's on screen; when it's hidden (scrolling, wide
+  // screens) the cats stand on the bottom of the screen instead.
+  if (r && r.height > 0 && r.top < innerHeight - 8) {
     return { y: r.top + 3 - H, left: r.left + 6, right: r.right - W - 6 };
   }
-  return { y: innerHeight - H - 4, left: 4, right: innerWidth - W - 4 };
+  const L = leftWall();
+  return { y: innerHeight - H - 4, left: L + 4, right: innerWidth - W - 4 };
 }
 
 class Cat {
@@ -124,8 +133,9 @@ class Cat {
     if (r > 0.94) { this.idle("stretch", 2.2); return; }
     const atEdge = this.x <= f.left + 2 || this.x >= f.right - 2;
     if (atEdge && r < 0.35) {               // climb the wall
-      this.wall = this.x <= f.left + 2 ? 0 : innerWidth - W;
-      this.dir = this.wall === 0 ? -1 : 1;
+      const lw = leftWall();
+      this.wall = this.x <= f.left + 2 ? lw : innerWidth - W;
+      this.dir = this.wall === lw ? -1 : 1;
       this.x = this.wall; this.climbTo = innerHeight * (0.25 + Math.random() * 0.4);
       this.set("climb");
     } else if (r < 0.45) this.walkTo(f.left + Math.random() * (f.right - f.left));
@@ -157,7 +167,8 @@ class Cat {
         break;
       case "fall": {
         this.vy += G * dt; this.x += this.vx * dt; this.y += this.vy * dt;
-        if (this.x < 0) { this.x = 0; this.vx = Math.abs(this.vx) * 0.6; }
+        const lw = leftWall();
+        if (this.x < lw) { this.x = lw; this.vx = Math.abs(this.vx) * 0.6; }
         if (this.x > innerWidth - W) { this.x = innerWidth - W; this.vx = -Math.abs(this.vx) * 0.6; }
         if (this.y < 0) { this.y = 0; this.vy = Math.abs(this.vy) * 0.3; }
         if (this.y >= f.y) {
