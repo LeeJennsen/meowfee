@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         applicationId = "com.leejennsen.voi"
-        minSdk = 23
+        minSdk = 24   // Android 7.0+, required by androidbrowserhelper
         targetSdk = 36
         versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
         versionName = providers.gradleProperty("versionName").getOrElse("dev")
