@@ -183,7 +183,27 @@ function effectsCard(view) {
     h("ul.list", { style: { marginTop: "8px" } }, h("li",
       h("span", { style: { fontSize: "1.5rem" } }, "🐈"),
       h("div.grow", h("b", "Cats on screen"), h("br"), h("small", "Drag one to carry it, flick to throw, tap to pet")),
-      h("label.switch", cats, h("span")))));
+      h("label.switch", cats, h("span"))),
+    h("li",
+      h("span", { style: { fontSize: "1.5rem" } }, "🎀"),
+      h("div.grow", h("b", "Your cat"), h("br"),
+        h("small", `${store.me.profile?.cat_name || COATS[store.me.profile?.cat_coat]?.name || "Surprise coat"} · name and coat (your partner sees it too)`)),
+      h("button.btn.ghost", { onclick: () => catSheet(view) }, "Change"))));
+}
+
+// Name and coat of your cat (also in "Your profile", at the bottom).
+export function catSheet(view) {
+  const p = store.me.profile || {};
+  formSheet("Your cat 🐾", [
+    { name: "cat_name", label: "Cat's name", value: p.cat_name || "", placeholder: "Mochi" },
+    { name: "cat_coat", label: "Coat", type: "chips", value: p.cat_coat || "", options: [["", "Surprise me"], ...Object.entries(COATS).map(([k, c]) => [k, c.name])] },
+  ], async (profile) => {
+    const r = await patch("/api/me", { profile });
+    store.me = r.user;
+    startCats();
+    toast("Saved — say hi to your cat");
+    if (view) renderSettings(view);
+  });
 }
 
 // ── app lock ───────────────────────────────────────────────────────────────
