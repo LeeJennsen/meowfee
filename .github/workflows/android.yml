@@ -10,7 +10,7 @@ on:
     inputs:
       url:
         description: "voi address baked into the app"
-        default: "https://debian.tail9f2b42.ts.net:8443"
+        default: "https://voi.tail9f2b42.ts.net"
 
 permissions:
   contents: write    # attach the APK/AAB to the release
@@ -19,7 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      VOI_URL: ${{ inputs.url || vars.VOI_URL || 'https://debian.tail9f2b42.ts.net:8443' }}
+      VOI_URL: ${{ inputs.url || vars.VOI_URL || 'https://voi.tail9f2b42.ts.net' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0

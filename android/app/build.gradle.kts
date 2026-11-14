@@ -8,7 +8,7 @@ plugins {
 }
 
 // The address baked into the app (override: -PvoiUrl=https://...)
-val voiUrl: String = providers.gradleProperty("voiUrl").getOrElse("https://debian.tail9f2b42.ts.net:8443").trimEnd('/')
+val voiUrl: String = providers.gradleProperty("voiUrl").getOrElse("https://voi.tail9f2b42.ts.net").trimEnd('/')
 val voiHost: String = URI(voiUrl).host
 
 android {
