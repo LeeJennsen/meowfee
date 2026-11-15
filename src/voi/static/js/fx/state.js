@@ -9,7 +9,10 @@ export function fxGet() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch {}
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  return { level: reduced ? "off" : s.level || "full", cats: s.cats !== false };
+  // Not chosen yet: the full café, except on low-powered phones, which start on
+  // "gentle" (pets and tap effects, no 3D café or drifting particles) to stay smooth.
+  const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
+  return { level: reduced ? "off" : s.level || (weak ? "gentle" : "full"), cats: s.cats !== false };
 }
 export function fxSet(patch) {
   let s = {};

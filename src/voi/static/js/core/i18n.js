@@ -4,6 +4,7 @@
 // labels). It never touches what people write: messages, notes, names.
 // Add a string: put its exact English text below with "zh" and "ms".
 import { TEXT, PATTERNS as GEN_PATTERNS } from "./i18n-data.js";
+import { flushPrefs } from "./prefsync.js";
 const KEY = "voi.lang";
 export const LANGS = [["en", "English"], ["zh", "简体中文"], ["ms", "Bahasa Melayu"]];
 export function lang() { try { return localStorage.getItem(KEY) || "en"; } catch { return "en"; } }
@@ -160,9 +161,21 @@ const GEN = Object.entries(GEN_PATTERNS)
   });
 function fill(tpl, order, m) { return tpl.replace(/\{(\d+)\}/g, (_, n) => { const i = order.indexOf(n); return i >= 0 ? (tr(m[i + 1], LANG_NOW) || m[i + 1]) : ""; }); }
 let LANG_NOW = "en";
+// Results are cached: the same strings come back all the time (clock ticks, live
+// updates, re-renders), and each miss would test hundreds of patterns.
+const CACHE = new Map();
 function tr(s, l) {
   const t = s.trim();
-  if (!t) return null;
+  if (!t || !/\p{L}/u.test(t)) return null;   // numbers, symbols, emoji: nothing to translate
+  const key = l + "\u0000" + t;
+  if (CACHE.has(key)) { const v = CACHE.get(key); return v == null ? null : s.replace(t, v); }
+  const v = trCore(t, l);
+  if (CACHE.size > 20000) CACHE.clear();
+  CACHE.set(key, v == null ? null : v);
+  return v == null ? null : s.replace(t, v);
+}
+function trCore(s, l) {
+  const t = s;
   const hit = DICT.get(t)?.[l];
   if (hit) return s.replace(t, hit);
   // "🤩 Amazing", "• Walking:", "(Optional)": look past emoji, bullets and punctuation
@@ -230,7 +243,10 @@ export function startI18n() {
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 }
-export function setLang(l) {
+export async function setLang(l) {
   try { localStorage.setItem(KEY, l); } catch {}
+  // Save it to your account first, or the reload would bring the old language back.
+  try { await Promise.race([flushPrefs(), new Promise((r) => setTimeout(r, 4000))]); } catch {}
+  try { sessionStorage.setItem("voi.langReload", l); } catch {}
   location.reload();   // simplest way to bring every screen back in the new language
 }

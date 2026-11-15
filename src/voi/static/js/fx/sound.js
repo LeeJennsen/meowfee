@@ -185,7 +185,7 @@ export const PET_VOICES = {
 /** A pet's voice: petVoice("dog", "meow") barks. */
 export function petVoice(species, kind) {
   const p = soundPrefs();
-  if (p.pets === false || document.visibilityState !== "visible") return;
+  if (inCall || p.pets === false || document.visibilityState !== "visible") return;
   try { ((PET_VOICES[species] || PET_VOICES.cat)[kind] || CAT[kind])?.(); } catch {}
 }
 
@@ -231,7 +231,7 @@ const SOUNDS = {
 };
 /** play("send" | "receive" | "success" | "error" | "tap" | "open" | "pet" | "treat" | "cat:meow" …) */
 export function play(name) {
-  if (!soundPrefs().effects || document.visibilityState !== "visible") return;
+  if (inCall || !soundPrefs().effects || document.visibilityState !== "visible") return;
   const pack = PACKS[soundPrefs().pack] || PACKS.chimes;
   try { (pack[name] || SOUNDS[name])?.(); } catch {}
 }
@@ -452,8 +452,16 @@ function startBed(kind) {
 }
 let bedTimer = 0;
 
+// While a call rings or is in progress: no music, effects or pet sounds.
+let inCall = false;
+export function setInCall(on) {
+  if (inCall === on) return;
+  inCall = on;
+  if (on) stopMusic();
+  else if (soundPrefs().music && document.querySelector(".topbar")) setTimeout(startMusic, 600);
+}
 export function startMusic() {
-  const a = bus2(); if (!a || current) return;
+  const a = bus2(); if (!a || current || inCall) return;
   current = styleOf();
   musicBus.gain.cancelScheduledValues(a.currentTime); musicBus.gain.setValueAtTime(musicLevel(), a.currentTime);
   if (current.bed) { startBed(current.bed); return; }

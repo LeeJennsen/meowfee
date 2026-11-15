@@ -2,7 +2,7 @@
 import { h, $, clear, post, store, bus, send, toast, fail } from "../core.js";
 import { mediaConstraints, useSpeaker } from "../app/devices.js";
 import { avatarFill } from "../app/layout.js";
-import { callTone, soundPrefs, setSound } from "../fx/sound.js";
+import { callTone, soundPrefs, setSound, setInCall } from "../fx/sound.js";
 
 // ── calls ──────────────────────────────────────────────────────────────────
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
@@ -93,6 +93,7 @@ async function startCall(video) {
     try { screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: true }); } catch { return; }
     video = true;
   }
+  setInCall(true);
   const ui = callUI({ incoming: false, video });
   call = { video, ui, pending: [], facing: "user", outgoing: true };
   ui.controls.append(btn("✕", "end", () => { send({ t: "rtc", type: "hangup" }); endCall("Cancelled"); }));
@@ -120,6 +121,7 @@ async function startCall(video) {
 async function onSignal(m) {
   if (m.type === "offer") {
     if (call) { send({ t: "rtc", type: "busy" }); return; }
+    setInCall(true);
     const ui = callUI({ incoming: true, video: m.video });
     const stopRing = ringtone();
     call = { video: m.video, ui, pending: [], facing: "user", stopRing, offer: m.sdp };
@@ -267,6 +269,7 @@ function logCall(text, meta = {}) { post("/api/messages", { kind: "call", body: 
 function endCall(reason, failed = false) {
   if (!call) return;
   const c = call; call = null;
+  setInCall(false);
   c.stopRing?.();
   clearTimeout(c.timeout); clearInterval(c.tick);
   if (c.started && c.outgoing) {

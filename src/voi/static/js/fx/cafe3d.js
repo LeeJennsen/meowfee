@@ -61,8 +61,8 @@ export async function mountCafe(host) {
   const canvas = document.createElement("canvas");
   host.prepend(canvas);
   let renderer;
-  try { renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch { canvas.remove(); return fallback(host); }
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  try { renderer = new T.WebGLRenderer({ canvas, antialias: (devicePixelRatio || 1) < 2, alpha: true, powerPreference: "low-power" }); } catch { canvas.remove(); return fallback(host); }
+  renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));   // sharp enough, much lighter on phones
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
 
@@ -178,6 +178,10 @@ export async function mountCafe(host) {
   const ro = new ResizeObserver(resize); ro.observe(host);
 
   function frame(now) {
+    // 30 frames a second is plenty for a gently spinning cup, and halves the work
+    const nowT = performance.now();
+    if (nowT - (frame.last || 0) < 32) { raf = visible && document.visibilityState === "visible" ? requestAnimationFrame(frame) : 0; return; }
+    frame.last = nowT;
     if (!alive) return;
     const t = (now - t0) / 1000;
     if (!dragging) { spinV += (0.12 * 0.016 - spinV) * 0.03; spin += spinV; }

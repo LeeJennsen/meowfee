@@ -17,6 +17,8 @@ export function initFabLayer(root) {
     }
     for (const f of [...layer.children]) if (!f._anchor || !root.contains(f._anchor)) f.remove();
   };
-  new MutationObserver(sweep).observe(root, { childList: true, subtree: true });
+  // Only look again when elements were added or removed (not for text changes).
+  new MutationObserver((muts) => { if (muts.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1))) sweep(); })
+    .observe(root, { childList: true, subtree: true });
   sweep();
 }

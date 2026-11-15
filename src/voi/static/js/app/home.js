@@ -22,7 +22,7 @@ import {
 import { NUDGES, STATUSES, MOODS, DAILY_QUESTIONS, DATE_IDEAS } from "../data.js";
 import { startsOn } from "../life/calendar.js";
 import { nextCountdownDate } from "../life/countdowns.js";
-import { miniMap, distanceKm } from "../map.js";
+import { miniMap, updateMiniMap, distanceKm } from "../map.js";
 import { TOOL_GROUPS, toolsIn, todayCalories, monthSpend } from "../life.js";
 import { rerender } from "./router.js";
 import { avatarFill } from "./layout.js";
@@ -113,7 +113,7 @@ export function linkCard() {
     h("a.btn.small", { href: "#/settings/partner" }, "Link a partner"));
 }
 
-export function partnerCard() {
+export function partnerCard(keepMap = null) {
   const p = store.partner, l = store.live.partner || {};
   const paused = l.paused_until > Date.now() / 1000;
   const act = l.activity;
@@ -134,10 +134,13 @@ export function partnerCard() {
       h("a", { href: "#/map" }, h("b", l.place ? "📍" : l.location ? "🧭" : "—"), h("small", where)),
       h("div", h("b", l.location ? ago(l.location.at).replace(" ago", "") : "—"), h("small", "Location age"))));
   if (l.location && !paused) {
-    const mm = h("div.mini-map", { role: "link", "aria-label": "Open the map" });
-    card.append(mm);
-    requestAnimationFrame(() => miniMap(mm));
-    mm.addEventListener("click", () => (location.hash = "#/map"));
+    if (keepMap) { card.append(keepMap); updateMiniMap(keepMap); }   // reuse the live map: just move the pins
+    else {
+      const mm = h("div.mini-map", { role: "link", "aria-label": "Open the map" });
+      card.append(mm);
+      requestAnimationFrame(() => miniMap(mm));
+      mm.addEventListener("click", () => (location.hash = "#/map"));
+    }
   }
   return card;
 }
@@ -236,7 +239,7 @@ export async function renderHome(view) {
   await draw();
   const refreshPartner = () => {
     const c = view.querySelector(".partner-card");
-    if (c) c.replaceWith(partnerCard());
+    if (c) { const mm = c.querySelector(".mini-map"); c.replaceWith(partnerCard(mm?._map ? mm : null)); }
     const sub = view.querySelector(".cafe-sub");
     if (sub) sub.replaceWith(cafeSub());
   };

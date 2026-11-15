@@ -56,7 +56,11 @@ document.addEventListener("visibilitychange", () => {
   refreshMe().catch(() => {});
 });
 
-bus.on("signedout", () => { stopPrefSync(); stopMusic(); disconnect(); stopDevice(); stopCats(); store.items = {}; authScreen(); });
+// Forget the account in this tab (store.me = null stops every background check).
+function forget() { stopPrefSync(); stopMusic(); disconnect(); stopDevice(); stopCats(); store.items = {}; store.me = null; store.partner = null; store.couple = null; store.account = {}; }
+// The server says we're not signed in. Only act if we thought we were: a stray
+// late request must never wipe a sign-up form someone is filling in.
+bus.on("signedout", () => { if (!store.me) return; forget(); authScreen(); });
 
 // ── auth ───────────────────────────────────────────────────────────────────
 // Sign in with your email, phone or username; sign up with whichever you like;
@@ -162,5 +166,5 @@ bus.on("ws:unpaired", async () => { await refreshMe(); toast("You're no longer l
 
 export async function logout() {
   try { await post("/api/logout"); } catch {}
-  stopPrefSync(); stopMusic(); disconnect(); stopDevice(); store.items = {}; authScreen();
+  forget(); authScreen();
 }

@@ -19,11 +19,26 @@ function snapshot() {
   for (const k of SYNCED) { const v = store.getItem(k); if (v != null) out[k] = v; }
   return out;
 }
+let dirty = false;
 function queue() {
   if (!ready) return;   // not signed in yet
+  dirty = true;
   clearTimeout(timer);
-  timer = setTimeout(() => api("/api/me", { method: "PATCH", body: { profile: { prefs: snapshot() } }, quiet: true }).catch(() => {}), 1200);
+  timer = setTimeout(() => flushPrefs().catch(() => {}), 1200);
 }
+/** Save now (e.g. before a reload). */
+export function flushPrefs() {
+  clearTimeout(timer);
+  if (!ready || !dirty) return Promise.resolve();
+  dirty = false;
+  return api("/api/me", { method: "PATCH", body: { profile: { prefs: snapshot() } }, quiet: true });
+}
+// Leaving or hiding the page with a change still waiting: send it anyway.
+addEventListener("pagehide", () => {
+  if (!ready || !dirty) return;
+  dirty = false;
+  try { fetch("/api/me", { method: "PATCH", keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json", "x-voi": "1" }, body: JSON.stringify({ profile: { prefs: snapshot() } }) }); } catch {}
+});
 
 /**
  * Called with the account's saved settings after sign-in / on every refresh.

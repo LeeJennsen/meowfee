@@ -21,7 +21,16 @@ function leftWall() {
   if (!sb || !matchMedia("(min-width: 900px)").matches) return 0;
   return Math.max(0, sb.getBoundingClientRect().right);
 }
+// Measuring the page every frame (for each pet) was costly: remember it for 200 ms.
+let floorCache = null, floorAt = 0;
 function floor() {
+  const now = performance.now();
+  if (floorCache && now - floorAt < 200) return floorCache;
+  floorAt = now;
+  return (floorCache = measureFloor());
+}
+addEventListener("resize", () => (floorAt = 0));
+function measureFloor() {
   const nav = document.querySelector(".nav");
   const r = nav?.getBoundingClientRect();
   // (offsetParent is always null for position:fixed, so measure the box instead)

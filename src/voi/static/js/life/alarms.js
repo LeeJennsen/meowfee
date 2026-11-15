@@ -136,7 +136,8 @@ export function watchAlarms() {
   const check = async () => {
     if (!store.me || document.visibilityState !== "visible" || ringing) return;
     let list = [];
-    try { list = (store.items.alarm || await loadItems("alarm")).filter(mine); } catch { return; }
+    if (!store.items.alarm) { loadItems("alarm").catch(() => {}); return; }   // signed in only (store.me checked above)
+    try { list = store.items.alarm.filter(mine); } catch { return; }
     const now = new Date(), today = dayKey(now), hm = now.toTimeString().slice(0, 5);
     for (const a of list) {
       const snoozeDue = a.snooze && a.snooze * 1000 <= now.getTime() && now.getTime() - a.snooze * 1000 < 120000;

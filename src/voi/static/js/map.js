@@ -103,18 +103,41 @@ function partnerPopup(l) {
   </table></div>`;
 }
 
+/** The small map on Home. Made once and kept: later calls only move the pins
+ * (it used to be rebuilt on every live update, piling up maps and slowing things). */
 export function miniMap(el) {
   if (!window.L) return;
   const p = store.live.partner?.location;
   if (!p) return;
-  const m = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false }).setView([p.lat, p.lng], 15);
-  tiles(m).addTo(m);
-  L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)", store.live.partner) }).addTo(m);
-  const me = store.live.me?.location;
-  if (me) {
-    L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).addTo(m);
-    if (distanceKm(p, me) < 30) m.fitBounds([[p.lat, p.lng], [me.lat, me.lng]], { padding: [30, 30], maxZoom: 16 });
+  if (!el._map) {
+    const m = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false }).setView([p.lat, p.lng], 15);
+    tiles(m).addTo(m);
+    el._map = m; el._pins = L.layerGroup().addTo(m);
+    // Leaflet measures its box once; measure again whenever the box changes size
+    // (it first appears while the card is still settling in).
+    // (moving the map into a refreshed card detaches it for a moment: only clean up
+    // once it has really been gone for a while)
+    const ro = new ResizeObserver(() => {
+      if (el.isConnected) { m.invalidateSize(); return; }
+      setTimeout(() => { if (!el.isConnected) { ro.disconnect(); try { m.remove(); } catch {} el._map = null; } }, 3000);
+    });
+    ro.observe(el);
+    for (const ms of [120, 450, 1000]) setTimeout(() => el.isConnected && m.invalidateSize(), ms);
   }
+  updateMiniMap(el);
+}
+export function updateMiniMap(el) {
+  const m = el._map, p = store.live.partner?.location;
+  if (!m || !p) return;
+  el._pins.clearLayers();
+  L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)", store.live.partner) }).addTo(el._pins);
+  const me = store.live.me?.location;
+  if (me) L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).addTo(el._pins);
+  const key = `${p.lat.toFixed(4)},${p.lng.toFixed(4)},${me ? me.lat.toFixed(4) + "," + me.lng.toFixed(4) : ""}`;
+  if (key === el._view) return;   // only re-frame when someone actually moved
+  el._view = key;
+  if (me && distanceKm(p, me) < 30) m.fitBounds([[p.lat, p.lng], [me.lat, me.lng]], { padding: [30, 30], maxZoom: 16 });
+  else m.setView([p.lat, p.lng], 15);
 }
 
 async function renderMap(view) {

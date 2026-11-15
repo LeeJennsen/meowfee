@@ -370,7 +370,7 @@ function effectsCard(view) {
   return h("div.card", h("h3", "✨ Effects"),
     reduced ? h("p.muted", "Your phone asks apps to reduce motion, so effects are off.") : h("div.chips", levels.map(([k, l]) =>
       h("button.chip" + (fx.level === k ? ".on" : ""), { onclick: () => { fxSet({ level: k }); if (k === "full") confetti(60); rerender(); } }, l))),
-    h("small", "Full adds the 3D café, drifting petals and a sparkle trail. Gentle keeps tap effects and the cats. Still turns motion off."),
+    h("small", "Full adds the 3D café, drifting petals and a sparkle trail (uses more battery). Gentle keeps tap effects and the pets, and is the smoothest. Still turns motion off."),
     h("ul.list", { style: { marginTop: "8px" } }, h("li",
       h("span", { style: { fontSize: "1.5rem" } }, "🐈"),
       h("div.grow", h("b", "Pets on screen"), h("br"), h("small", "Drag to carry, flick to throw, tap to pet, hold for commands")),
