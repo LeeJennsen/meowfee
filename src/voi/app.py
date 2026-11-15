@@ -42,6 +42,23 @@ from voi.storage import LocalStorage
 log = logging.getLogger("voi")
 STATIC = Path(__file__).parent / "static"
 
+UPLOAD_PATHS = (
+    "/api/photos",
+    "/api/me/picture",
+    "/api/chat/files",
+    "/api/finance/import",
+    "/api/finance/receipt",
+)
+FETCH_PATHS = (
+    "/api/chat/gifs",
+    "/api/chat/gif",
+    "/api/chat/preview",
+    "/api/food/search",
+    "/api/weather",
+    "/api/holidays",
+    "/api/market",
+)
+
 # Tiles come from OpenStreetMap; fonts from Google Fonts; everything else is local.
 CSP = "; ".join([
     "default-src 'self'",
@@ -175,6 +192,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             size = request.headers.get("content-length")
             if size and size.isdigit() and int(size) > settings.max_body_kb * 1024:
                 return JSONResponse({"detail": "Request is too large"}, status_code=413)
+        # App-wide rate limits per address (sign-in, sign-up and partner codes have
+        # their own stricter ones).
+        path = request.url.path
+        if path.startswith("/api/") and hasattr(request.app.state, "limiter"):
+            ip = request.client.host if request.client else "?"
+            lim = request.app.state.limiter
+            checks = [(f"api:{ip}", settings.api_per_minute, 60)]
+            if request.method == "POST" and path.startswith(UPLOAD_PATHS):
+                checks.append((f"upload:{ip}", settings.uploads_per_10min, 600))
+            if path.startswith(FETCH_PATHS) and not path.startswith(
+                "/api/chat/gifs/thumb"
+            ):  # thumbnails load in dozens
+                checks.append((f"fetch:{ip}", settings.fetches_per_minute, 60))
+            for key, limit, window in checks:
+                if not await lim.hit(key, limit=limit, window_s=window):
+                    return JSONResponse(
+                        {"detail": "Slow down a little and try again in a moment."},
+                        status_code=429,
+                        headers={"Retry-After": str(window)},
+                    )
         rid = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
         token = request_id.set(rid)
         start = time.perf_counter()

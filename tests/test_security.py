@@ -206,3 +206,12 @@ def test_sticker_library_refuses_partners_private_files(pair):
     r = a.post("/api/me/picture/wallpaper", content=PNG, headers={**H, "content-type": "image/png"})
     name = r.json()["profile"]["wallpaper"].removeprefix("/media/")
     assert b.post("/api/chat/library", json={"file": name, "kind": "sticker"}, headers=H).status_code == 400
+
+
+def test_app_wide_rate_limit(client, monkeypatch, pair):
+    a, _ = pair
+    monkeypatch.setattr(client.app.state.settings, "fetches_per_minute", 3)
+    for k in [k for k in client.app.state.limiter._counts if k.startswith("fetch:")]:
+        del client.app.state.limiter._counts[k]  # earlier tests searched food this minute too
+    codes = [a.get("/api/food/search", params={"q": "nasi"}).status_code for _ in range(5)]
+    assert codes[:3].count(429) == 0 and codes[3:] == [429, 429]

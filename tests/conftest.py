@@ -23,7 +23,10 @@ def client(tmp_path_factory):
         rules_feed_url=None,
         signups_per_hour=100_000,
         joins_per_hour=100_000,
-        logins_per_10min=100_000,  # the suite signs up hundreds of people from one address
+        logins_per_10min=100_000,
+        api_per_minute=1_000_000,
+        uploads_per_10min=100_000,
+        fetches_per_minute=100_000,  # the suite signs up hundreds of people from one address
     )
     with TestClient(create_app(settings)) as c:  # runs startup: migrations, hub, storage
         yield c
