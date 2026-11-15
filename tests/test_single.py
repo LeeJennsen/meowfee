@@ -49,3 +49,15 @@ def test_cannot_join_while_linked(pair):
     c = user("solc")
     c.post("/api/couple", headers=H)
     assert a.post("/api/couple/join", json={"code": _code(c)}, headers=H).status_code == 409
+
+
+def test_profile_picture_follows_you_when_you_uncouple(pair):
+    from .test_server import PNG
+
+    _a, b = pair
+    r = b.post("/api/me/picture/avatar", content=PNG, headers={**H, "content-type": "image/png"})
+    assert r.status_code == 200, r.text
+    url = r.json()["profile"]["avatar"]
+    assert b.get(url).status_code == 200
+    assert b.post("/api/couple/leave", headers=H).status_code == 200
+    assert b.get(url).status_code == 200  # still yours after uncoupling

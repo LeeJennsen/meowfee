@@ -13,6 +13,7 @@ import { useEmoji, emojiPicker } from "./emoji.js";
 import { queue, pending, onOutbox, retry, discard, confirm, newId } from "./outbox.js";
 import { chatInfo, WALLPAPERS } from "./info.js";
 import { startCall } from "./calls.js";
+import { avatarFill } from "../app/layout.js";
 import { openSearch, markTerm } from "./search.js";
 import { expressionPanel, renderSticker, saveToLibrary } from "./panel.js";
 import { EFFECTS, playEffect, effectFor, bigEmojiAnim } from "./effects.js";
@@ -70,8 +71,10 @@ async function renderChat(view) {
   const previewBar = h("div.link-preview-bar.hidden");
   const suggest = h("div.qr-suggest.hidden", { role: "listbox" });
   const input = h("textarea", { rows: 1, placeholder: "Message", enterkeyhint: "send", "aria-label": "Message" });
-  const sendBtn = h("button.send-btn", { "aria-label": "Send", title: "Send (hold for more options)" }, "➤");
-  const micBtn = h("button.mic-btn", { "aria-label": "Record voice message", title: "Voice message" }, "🎤");
+  const svgBtn = (cls, label, title, svg) => { const b = h(cls, { "aria-label": label, title }); b.innerHTML = svg; return b; };
+  // Drawn icons in the theme's colours (emoji differ by phone: a big blue mic on some)
+  const sendBtn = svgBtn("button.send-btn", "Send", "Send (hold for more options)", '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>');
+  const micBtn = svgBtn("button.mic-btn", "Record voice message", "Voice message", '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>');
   const xpBox = h("div.xp-dock.hidden");
   const fileIn = h("input", { type: "file", multiple: true, class: "hidden" });
   const composer = h("div.composer");
@@ -549,7 +552,13 @@ async function renderChat(view) {
   }
 
   // ── composer ──
-  const autoGrow = () => { input.style.height = "auto"; input.style.height = Math.min(140, input.scrollHeight) + "px"; };
+  // Grow with the text up to 140 px; the border counts too, or a 2 px scrollbar shows all the time.
+  const autoGrow = () => {
+    input.style.height = "auto";
+    const full = input.scrollHeight + (input.offsetHeight - input.clientHeight);
+    input.style.height = Math.min(140, full) + "px";
+    input.style.overflowY = full > 140 ? "auto" : "hidden";
+  };
   function paintComposer() {
     const has = !!input.value.trim();
     sendBtn.classList.toggle("hidden", !has);
@@ -853,13 +862,37 @@ async function renderChat(view) {
   composer.append(emojiBtn, input, h("button.icon-btn", { "aria-label": "Attach", onclick: attachMenu }, "📎"),
     h("button.icon-btn.cam", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, "📷"), sendBtn, micBtn);
   const header = h("div.chat-head",
-    h("button.chat-who", { onclick: () => chatInfo(ctx) }, h("span.avatar.sm.you", p.profile?.emoji || initial(p)), h("div.grow", h("b", p.display_name), status)),
+    h("button.chat-who", { onclick: () => chatInfo(ctx) }, h("span.avatar.sm.you", avatarFill(p)), h("div.grow", h("b", p.display_name), status)),
     h("button.icon-btn", { "aria-label": "Search messages", onclick: () => openSearch({ header, jump, nameOf, setTerm }) }, "🔍"),
     h("button.icon-btn", { "aria-label": "Voice call", onclick: () => startCall(false) }, "📞"),
     h("button.icon-btn", { "aria-label": "Video call", onclick: () => startCall(true) }, "🎥"),
     h("button.icon-btn", { "aria-label": "Chat info", onclick: () => chatInfo(ctx) }, "⋮"));
   const wrap = h("div.chat", header, pinBar, h("div.msgs-wrap", msgs, toBottom), replyBar, previewBar, suggest, effectChip, composer, xpBox, fileIn);
   view.append(wrap);
+  // Fill exactly the space between the top bar and the bottom of what you can see:
+  // above the keyboard when it's open (phones that don't resize the page for it).
+  const fit = () => {
+    const vv = window.visualViewport;
+    const top = document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0;
+    const visibleBottom = vv ? vv.height + vv.offsetTop : innerHeight;
+    const kb = Math.max(0, innerHeight - visibleBottom);
+    const root = document.documentElement.style;
+    root.setProperty("--chat-top", `${Math.max(0, top)}px`);
+    root.setProperty("--chat-kb", `${kb}px`);
+    document.body.classList.toggle("kb-open", kb > 80 || (vv && vv.height < innerHeight * 0.75));
+  };
+  fit();
+  const keepBottom = () => { const near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120; fit(); if (near) msgs.scrollTop = msgs.scrollHeight; };
+  window.visualViewport?.addEventListener("resize", keepBottom);
+  window.visualViewport?.addEventListener("scroll", fit);
+  addEventListener("resize", keepBottom);
+  input.addEventListener("focus", () => setTimeout(keepBottom, 300));
+  const unfit = () => {
+    window.visualViewport?.removeEventListener("resize", keepBottom);
+    window.visualViewport?.removeEventListener("scroll", fit);
+    removeEventListener("resize", keepBottom);
+    document.body.classList.remove("kb-open");
+  };
   const ctx = { jump, settings: () => S.settings, reload: async () => { S.list = []; S.byId.clear(); S.doneOld = false; await loadOlder(); }, applyPrefs };
   function setTerm(t) { if (t === S.term) return; S.term = t; draw(true); }
 
@@ -908,5 +941,5 @@ async function renderChat(view) {
   const onVis = () => markRead();
   document.addEventListener("visibilitychange", onVis);
   const tick = setInterval(paintStatus, 30000);
-  return () => { offs.forEach((o) => o()); document.removeEventListener("visibilitychange", onVis); clearInterval(tick); document.body.classList.remove("in-chat"); };
+  return () => { offs.forEach((o) => o()); document.removeEventListener("visibilitychange", onVis); clearInterval(tick); document.body.classList.remove("in-chat"); unfit(); };
 }

@@ -131,6 +131,11 @@ const T = [
   ["Common illnesses", "常见疾病", "Penyakit biasa"], ["Staying well", "保持健康", "Kekal sihat"], ["Nothing scheduled today.", "今天没有安排。", "Tiada jadual hari ini."],
   ["Usually helps", "通常有帮助", "Biasanya membantu"], ["See a doctor if", "如出现以下情况请看医生", "Jumpa doktor jika"], ["Time to refill", "该补药了", "Masa untuk tambah stok"],
   ["Normal", "正常", "Normal"], ["High fever", "高烧", "Demam tinggi"], ["Very high fever", "超高烧", "Demam sangat tinggi"],
+  // map & music
+  ["🗺️ Map style", "🗺️ 地图样式", "🗺️ Gaya peta"], ["Map style", "地图样式", "Gaya peta"], ["✨ Auto", "✨ 自动", "✨ Auto"], ["🗺️ Streets", "🗺️ 街道", "🗺️ Jalan"],
+  ["🤍 Soft", "🤍 柔和", "🤍 Lembut"], ["🌙 Dark", "🌙 深色", "🌙 Gelap"], ["🛰️ Satellite", "🛰️ 卫星", "🛰️ Satelit"], ["🧭 Humanitarian", "🧭 人道主义", "🧭 Kemanusiaan"],
+  ["Music", "音乐", "Muzik"], ["Music style", "音乐风格", "Gaya muzik"], ["Background music while voi is open: pick a style below", "打开 voi 时的背景音乐：在下方选择风格", "Muzik latar semasa voi dibuka: pilih gaya di bawah"],
+  ["Status", "状态", "Status"], ["Battery", "电量", "Bateri"], ["Place", "地点", "Tempat"], ["Speed", "速度", "Kelajuan"], ["Location", "位置", "Lokasi"], ["Doing", "正在做", "Sedang buat"],
 ];
 const DICT = new Map(T.map(([en, zh, ms]) => [en, { zh, ms }]));
 // a few patterns with numbers in them

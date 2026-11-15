@@ -47,7 +47,7 @@ CSP = "; ".join([
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org",
+    "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.fr https://server.arcgisonline.com",
     "media-src 'self' blob:",
     "connect-src 'self' ws: wss:",
     "worker-src 'self'",

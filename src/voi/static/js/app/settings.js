@@ -27,7 +27,7 @@ import { authScreen, logout, refreshMe, providerButton } from "./session.js";
 import { themeGet, themeSet } from "./theme.js";
 import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper } from "./layout.js";
 import { devicesCard } from "./devices.js";
-import { soundPrefs, setSound, play } from "../fx/sound.js";
+import { soundPrefs, setSound, play, MUSIC_STYLES, setMusicStyle } from "../fx/sound.js";
 import { LANGS, lang, setLang } from "../core/i18n.js";
 import { rerender, updatePill, startApp } from "./router.js";
 import { stopDevice, syncGeo } from "./device.js";
@@ -391,8 +391,26 @@ function soundCard() {
   return h("div.card", h("h3", "🎵 Sound"),
     h("ul.list",
       h("li", h("span", { style: { fontSize: "1.4rem" } }, "🔔"), h("div.grow", h("b", "Sound effects"), h("br"), h("small", "Soft chimes for messages, sending, celebrations and the cats")), sw("effects", p.effects)),
-      h("li", h("span", { style: { fontSize: "1.4rem" } }, "🎶"), h("div.grow", h("b", "Calm music"), h("br"), h("small", "Gentle ambient chimes while voi is open")), sw("music", p.music))),
-    h("label.field", { style: { marginTop: "8px" } }, h("span", "Volume"), vol));
+      h("li", h("span", { style: { fontSize: "1.4rem" } }, "🎶"), h("div.grow", h("b", "Music"), h("br"), h("small", "Background music while voi is open: pick a style below")), sw("music", p.music))),
+    h("label.field", { style: { marginTop: "8px" } }, h("span", "Volume"), vol),
+    musicPicker());
+}
+
+// Music styles, grouped by genre; tapping one plays it (and turns music on).
+function musicPicker() {
+  const box = h("div.music-pick");
+  const draw = () => {
+    const cur = soundPrefs().style || "chimes";
+    const groups = [...new Set(MUSIC_STYLES.map((x) => x.g))];
+    box.replaceChildren(h("div.theme-group", "Music style"), ...groups.flatMap((g) => [
+      h("small.muted.music-g", g),
+      h("div.chips", MUSIC_STYLES.filter((x) => x.g === g).map((x) => h("button.chip" + (cur === x.k ? ".on" : ""), {
+        onclick: () => { if (!soundPrefs().music) setSound({ music: true }); setMusicStyle(x.k); draw(); toast(`Playing ${x.n.replace(/^\S+\s/, "")}`); },
+      }, x.n))),
+    ]));
+  };
+  draw();
+  return box;
 }
 
 // Your own photos: profile picture (your partner sees it) and app background (only you).

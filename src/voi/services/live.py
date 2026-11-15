@@ -134,6 +134,9 @@ async def update(ctx: Ctx, user: User, patch: dict[str, Any]) -> None:
         lat, lng, acc = coords
         now = utcnow()
         data["location"] = {"lat": lat, "lng": lng, "acc": acc, "at": now.timestamp()}
+        speed = (patch.get("location") or {}).get("speed")
+        if isinstance(speed, (int, float)) and 0 <= speed < 120:  # m/s, from the phone's GPS
+            data["location"]["speed"] = round(float(speed), 1)
         last = await ctx.db.scalar(
             select(LocationPoint)
             .where(LocationPoint.user_id == user.id)

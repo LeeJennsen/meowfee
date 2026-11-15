@@ -125,9 +125,19 @@ async def leave(ctx: Ctx, user: User) -> dict[str, Any]:
         )
         .values(couple_id=fresh.id)
     )
+    # your private photos, and your profile picture and background (both shared files)
+    own_pics = [
+        v.removeprefix("/media/")
+        for k, v in (user.profile or {}).items()
+        if k in ("avatar", "wallpaper") and isinstance(v, str)
+    ]
     await ctx.db.execute(
         sql_update(Media)
-        .where(Media.couple_id == old_id, Media.user_id == user.id, Media.private.is_(True))
+        .where(
+            Media.couple_id == old_id,
+            Media.user_id == user.id,
+            or_(Media.private.is_(True), Media.id.in_(own_pics)),
+        )
         .values(couple_id=fresh.id)
     )
     old = await ctx.db.get(Couple, old_id)

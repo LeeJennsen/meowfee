@@ -8,6 +8,7 @@ import {
   toast,
   fail,
   formSheet,
+  sheet,
   confirmBox,
   loadItems,
   addItem,
@@ -28,30 +29,47 @@ export function distanceKm(a, b) {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-// CARTO's free basemaps (OpenStreetMap data): soft colours, a real dark version, and
-// made for apps. OSM's own volunteer servers block apps that send no Referer (voi's
-// privacy headers strip it), which showed up as "403 access blocked".
+// Map tiles from services that need no API key (CARTO now asks for one and
+// draws "API KEY REQUIRED" over its tiles). OpenStreetMap's own servers need the
+// site in the Referer, which voi's privacy header strips, so the tiles ask for it.
 const OSM_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const ESRI_ATTR = 'Tiles © <a href="https://www.esri.com">Esri</a>';
+const esri = (path, opts = {}) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${path}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19, maxNativeZoom: 16, attribution: ESRI_ATTR, ...opts });
+const isDark = () => document.documentElement.dataset.mode === "dark";
+export const MAP_STYLES = [
+  ["auto", "✨ Auto", "Streets by day, dark at night"],
+  ["streets", "🗺️ Streets", "OpenStreetMap: detailed, every shop and lane"],
+  ["soft", "🤍 Soft", "Quiet light grey with labels"],
+  ["dark", "🌙 Dark", "Dark grey with labels"],
+  ["satellite", "🛰️ Satellite", "Real photos from above"],
+  ["humanitarian", "🧭 Humanitarian", "OpenStreetMap, bold colours"],
+];
 const MAP_SOURCES = {
-  carto: () => L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/${document.documentElement.dataset.mode === "dark" ? "dark_all" : "voyager"}/{z}/{x}/{y}{r}.png`,
-    { maxZoom: 20, subdomains: "abcd", referrerPolicy: "strict-origin-when-cross-origin", attribution: `${OSM_ATTR} © <a href="https://carto.com/attributions">CARTO</a>` }),
-  // OSM's own servers need the site in the Referer (voi's privacy header strips it by default)
-  osm: () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, referrerPolicy: "strict-origin-when-cross-origin", attribution: OSM_ATTR }),
+  streets: () => [L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, referrerPolicy: "strict-origin-when-cross-origin", attribution: OSM_ATTR })],
+  soft: () => [esri("Canvas/World_Light_Gray_Base"), esri("Canvas/World_Light_Gray_Reference")],
+  dark: () => [esri("Canvas/World_Dark_Gray_Base"), esri("Canvas/World_Dark_Gray_Reference")],
+  satellite: () => [esri("World_Imagery", { maxNativeZoom: 18 }), esri("Reference/World_Boundaries_and_Places", { maxNativeZoom: 18 })],
+  humanitarian: () => [L.tileLayer("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png", { maxZoom: 19, subdomains: "abc", referrerPolicy: "strict-origin-when-cross-origin", attribution: `${OSM_ATTR}, HOT` })],
+  backup: () => [esri("World_Street_Map", { maxNativeZoom: 18 })],
 };
-const SRC_KEY = "voi.mapsrc";
-const mapSource = () => { try { return MAP_SOURCES[localStorage.getItem(SRC_KEY)] ? localStorage.getItem(SRC_KEY) : "carto"; } catch { return "carto"; } };
-// The tile layer for `map`; if its tiles keep failing, switch to the other source by itself.
-function tiles(map, src = mapSource()) {
-  const layer = MAP_SOURCES[src]();
+const SRC_KEY = "voi.mapstyle";
+const mapStyle = () => { try { const v = localStorage.getItem(SRC_KEY); return MAP_STYLES.some((x) => x[0] === v) ? v : "auto"; } catch { return "auto"; } };
+const resolve = (style) => (style === "auto" ? (isDark() ? "dark" : "streets") : style);
+// The tile layers for `map`; if a source keeps failing, fall back to Esri's street map by itself.
+function tiles(map, src = resolve(mapStyle())) {
+  const group = L.layerGroup(MAP_SOURCES[src]());
   let errors = 0;
-  layer.on("tileerror", () => {
-    if (++errors !== 6 || !map) return;
-    const other = src === "carto" ? "osm" : "carto";
-    try { localStorage.setItem(SRC_KEY, other); } catch {}
-    map.removeLayer(layer); tiles(map, other).addTo(map);
-    toast(`Map tiles failed to load, switched to ${other === "osm" ? "OpenStreetMap" : "CARTO"}`);
-  });
-  return layer;
+  group.eachLayer((layer) => layer.on("tileerror", () => {
+    if (++errors !== 6 || !map || src === "backup") return;
+    map.removeLayer(group); tiles(map, "backup").addTo(map);
+    toast("That map style didn't load, so voi switched to a backup map");
+  }));
+  return group;
+}
+function setTiles(map, style) {
+  try { localStorage.setItem(SRC_KEY, style); } catch {}
+  map.eachLayer((l) => l instanceof L.TileLayer && map.removeLayer(l));
+  tiles(map).addTo(map);
 }
 const kmText = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`);
 // Rough travel times, straight line × 1.3 for real roads.
@@ -60,9 +78,29 @@ function travel(km) {
   return road < 3 ? `🚶 ${t(road / 5)} walk · 🚗 ${t(road / 30)} drive` : `🚗 ${t(road / (road > 60 ? 80 : 40))} drive`;
 }
 
-function pin(user, color) {
-  return L.divIcon({ className: "", iconSize: [42, 42], iconAnchor: [21, 21],
-    html: `<div class="map-pin" style="background:${color}">${avatarHTML(user)}</div>` });
+const esc = (t) => String(t ?? "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
+/** A round photo pin, with a little label: name, online dot, battery. */
+function pin(user, color, live = null) {
+  const b = live?.battery;
+  const label = live
+    ? `<div class="map-label"><i class="dot${live.online ? " on" : ""}"></i>${esc(user?.display_name || "")}${b ? ` · ${b.charging ? "⚡" : "🔋"}${b.level}%` : ""}</div>`
+    : `<div class="map-label">You</div>`;
+  return L.divIcon({ className: "map-mark-wrap", iconSize: [140, 78], iconAnchor: [70, 24],
+    html: `<div class="map-mark"><div class="map-pin" style="background:${color}">${avatarHTML(user)}</div>${label}</div>` });
+}
+/** Everything you can know about your partner, for the pin's pop-up. */
+function partnerPopup(l) {
+  const p = l.location, b = l.battery, st = l.status, act = l.activity;
+  const row = (k, v) => (v ? `<tr><td>${k}</td><td>${v}</td></tr>` : "");
+  const online = l.online ? (l.app_state === "active" ? "🟢 In voi now" : "🟢 Online") : l.last_seen ? `⚪ Last seen ${ago(l.last_seen)}` : "⚪ Offline";
+  return `<div class="map-pop"><b>${esc(store.partner?.display_name || "")}</b><table>
+    ${row("Status", online)}
+    ${row("Doing", st?.text ? `${esc(st.emoji || "")} ${esc(st.text)}` : act?.text ? `${esc(act.emoji || "")} ${esc(act.text)}` : "")}
+    ${row("Battery", b ? `${b.charging ? "⚡ Charging, " : "🔋 "}${b.level}%` : "")}
+    ${row("Place", l.place ? `📍 ${esc(l.place)}` : "")}
+    ${row("Speed", p?.speed > 1 ? `${Math.round(p.speed * 3.6)} km/h` : "")}
+    ${row("Location", p ? `±${Math.round(p.acc || 0)} m · ${ago(p.at)}` : "")}
+  </table></div>`;
 }
 
 export function miniMap(el) {
@@ -71,7 +109,7 @@ export function miniMap(el) {
   if (!p) return;
   const m = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false }).setView([p.lat, p.lng], 15);
   tiles(m).addTo(m);
-  L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)") }).addTo(m);
+  L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)", store.live.partner) }).addTo(m);
   const me = store.live.me?.location;
   if (me) {
     L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).addTo(m);
@@ -92,7 +130,8 @@ async function renderMap(view) {
       h("button.chip", { onclick: () => focus("both") }, "💞 Both"),
       h("button.chip", { id: "trail-chip", onclick: async (e) => { showTrail = !showTrail; e.target.classList.toggle("on", showTrail); await drawTrail(); } }, "〰️ Their day"),
       h("button.chip", { onclick: () => addPlace() }, "➕ Save place"),
-      h("button.chip", { title: "Change the map style", onclick: () => { const next = mapSource() === "carto" ? "osm" : "carto"; try { localStorage.setItem(SRC_KEY, next); } catch {} map.eachLayer((l) => l instanceof L.TileLayer && map.removeLayer(l)); tiles(map).addTo(map); toast(next === "osm" ? "Map: OpenStreetMap" : "Map: CARTO"); } }, "🗺️ Map style")),
+      h("button.chip", { title: "Change the map style", onclick: () => sheet("Map style", (close) => h("ul.list", MAP_STYLES.map(([k, l, d]) =>
+        h("li", { style: { cursor: "pointer" }, onclick: () => { setTiles(map, k); close(); } }, h("div.grow", h("b", l), h("br"), h("small", d)), mapStyle() === k ? h("span", "✓") : null)))) }, "🗺️ Map style")),
     box, info);
 
   const map = L.map(box, { zoomControl: true }).setView([20, 0], 2);
@@ -103,17 +142,22 @@ async function renderMap(view) {
   const watch = navigator.geolocation?.watchPosition((pos) => {
     here = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, at: Date.now() / 1000 };
     drawPins();
-  }, () => {}, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 
   function drawPins() {
     const p = store.live.partner?.location, me = here || store.live.me?.location;
     for (const k of ["partner", "partnerAcc", "me", "link"]) if (layers[k]) { map.removeLayer(layers[k]); layers[k] = null; }
     if (p) {
       layers.partnerAcc = L.circle([p.lat, p.lng], { radius: Math.min(p.acc || 0, 500), color: accent(), weight: 1, fillOpacity: 0.08 }).addTo(map);
-      layers.partner = L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)"), zIndexOffset: 1000 }).addTo(map)
-        .bindPopup(`<b>${(store.partner?.display_name ?? "your partner")}</b><br>${store.live.partner.place ? "At " + store.live.partner.place + "<br>" : ""}Updated ${ago(p.at)}`);
+      layers.partner = L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)", store.live.partner), zIndexOffset: 1000 }).addTo(map)
+        .bindPopup(partnerPopup(store.live.partner), { maxWidth: 260 });
     }
-    if (me) layers.me = L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).addTo(map).bindPopup("You");
+    if (me) {
+      layers.me = L.layerGroup([
+        L.circle([me.lat, me.lng], { radius: Math.min(me.acc || 0, 300), color: "var(--me)", weight: 1, fillOpacity: 0.08, interactive: false }),
+        L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).bindPopup(`<b>You</b><br>±${Math.round(me.acc || 0)} m`),
+      ]).addTo(map);
+    }
     if (p && me) {   // a dashed line between you two, with the distance in the middle
       const km = distanceKm(p, me);
       layers.link = L.layerGroup([
@@ -141,7 +185,7 @@ async function renderMap(view) {
         h("div.map-stats",
           km != null ? stat(kmText(km), "apart") : stat("—", "share yours to see the distance"),
           b ? stat(`${b.charging ? "⚡" : "🔋"} ${b.level}%`, b.charging ? "charging" : "battery") : null,
-          l.activity?.text ? stat(l.activity.emoji || "🏃", l.activity.text) : null,
+          l.status?.text ? stat(l.status.emoji || "💬", l.status.text) : l.activity?.text ? stat(l.activity.emoji || "🏃", l.activity.text) : null,
           stat(l.online ? "🟢" : "⚪", l.online ? "online" : l.last_seen ? `seen ${ago(l.last_seen)}` : "offline")),
         km != null ? h("p.muted", h("small", travel(km))) : null);
     }
