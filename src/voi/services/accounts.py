@@ -252,6 +252,7 @@ async def me(ctx: Ctx, user: User) -> dict[str, Any]:
             "phone": user.phone or "",
             "has_password": not user.password_hash.startswith("!"),
             "linked": [{"provider": i.provider, "email": i.email or ""} for i in links],
+            "prefs": (user.profile or {}).get("prefs"),  # None until first saved
         },
         "sharing": sharing_of(user),
         "couple": couple_out(couple) if couple else None,

@@ -538,10 +538,24 @@ class Photo(_Doc):
 
 class Outfit(_Doc):
     day: DateStr
-    items: Annotated[list[Annotated[str, Field(max_length=60)]], Field(max_length=12)] = []
+    items: Annotated[list[Annotated[str, Field(max_length=60)]], Field(max_length=16)] = []
+    slots: dict[str, Annotated[str, Field(max_length=80)]] = {}  # top, bottom, layer, shoes, accessory, extra
+    palette: Annotated[list[Annotated[str, Field(max_length=9)]], Field(max_length=6)] = []  # "#aabbcc"
     occasion: Annotated[str, Field(max_length=40)] = ""
     weather: Annotated[str, Field(max_length=60)] = ""
+    rating: Annotated[int, Field(ge=0, le=5)] | None = None  # how it felt
     note: Annotated[str, Field(max_length=500)] = ""
+
+
+class Garment(_Doc):
+    """Something in your wardrobe, for outfit suggestions."""
+
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+    cat: Literal["top", "bottom", "dress", "layer", "shoes", "accessory"]
+    color: Annotated[str, Field(max_length=20)] = ""
+    warmth: Literal["light", "medium", "warm"] = "medium"
+    occasions: Annotated[list[Annotated[str, Field(max_length=20)]], Field(max_length=14)] = []
+    fav: bool = False
 
 
 class Alarm(_Doc):
@@ -549,8 +563,20 @@ class Alarm(_Doc):
     days: Annotated[
         list[Annotated[int, Field(ge=0, le=6)]], Field(max_length=7)
     ] = []  # 0 = Monday; none = once
+    date: DateStr | None = None  # a one-off alarm on this day (none = the next time it comes round)
     label: Annotated[str, Field(max_length=80)] = ""
+    note: Annotated[str, Field(max_length=300)] = ""  # shown when it rings
     on: bool = True
+    sound: Annotated[str, Field(max_length=20)] = "chimes"
+    ramp: bool = True  # start quiet, get louder
+    vibrate: bool = True
+    snooze_min: Annotated[int, Field(ge=1, le=60)] = 10
+    max_snooze: Annotated[int, Field(ge=0, le=10)] = 3
+    snoozes: Annotated[int, Field(ge=0, le=20)] = 0  # used this time
+    challenge: Literal["none", "math", "hold"] = "none"  # to turn it off
+    pre: Annotated[int, Field(ge=0, le=120)] = 0  # gentle heads-up this many minutes before
+    pre_sent: DateStr | None = None
+    skip: DateStr | None = None  # skip the ring on this day
     fired: DateStr | None = None  # last day it rang
     snooze: float | None = None  # epoch seconds: ring again then
 
@@ -617,7 +643,7 @@ SCHEMAS: dict[str, type[_Doc]] = {
     "moment": Moment, "account": Account, "goal": Goal, "recurring": Recurring,
     "salary": Salary, "fincfg": FinanceSettings, "holding": Holding, "itx": InvestTx,
     "asset": Asset, "watch": Watchlist, "envelope": Envelope, "moneydate": MoneyDate, "gift": Gift,
-    "outfit": Outfit, "alarm": Alarm, "medicine": Medicine, "dose": Dose, "symptom": Symptom,
+    "outfit": Outfit, "garment": Garment, "alarm": Alarm, "medicine": Medicine, "dose": Dose, "symptom": Symptom,
 }  # fmt: skip
 KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.

@@ -51,7 +51,13 @@ async function getMedia(video, facing = "user") {
 function newPeer() {
   const pc = new RTCPeerConnection({ iceServers: ICE });
   pc.onicecandidate = (e) => { if (e.candidate) send({ t: "rtc", type: "ice", candidate: e.candidate }); };
-  pc.ontrack = (e) => { if (call) { call.ui.remote.srcObject = e.streams[0]; useSpeaker(call.ui.remote); } };
+  pc.ontrack = (e) => {
+    if (!call) return;
+    call.remoteStream ||= new MediaStream();
+    if (!call.remoteStream.getTracks().includes(e.track)) call.remoteStream.addTrack(e.track);
+    e.track.addEventListener("ended", () => call?.remoteStream?.removeTrack(e.track));
+    if (call.ui.remote.srcObject !== call.remoteStream) { call.ui.remote.srcObject = call.remoteStream; useSpeaker(call.ui.remote); }
+  };
   pc.onconnectionstatechange = () => {
     if (!call) return;
     if (pc.connectionState === "connected") connected();
@@ -60,14 +66,27 @@ function newPeer() {
   return pc;
 }
 
+/** startCall(false) voice, startCall(true) video, startCall("screen") voice + your screen. */
 async function startCall(video) {
   if (call) return;
   if (!navigator.mediaDevices?.getUserMedia) return toast("Calls need HTTPS and a modern browser");
+  let screen = null;
+  if (video === "screen") {   // ask for the screen first: browsers only allow it right after a tap
+    if (!navigator.mediaDevices.getDisplayMedia) return toast("This device can't share its screen (phones mostly can't yet; use a computer)");
+    try { screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: true }); } catch { return; }
+    video = true;
+  }
   const ui = callUI({ incoming: false, video });
   call = { video, ui, pending: [], facing: "user", outgoing: true };
   ui.controls.append(btn("✕", "end", () => { send({ t: "rtc", type: "hangup" }); endCall("Cancelled"); }));
   try {
-    call.local = await getMedia(video);
+    if (screen) {
+      const mic = await navigator.mediaDevices.getUserMedia(mediaConstraints(false));
+      call.local = new MediaStream([...mic.getAudioTracks(), ...screen.getVideoTracks()]);
+      call.screen = { track: screen.getVideoTracks()[0], replaced: null, stream: screen };
+      call.screen.track.addEventListener("ended", () => stopShare());
+      ui.ui.classList.add("sharing");
+    } else call.local = await getMedia(video);
     ui.local.srcObject = call.local;
     call.pc = newPeer();
     call.local.getTracks().forEach((t) => call.pc.addTrack(t, call.local));
@@ -103,6 +122,12 @@ async function onSignal(m) {
   else if (m.type === "decline") { logCall(`📞 ${(store.partner?.display_name ?? "your partner")} declined the call`, { missed: true, video: !!call?.video }); endCall("Declined"); }
   else if (m.type === "busy") endCall(`${(store.partner?.display_name ?? "your partner")} is on another call`);
   else if (m.type === "video") { if (call.ui.remote) call.ui.info.classList.toggle("hidden", !!m.on); }
+  else if (m.type === "screen") { call.ui.ui.classList.toggle("their-screen", !!m.on); call.ui.info.classList.toggle("hidden", !!m.on || call.video); if (m.on) toast(`🖥️ ${store.partner?.display_name || "Your partner"} is sharing their screen`); }
+  else if (m.type === "renegotiate") {   // they added their screen to a voice call
+    await call.pc.setRemoteDescription(m.sdp);
+    const answer = await call.pc.createAnswer(); await call.pc.setLocalDescription(answer);
+    send({ t: "rtc", type: "renegotiate-answer", sdp: answer });
+  } else if (m.type === "renegotiate-answer") await call.pc.setRemoteDescription(m.sdp);
 }
 
 async function acceptCall() {
@@ -165,7 +190,50 @@ function inCallControls() {
     });
     c.append(cam, flip);
   }
+  if (navigator.mediaDevices?.getDisplayMedia) {
+    const share = btn("🖥️", "", () => (call.screen?.on ? stopShare() : shareScreen()));
+    share.title = "Share your screen"; share.classList.add("share-btn");
+    c.append(share);
+  }
   c.append(btn("✕", "end", () => { send({ t: "rtc", type: "hangup" }); endCall("Call ended"); }));
+  if (call.screen) { call.screen.on = true; send({ t: "rtc", type: "screen", on: true }); markShare(true); }
+}
+
+// ── screen sharing ─────────────────────────────────────────────────────────
+function markShare(on) {
+  call?.ui.controls.querySelector(".share-btn")?.classList.toggle("on", on);
+  call?.ui.ui.classList.toggle("sharing", on);
+}
+async function shareScreen() {
+  let stream;
+  try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false }); } catch { return; }
+  const track = stream.getVideoTracks()[0];
+  const sender = call.pc.getSenders().find((x) => x.track?.kind === "video") || call.screenSender;
+  call.screen = { track, stream, on: true, replaced: null };
+  if (sender) {   // a video call (or a screen shared before): swap the picture
+    call.screen.replaced = sender.track && sender.track !== track ? sender.track : null;
+    await sender.replaceTrack(track);
+    call.screenSender = sender;
+  } else {        // a voice call: add a video track and renegotiate
+    call.screenSender = call.pc.addTrack(track, stream);
+    const offer = await call.pc.createOffer(); await call.pc.setLocalDescription(offer);
+    send({ t: "rtc", type: "renegotiate", sdp: offer });
+  }
+  call.ui.local.srcObject = stream;
+  track.addEventListener("ended", () => stopShare());
+  send({ t: "rtc", type: "screen", on: true });
+  markShare(true);
+  toast("🖥️ Sharing your screen");
+}
+async function stopShare() {
+  if (!call?.screen?.on) return;
+  const { track, replaced } = call.screen;
+  call.screen.on = false;
+  track.stop();
+  try { await call.screenSender?.replaceTrack(replaced || null); } catch {}
+  call.ui.local.srcObject = call.local;
+  send({ t: "rtc", type: "screen", on: false });
+  markShare(false);
 }
 
 function logCall(text, meta = {}) { post("/api/messages", { kind: "call", body: text, meta }).catch(() => {}); }
@@ -180,6 +248,7 @@ function endCall(reason, failed = false) {
     logCall(`${c.video ? "🎥 Video" : "📞 Voice"} call · ${Math.floor(s / 60)}m ${s % 60}s`, { video: !!c.video, seconds: s });
   }
   c.local?.getTracks().forEach((t) => t.stop());
+  c.screen?.track?.stop(); c.screen?.stream?.getTracks().forEach((t) => t.stop());
   try { c.pc?.close(); } catch {}
   c.ui.status.textContent = failed ? "Connection lost" : reason;
   clear(c.ui.controls);

@@ -52,7 +52,7 @@ class MePatch(_In):
     @field_validator("profile")
     @classmethod
     def _small(cls, v: dict[str, Any] | None) -> dict[str, Any] | None:
-        if v is not None and len(str(v)) > 8_000:
+        if v is not None and len(str(v)) > 24_000:
             raise ValueError("profile is too large")
         return v
 

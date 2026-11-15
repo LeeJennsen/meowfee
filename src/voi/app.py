@@ -44,12 +44,13 @@ STATIC = Path(__file__).parent / "static"
 # Tiles come from OpenStreetMap; fonts from Google Fonts; everything else is local.
 CSP = "; ".join([
     "default-src 'self'",
-    "script-src 'self'",
+    "script-src 'self' https://open.spotify.com",
+    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.fr https://server.arcgisonline.com",
-    "media-src 'self' blob:",
-    "connect-src 'self' ws: wss:",
+    "media-src 'self' blob: https:",
+    "connect-src 'self' ws: wss: https://open.spotify.com https://*.spotify.com",
     "worker-src 'self'",
     "manifest-src 'self'",
     "frame-ancestors 'none'",

@@ -3,7 +3,7 @@
 // offline and wakes up and walks over when they come online.
 // They walk on top of the dock, sit, groom, nap, get the zoomies, climb the
 // screen edges and jump off. Grab one to carry it; let go to throw it.
-import { store, bus } from "../core.js";
+import { store, bus, sheet, h } from "../core.js";
 import { burstAt } from "./particles.js";
 import { fxGet, fxOn } from "./state.js";
 import { play } from "./sound.js";
@@ -104,6 +104,8 @@ class Cat {
   }
   walkTo(x, speed = 46) { this.target = x; this.speed = speed; this.dir = x >= this.x ? 1 : -1; this.set("walk"); }
   idle(state, secs) { this.set(state); this.until = performance.now() + secs * 1000; }
+  get busy() { return ["drag", "fall", "cling", "climb", "hang", "landed"].includes(this.state); }
+  later(ms, fn) { setTimeout(() => { if (!this.busy) fn(); }, ms); }
 
   // Partner went offline / came online.
   setAway(away) {
@@ -122,6 +124,10 @@ class Cat {
 
   decide(now) {
     if (this.away) { this.idle("sleep", 30); return; }
+    if (this.hiding) {
+      if (now < this.hiding) { this.idle("hidden", 3); return; }
+      this.hiding = 0; const f0 = floor(); this.x = this.x < 0 ? -W : innerWidth; this.walkTo(f0.left + Math.random() * (f0.right - f0.left), 120); this.say("I'm back!", 1500); play("cat:meow"); return;
+    }
     const f = floor(), r = Math.random();
     const hour = new Date().getHours(), night = hour >= 23 || hour < 6;
     if (night && r < 0.55) { this.idle("sleep", 15 + Math.random() * 20); return; }      // night owls get sleepy
@@ -132,6 +138,7 @@ class Cat {
       return;
     }
     if (r > 0.94) { this.idle("stretch", 2.2); return; }
+    if (r > 0.91 && this === mine) { this.say(pick(["mrrp?", "meow!", "nya~"]), 1200); play(pick(["cat:meow", "cat:mew", "cat:trill"])); }
     const atEdge = this.x <= f.left + 2 || this.x >= f.right - 2;
     if (atEdge && r < 0.35) {               // climb the wall
       const lw = leftWall();
@@ -169,15 +176,40 @@ class Cat {
       case "fall": {
         this.vy += G * dt; this.x += this.vx * dt; this.y += this.vy * dt;
         const lw = leftWall();
-        if (this.x < lw) { this.x = lw; this.vx = Math.abs(this.vx) * 0.6; }
-        if (this.x > innerWidth - W) { this.x = innerWidth - W; this.vx = -Math.abs(this.vx) * 0.6; }
+        const hitL = this.x < lw, hitR = this.x > innerWidth - W;
+        if ((hitL || hitR) && Math.abs(this.vx) > 150 && this.y < f.y - 30) {   // thrown at a side: grab on!
+          this.x = hitL ? lw : innerWidth - W; this.dir = hitL ? -1 : 1;
+          this.vx = 0; this.vy = 0; this.set("cling"); this.state = "cling";
+          this.until = now + 2200 + Math.random() * 2600;
+          this.say(pick(["!!", "hold on~", "mya!", "safe!"]), 1100); play("cat:mrrow");
+          burstAt(hitL ? lw + 8 : innerWidth - 8, this.y + H / 2, { kind: "star", n: 7, power: 0.4, size: 8 });
+          break;
+        }
+        if (hitL) { this.x = lw; this.vx = Math.abs(this.vx) * 0.6; }
+        if (hitR) { this.x = innerWidth - W; this.vx = -Math.abs(this.vx) * 0.6; }
         if (this.y < 0) { this.y = 0; this.vy = Math.abs(this.vy) * 0.3; }
         if (this.y >= f.y) {
           this.y = f.y; this.x = Math.max(f.left, Math.min(f.right, this.x));
-          if (this.vy > 900) burstAt(this.x + W / 2, this.y + H, { kind: "star", n: 8, power: 0.5, size: 9 });
+          if (this.vy > 900) { burstAt(this.x + W / 2, this.y + H, { kind: "star", n: 8, power: 0.5, size: 9 }); play("cat:mrrow"); }
           this.vx = 0; this.vy = 0; this.set("land");
           this.until = now + 600; this.state = "landed";
         }
+        break;
+      }
+      case "cling":   // hanging on to the side: slide down a little, then climb up or jump off
+        this.y = Math.min(f.y, this.y + 10 * dt);
+        if (now > this.until) {
+          if (Math.random() < 0.45 && this.y > innerHeight * 0.3) { this.climbTo = Math.max(60, this.y - 120 - Math.random() * 160); this.set("climb"); }
+          else { this.vx = -this.dir * (140 + Math.random() * 120); this.vy = -240; this.dir = -this.dir; this.set("fall"); play("cat:mew"); }
+        }
+        break;
+      case "chase": {   // follow your finger / the yarn
+        const tx = (this.chaseX ?? this.x) - W / 2, d = tx - this.x;
+        this.dir = d >= 0 ? 1 : -1; this.el.style.setProperty("--dir", this.dir);
+        if (Math.abs(d) > 4) this.x += Math.sign(d) * Math.min(Math.abs(d), 200 * dt);
+        this.x = Math.max(f.left, Math.min(f.right, this.x)); this.y = f.y;
+        this.el.classList.toggle("walk", Math.abs(d) > 4);
+        if (now > this.until) { this.chaseX = null; this.idle("sit", 2); }
         break;
       }
       case "landed":
@@ -187,23 +219,28 @@ class Cat {
         break;
       default:
         this.y = f.y;
-        this.x = Math.max(f.left, Math.min(f.right, this.x));
+        if (this.state !== "hidden") this.x = Math.max(f.left, Math.min(f.right, this.x));
         if (now > this.until) this.decide(now);
     }
     this.el.style.transform = `translate(${this.x.toFixed(1)}px, ${this.y.toFixed(1)}px)`;
+    if (this.state === "walk" && this.speed > 130 && Math.random() < 0.35) burstAt(this.x + W / 2 - this.dir * 20, this.y + H - 6, { kind: "star", n: 1, power: 0.15, size: 6 });
   }
 
   bind() {
     let start = null, moved = false, hist = [];
+    let hold = 0;
     this.el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       this.el.setPointerCapture(e.pointerId);
       start = { x: e.clientX, y: e.clientY, ox: e.clientX - this.x, oy: e.clientY - this.y };
       moved = false; hist = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
+      clearTimeout(hold);
+      hold = setTimeout(() => { if (start && !moved) { start = null; this.menu(); } }, 550);   // hold: what should the cat do?
     });
+    this.el.addEventListener("contextmenu", (e) => { e.preventDefault(); this.menu(); });
     this.el.addEventListener("pointermove", (e) => {
       if (!start) return;
-      if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) { moved = true; this.set("drag"); this.say("nya?!", 900); }
+      if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) { moved = true; clearTimeout(hold); this.set("drag"); this.say("nya?!", 900); play("cat:mew"); }
       if (moved) {
         this.x = e.clientX - start.ox; this.y = e.clientY - start.oy;
         this.dir = e.clientX >= hist[hist.length - 1].x ? 1 : -1;
@@ -213,13 +250,14 @@ class Cat {
       }
     });
     const release = (e) => {
+      clearTimeout(hold);
       if (!start) return;
       if (moved) {   // throw
         const a = hist[0], b = hist[hist.length - 1], dt = Math.max(16, b.t - a.t) / 1000;
         this.vx = Math.max(-1600, Math.min(1600, (b.x - a.x) / dt));
         this.vy = Math.max(-1600, Math.min(1600, (b.y - a.y) / dt));
         this.set("fall");
-        if (Math.hypot(this.vx, this.vy) > 900) this.say("wheee!", 1200);
+        if (Math.hypot(this.vx, this.vy) > 900) { this.say("wheee!", 1200); play("cat:meow"); }
       } else if (!this.passThrough(e)) this.pet(e);
       start = null;
     };
@@ -251,21 +289,99 @@ class Cat {
     if (dbl && !this.away) {   // double-tap: a treat
       burstAt(this.x + W / 2 + this.dir * 14, this.y + 30, { kind: "star", n: 6, power: 0.3, size: 6 });
       this.say("nom nom 🐟", 1600); this.idle("eat", 1.8); play("treat");
-      setTimeout(() => this.state === "eat" && this.idle("happy", 1.2), 1800);
+      this.later(1800, () => this.state === "eat" && this.idle("happy", 1.2));
       return;
     }
     this.pets = (this.pets || 0) + 1;
     play("pet");
     burstAt(e.clientX, e.clientY - 10, { kind: "heart", n: 10, power: 0.55, size: 12 });
     navigator.vibrate?.([10, 30, 10]);
-    if (this.pets % 5 === 0) { this.say("ZOOMIES!!", 1200); this.walkTo(this.x < innerWidth / 2 ? floor().right : floor().left, 220); return; }
+    if (this.pets % 5 === 0) { this.say("ZOOMIES!!", 1200); play("cat:trill"); this.walkTo(this.x < innerWidth / 2 ? floor().right : floor().left, 220); return; }
     this.say(this.away ? "zzz… (sleeping)" : this.lines[Math.floor(Math.random() * this.lines.length)]);
+    if (!this.away && this.pets % 3 === 0) play("cat:meow");
     this.idle("happy", 1.2);
-    setTimeout(() => this.state === "happy" && this.idle("sit", 2), 1200);
+    this.later(1200, () => this.state === "happy" && this.idle("sit", 2));
+  }
+
+  // ── commands (hold the cat) ──
+  menu() {
+    if (this.away) { this.say("zzz… (they're offline)", 1600); return; }
+    play("cat:trill");
+    const cmd = (icon, label, fn) => h("button.cat-cmd", { onclick: () => { close?.(); fn(); } }, h("span", icon), label);
+    let close;
+    sheet(`${this.name} 🐾`, (c) => {
+      close = c;
+      return h("div",
+        h("div.cat-cmds",
+          cmd("🍽️", "Feed", () => this.feedMenu()),
+          cmd("🪑", "Sit", () => { this.idle("sit", 6); this.say("sitting~"); play("cat:mew"); }),
+          cmd("💤", "Nap", () => { this.idle("sleep", 25); this.say("z z z", 1500); play("cat:purr"); }),
+          cmd("💃", "Dance", () => { this.idle("dance", 4); this.say("♪ ♫ ♪", 3000); burstAt(this.x + W / 2, this.y, { kind: "star", n: 14, power: 0.6, size: 10 }); }),
+          cmd("🔄", "Roll over", () => { this.idle("roll", 1.4); this.say("wheee", 1200); play("cat:mrrow"); }),
+          cmd("⚡", "Zoomies", () => { play("cat:trill"); this.say("ZOOMIES!!", 1200); this.walkTo(this.x < innerWidth / 2 ? floor().right : floor().left, 240); }),
+          cmd("👆", "Chase my finger", () => this.chase()),
+          cmd("🧶", "Play with yarn", () => this.yarn()),
+          cmd("🙋", "Come here", () => { this.walkTo(innerWidth / 2 - W / 2, 150); this.say("coming!", 1200); play("cat:meow"); }),
+          cmd("🧗", "Climb", () => { const f = floor(); this.walkTo(this.x < innerWidth / 2 ? f.left : f.right, 160); this.later(1500, () => this.state === "sit" || this.decide(performance.now())); }),
+          (this === mine ? theirs : mine) && !(this === mine ? theirs : mine).away ? cmd("💞", "Visit the other cat", () => { const o = this === mine ? theirs : mine; this.walkTo(o.x, 140); this.say("hi friend!", 1500); }) : null,
+          cmd("🙈", "Hide for a bit", () => { this.say("bye bye~", 1200); this.walkTo(this.x < innerWidth / 2 ? -W - 10 : innerWidth + 10, 180); this.hiding = performance.now() + 20000; })),
+        h("small.muted", "Tip: throw the cat at the side of the screen and it'll hang on. Double-tap for a quick treat."));
+    });
+  }
+  feedMenu() {
+    sheet(`Feed ${this.name}`, (c) => h("div.cat-cmds", [["🐟", "Fish"], ["🥛", "Milk"], ["🍗", "Chicken"], ["🍪", "Cookie"], ["🍰", "Cake"], ["🍣", "Sushi"]].map(([e, l]) =>
+      h("button.cat-cmd", { onclick: () => { c(); this.feed(e); } }, h("span", e), l))));
+  }
+  feed(emoji) {   // the treat falls from the sky; the cat runs over and eats it
+    const f = floor(), x = Math.max(f.left + 20, Math.min(f.right + W - 20, innerWidth * (0.25 + Math.random() * 0.5)));
+    const food = document.createElement("div");
+    food.className = "cat-food"; food.textContent = emoji; food.style.left = `${x}px`; food.style.setProperty("--to", `${f.y + H - 26}px`);
+    document.body.append(food);
+    setTimeout(() => burstAt(x + 12, f.y + H - 12, { kind: "star", n: 8, power: 0.35, size: 7 }), 650);
+    this.say("!!!", 800); play("cat:meow");
+    this.walkTo(x - W / 2, 190);
+    const wait = setInterval(() => {
+      if (this.busy) { clearInterval(wait); return; }   // picked up on the way: forget the snack
+      if (this.state !== "walk") {
+        clearInterval(wait);
+        this.idle("eat", 2.4); this.say(`nom nom ${emoji}`, 2200); play("cat:munch");
+        setTimeout(() => food.remove(), 2400);
+        this.later(2400, () => { this.idle("happy", 1.5); burstAt(this.x + W / 2, this.y + 10, { kind: "heart", n: 14, power: 0.6, size: 12 }); play("cat:purr"); });
+      }
+    }, 100);
+    setTimeout(() => { clearInterval(wait); food.remove(); }, 12000);
+  }
+  chase(seconds = 10) {
+    if (this.busy) return;
+    this.say("gonna get it!", 1200); play("cat:trill");
+    this.state = "chase"; this.el.className = "cat chase walk"; this.until = performance.now() + seconds * 1000;
+    const dot = document.createElement("div"); dot.className = "cat-laser"; document.body.append(dot);
+    const move = (e) => { this.chaseX = e.clientX; dot.style.transform = `translate(${e.clientX - 8}px, ${e.clientY - 8}px)`; };
+    addEventListener("pointermove", move, { passive: true });
+    addEventListener("pointerdown", move, { passive: true });
+    setTimeout(() => { removeEventListener("pointermove", move); removeEventListener("pointerdown", move); dot.remove(); }, seconds * 1000);
+  }
+  yarn() {
+    const f = floor();
+    const ball = document.createElement("div"); ball.className = "cat-yarn"; ball.textContent = "🧶";
+    document.body.append(ball);
+    let x = innerWidth / 2, vx = (Math.random() < 0.5 ? -1 : 1) * 320, rot = 0, t0 = performance.now(), lastT = t0;
+    this.state = "chase"; this.el.className = "cat chase walk"; this.until = t0 + 9000; play("cat:trill");
+    const tick = (t) => {
+      const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
+      x += vx * dt; vx *= 0.995; rot += vx * dt * 2;
+      if (x < f.left + 10 || x > f.right + W - 30) { vx = -vx * 0.9; x = Math.max(f.left + 10, Math.min(f.right + W - 30, x)); }
+      if (Math.abs(this.x + W / 2 - x) < 26) { vx = (x > this.x + W / 2 ? 1 : -1) * (240 + Math.random() * 200); burstAt(x, f.y + H - 10, { kind: "heart", n: 3, power: 0.3, size: 7 }); if (Math.random() < 0.3) play("cat:mew"); }
+      this.chaseX = x;
+      ball.style.transform = `translate(${x}px, ${f.y + H - 30}px) rotate(${rot}deg)`;
+      if (t - t0 < 9000) requestAnimationFrame(tick); else { ball.remove(); this.say("that was fun!", 1500); }
+    };
+    requestAnimationFrame(tick);
   }
 
   remove() { this.el.remove(); }
 }
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // ── the two cats ────────────────────────────────────────────────────────────
 let mine = null, theirs = null, raf = 0, last = 0, lastMeet = 0;

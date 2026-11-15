@@ -3,6 +3,7 @@
 // strings for the chosen language as screens appear (text, placeholders, button
 // labels). It never touches what people write: messages, notes, names.
 // Add a string: put its exact English text below with "zh" and "ms".
+import { TEXT, PATTERNS as GEN_PATTERNS } from "./i18n-data.js";
 const KEY = "voi.lang";
 export const LANGS = [["en", "English"], ["zh", "简体中文"], ["ms", "Bahasa Melayu"]];
 export function lang() { try { return localStorage.getItem(KEY) || "en"; } catch { return "en"; } }
@@ -136,8 +137,11 @@ const T = [
   ["🤍 Soft", "🤍 柔和", "🤍 Lembut"], ["🌙 Dark", "🌙 深色", "🌙 Gelap"], ["🛰️ Satellite", "🛰️ 卫星", "🛰️ Satelit"], ["🧭 Humanitarian", "🧭 人道主义", "🧭 Kemanusiaan"],
   ["Music", "音乐", "Muzik"], ["Music style", "音乐风格", "Gaya muzik"], ["Background music while voi is open: pick a style below", "打开 voi 时的背景音乐：在下方选择风格", "Muzik latar semasa voi dibuka: pilih gaya di bawah"],
   ["Status", "状态", "Status"], ["Battery", "电量", "Bateri"], ["Place", "地点", "Tempat"], ["Speed", "速度", "Kelajuan"], ["Location", "位置", "Lokasi"], ["Doing", "正在做", "Sedang buat"],
+  ["Every screen, menu and button. Things people write (messages, notes, names) stay as written.", "所有页面、菜单和按钮。大家写的内容（消息、笔记、名字）保持原样。", "Semua skrin, menu dan butang. Apa yang orang tulis (mesej, nota, nama) kekal seperti asal."],
+  ["Good", "好", "Baik"], ["Miss", "想念", "Rindu"], ["Love", "爱", "Sayang"], ["Light", "浅色", "Cerah"], ["Never", "从不", "Tidak pernah"],
 ];
-const DICT = new Map(T.map(([en, zh, ms]) => [en, { zh, ms }]));
+const DICT = new Map(Object.entries(TEXT).map(([en, [zh, ms]]) => [en, { zh, ms }]));
+for (const [en, zh, ms] of T) DICT.set(en, { zh, ms });   // the hand-written table wins
 // a few patterns with numbers in them
 const PATTERNS = [
   [/^In (\d+) days$/, { zh: "$1 天后", ms: "Dalam $1 hari" }], [/^Tomorrow$/, { zh: "明天", ms: "Esok" }],
@@ -145,12 +149,34 @@ const PATTERNS = [
 ];
 const SKIP = "input, textarea, select option, script, style, code, pre, [contenteditable], .msg, .no-i18n, .cat, .memo, .letter, .note-body, .diary-body";
 
+// Generated patterns: "{1} is feeling {2}" → /^(.+?) is feeling (.+?)$/, longest (most specific) first.
+const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const GEN = Object.entries(GEN_PATTERNS)
+  .sort((a, b) => b[0].replace(/\{\d+\}/g, "").length - a[0].replace(/\{\d+\}/g, "").length)
+  .map(([en, [zh, ms]]) => {
+    const order = [...en.matchAll(/\{(\d+)\}/g)].map((m) => m[1]);
+    const re = new RegExp("^" + en.split(/\{\d+\}/).map(esc).join("(.+?)") + "$", "s");
+    return [re, order, { zh, ms }];
+  });
+function fill(tpl, order, m) { return tpl.replace(/\{(\d+)\}/g, (_, n) => { const i = order.indexOf(n); return i >= 0 ? (tr(m[i + 1], LANG_NOW) || m[i + 1]) : ""; }); }
+let LANG_NOW = "en";
 function tr(s, l) {
   const t = s.trim();
   if (!t) return null;
   const hit = DICT.get(t)?.[l];
   if (hit) return s.replace(t, hit);
+  // "🤩 Amazing", "• Walking:", "(Optional)": look past emoji, bullets and punctuation
+  const m = t.match(/^([^\p{L}]*?)(\p{L}[\s\S]*?\p{L}|\p{L})([^\p{L}]*)$/u);
+  if (m && (m[1] || m[3])) { const core = DICT.get(m[2])?.[l]; if (core) return s.replace(t, m[1] + core + m[3]); }
   for (const [re, out] of PATTERNS) if (re.test(t)) return s.replace(t, t.replace(re, out[l]));
+  for (const [re, order, out] of GEN) { const m = t.match(re); if (m) { LANG_NOW = l; return s.replace(t, fill(out[l], order, m)); } }
+  // "Walking · 30 min · today": each part on its own
+  if (/ · | — |: /.test(t)) {
+    const parts = t.split(/( · | — |: )/);
+    let changed = false;
+    const out = parts.map((x, i) => { if (i % 2) return x; const v = tr(x, l); if (v != null) { changed = true; return v; } return x; });
+    if (changed) return s.replace(t, out.join(""));
+  }
   return null;
 }
 function translate(root, l) {
@@ -167,8 +193,24 @@ function translate(root, l) {
 }
 
 let observer = null;
+// Dates and times written with the browser's default locale follow voi's language instead.
+const LOCALE = { zh: "zh-CN", ms: "ms-MY" };
+let datesPatched = false;
+function patchDates(l) {
+  if (datesPatched || !LOCALE[l]) return;
+  datesPatched = true;
+  const loc = LOCALE[l];
+  const use = (x) => (x == null || (Array.isArray(x) && !x.length) ? loc : x);
+  for (const [proto, names] of [[Date.prototype, ["toLocaleDateString", "toLocaleTimeString", "toLocaleString"]], [Number.prototype, ["toLocaleString"]]]) {
+    for (const n of names) { const orig = proto[n]; proto[n] = function (locales, opts) { return orig.call(this, use(locales), opts); }; }
+  }
+  const DTF = Intl.DateTimeFormat;
+  Intl.DateTimeFormat = function (locales, opts) { return new DTF(use(locales), opts); };
+  Intl.DateTimeFormat.prototype = DTF.prototype; Intl.DateTimeFormat.supportedLocalesOf = DTF.supportedLocalesOf;
+}
 export function startI18n() {
   const l = lang();
+  patchDates(l);
   document.documentElement.lang = l === "zh" ? "zh-Hans" : l;
   observer?.disconnect(); observer = null;
   if (l === "en") return;

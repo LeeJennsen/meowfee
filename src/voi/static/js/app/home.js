@@ -100,7 +100,7 @@ function cafeSub() {
   return h("p.cafe-sub",
     where === "Together" ? "You're together right now 💕 " : where ? `${where}. ` : "",
     next === 0 ? "Happy anniversary! 🎉" : next != null ? `Anniversary in ${next} days` : "Add your anniversary in Settings",
-    milestone ? `, day ${milestone} in ${milestone - days}.` : ".");
+    milestone && next != null ? `, day ${milestone} in ${milestone - days}.` : ".");
 }
 
 // On your own: a gentle card to link a partner whenever you're ready.

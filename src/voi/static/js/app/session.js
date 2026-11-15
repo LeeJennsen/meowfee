@@ -1,5 +1,8 @@
 // app/session
 import { h, $, clear, api, post, store, bus, connect, disconnect, toast, fail, burst } from "../core.js";
+import { applyAccountPrefs, stopPrefSync } from "../core/prefsync.js";
+import { apply as applyFx } from "../fx/state.js";
+import { applySound, stopMusic } from "../fx/sound.js";
 import { themeGet, themeSet } from "./theme.js";
 import { startApp } from "./router.js";
 import { stopDevice } from "./device.js";
@@ -30,10 +33,30 @@ export async function refreshMe() {
   const r = await api("/api/me", { quiet: true });
   store.me = r.user; store.partner = r.partner; store.couple = r.couple; store.sharing = r.sharing; store.account = r.account || {};
   if (r.user.profile?.theme && !themeGet().theme) themeSet({ theme: r.user.profile.theme });
+  applyPrefs(applyAccountPrefs(r.account?.prefs));
   return r;
 }
 
-bus.on("signedout", () => { disconnect(); stopDevice(); stopCats(); store.items = {}; authScreen(); });
+// Your account's settings arrived (sign-in, or changed on another device): use them here.
+function applyPrefs(changed) {
+  if (!changed.length) return;
+  if (changed.includes("voi.lang")) {
+    try { if (sessionStorage.getItem("voi.langReload") !== localStorage.getItem("voi.lang")) { sessionStorage.setItem("voi.langReload", localStorage.getItem("voi.lang") || "en"); location.reload(); return; } } catch {}
+  }
+  if (changed.includes("voi.theme")) themeSet({});
+  if (changed.includes("voi.fx")) applyFx();
+  if (changed.includes("voi.sound")) applySound();
+  if (changed.some((k) => /home|pins|side|currency|money|mapstyle/.test(k))) bus.emit("prefs");
+}
+// Coming back to voi: pick up settings changed on your other devices (at most once a minute).
+let lastPrefCheck = Date.now();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !store.me || Date.now() - lastPrefCheck < 60000) return;
+  lastPrefCheck = Date.now();
+  refreshMe().catch(() => {});
+});
+
+bus.on("signedout", () => { stopPrefSync(); stopMusic(); disconnect(); stopDevice(); stopCats(); store.items = {}; authScreen(); });
 
 // ── auth ───────────────────────────────────────────────────────────────────
 // Sign in with your email, phone or username; sign up with whichever you like;
@@ -139,5 +162,5 @@ bus.on("ws:unpaired", async () => { await refreshMe(); toast("You're no longer l
 
 export async function logout() {
   try { await post("/api/logout"); } catch {}
-  disconnect(); stopDevice(); store.items = {}; authScreen();
+  stopPrefSync(); stopMusic(); disconnect(); stopDevice(); store.items = {}; authScreen();
 }

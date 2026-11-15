@@ -163,20 +163,35 @@ async def notify_call_ended(ctx: Ctx, caller: User, callee: User) -> None:
 CALL_PUSH_TTL = 45  # a ringing notification is useless once the caller has given up
 
 
-async def notify_alarm(ctx: Ctx, user: User, item_id: int, label: str, at: str) -> None:
+async def notify_alarm(ctx: Ctx, user: User, item_id: int, label: str, at: str, note: str = "") -> None:
     """An alarm going off: stays on screen with Stop / Snooze, long vibration."""
     subs = list(await ctx.db.scalars(select(PushSubscription).where(PushSubscription.user_id == user.id)))
     if not subs:
         return
     payload = {
         "title": f"⏰ {label}",
-        "body": f"{at} · tap to stop",
+        "body": f"{at} · {note}" if note else f"{at} · tap to stop",
         "tag": f"alarm-{item_id}",
         "url": "/#/life/alarms",
         "alarm": item_id,
     }
     targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
     asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload, urgency="high", ttl=600))
+
+
+async def notify_alarm_soon(ctx: Ctx, user: User, item_id: int, label: str, at: str, minutes: int) -> None:
+    """The gentle heads-up before an alarm (e.g. 10 minutes before)."""
+    subs = list(await ctx.db.scalars(select(PushSubscription).where(PushSubscription.user_id == user.id)))
+    if not subs:
+        return
+    payload = {
+        "title": f"🌅 {label} in {minutes} min",
+        "body": f"Rings at {at}",
+        "tag": f"alarm-pre-{item_id}",
+        "url": "/#/life/alarms",
+    }
+    targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
+    asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload, urgency="normal", ttl=900))
 
 
 async def notify_medicine(ctx: Ctx, user: User, item_id: int, med: dict[str, Any], slot: str) -> None:

@@ -20,6 +20,7 @@ def test_signup_and_login_with_email_or_phone(new_client):
         "phone": "+60123456789",
         "has_password": True,
         "linked": [],
+        "prefs": None,
     }
     assert c.get("/api/me").json()["user"]["username"].startswith("mei.ling")
     for who in ("MEI.LING@example.com", "+60 12-345 6789", "0123456789"):
@@ -106,3 +107,12 @@ def test_google_sign_in_creates_then_reuses_account(client, monkeypatch, new_cli
     assert r.headers["location"] == "/#/settings/account", r.headers
     assert c.get("/api/me").json()["account"]["linked"][0]["email"] == "other@gmail.com"
     assert c.delete("/api/oauth/google", headers=H).json()["account"]["linked"] == []
+
+
+def test_settings_follow_the_account_and_stay_private(pair):
+    a, b = pair
+    prefs = {"voi.sound": '{"music": true, "style": "jazz"}', "voi.lang": "zh"}
+    assert a.patch("/api/me", json={"profile": {"prefs": prefs}}, headers=H).status_code == 200
+    assert a.get("/api/me").json()["account"]["prefs"] == prefs
+    assert "prefs" not in a.get("/api/me").json()["user"]["profile"]
+    assert "prefs" not in b.get("/api/me").json()["partner"]["profile"]  # your partner never gets them

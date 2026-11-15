@@ -191,8 +191,10 @@ async def check(ctx: Ctx, now_local: datetime | None = None) -> int:
 
 
 async def check_alarms(ctx: Ctx, now: datetime | None = None) -> int:
-    """Ring alarms (and snoozes) that are due: a push that stays until stopped."""
-    from .push import notify_alarm
+    """Ring alarms (and snoozes) that are due: a push that stays until stopped.
+    Also sends the gentle heads-up `pre` minutes before, honours a skipped day,
+    one-off dates, and resets the snooze count each new ring."""
+    from .push import notify_alarm, notify_alarm_soon
 
     now = now or (utcnow() + timedelta(hours=ctx.settings.tz_offset_hours)).replace(tzinfo=None)
     epoch = utcnow().timestamp()
@@ -200,19 +202,32 @@ async def check_alarms(ctx: Ctx, now: datetime | None = None) -> int:
     rung = 0
     for row in list(await ctx.db.scalars(select(Item).where(Item.kind == "alarm"))):
         a = dict(row.data or {})
-        new = None
-        if a.get("snooze") and epoch >= a["snooze"]:
-            new = {**a, "snooze": None}
-        elif a.get("on", True) and a.get("fired") != today and a.get("time"):
+        new, kind = None, ""
+        days = a.get("days") or []
+        due_today = (
+            a.get("on", True)
+            and a.get("skip") != today
+            and (not a.get("date") or a["date"] == today)
+            and (not days or now.weekday() in days)
+            and a.get("time")
+        )
+        at = None
+        if due_today:
             hh, mm = (int(x) for x in a["time"].split(":"))
             at = datetime(now.year, now.month, now.day, hh, mm)
-            days = a.get("days") or []
-            if at <= now <= at + timedelta(minutes=2) and (not days or now.weekday() in days):
-                new = {
-                    **a,
-                    "fired": today,
-                    **({} if days else {"on": False}),
-                }  # a one-off alarm switches itself off
+        if a.get("snooze") and epoch >= a["snooze"]:
+            new, kind = {**a, "snooze": None}, "ring"
+        elif due_today and a.get("fired") != today and at <= now <= at + timedelta(minutes=2):
+            one_off = not days
+            new = {**a, "fired": today, "snoozes": 0, **({"on": False, "date": None} if one_off else {})}
+            kind = "ring"
+        elif (
+            due_today
+            and (a.get("pre") or 0) > 0
+            and a.get("pre_sent") != today
+            and at - timedelta(minutes=a["pre"]) <= now < at
+        ):
+            new, kind = {**a, "pre_sent": today}, "pre"
         if new is None:
             continue
         done = await ctx.db.execute(
@@ -225,8 +240,16 @@ async def check_alarms(ctx: Ctx, now: datetime | None = None) -> int:
             continue
         await ctx.db.commit()
         user = await ctx.db.get(User, row.user_id)
-        if user is not None:
-            await notify_alarm(ctx, user, row.id, a.get("label") or "Alarm", a.get("time") or "")
+        if user is None:
+            continue
+        if kind == "pre":
+            await notify_alarm_soon(
+                ctx, user, row.id, a.get("label") or "Alarm", a.get("time") or "", a["pre"]
+            )
+        else:
+            await notify_alarm(
+                ctx, user, row.id, a.get("label") or "Alarm", a.get("time") or "", a.get("note") or ""
+            )
             rung += 1
     return rung
 

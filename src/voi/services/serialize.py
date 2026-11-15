@@ -9,7 +9,9 @@ from voi.db import Couple, Item, Message, User
 
 
 def user_out(u: User) -> dict[str, Any]:
-    return {"id": u.id, "username": u.username, "display_name": u.display_name, "profile": u.profile or {}}
+    # settings that follow you between devices ("prefs") are yours only, never your partner's
+    profile = {k: v for k, v in (u.profile or {}).items() if k != "prefs"}
+    return {"id": u.id, "username": u.username, "display_name": u.display_name, "profile": profile}
 
 
 def couple_out(c: Couple) -> dict[str, Any]:

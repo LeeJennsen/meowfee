@@ -1,11 +1,13 @@
 // fx/sound — gentle sound effects and optional ambient music, made live with the
 // Web Audio API (no audio files to download, nothing copyrighted). Soft, rounded
 // tones in a pentatonic scale to match voi's calm notebook look.
-// Settings: voi.sound in this device's storage {effects, music, volume}.
+// Settings: voi.sound {effects, music, volume, style}, saved to your account (core/prefsync).
 const KEY = "voi.sound";
+// Until someone changes it: sound effects on, music on, lo-fi beats.
+const DEFAULTS = { effects: true, music: true, volume: 0.5, style: "lofi", pack: "chimes" };
 export function soundPrefs() {
-  try { return { effects: true, music: false, volume: 0.5, style: "chimes", ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; }
-  catch { return { effects: true, music: false, volume: 0.5, style: "chimes" }; }
+  try { return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; }
+  catch { return { ...DEFAULTS }; }
 }
 export function setSound(p) {
   const next = { ...soundPrefs(), ...p };
@@ -33,7 +35,12 @@ function audio() {
   return ctx;
 }
 // Browsers only allow sound after a tap: unlock on the first one.
-addEventListener("pointerdown", () => { if (soundPrefs().effects || soundPrefs().music) audio(); if (soundPrefs().music) startMusic(); }, { once: true, passive: true });
+// Music starts with your first tap once you're in the app (not on the sign-in screen).
+addEventListener("pointerdown", () => {
+  const p = soundPrefs();
+  if (p.effects || p.music) audio();
+  if (p.music && !current && document.querySelector(".topbar")) startMusic();
+}, { passive: true });
 
 // One soft note: sine + a quiet octave, quick attack, gentle decay.
 function note(freq, at = 0, { dur = 0.35, vol = 0.18, type = "sine", wet = true } = {}) {
@@ -50,27 +57,104 @@ function note(freq, at = 0, { dur = 0.35, vol = 0.18, type = "sine", wet = true 
 }
 
 const N = { C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880, C6: 1046.5, E6: 1318.5, G4: 392, A4: 440, E4: 329.63 };
-const SOUNDS = {
-  tap: () => note(N.A5, 0, { dur: 0.08, vol: 0.05, wet: false }),
-  send: () => { note(N.E5, 0, { dur: 0.18, vol: 0.12 }); note(N.A5, 0.07, { dur: 0.25, vol: 0.12 }); },
-  receive: () => { note(N.G5, 0, { dur: 0.3, vol: 0.14 }); note(N.C6, 0.12, { dur: 0.45, vol: 0.12 }); },
-  success: () => [N.C5, N.E5, N.G5, N.C6].forEach((f, i) => note(f, i * 0.08, { dur: 0.5, vol: 0.12 })),
-  pet: () => { note(N.E6, 0, { dur: 0.12, vol: 0.06 }); note(N.C6, 0.06, { dur: 0.2, vol: 0.06 }); },
-  treat: () => [N.G5, N.A5, N.C6].forEach((f, i) => note(f, i * 0.06, { dur: 0.15, vol: 0.08 })),
-  error: () => { note(N.E4, 0, { dur: 0.25, vol: 0.12, type: "triangle" }); note(329.63 * 0.94, 0.12, { dur: 0.3, vol: 0.1, type: "triangle" }); },
-  open: () => note(N.D5, 0, { dur: 0.15, vol: 0.05 }),
+
+// ── cat voices: a little vocal-tract model (a buzzy source through moving formants)
+function voice(t, { f0 = [600, 900, 500], dur = 0.6, formants = [[900, 1400], [1600, 2400]], vol = 0.12, type = "sawtooth" } = {}) {
+  const a = audio(); if (!a) return;
+  const o = a.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f0[0], t); o.frequency.exponentialRampToValueAtTime(f0[1], t + dur * 0.35); o.frequency.exponentialRampToValueAtTime(f0[2], t + dur);
+  const vib = a.createOscillator(), vg = a.createGain(); vib.frequency.value = 7; vg.gain.value = f0[1] * 0.02; vib.connect(vg).connect(o.frequency);
+  const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.05); g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  for (const [from, to] of formants) {
+    const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 6;
+    bp.frequency.setValueAtTime(from, t); bp.frequency.exponentialRampToValueAtTime(to, t + dur * 0.4); bp.frequency.exponentialRampToValueAtTime(from * 0.8, t + dur);
+    o.connect(bp).connect(g);
+  }
+  g.connect(master); g.connect(reverb);
+  o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
+}
+function purr(t, dur = 1.6, vol = 0.12) {
+  const a = audio(); if (!a) return;
+  const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (0.5 + 0.5 * Math.sin((2 * Math.PI * 26 * i) / a.sampleRate)) ** 3;
+  const n = a.createBufferSource(); n.buffer = buf;
+  const lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 380;
+  const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.2); g.gain.setValueAtTime(vol, t + dur - 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  n.connect(lp).connect(g).connect(master); n.start(t);
+}
+function hiss(t, dur = 0.5, vol = 0.07) {
+  const a = audio(); if (!a) return;
+  const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const n = a.createBufferSource(); n.buffer = buf; const hp = a.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 3500;
+  const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  n.connect(hp).connect(g).connect(master); n.start(t);
+}
+const CAT = {
+  meow: () => { const t = audio()?.currentTime; if (t == null) return; voice(t, { f0: [520 + Math.random() * 120, 820 + Math.random() * 200, 460], dur: 0.55 + Math.random() * 0.2 }); },
+  mew: () => { const t = audio()?.currentTime; if (t == null) return; voice(t, { f0: [900, 1300, 1000], dur: 0.22, vol: 0.09 }); },
+  mrrow: () => { const t = audio()?.currentTime; if (t == null) return; voice(t, { f0: [380, 700, 420], dur: 0.7, formants: [[600, 1100], [1300, 2000]], vol: 0.13 }); },
+  trill: () => { const t = audio()?.currentTime; if (t == null) return; voice(t, { f0: [500, 760, 700], dur: 0.35, vol: 0.08, type: "triangle" }); voice(t + 0.12, { f0: [700, 900, 820], dur: 0.25, vol: 0.06, type: "triangle" }); },
+  purr: () => { const t = audio()?.currentTime; if (t != null) purr(t); },
+  hiss: () => { const t = audio()?.currentTime; if (t != null) hiss(t); },
+  munch: () => { const a = audio(); if (!a) return; for (let i = 0; i < 4; i++) { const t = a.currentTime + i * 0.16; const n = a.createBufferSource(); const len = Math.floor(a.sampleRate * 0.05), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let j = 0; j < len; j++) d[j] = (Math.random() * 2 - 1) * (1 - j / len); n.buffer = buf; const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1500 + Math.random() * 800; const g = a.createGain(); g.gain.value = 0.12; n.connect(bp).connect(g).connect(master); n.start(t); } },
 };
-/** play("send" | "receive" | "success" | "pet" | "treat" | "error" | "tap" | "open") */
+
+// ── sound packs for the app's effects ────────────────────────────────────────
+const blip = (f, at, o = {}) => note(f, at, o);
+const PACKS = {
+  chimes: {
+    tap: () => blip(N.A5, 0, { dur: 0.08, vol: 0.05, wet: false }),
+    send: () => { blip(N.E5, 0, { dur: 0.18, vol: 0.12 }); blip(N.A5, 0.07, { dur: 0.25, vol: 0.12 }); },
+    receive: () => { blip(N.G5, 0, { dur: 0.3, vol: 0.14 }); blip(N.C6, 0.12, { dur: 0.45, vol: 0.12 }); },
+    success: () => [N.C5, N.E5, N.G5, N.C6].forEach((f, i) => blip(f, i * 0.08, { dur: 0.5, vol: 0.12 })),
+    error: () => { blip(N.E4, 0, { dur: 0.25, vol: 0.12, type: "triangle" }); blip(329.63 * 0.94, 0.12, { dur: 0.3, vol: 0.1, type: "triangle" }); },
+    open: () => blip(N.D5, 0, { dur: 0.15, vol: 0.05 }),
+  },
+  bubbles: {
+    tap: () => bubble(900, 0.06), send: () => { bubble(500, 0.1); bubble(900, 0.12, 0.08); }, receive: () => { bubble(1200, 0.1); bubble(700, 0.14, 0.09); },
+    success: () => [400, 600, 900, 1300].forEach((f, i) => bubble(f, 0.12, i * 0.07)), error: () => bubble(250, 0.2), open: () => bubble(700, 0.07),
+  },
+  marimba: {
+    tap: () => mar(N.G5, 0, 0.05), send: () => { mar(N.C5, 0); mar(N.G5, 0.08); }, receive: () => { mar(N.E5, 0); mar(N.C6, 0.1); },
+    success: () => [N.C5, N.E5, N.G5, N.C6, N.E6].forEach((f, i) => mar(f, i * 0.07)), error: () => { mar(N.E4, 0); mar(N.E4 * 0.94, 0.14); }, open: () => mar(N.D5, 0, 0.06),
+  },
+  retro: {
+    tap: () => sq(1200, 0, 0.03), send: () => { sq(660, 0, 0.06); sq(990, 0.06, 0.08); }, receive: () => { sq(990, 0, 0.06); sq(1320, 0.07, 0.1); },
+    success: () => [523, 659, 784, 1046, 1318].forEach((f, i) => sq(f, i * 0.06, 0.07)), error: () => { sq(200, 0, 0.12); sq(150, 0.12, 0.2); }, open: () => sq(880, 0, 0.04),
+  },
+  kitty: {
+    tap: () => blip(N.A5, 0, { dur: 0.06, vol: 0.04, wet: false }), send: () => CAT.mew(), receive: () => CAT.trill(), success: () => CAT.meow(), error: () => CAT.hiss(), open: () => blip(N.D5, 0, { dur: 0.12, vol: 0.04 }),
+  },
+  clicks: {
+    tap: () => click(0.04), send: () => { click(0.07); click(0.05, 0.05); }, receive: () => { click(0.06); click(0.06, 0.09); }, success: () => [0, 0.06, 0.12].forEach((d) => click(0.07, d)), error: () => click(0.1), open: () => click(0.03),
+  },
+};
+function bubble(f, dur, at = 0) { const a = audio(); if (!a) return; const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.9, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.14, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.02); }
+function mar(f, at, vol = 0.12) { const a = audio(); if (!a) return; const t = a.currentTime + at, g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); for (const [m, l] of [[1, 1], [4, 0.25], [10, 0.06]]) { const o = a.createOscillator(), og = a.createGain(); o.frequency.value = f * m; og.gain.value = l; o.connect(og).connect(g); o.start(t); o.stop(t + 0.55); } g.connect(master); g.connect(reverb); }
+function sq(f, at, dur) { const a = audio(); if (!a) return; const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.05, t); g.gain.setValueAtTime(0.0001, t + dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.01); }
+function click(vol, at = 0) { const a = audio(); if (!a) return; const t = a.currentTime + at, len = Math.floor(a.sampleRate * 0.012), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2; const n = a.createBufferSource(); n.buffer = buf; const g = a.createGain(); g.gain.value = vol * 3; n.connect(g).connect(master); n.start(t); }
+export const SOUND_PACKS = [["chimes", "🎐 Soft chimes"], ["bubbles", "🫧 Bubbles"], ["marimba", "🪘 Marimba"], ["retro", "👾 8-bit"], ["kitty", "🐱 Kitty"], ["clicks", "⌨️ Clicks"]];
+const SOUNDS = {
+  pet: () => (Math.random() < 0.5 ? CAT.purr() : CAT.mew()),
+  treat: () => CAT.munch(),
+  ...Object.fromEntries(Object.keys(CAT).map((k) => [`cat:${k}`, CAT[k]])),
+};
+/** play("send" | "receive" | "success" | "error" | "tap" | "open" | "pet" | "treat" | "cat:meow" …) */
 export function play(name) {
   if (!soundPrefs().effects || document.visibilityState !== "visible") return;
-  try { SOUNDS[name]?.(); } catch {}
+  const pack = PACKS[soundPrefs().pack] || PACKS.chimes;
+  try { (pack[name] || SOUNDS[name])?.(); } catch {}
 }
+export function previewPack(k) { const p = PACKS[k]; if (!p) return; try { audio(); p.receive(); setTimeout(() => p.success(), 450); } catch {} }
 
 // ── music: a little generative band ─────────────────────────────────────────
 // Each style is a tempo, a chord loop and a pattern that plays synthesised
 // instruments step by step. All made live, so it never repeats exactly and nothing
 // is downloaded. Plays only while voi is on screen.
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
+let OUT = null;
+const outNode = () => OUT || musicBus;
 let musicBus = null, noiseBuf = null, seqTimer = 0, nextT = 0, stepN = 0, beds = [], current = null;
 function bus2() {
   const a = audio(); if (!a) return null;
@@ -99,55 +183,55 @@ function filt(type, f, q = 0.7) { const x = audio().createBiquadFilter(); x.type
 const wet = (node, amount = 0.3) => { const g = audio().createGain(); g.gain.value = amount; node.connect(g); g.connect(reverb); };
 // instruments: (time, midi note, length in seconds, volume)
 const INST = {
-  bell(t, m, len, v = 0.06) { const g = audio().createGain(); const end = env(g, t, { a: 0.005, d: Math.max(1.2, len), v }); osc("sine", mtof(m), t, end, g); osc("sine", mtof(m) * 2.01, t, end, g); g.connect(musicBus); wet(g, 0.5); },
+  bell(t, m, len, v = 0.06) { const g = audio().createGain(); const end = env(g, t, { a: 0.005, d: Math.max(1.2, len), v }); osc("sine", mtof(m), t, end, g); osc("sine", mtof(m) * 2.01, t, end, g); g.connect(outNode()); wet(g, 0.5); },
   epiano(t, m, len, v = 0.05) {   // a soft Rhodes: sine with a little FM shimmer
     const a = audio(), g = a.createGain(), end = env(g, t, { a: 0.01, d: 0.4, s: 0.5, hold: len * 0.6, r: 0.6, v });
     const car = osc("sine", mtof(m), t, end, g), mod = a.createOscillator(), mg = a.createGain();
     mod.frequency.value = mtof(m) * 1; mg.gain.setValueAtTime(mtof(m) * 0.6, t); mg.gain.exponentialRampToValueAtTime(1, t + 0.6);
     mod.connect(mg).connect(car.frequency); mod.start(t); mod.stop(end + 0.05);
-    const lp = filt("lowpass", 2400); g.connect(lp).connect(musicBus); wet(lp, 0.25);
+    const lp = filt("lowpass", 2400); g.connect(lp).connect(outNode()); wet(lp, 0.25);
   },
   piano(t, m, len, v = 0.07) {
     const g = audio().createGain(), end = env(g, t, { a: 0.004, d: 0.25, s: 0.35, hold: len * 0.5, r: 0.9, v });
     osc("triangle", mtof(m), t, end, g); osc("sine", mtof(m) * 2, t, end, g);
-    const lp = filt("lowpass", 1800 + m * 12); g.connect(lp).connect(musicBus); wet(lp, 0.3);
+    const lp = filt("lowpass", 1800 + m * 12); g.connect(lp).connect(outNode()); wet(lp, 0.3);
   },
   pluck(t, m, len, v = 0.06) {   // nylon/steel guitar-ish: bright attack, filter closes fast
     const g = audio().createGain(), end = env(g, t, { a: 0.003, d: Math.min(1.4, 0.4 + len), v }), lp = filt("lowpass", 4000, 2);
     lp.frequency.setValueAtTime(5000, t); lp.frequency.exponentialRampToValueAtTime(500, t + 0.35);
     osc("sawtooth", mtof(m), t, end, g); osc("triangle", mtof(m) * 0.5, t, end, g);
-    g.connect(lp).connect(musicBus); wet(lp, 0.2);
+    g.connect(lp).connect(outNode()); wet(lp, 0.2);
   },
   pad(t, m, len, v = 0.025) {
     const g = audio().createGain(), end = env(g, t, { a: Math.min(1.5, len * 0.4), d: 0.2, s: 0.9, hold: len * 0.5, r: 1.2, v }), lp = filt("lowpass", 900);
     for (const d of [-8, 8]) osc("sawtooth", mtof(m), t, end, g, d);
-    g.connect(lp).connect(musicBus); wet(lp, 0.5);
+    g.connect(lp).connect(outNode()); wet(lp, 0.5);
   },
   strings(t, m, len, v = 0.022) {
     const g = audio().createGain(), end = env(g, t, { a: 0.6, d: 0.3, s: 0.85, hold: len * 0.6, r: 1, v }), lp = filt("lowpass", 1600);
     for (const d of [-12, 0, 11]) osc("sawtooth", mtof(m), t, end, g, d);
-    g.connect(lp).connect(musicBus); wet(lp, 0.6);
+    g.connect(lp).connect(outNode()); wet(lp, 0.6);
   },
-  square(t, m, len, v = 0.03) { const g = audio().createGain(), end = env(g, t, { a: 0.003, d: 0.05, s: 0.7, hold: len * 0.7, r: 0.05, v }); osc("square", mtof(m), t, end, g); g.connect(musicBus); },
+  square(t, m, len, v = 0.03) { const g = audio().createGain(), end = env(g, t, { a: 0.003, d: 0.05, s: 0.7, hold: len * 0.7, r: 0.05, v }); osc("square", mtof(m), t, end, g); g.connect(outNode()); },
   saw(t, m, len, v = 0.03) {
     const g = audio().createGain(), end = env(g, t, { a: 0.01, d: 0.2, s: 0.6, hold: len * 0.6, r: 0.3, v }), lp = filt("lowpass", 2600, 4);
     lp.frequency.setValueAtTime(3200, t); lp.frequency.exponentialRampToValueAtTime(900, t + len);
-    osc("sawtooth", mtof(m), t, end, g, -5); osc("sawtooth", mtof(m), t, end, g, 5); g.connect(lp).connect(musicBus); wet(lp, 0.35);
+    osc("sawtooth", mtof(m), t, end, g, -5); osc("sawtooth", mtof(m), t, end, g, 5); g.connect(lp).connect(outNode()); wet(lp, 0.35);
   },
-  bass(t, m, len, v = 0.09) { const g = audio().createGain(), end = env(g, t, { a: 0.01, d: 0.15, s: 0.6, hold: len * 0.6, r: 0.12, v }), lp = filt("lowpass", 500); osc("triangle", mtof(m), t, end, g); osc("sine", mtof(m), t, end, g); g.connect(lp).connect(musicBus); },
+  bass(t, m, len, v = 0.09) { const g = audio().createGain(), end = env(g, t, { a: 0.01, d: 0.15, s: 0.6, hold: len * 0.6, r: 0.12, v }), lp = filt("lowpass", 500); osc("triangle", mtof(m), t, end, g); osc("sine", mtof(m), t, end, g); g.connect(lp).connect(outNode()); },
   gong(t, m, len, v = 0.05) {   // metallic: inharmonic partials, like a bonang/saron
     const g = audio().createGain(), end = env(g, t, { a: 0.002, d: 1.6, v });
     for (const [r, l] of [[1, 1], [2.76, 0.4], [5.4, 0.2]]) { const og = audio().createGain(); og.gain.value = l; og.connect(g); osc("sine", mtof(m) * r, t, end, og); }
-    g.connect(musicBus); wet(g, 0.45);
+    g.connect(outNode()); wet(g, 0.45);
   },
-  musicbox(t, m, len, v = 0.05) { const g = audio().createGain(), end = env(g, t, { a: 0.002, d: 1.1, v }); osc("triangle", mtof(m + 12), t, end, g); osc("sine", mtof(m + 24) * 1.002, t, end, g); g.connect(musicBus); wet(g, 0.55); },
+  musicbox(t, m, len, v = 0.05) { const g = audio().createGain(), end = env(g, t, { a: 0.002, d: 1.1, v }); osc("triangle", mtof(m + 12), t, end, g); osc("sine", mtof(m + 24) * 1.002, t, end, g); g.connect(outNode()); wet(g, 0.55); },
   // drums
-  kick(t, _m, _l, v = 0.25) { const a = audio(), g = a.createGain(), o = a.createOscillator(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); env(g, t, { a: 0.002, d: 0.3, v }); o.connect(g).connect(musicBus); o.start(t); o.stop(t + 0.35); },
-  snare(t, _m, _l, v = 0.08) { const n = noise(), g = audio().createGain(), bp = filt("bandpass", 1800, 0.8); env(g, t, { a: 0.002, d: 0.18, v }); n.connect(bp).connect(g).connect(musicBus); wet(g, 0.2); n.start(t); n.stop(t + 0.25); },
-  brush(t, _m, _l, v = 0.035) { const n = noise(), g = audio().createGain(), bp = filt("bandpass", 3000, 0.5); env(g, t, { a: 0.03, d: 0.22, v }); n.connect(bp).connect(g).connect(musicBus); n.start(t); n.stop(t + 0.3); },
-  hat(t, _m, _l, v = 0.03) { const n = noise(), g = audio().createGain(), hp = filt("highpass", 7500); env(g, t, { a: 0.001, d: 0.05, v }); n.connect(hp).connect(g).connect(musicBus); n.start(t); n.stop(t + 0.08); },
-  rim(t, _m, _l, v = 0.05) { const g = audio().createGain(), bp = filt("bandpass", 2200, 6); env(g, t, { a: 0.001, d: 0.04, v }); osc("square", 800, t, t + 0.05, bp); bp.connect(g).connect(musicBus); },
-  shaker(t, _m, _l, v = 0.02) { const n = noise(), g = audio().createGain(), hp = filt("highpass", 5000); env(g, t, { a: 0.02, d: 0.06, v }); n.connect(hp).connect(g).connect(musicBus); n.start(t); n.stop(t + 0.1); },
+  kick(t, _m, _l, v = 0.25) { const a = audio(), g = a.createGain(), o = a.createOscillator(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); env(g, t, { a: 0.002, d: 0.3, v }); o.connect(g).connect(outNode()); o.start(t); o.stop(t + 0.35); },
+  snare(t, _m, _l, v = 0.08) { const n = noise(), g = audio().createGain(), bp = filt("bandpass", 1800, 0.8); env(g, t, { a: 0.002, d: 0.18, v }); n.connect(bp).connect(g).connect(outNode()); wet(g, 0.2); n.start(t); n.stop(t + 0.25); },
+  brush(t, _m, _l, v = 0.035) { const n = noise(), g = audio().createGain(), bp = filt("bandpass", 3000, 0.5); env(g, t, { a: 0.03, d: 0.22, v }); n.connect(bp).connect(g).connect(outNode()); n.start(t); n.stop(t + 0.3); },
+  hat(t, _m, _l, v = 0.03) { const n = noise(), g = audio().createGain(), hp = filt("highpass", 7500); env(g, t, { a: 0.001, d: 0.05, v }); n.connect(hp).connect(g).connect(outNode()); n.start(t); n.stop(t + 0.08); },
+  rim(t, _m, _l, v = 0.05) { const g = audio().createGain(), bp = filt("bandpass", 2200, 6); env(g, t, { a: 0.001, d: 0.04, v }); osc("square", 800, t, t + 0.05, bp); bp.connect(g).connect(outNode()); },
+  shaker(t, _m, _l, v = 0.02) { const n = noise(), g = audio().createGain(), hp = filt("highpass", 5000); env(g, t, { a: 0.02, d: 0.06, v }); n.connect(hp).connect(g).connect(outNode()); n.start(t); n.stop(t + 0.1); },
 };
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
 const chance = (p) => Math.random() < p;
@@ -242,7 +326,7 @@ export const MUSIC_STYLES = [
   { k: "ocean", g: "Nature", n: "🌊 Ocean waves", bed: "ocean" },
   { k: "forest", g: "Nature", n: "🐦 Forest birds", bed: "forest" },
 ];
-const styleOf = () => MUSIC_STYLES.find((x) => x.k === soundPrefs().style) || MUSIC_STYLES[0];
+const styleOf = () => MUSIC_STYLES.find((x) => x.k === soundPrefs().style) || MUSIC_STYLES.find((x) => x.k === "lofi");
 
 // Nature sounds: filtered noise beds, with drops / birds sprinkled on top.
 function startBed(kind) {
@@ -250,7 +334,7 @@ function startBed(kind) {
   const n = noise(); n.loop = true;
   const g = a.createGain(); g.gain.value = 0.0001;
   const f = kind === "rain" ? filt("highpass", 900) : kind === "ocean" ? filt("lowpass", 600) : filt("bandpass", 2500, 0.3);
-  n.connect(f).connect(g).connect(musicBus); n.start();
+  n.connect(f).connect(g).connect(outNode()); n.start();
   const level = kind === "rain" ? 0.09 : kind === "ocean" ? 0.16 : 0.02;
   g.gain.exponentialRampToValueAtTime(level, a.currentTime + 3);
   beds.push({ stop: () => { g.gain.setTargetAtTime(0.0001, a.currentTime, 0.4); setTimeout(() => { try { n.stop(); } catch {} }, 1500); } });
@@ -265,7 +349,7 @@ function startBed(kind) {
     if (kind === "forest" && chance(0.35)) {   // a little chirp: fast pitch sweeps
       const base = 2000 + Math.random() * 2500, cg = a.createGain(), o = a.createOscillator();
       const count = 2 + Math.floor(Math.random() * 4);
-      cg.gain.value = 0.0001; o.connect(cg).connect(musicBus); wet(cg, 0.4);
+      cg.gain.value = 0.0001; o.connect(cg).connect(outNode()); wet(cg, 0.4);
       for (let i = 0; i < count; i++) {
         const s0 = t + i * 0.13;
         o.frequency.setValueAtTime(base, s0); o.frequency.exponentialRampToValueAtTime(base * (1.3 + Math.random() * 0.4), s0 + 0.07);
@@ -313,3 +397,48 @@ document.addEventListener("visibilitychange", () => {
   if (!musicBus || !ctx) return;
   musicBus.gain.setTargetAtTime(document.visibilityState === "visible" && current ? 0.55 : 0.0001, ctx.currentTime, 0.4);
 });
+
+/** Re-read the saved settings (e.g. they just arrived from your account) and follow them. */
+export function applySound() {
+  const p = soundPrefs();
+  if (master) master.gain.value = p.volume;
+  if (!p.music) { stopMusic(); return; }
+  if (current && current.k !== p.style) { stopMusic(); setTimeout(startMusic, 350); }
+  else if (!current && ctx) startMusic();   // only once audio is unlocked by a tap
+}
+
+// ── alarm tones ──────────────────────────────────────────────────────────────
+// A short phrase repeated every couple of seconds, through its own volume that
+// can start soft and rise. Works even if music and effects are off.
+export const ALARM_TONES = [
+  ["chimes", "🎐 Gentle chimes"], ["sunrise", "🌅 Sunrise"], ["piano", "🎹 Rising piano"], ["harp", "🪕 Harp"],
+  ["marimba", "🪘 Marimba"], ["birds", "🐦 Birdsong"], ["classic", "⏰ Classic beep"], ["digital", "📟 Digital"],
+];
+const PHRASE = {
+  chimes: (t) => [72, 76, 79, 84].forEach((m, i) => INST.bell(t + i * 0.22, m, 1.2, 0.08)),
+  sunrise: (t) => { INST.pad(t, 60, 2, 0.03); INST.pad(t, 67, 2, 0.03); [76, 79, 84].forEach((m, i) => INST.bell(t + 0.4 + i * 0.4, m, 1.5, 0.06)); },
+  piano: (t) => [60, 64, 67, 72, 76, 79].forEach((m, i) => INST.piano(t + i * 0.16, m, 0.6, 0.09)),
+  harp: (t) => [60, 64, 67, 71, 72, 76, 79, 83].forEach((m, i) => INST.pluck(t + i * 0.09, m, 0.8, 0.06)),
+  marimba: (t) => [67, 72, 67, 76].forEach((m, i) => INST.gong(t + i * 0.25, m, 0.5, 0.07)),
+  birds: (t) => { for (let i = 0; i < 3; i++) { const a = audio(), o = a.createOscillator(), g = a.createGain(), s0 = t + i * 0.35, f = 2600 + i * 400;
+    o.frequency.setValueAtTime(f, s0); o.frequency.exponentialRampToValueAtTime(f * 1.5, s0 + 0.12); g.gain.setValueAtTime(0.0001, s0);
+    g.gain.exponentialRampToValueAtTime(0.08, s0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, s0 + 0.18); o.connect(g).connect(outNode()); o.start(s0); o.stop(s0 + 0.2); } },
+  classic: (t) => [0, 0.25, 0.5, 0.75].forEach((d) => INST.square(t + d, 88, 0.12, 0.05)),
+  digital: (t) => [0, 0.12, 0.24, 0.6, 0.72, 0.84].forEach((d) => INST.square(t + d, 93, 0.06, 0.04)),
+};
+/** Ring an alarm tone until the returned stop() is called. */
+export function ringTone(kind = "chimes", { ramp = true, seconds = 2.2 } = {}) {
+  const a = bus2(); if (!a) return () => {};
+  const g = a.createGain(); g.connect(master);
+  const start = a.currentTime;
+  g.gain.setValueAtTime(ramp ? 0.15 : 1, start);
+  if (ramp) g.gain.linearRampToValueAtTime(1, start + 45);   // soft to full over 45 s
+  let next = start + 0.05, stopped = false, timer = 0;
+  const loop = () => {
+    if (stopped) return;
+    while (next < a.currentTime + 0.5) { OUT = g; try { (PHRASE[kind] || PHRASE.chimes)(next); } finally { OUT = null; } next += seconds; }
+    timer = setTimeout(loop, 200);
+  };
+  loop();
+  return () => { stopped = true; clearTimeout(timer); g.gain.setTargetAtTime(0.0001, a.currentTime, 0.1); setTimeout(() => g.disconnect(), 600); };
+}

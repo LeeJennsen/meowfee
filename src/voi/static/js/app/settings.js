@@ -27,7 +27,7 @@ import { authScreen, logout, refreshMe, providerButton } from "./session.js";
 import { themeGet, themeSet } from "./theme.js";
 import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper } from "./layout.js";
 import { devicesCard } from "./devices.js";
-import { soundPrefs, setSound, play, MUSIC_STYLES, setMusicStyle } from "../fx/sound.js";
+import { soundPrefs, setSound, play, MUSIC_STYLES, setMusicStyle, SOUND_PACKS, previewPack } from "../fx/sound.js";
 import { LANGS, lang, setLang } from "../core/i18n.js";
 import { rerender, updatePill, startApp } from "./router.js";
 import { stopDevice, syncGeo } from "./device.js";
@@ -293,7 +293,7 @@ function lookPage(view) {
   fill(view,
     h("div.card", h("h3", "🌐 ", h("span", "Language")),
       h("div.chips.no-i18n", LANGS.map(([k, l]) => h("button.chip" + (lang() === k ? ".on" : ""), { onclick: () => lang() !== k && setLang(k) }, l))),
-      h("small.muted", "Menus, buttons and main screens so far; more screens follow.")),
+      h("small.muted", "Every screen, menu and button. Things people write (messages, notes, names) stay as written.")),
     h("div.card", h("h3", "🎨 Look and colours"),
       h("div.look-pick", [["calm", "Calm notebook", "Soft paper, quiet colours, a little smaller"], ["cafe", "Candy café", "Glossy buttons, gingham, big and bubbly"]]
         .map(([k, name, desc]) => h("button" + (look === k ? ".on" : ""), { onclick: () => { themeSet({ look: k }); again(); } }, h("b", name), h("small", desc)))),
@@ -393,14 +393,23 @@ function soundCard() {
       h("li", h("span", { style: { fontSize: "1.4rem" } }, "🔔"), h("div.grow", h("b", "Sound effects"), h("br"), h("small", "Soft chimes for messages, sending, celebrations and the cats")), sw("effects", p.effects)),
       h("li", h("span", { style: { fontSize: "1.4rem" } }, "🎶"), h("div.grow", h("b", "Music"), h("br"), h("small", "Background music while voi is open: pick a style below")), sw("music", p.music))),
     h("label.field", { style: { marginTop: "8px" } }, h("span", "Volume"), vol),
+    packPicker(),
     musicPicker());
+}
+function packPicker() {
+  const box = h("div.music-pick");
+  const draw = () => box.replaceChildren(h("div.theme-group", "Sound effects style"), h("div.chips", SOUND_PACKS.map(([k, l]) => h("button.chip" + ((soundPrefs().pack || "chimes") === k ? ".on" : ""), {
+    onclick: () => { setSound({ pack: k, effects: true }); previewPack(k); draw(); },
+  }, l))));
+  draw();
+  return box;
 }
 
 // Music styles, grouped by genre; tapping one plays it (and turns music on).
 function musicPicker() {
   const box = h("div.music-pick");
   const draw = () => {
-    const cur = soundPrefs().style || "chimes";
+    const cur = soundPrefs().style || "lofi";
     const groups = [...new Set(MUSIC_STYLES.map((x) => x.g))];
     box.replaceChildren(h("div.theme-group", "Music style"), ...groups.flatMap((g) => [
       h("small.muted.music-g", g),

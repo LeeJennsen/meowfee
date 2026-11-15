@@ -103,7 +103,7 @@ async def partner_weather(user: UserDep, ctx: CtxDep):
 
 
 @router.post("/api/alarms/{item_id}/snooze")
-async def snooze_alarm(item_id: int, request: Request, user: UserDep, ctx: CtxDep, minutes: int = 10):
+async def snooze_alarm(item_id: int, request: Request, user: UserDep, ctx: CtxDep, minutes: int = 0):
     """'Snooze' on a ringing alarm notification."""
     from voi.core.errors import Forbidden, NotFound
     from voi.core.time import utcnow
@@ -114,7 +114,17 @@ async def snooze_alarm(item_id: int, request: Request, user: UserDep, ctx: CtxDe
     row = await ctx.db.get(Item, item_id)
     if not row or row.kind != "alarm" or row.user_id != user.id:
         raise NotFound("Not found")
-    row.data = {**(row.data or {}), "snooze": utcnow().timestamp() + max(1, min(minutes, 60)) * 60}
+    from voi.core.errors import Conflict
+
+    a = dict(row.data or {})
+    if a.get("snoozes", 0) >= a.get("max_snooze", 3):
+        raise Conflict("No snoozes left: time to get up!")
+    mins = minutes or a.get("snooze_min") or 10
+    row.data = {
+        **a,
+        "snooze": utcnow().timestamp() + max(1, min(mins, 60)) * 60,
+        "snoozes": a.get("snoozes", 0) + 1,
+    }
     row.updated_at = utcnow()
     await ctx.db.commit()
     return {"ok": True}

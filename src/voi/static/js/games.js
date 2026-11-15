@@ -3,8 +3,10 @@ import { h, clear, store, bus, send, toast, fail, sheet, post, loadItems, addIte
 import { MEMORY_EMOJI, WOULD_YOU_RATHER, DAILY_QUESTIONS } from "./data.js";
 import { uploadPhoto } from "./chat.js";
 import { currentRoute } from "./app.js";
+import { watchTogether } from "./watch.js";
 
 export const GAMES = [
+  { key: "watch", icon: "🎬", name: "Watch & listen together", desc: "YouTube, Spotify and videos, in sync", render: watchTogether },
   { key: "ttt", icon: "⭕", name: "Tic-tac-toe", desc: "Live, against each other", render: tictactoe },
   { key: "c4", icon: "🟡", name: "Connect Four", desc: "Live, four in a row wins", render: connect4 },
   { key: "draw", icon: "🎨", name: "Draw together", desc: "One canvas, both of you", render: drawTogether },

@@ -33,6 +33,7 @@ PERSONAL_KINDS = (
     "salary",
     "alarm",
     "outfit",
+    "garment",
     "gift",
     "answer",
     "medicine",

@@ -18,6 +18,7 @@ import { initLayout, toggleSidebar, closeDrawer, applyWallpaper, avatarFill } fr
 import { startI18n } from "../core/i18n.js";
 import { initSleepDetect } from "../life/sleepdetect.js";
 import { initFabLayer } from "./fablayer.js";
+import { watchAlarms } from "../life/alarms.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
@@ -56,6 +57,8 @@ export function startApp() {
     watchLock({ onForgot: logout });
     bus.on("activity", updateBell);
     initFabLayer(app);
+    watchAlarms();
+    bus.on("prefs", () => { if (document.querySelector(".topbar")) { shell(); route(); } });   // settings arrived from your account
   }
   initLayout();
   startI18n();

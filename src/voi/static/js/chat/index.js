@@ -751,6 +751,8 @@ async function renderChat(view) {
         item("🕓", "Send later", scheduleSheet),
         item("✨", "Effects", sendOptions),
         item("💌", "Nudges", nudgeSheet),
+        item("🖥️", "Share my screen", () => startCall("screen")),
+        item("🎬", "Watch together", () => (location.hash = "#/play/watch")),
         dictation ? item("🗣️", "Dictate", dictate) : null);
     });
   }
