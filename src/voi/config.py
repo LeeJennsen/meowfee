@@ -64,6 +64,20 @@ class Settings(BaseSettings):
     registration_code: str | None = Field(
         default=None, description="Invite code needed to sign up when registration=code. Keep it in .env."
     )
+    admins: str = Field(
+        default="",
+        description="Comma-separated usernames who get the admin role (user list, suspend accounts)",
+    )
+    joins_per_hour: int = Field(
+        default=30, description="Partner-code attempts allowed per IP address per hour"
+    )
+    logins_per_10min: int = Field(
+        default=60, description="Sign-in attempts allowed per IP address per 10 minutes (all accounts)"
+    )
+    signups_per_hour: int = Field(default=5, description="New accounts allowed per IP address per hour")
+    max_body_kb: int = Field(
+        default=1024, description="Largest JSON request body in KB (uploads have their own limits)"
+    )
     public_url: str | None = Field(
         default=None,
         description="voi's public address (e.g. https://voi.example.net), for Google/Microsoft sign-in",

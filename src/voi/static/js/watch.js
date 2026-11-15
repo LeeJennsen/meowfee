@@ -138,10 +138,12 @@ setInterval(() => {
 
 bus.on("ws:watch", (m) => {
   if (m.type === "hello") { S.partnerHere = true; wsend({ type: "here", src: S.src, playing: S.player?.playing() || false, pos: S.player?.time() || 0, sent: Date.now() }); bus.emit("watch:changed"); return; }
-  if (m.type === "here") { S.partnerHere = true; if (m.src && (!S.src || S.src.url !== m.src.url)) { load(m.src, { tell: false }); setTimeout(() => applyState(m), 1500); } bus.emit("watch:changed"); return; }
+  if (m.type === "here") { S.partnerHere = true; m.src = m.src ? parseLink(m.src.url) : null; if (m.src && (!S.src || S.src.url !== m.src.url)) { load(m.src, { tell: false }); setTimeout(() => applyState(m), 1500); } bus.emit("watch:changed"); return; }
   if (m.type === "bye") { S.partnerHere = false; bus.emit("watch:changed"); return; }
   if (m.type === "react") { bus.emit("watch:react", m.emoji); return; }
   if (m.type === "load") {
+    m.src = parseLink(m.src?.url);   // re-check whatever the other phone sent
+    if (!m.src) return;
     if (currentRoute() !== "play/watch") {
       sheet(`${store.partner?.display_name || "Your partner"} started ${m.src.kind === "spotify" || m.src.kind === "audio" ? "listening" : "watching"} 🎬`, (close) => h("div.grid2",
         h("button.btn.ghost", { onclick: close }, "Not now"),

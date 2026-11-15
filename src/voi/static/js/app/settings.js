@@ -83,7 +83,7 @@ export function sharingSheet() {
 // A hub of grouped rows, like a phone's settings, with a page for each group.
 export const settingsRoutes = Object.fromEntries([
   ["profile", "Personal info", profilePage], ["account", "Sign-in & security", accountPage], ["partner", "Partner", partnerPage],
-  ["look", "Appearance", lookPage], ["sound", "Sound & notifications", soundPage], ["privacy", "Privacy & data", privacyPage],
+  ["look", "Appearance", lookPage], ["admin", "Admin", adminPage], ["sound", "Sound & notifications", soundPage], ["privacy", "Privacy & data", privacyPage],
 ].map(([k, title, render]) => [`settings/${k}`, { title: () => title, back: "#/settings", render: (view) => render(view) }]));
 
 const row = (ic, title, sub, href) => h(typeof href === "string" ? "a.set-row" : "button.set-row", typeof href === "string" ? { href } : { onclick: href },
@@ -113,6 +113,7 @@ export function renderSettings(view) {
       row("🔔", "Sound & notifications", "Alerts, sounds, music, call devices", "#/settings/sound")),
     group("Privacy",
       row("🛡️", "Privacy & data", "Location history, download or delete your data", "#/settings/privacy")),
+    store.account?.role === "admin" ? group("Admin", row("🧑‍✈️", "Run this voi", "Accounts, numbers, suspend misuse", "#/settings/admin")) : null,
     h("div.card", h("h3", "📲 Install"), h("p.muted", "Add voi to your home screen: in Chrome tap ⋮ → “Install app”; in Safari tap Share → “Add to Home Screen”.")),
     h("button.btn.ghost.block", { onclick: logout }, "Sign out"),
     h("p.center.muted", h("small", "voi · your data stays on your own server")),
@@ -249,6 +250,8 @@ export function linkPartnerBox() {
   const mine = store.couple?.invite_code;
   const code = h("input", { type: "text", placeholder: "Their 6-letter code", maxlength: 6, autocapitalize: "characters", style: { textAlign: "center", letterSpacing: ".3em", fontWeight: 800 } });
   return h("div.stack",
+    !mine ? h("div.stack", h("small.muted", "Get a code to give your partner. If this space still holds history with someone before, you'll start a fresh space (taking everything you made), so a new partner never sees it."),
+      h("button.btn.ghost.block", { onclick: async () => { try { await post("/api/couple/code"); await refreshMe(); rerender(); } catch (e) { fail(e); } } }, "Get my code")) : null,
     mine ? [h("small.muted", "Your code: your partner types it in their voi."), h("div.code", mine),
       h("button.btn.ghost.block", { onclick: () => navigator.share?.({ text: `Link with me on voi: my code is ${mine}`, url: location.origin }).catch(() => {}) || navigator.clipboard?.writeText(mine).then(() => toast("Code copied")) }, "Share my code")] : null,
     h("div.or-line", h("span", "or type theirs")),
@@ -328,6 +331,37 @@ function soundPage(view) {
     devicesCard());
 }
 
+// ── admin (role = admin): accounts and numbers, never anyone's content ─────
+async function adminPage(view) {
+  if (store.account?.role !== "admin") { fill(view, h("p.muted", "Admins only.")); return; }
+  const list = h("ul.list");
+  const q = h("input", { type: "search", placeholder: "Search username, name or email" });
+  const load = async () => {
+    try {
+      const rows = await api(`/api/admin/users?q=${encodeURIComponent(q.value)}`);
+      list.replaceChildren(...rows.map((u) => h("li",
+        h("div.grow", h("b", `${u.display_name} `), h("small.muted", `@${u.username}${u.role === "admin" ? " · admin" : ""}${u.disabled ? " · suspended" : ""}`), h("br"),
+          h("small.muted", `${u.email || "no email"} · joined ${new Date(u.created_at * 1000).toLocaleDateString()} · ${u.last_seen ? `seen ${ago(u.last_seen)}` : "never signed in"}`)),
+        u.role === "admin" ? null : h("button.btn.small" + (u.disabled ? ".ghost" : ".line"), { onclick: async () => {
+          const reason = u.disabled ? "" : prompt(`Suspend @${u.username}? They're signed out everywhere and can't sign in. Reason (kept in the server log):`, "");
+          if (reason === null) return;
+          try { await post(`/api/admin/users/${u.id}/suspend`, { suspended: !u.disabled, reason }); toast(u.disabled ? "Restored" : "Suspended"); load(); } catch (e) { fail(e); }
+        } }, u.disabled ? "Restore" : "Suspend"))));
+    } catch (e) { list.replaceChildren(h("li", h("small.muted", e.message))); }
+  };
+  q.addEventListener("input", () => { clearTimeout(q.t); q.t = setTimeout(load, 300); });
+  let ov = {};
+  try { ov = await api("/api/admin/overview"); } catch (e) { fail(e); }
+  const stat = (n, l) => h("div.map-stat", h("b", String(n ?? "—")), h("small", l));
+  fill(view,
+    h("div.card", h("h3", "This server"),
+      h("div.map-stats", stat(ov.users, "accounts"), stat(ov.active_7d, "active this week"), stat(ov.couples, "spaces"), stat(ov.suspended, "suspended")),
+      h("div.map-stats", stat(ov.messages, "messages"), stat(ov.items, "entries"), stat(`${ov.media_mb ?? 0} MB`, "photos & files")),
+      h("small.muted", "Sign-ups, last 14 days: " + (ov.signups || []).map((d) => d.signups).join(" · "))),
+    h("div.card", h("h3", "Accounts"), h("p.muted", h("small", "You can see accounts and suspend misuse. You can't see anyone's messages, photos, notes or location.")), q, list));
+  load();
+}
+
 // ── privacy & data ─────────────────────────────────────────────────────────
 function privacyPage(view) {
   fill(view,
@@ -342,6 +376,7 @@ function privacyPage(view) {
     h("div.card", h("h3", "Your data"),
       h("div.stack",
         h("a.btn.ghost.block", { href: "/api/export", download: "voi-export.json" }, "Download my data"),
+        h("div.row", { style: { justifyContent: "center", gap: "14px" } }, h("a", { href: "/privacy", target: "_blank" }, "Privacy policy"), h("a", { href: "/terms", target: "_blank" }, "Terms of use")),
         h("button.btn.danger.block", { onclick: async () => { if (await confirmBox("Delete your account and everything you've added? This can't be undone.", { ok: "Delete forever", danger: true })) { try { await api("/api/me", { method: "DELETE" }); disconnect(); stopDevice(); authScreen("register"); } catch (e) { fail(e); } } } }, "Delete account"))));
 }
 

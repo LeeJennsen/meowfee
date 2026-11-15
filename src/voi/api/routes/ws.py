@@ -52,6 +52,17 @@ async def replay_pending_call(hub, user_id: int) -> None:
             await hub.send([user_id], m)
 
 
+def _same_origin(origin: str, ws: WebSocket) -> bool:
+    from urllib.parse import urlparse
+
+    host = urlparse(origin).netloc.lower()
+    allowed = {(ws.headers.get("host") or "").lower(), (ws.headers.get("x-forwarded-host") or "").lower()}
+    public = ws.app.state.settings.public_url
+    if public:
+        allowed.add(urlparse(public).netloc.lower())
+    return host in allowed - {""}
+
+
 @router.websocket("/ws")
 async def socket(ws: WebSocket):
     st = ws.app.state
@@ -59,6 +70,12 @@ async def socket(ws: WebSocket):
     def ctx_for(session) -> Ctx:
         return Ctx(db=session, hub=st.hub, settings=st.settings, storage=st.storage, limiter=st.limiter)
 
+    # Only voi's own pages may open the live socket (stops another website from
+    # riding a signed-in visitor's cookie).
+    origin = ws.headers.get("origin")
+    if origin and not _same_origin(origin, ws):
+        await ws.close(code=4403)
+        return
     async with st.db.session() as s:
         user = await accounts.user_for_token(ctx_for(s), ws.cookies.get(COOKIE))
         if not user:

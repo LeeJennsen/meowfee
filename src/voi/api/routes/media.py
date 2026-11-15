@@ -65,7 +65,11 @@ async def get_media(name: str, request: Request, ctx: CtxDep):
         raise NotFound("Not found")
     path, content_type, original = await media.file_for(ctx, user, name)
     inline = content_type.startswith(("image/", "audio/", "video/")) or content_type == "application/pdf"
-    headers = {"Cache-Control": "private, max-age=31536000, immutable"}
+    # sandbox: even if a file were opened directly, it can't run scripts as voi
+    headers = {
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'",
+    }
     if name in await _once_names(ctx, name):
         headers["Cache-Control"] = "no-store"
     if not inline or original:

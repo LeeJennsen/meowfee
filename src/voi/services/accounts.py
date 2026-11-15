@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import secrets
 from datetime import timedelta
@@ -20,6 +21,8 @@ from .context import Ctx
 from .people import notify_partner, partner_of
 from .serialize import couple_out, item_out, message_out, user_out
 from .sharing import DEFAULT_SHARING, sharing_of
+
+audit = logging.getLogger("voi.audit")  # security events: sign-ins, password changes, admin actions
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -105,12 +108,22 @@ async def create_user(
         phone=ph,
         display_name=(display_name or username)[:40],
         # no password (signed up with Google/Microsoft): "!" never matches a hash
-        password_hash=await security.hash_password(password) if password else "!" + secrets.token_urlsafe(16),
+        password_hash=await _strong_hash(password, username, em or "")
+        if password
+        else "!" + secrets.token_urlsafe(16),
         sharing=dict(DEFAULT_SHARING),
+        role="admin"
+        if username in {n.strip().lower() for n in (ctx.settings.admins or "").split(",")}
+        else "user",
     )
     ctx.db.add(user)
     await ctx.db.flush()
     return user
+
+
+async def _strong_hash(password: str, username: str, email: str) -> str:
+    security.check_password_strength(password, username, email)
+    return await security.hash_password(password)
 
 
 async def find_login(ctx: Ctx, who: str) -> User | None:
@@ -128,15 +141,31 @@ async def find_login(ctx: Ctx, who: str) -> User | None:
 
 async def login(ctx: Ctx, username: str, password: str, client: str, user_agent: str = "") -> str:
     key = username.strip().lower()
-    if not await ctx.limiter.hit(f"login:{client}:{key}", limit=10, window_s=300):
-        raise TooMany("Too many attempts — wait a few minutes.")
-    user = await find_login(ctx, username)
-    if (
-        not user
-        or user.password_hash.startswith("!")
-        or not await security.verify_password(password, user.password_hash)
+    # Three limits: this address + this account, the account from anywhere (slow,
+    # spread-out guessing) and this address across accounts (credential stuffing).
+    for bucket, limit, window in (
+        (f"login:{client}:{key}", 10, 300),
+        (f"login-acct:{key}", 30, 3600),
+        (f"login-ip:{client}", ctx.settings.logins_per_10min, 600),
     ):
+        if not await ctx.limiter.hit(bucket, limit=limit, window_s=window):
+            audit.warning("login rate-limited %s from %s", key[:60], client)
+            raise TooMany("Too many attempts. Wait a few minutes and try again.")
+    user = await find_login(ctx, username)
+    ok = (
+        bool(user)
+        and not user.password_hash.startswith("!")
+        and await security.verify_password(password, user.password_hash)
+    )
+    if not ok:
+        audit.info("login failed %s from %s", key[:60], client)
         raise Unauthorized("Wrong sign-in details or password")
+    if user.disabled:
+        audit.info("login refused (suspended) user=%s from %s", user.id, client)
+        raise Forbidden("This account is suspended. Contact whoever runs this voi.")
+    if security.needs_rehash(user.password_hash):  # quietly move old hashes to today's cost
+        user.password_hash = await security.hash_password(password)
+    audit.info("login ok user=%s from %s", user.id, client)
     return await _new_session(ctx, user, (user_agent, client))
 
 
@@ -174,6 +203,8 @@ async def user_for_token(ctx: Ctx, token: str | None) -> User | None:
     if not found:
         return None
     user, session = found
+    if user.disabled:
+        return None
     now = utcnow()
     if epoch(session.expires_at) < now.timestamp():
         return None
@@ -253,10 +284,11 @@ async def me(ctx: Ctx, user: User) -> dict[str, Any]:
             "has_password": not user.password_hash.startswith("!"),
             "linked": [{"provider": i.provider, "email": i.email or ""} for i in links],
             "prefs": (user.profile or {}).get("prefs"),  # None until first saved
+            "role": user.role or "user",
         },
         "sharing": sharing_of(user),
         "couple": couple_out(couple) if couple else None,
-        "partner": user_out(partner) if partner else None,
+        "partner": user_out(partner, partner=True) if partner else None,
     }
 
 
@@ -289,7 +321,9 @@ async def update_me(ctx: Ctx, user: User, body: MePatch, current_token: str = ""
         has_password = not user.password_hash.startswith("!")
         if has_password and not await security.verify_password(body.old_password or "", user.password_hash):
             raise Forbidden("Current password is wrong")
+        security.check_password_strength(body.password, user.username, user.email or "")
         user.password_hash = await security.hash_password(body.password)
+        audit.info("password changed user=%s", user.id)
         # A new password signs out every other device.
         keep = security.hash_token(current_token) if current_token else ""
         await ctx.db.execute(delete(Session).where(Session.user_id == user.id, Session.token_hash != keep))

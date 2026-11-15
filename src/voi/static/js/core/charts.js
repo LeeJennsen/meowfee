@@ -1,5 +1,5 @@
 // core/charts
-import { esc, fill, h } from "./dom.js";
+import { esc, fill, h, trustedHTML } from "./dom.js";
 
 // ── charts ───
 // Simple SVG bar chart: values [{label, a, b?}] (b = partner, optional)
@@ -26,7 +26,7 @@ export function donut(parts, centerText = "") {
       return s;
     }).join("") +
     `<text x="60" y="66" text-anchor="middle" font-weight="800" font-size="15" fill="var(--ink)">${esc(centerText)}</text></svg>`;
-  return h("div", { html: svg });
+  return trustedHTML("div", svg);   // built from constants and numbers; centre text goes through esc()
 }
 
 export const PALETTE = ["#f0679a", "#e8a25e", "#6fb886", "#7c9cf0", "#b28ee0", "#ff8a7a", "#8b5e4a", "#ffb74d", "#5bc0be", "#d97ab8"];

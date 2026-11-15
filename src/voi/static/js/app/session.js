@@ -140,6 +140,7 @@ export async function authScreen(mode = "login") {
       h("button" + (mode === "register" ? ".on" : ""), { onclick: () => mode !== "register" && authScreen("register") }, "Create account")),
     form, social,
     mode === "login" ? h("p.center.muted", h("small", "Signed up with a username? That still works. Add your email or phone later in Settings.")) : null,
+    h("p.center.muted.legal", h("small", mode === "register" ? "By creating an account you agree to the " : "", h("a", { href: "/terms", target: "_blank" }, "Terms"), " · ", h("a", { href: "/privacy", target: "_blank" }, "Privacy policy"))),
   ));
   (mode === "login" ? who : code || n).focus?.();
 }
@@ -162,6 +163,8 @@ export function pairScreen() {
     h("div.spacer"), h("button.btn.line.block", { onclick: logout }, "Sign out")));
 }
 bus.on("ws:paired", async () => { await refreshMe(); toast("💞 You're connected!", { big: true }); burst("💞"); startApp(); });
+// An admin suspended this account (or it was signed out elsewhere): leave right away.
+bus.on("ws:signedout", () => { if (store.me) { toast("You've been signed out."); bus.emit("signedout"); } });
 bus.on("ws:unpaired", async () => { await refreshMe(); toast("You're no longer linked. voi carries on with just you."); stopDevice(); startApp(); });
 
 export async function logout() {

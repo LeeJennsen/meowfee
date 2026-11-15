@@ -49,6 +49,9 @@ async def _broadcast(ctx: Ctx, user: User, item: Item, action: str) -> None:
         await ctx.hub.send([user.id], {**msg, "item": item_out(item)})
         if action != "create":
             await notify_partner(ctx, user, {**msg, "action": "delete"})
+    elif _locked(item):  # a sealed letter: the author's devices get it, the reader gets the envelope
+        await ctx.hub.send([item.user_id], {**msg, "item": item_out(item)})
+        await notify_partner(ctx, user, {**msg, "item": {**item_out(item), "text": "", "locked": True}})
     else:
         await notify_couple(ctx, item.couple_id, {**msg, "item": item_out(item)})
 
@@ -66,11 +69,57 @@ async def list_(ctx: Ctx, user: User, kind: str, since: float, limit: int) -> li
     )
     if since:
         stmt = stmt.where(Item.updated_at >= from_epoch(since))
-    return [item_out(i) for i in await ctx.db.scalars(stmt)]
+    return [_redact(item_out(i), i, user) for i in await ctx.db.scalars(stmt)]
+
+
+def _locked(item: Item) -> bool:
+    from datetime import timedelta
+
+    unlock = (item.data or {}).get("unlock")
+    today = (utcnow() + timedelta(hours=14)).date().isoformat()  # generous: the earliest time zone's today
+    return item.kind == "letter" and bool(unlock) and unlock > today
+
+
+def _redact(out: dict[str, Any], item: Item, user: User) -> dict[str, Any]:
+    """A letter that hasn't unlocked yet: its reader gets the envelope, not the words."""
+    if item.user_id != user.id and _locked(item):
+        out = {**out, "text": "", "locked": True}
+    return out
+
+
+FILE_KINDS = ("photo", "diary", "moment")  # items that point at an uploaded file
+# Kinds whose content only the author may change (the partner may still react/see):
+AUTHOR_ONLY_EDIT = frozenset(
+    {"diary", "letter", "salary", "mood", "answer", "photo", "medicine", "symptom", "dose"}
+)
+
+
+async def _own_file(ctx: Ctx, user: User, name: Any, cid: int) -> None:
+    """A file an item points at must be one you uploaded in this space."""
+    if not name:
+        return
+    from voi.db import Media
+
+    m = await ctx.db.get(Media, str(name))
+    if not m or m.couple_id != cid or m.user_id != user.id:
+        raise BadRequest("That file isn't one of yours")
+
+
+async def _sync_file_privacy(ctx: Ctx, item: Item) -> None:
+    """Making a photo private makes its file private too (and back)."""
+    name = (item.data or {}).get("file")
+    if item.kind in FILE_KINDS and name:
+        from voi.db import Media
+
+        m = await ctx.db.get(Media, str(name))
+        if m and m.user_id == item.user_id and m.couple_id == item.couple_id:
+            m.private = item.private
 
 
 async def create(ctx: Ctx, user: User, kind: str, body: dict[str, Any]) -> dict[str, Any]:
     cid = require_couple(user)
+    if kind in FILE_KINDS:
+        await _own_file(ctx, user, body.get("file"), cid)
     created = body.get("created_at")
     now = utcnow()
     item = Item(
@@ -83,6 +132,7 @@ async def create(ctx: Ctx, user: User, kind: str, body: dict[str, Any]) -> dict[
         updated_at=now,
     )
     ctx.db.add(item)
+    await _sync_file_privacy(ctx, item)
     await ctx.db.commit()
     await _broadcast(ctx, user, item, "create")
     return item_out(item)
@@ -91,9 +141,16 @@ async def create(ctx: Ctx, user: User, kind: str, body: dict[str, Any]) -> dict[
 async def update(ctx: Ctx, user: User, item_id: int, body: dict[str, Any]) -> dict[str, Any]:
     """Shared items can be edited by either partner; private ones only by the author."""
     item = await _visible(ctx, user, item_id)
+    # the one thing a letter's reader may change: marking it opened (once it unlocks)
+    reader_opening = item.kind == "letter" and set(body) <= {"opened_at"} and not _locked(item)
+    if item.kind in AUTHOR_ONLY_EDIT and item.user_id != user.id and not reader_opening:
+        raise Forbidden("Only the author can change this")
+    if item.kind in FILE_KINDS and "file" in body and body.get("file") != (item.data or {}).get("file"):
+        await _own_file(ctx, user, body.get("file"), item.couple_id)
     item.data = _check(ctx, item.kind, {**(item.data or {}), **body})
     if "private" in body and item.user_id == user.id and item.kind not in ALWAYS_PRIVATE:
         item.private = bool(body["private"])
+    await _sync_file_privacy(ctx, item)
     item.updated_at = utcnow()
     await ctx.db.commit()
     await _broadcast(ctx, user, item, "update")
@@ -104,10 +161,15 @@ async def remove(ctx: Ctx, user: User, item_id: int) -> None:
     item = await _visible(ctx, user, item_id)
     if item.kind in AUTHOR_ONLY_DELETE and item.user_id != user.id:
         raise Forbidden("Only the author can delete this")
-    if item.kind == "photo":
+    if item.kind == "photo":  # only ever the item author's own file in this space
+        from voi.db import Media
+
         from . import media
 
-        await media.delete_file(ctx, (item.data or {}).get("file"))
+        name = (item.data or {}).get("file")
+        m = await ctx.db.get(Media, str(name)) if name else None
+        if m and m.user_id == item.user_id and m.couple_id == item.couple_id:
+            await media.delete_file(ctx, name)
     await ctx.db.delete(item)
     await ctx.db.commit()
     payload = {"t": "items", "kind": item.kind, "by": user.id, "action": "delete", "id": item_id}

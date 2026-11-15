@@ -13,12 +13,14 @@ const safeMedia = (u) => (typeof u === "string" && /^\/media\/[a-f0-9]{32}\.(jpg
 /** Content for a .avatar: the profile picture if there is one, else emoji/initial. */
 export function avatarFill(user) {
   const src = safeMedia(user?.profile?.avatar);
-  return src ? h("img.av-img", { src, alt: "", loading: "lazy", decoding: "async" }) : (user?.profile?.emoji || initial(user));
+  const emoji = typeof user?.profile?.emoji === "string" ? user.profile.emoji.slice(0, 8) : "";
+  return src ? h("img.av-img", { src, alt: "", loading: "lazy", decoding: "async" }) : (emoji || initial(user));
 }
 /** Same as HTML (for Leaflet map pins). */
 export function avatarHTML(user) {
   const src = safeMedia(user?.profile?.avatar);
-  return src ? `<img class="av-img" src="${src}" alt="">` : (user?.profile?.emoji || initial(user)).replace(/[<>&"]/g, "");
+  const emoji = typeof user?.profile?.emoji === "string" ? user.profile.emoji.slice(0, 8) : "";
+  return src ? `<img class="av-img" src="${src}" alt="">` : String(emoji || initial(user)).replace(/[<>&"']/g, "");
 }
 
 // ── background photo ───────────────────────────────────────────────────────

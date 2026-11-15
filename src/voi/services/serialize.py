@@ -7,10 +7,13 @@ from typing import Any
 from voi.core.time import epoch
 from voi.db import Couple, Item, Message, User
 
+# Profile keys only you ever get (your partner's copy leaves them out).
+OWN_ONLY = frozenset({"prefs", "wallpaper", "wall_dim"})
 
-def user_out(u: User) -> dict[str, Any]:
-    # settings that follow you between devices ("prefs") are yours only, never your partner's
-    profile = {k: v for k, v in (u.profile or {}).items() if k != "prefs"}
+
+def user_out(u: User, partner: bool = False) -> dict[str, Any]:
+    hide = OWN_ONLY if partner else {"prefs"}
+    profile = {k: v for k, v in (u.profile or {}).items() if k not in hide}
     return {"id": u.id, "username": u.username, "display_name": u.display_name, "profile": profile}
 
 

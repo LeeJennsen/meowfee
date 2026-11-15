@@ -266,7 +266,9 @@ class Gift(_Doc):
 class FinanceSettings(_Doc):
     """Couple-wide money settings: custom categories, custom fields, allocation plan."""
 
-    categories: Annotated[list[dict[str, Any]], Field(max_length=80)] = []
+    categories: Annotated[
+        list[dict[str, str | int | float | bool | None]], Field(max_length=80)
+    ] = []  # plain values only
     fields: Annotated[list[dict[str, Any]], Field(max_length=20)] = []
     plan: Annotated[str, Field(max_length=20)] = "50/30/20"
     plan_custom: dict[str, float] = {}
@@ -433,6 +435,7 @@ class Place(_Doc):
     lat: Annotated[float, Field(ge=-90, le=90)]
     lng: Annotated[float, Field(ge=-180, le=180)]
     radius: Annotated[float, Field(ge=10, le=10_000)] = 150
+    emoji: Annotated[str, Field(max_length=8)] = ""
 
 
 class Countdown(_Doc):
@@ -508,6 +511,8 @@ class Wish(_Doc):
         if v and not v.startswith(("http://", "https://")):
             raise ValueError("link must start with http:// or https://")
         return v
+
+    emoji: Annotated[str, Field(max_length=8)] = ""
 
 
 class Answer(_Doc):

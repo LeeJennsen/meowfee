@@ -119,20 +119,25 @@ async def unlink(ctx: Ctx, user: User, provider: str) -> None:
 async def sign_in(
     ctx: Ctx, provider: str, info: dict[str, Any], device: tuple[str, str], can_signup: bool
 ) -> str:
-    """A session token: the linked account, else the account with that verified
-    email (then linked), else a new account."""
+    """A session token: the account this sign-in is linked to, else a new account."""
     if not info["sub"]:
         raise BadRequest("The sign-in didn't return an identity")
     row = await ctx.db.scalar(
         select(Identity).where(Identity.provider == provider, Identity.subject == info["sub"])
     )
     user = await ctx.db.get(User, row.user_id) if row else None
-    if not user and info["verified"]:
-        user = await ctx.db.scalar(select(User).where(User.email == info["email"]))
-        if user:
-            await link(ctx, user, provider, info)
+    if user and user.disabled:
+        raise Forbidden("This account is suspended")
     if user:
         return await accounts.session_for(ctx, user, device)
+    # voi doesn't verify the emails people type in, so an account showing this email
+    # proves nothing: never sign into it from Google (that would let someone set up an
+    # account with your email in advance and catch your Google sign-in).
+    if info["email"] and await accounts._taken(ctx, User.email, info["email"]):
+        raise Conflict(
+            f"An account with {info['email']} already exists. Sign in with its password, then link "
+            f"{PROVIDERS[provider]['name']} in Settings → Sign-in & security."
+        )
     if not can_signup:
         raise Forbidden("Sign-up is closed on this server")
     email = (

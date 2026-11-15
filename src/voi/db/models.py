@@ -22,6 +22,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -52,6 +53,10 @@ class User(Base):
     email: Mapped[str | None] = mapped_column(
         String(254), unique=True, index=True
     )  # lower-case; sign in with it
+    role: Mapped[str] = mapped_column(String(10), default="user", server_default="user")  # user | admin
+    disabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )  # suspended by an admin
     phone: Mapped[str | None] = mapped_column(
         String(20), unique=True, index=True
     )  # +60123456789; sign in with it

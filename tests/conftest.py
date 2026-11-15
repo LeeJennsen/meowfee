@@ -21,6 +21,9 @@ def client(tmp_path_factory):
         fx_url=None,  # no network in tests
         market_url=None,
         rules_feed_url=None,
+        signups_per_hour=100_000,
+        joins_per_hour=100_000,
+        logins_per_10min=100_000,  # the suite signs up hundreds of people from one address
     )
     with TestClient(create_app(settings)) as c:  # runs startup: migrations, hub, storage
         yield c
@@ -88,7 +91,7 @@ def user(name):
     c = NEW()
     r = c.post(
         "/api/register",
-        json={"username": name, "password": "password123", "display_name": name.title()},
+        json={"username": name, "password": "tulip-garden-42", "display_name": name.title()},
         headers=H,
     )
     assert r.status_code == 200, r.text

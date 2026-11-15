@@ -39,6 +39,27 @@ class SharingIn(_In):
     history_days: Annotated[int, Field(ge=0, le=90)] | None = None
 
 
+# The only profile fields that hold a list or a set; everything else is plain text or a number.
+STRUCTURED = frozenset({"quick_replies", "drink_goals"})
+
+
+def _plain(x: Any, depth: int) -> bool:
+    """Text, numbers, true/false, or short flat lists / key-value sets of those."""
+    if x is None or isinstance(x, (bool, int, float)):
+        return True
+    if isinstance(x, str):
+        return len(x) <= 4_000
+    if depth <= 0:
+        return False
+    if isinstance(x, list):
+        return len(x) <= 60 and all(_plain(i, depth - 1) for i in x)
+    if isinstance(x, dict):
+        return len(x) <= 60 and all(
+            isinstance(a, str) and len(a) <= 40 and _plain(b, depth - 1) for a, b in x.items()
+        )
+    return False
+
+
 class MePatch(_In):
     display_name: Annotated[str, Field(min_length=1, max_length=40)] | None = None
     profile: dict[str, Any] | None = None
@@ -52,8 +73,23 @@ class MePatch(_In):
     @field_validator("profile")
     @classmethod
     def _small(cls, v: dict[str, Any] | None) -> dict[str, Any] | None:
-        if v is not None and len(str(v)) > 24_000:
+        if v is None:
+            return v
+        if len(str(v)) > 24_000 or len(v) > 120:
             raise ValueError("profile is too large")
+        for k, x in v.items():
+            if not isinstance(k, str) or len(k) > 40:
+                raise ValueError("bad profile field")
+            if k == "prefs":  # settings that follow you: key → string
+                if x is not None and not (
+                    isinstance(x, dict)
+                    and all(
+                        isinstance(a, str) and isinstance(b, str) and len(b) <= 8_000 for a, b in x.items()
+                    )
+                ):
+                    raise ValueError("bad settings")
+            elif not _plain(x, depth=2 if k in STRUCTURED else 0):
+                raise ValueError(f"profile field {k} must be text, a number, or a short list of them")
         return v
 
 

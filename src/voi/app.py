@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from voi import __version__
 from voi.api.routes import (
+    admin,
     auth,
     chat,
     couple,
@@ -117,6 +118,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from voi.services import push
 
         push.DB = db
+        from voi.services import admin as admin_svc
+        from voi.services.context import Ctx
+
+        async with db.session() as s0:  # VOI_ADMINS → admin role
+            await admin_svc.apply_admins(
+                Ctx(db=s0, hub=hub, settings=settings, storage=app.state.storage, limiter=app.state.limiter)
+            )
         jobs = asyncio.create_task(_background_jobs(app)) if settings.env != "test" else None
         log.info(
             "voi %s started (db=%s, realtime=%s)",
@@ -153,6 +161,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def _request_context(request: Request, call_next):
+        # Refuse oversized JSON bodies early (uploads have their own, larger limits).
+        if request.method in ("POST", "PUT", "PATCH") and not request.url.path.startswith(
+            (
+                "/api/photos",
+                "/api/me/picture",
+                "/api/chat/files",
+                "/api/finance/import",
+                "/api/finance/receipt",
+                "/api/finance/statement",
+            )
+        ):
+            size = request.headers.get("content-length")
+            if size and size.isdigit() and int(size) > settings.max_body_kb * 1024:
+                return JSONResponse({"detail": "Request is too large"}, status_code=413)
         rid = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
         token = request_id.set(rid)
         start = time.perf_counter()
@@ -168,6 +190,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             log.info("%s %s %s %.0fms", request.method, request.url.path, resp.status_code, ms)
         h = resp.headers
         h["X-Request-ID"] = rid
+        if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
+            h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        h.setdefault("X-Frame-Options", "DENY")
         h.setdefault("X-Content-Type-Options", "nosniff")
         h.setdefault("Referrer-Policy", "same-origin")
         h.setdefault("Permissions-Policy", "geolocation=(self), camera=(self), microphone=(self)")
@@ -180,6 +206,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     for r in (
         auth,
+        admin,
         couple,
         live,
         items,

@@ -7,7 +7,7 @@ from .conftest import H, user
 
 def _reg(new_client, **body):
     c = new_client()
-    r = c.post("/api/register", json={"password": "password123", **body}, headers=H)
+    r = c.post("/api/register", json={"password": "tulip-garden-42", **body}, headers=H)
     return c, r
 
 
@@ -21,12 +21,13 @@ def test_signup_and_login_with_email_or_phone(new_client):
         "has_password": True,
         "linked": [],
         "prefs": None,
+        "role": "user",
     }
     assert c.get("/api/me").json()["user"]["username"].startswith("mei.ling")
     for who in ("MEI.LING@example.com", "+60 12-345 6789", "0123456789"):
         assert (
             new_client()
-            .post("/api/login", json={"username": who, "password": "password123"}, headers=H)
+            .post("/api/login", json={"username": who, "password": "tulip-garden-42"}, headers=H)
             .status_code
             == 200
         ), who

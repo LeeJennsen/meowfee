@@ -140,6 +140,8 @@ const T = [
   ["Status", "状态", "Status"], ["Battery", "电量", "Bateri"], ["Place", "地点", "Tempat"], ["Speed", "速度", "Kelajuan"], ["Location", "位置", "Lokasi"], ["Doing", "正在做", "Sedang buat"],
   ["Every screen, menu and button. Things people write (messages, notes, names) stay as written.", "所有页面、菜单和按钮。大家写的内容（消息、笔记、名字）保持原样。", "Semua skrin, menu dan butang. Apa yang orang tulis (mesej, nota, nama) kekal seperti asal."],
   ["Good", "好", "Baik"], ["Miss", "想念", "Rindu"], ["Love", "爱", "Sayang"], ["Light", "浅色", "Cerah"], ["Never", "从不", "Tidak pernah"],
+  ["Get my code", "获取我的代码", "Dapatkan kod saya"], ["Terms", "条款", "Terma"], ["Privacy policy", "隐私政策", "Dasar privasi"], ["Terms of use", "使用条款", "Terma penggunaan"],
+  ["By creating an account you agree to the ", "创建账户即表示你同意", "Dengan mencipta akaun, anda bersetuju dengan "], ["Run this voi", "管理此 voi", "Urus voi ini"], ["Admin", "管理员", "Pentadbir"], ["Accounts", "账户", "Akaun"], ["Suspend", "停用", "Gantung"], ["Restore", "恢复", "Pulihkan"],
 ];
 const DICT = new Map(Object.entries(TEXT).map(([en, [zh, ms]]) => [en, { zh, ms }]));
 for (const [en, zh, ms] of T) DICT.set(en, { zh, ms });   // the hand-written table wins

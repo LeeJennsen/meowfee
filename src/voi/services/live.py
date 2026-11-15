@@ -114,6 +114,37 @@ def _coords(loc: Any) -> tuple[float, float, float] | None:
     return lat, lng, acc
 
 
+def _txt(v: Any, n: int) -> str:
+    return v[:n] if isinstance(v, str) else ""
+
+
+def _clean_state(k: str, v: Any) -> Any:
+    """Only the expected shapes, plain text and numbers, ever reach the partner."""
+    if v is None:
+        return None
+    if k == "battery":
+        if not isinstance(v, dict):
+            return None
+        try:
+            level = max(0, min(100, int(float(v.get("level", 0)))))
+        except (TypeError, ValueError):
+            level = 0
+        return {"level": level, "charging": bool(v.get("charging"))}
+    if k in ("status", "activity"):
+        if not isinstance(v, dict):
+            return None
+        out = {"emoji": _txt(v.get("emoji"), 8), "text": _txt(v.get("text"), 80)}
+        for num in ("until", "since", "at"):
+            if isinstance(v.get(num), (int, float)):
+                out[num] = float(v[num])
+        if isinstance(v.get("kind"), str):
+            out["kind"] = v["kind"][:20]
+        return out
+    if k == "app_state":
+        return v if v in ("active", "background", "hidden") else None
+    return None
+
+
 async def update(ctx: Ctx, user: User, patch: dict[str, Any]) -> None:
     """Merge a state update from one of `user`'s devices.
 
@@ -125,7 +156,7 @@ async def update(ctx: Ctx, user: User, patch: dict[str, Any]) -> None:
     data = dict(st.data or {})
     for k in ("battery", "activity", "status", "app_state"):
         if k in patch:
-            data[k] = patch[k]
+            data[k] = _clean_state(k, patch[k])
     if isinstance(patch.get("screen"), str):  # the part of voi last used (e.g. "Chat")
         data["screen"] = patch["screen"].strip()[:40]
     note: str | None = None
@@ -171,7 +202,11 @@ async def update(ctx: Ctx, user: User, patch: dict[str, Any]) -> None:
 async def _place_at(ctx: Ctx, user: User, lat: float, lng: float) -> str | None:
     if not user.couple_id:
         return None
-    places = await ctx.db.scalars(select(Item).where(Item.couple_id == user.couple_id, Item.kind == "place"))
+    # only shared places: "arrived at …" is told to your partner, so a private place
+    # (yours or theirs) must never be named
+    places = await ctx.db.scalars(
+        select(Item).where(Item.couple_id == user.couple_id, Item.kind == "place", Item.private.is_(False))
+    )
     for p in places:
         d = p.data or {}
         try:

@@ -119,6 +119,11 @@ async def register(body: RegisterIn, request: Request, ctx: CtxDep):
     mode = _signup_mode(settings)
     if mode == "closed":
         raise Forbidden("Sign-up is closed")
+    # a few sign-ups per address per hour, whatever the mode (stops bulk account bots)
+    if not await ctx.limiter.hit(
+        f"signup-ip:{client_ip(request)}", limit=settings.signups_per_hour, window_s=3600
+    ):
+        raise TooMany("Too many new accounts from here. Try again later.")
     if mode == "code":
         if not await ctx.limiter.hit(f"signup:{client_ip(request)}", limit=10, window_s=600):
             raise TooMany("Too many attempts — wait a few minutes.")

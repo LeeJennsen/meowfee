@@ -892,7 +892,13 @@ async def library_add(ctx: Ctx, user: User, name: str, kind: str) -> list[dict[s
 
     cid = require_couple(user)
     media = await ctx.db.get(Media, name)
-    if not media or media.couple_id != cid or not media.content_type.startswith("image/") or media.once:
+    if (
+        not media
+        or media.couple_id != cid
+        or not media.content_type.startswith("image/")
+        or media.once
+        or (media.private and media.user_id != user.id)
+    ):
         raise BadRequest("That can't be saved as a sticker")
     c = await ctx.db.get(Couple, cid)
     s = dict(c.settings or {})

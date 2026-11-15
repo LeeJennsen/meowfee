@@ -44,6 +44,16 @@ async def index():
     return FileResponse(STATIC / "index.html")
 
 
+@router.get("/privacy", include_in_schema=False)
+async def privacy():
+    return FileResponse(STATIC / "legal" / "privacy.html")
+
+
+@router.get("/terms", include_in_schema=False)
+async def terms():
+    return FileResponse(STATIC / "legal" / "terms.html")
+
+
 @router.get("/sw.js", include_in_schema=False)
 async def service_worker():
     return FileResponse(STATIC / "sw.js", media_type="text/javascript")

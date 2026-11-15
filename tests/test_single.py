@@ -37,7 +37,11 @@ def test_uncouple_returns_to_solo_with_personal_things(pair):
     assert not b.get("/api/items/memo").json()  # shared memo stayed
     assert a.get("/api/items/memo").json()
     a_me = a.get("/api/me").json()
-    assert a_me["partner"] is None and a_me["couple"]["invite_code"]
+    assert (
+        a_me["partner"] is None and not a_me["couple"]["invite_code"]
+    )  # no open code on a space with history
+    a_me = a.post("/api/couple/code", headers=H).json()  # asking for one starts a fresh space
+    assert a_me["couple"]["invite_code"]
     # and they can link again
     assert (
         b.post("/api/couple/join", json={"code": a_me["couple"]["invite_code"]}, headers=H).status_code == 200
@@ -61,3 +65,20 @@ def test_profile_picture_follows_you_when_you_uncouple(pair):
     assert b.get(url).status_code == 200
     assert b.post("/api/couple/leave", headers=H).status_code == 200
     assert b.get(url).status_code == 200  # still yours after uncoupling
+
+
+def test_new_partner_never_sees_the_old_chat(pair):
+    a, b = pair
+    a.post("/api/messages", json={"body": "our old secret"}, headers=H)
+    a.post("/api/items/memo", json={"title": "mine", "text": "keep"}, headers=H)
+    b.post("/api/couple/leave", headers=H)
+    old_code = a.post("/api/couple/code", headers=H).json()["couple"]["invite_code"]
+    newbie = user("newbie")
+    newbie.post("/api/couple", headers=H)
+    assert newbie.post("/api/couple/join", json={"code": old_code}, headers=H).status_code == 200
+    assert not newbie.get("/api/messages").json() or all(
+        m["body"] != "our old secret" for m in newbie.get("/api/messages").json()
+    )
+    assert any(
+        m.get("title") == "mine" for m in newbie.get("/api/items/memo").json()
+    )  # what a made came along

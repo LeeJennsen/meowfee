@@ -22,7 +22,7 @@ from voi.schemas.items import KINDS
 
 from .context import Ctx
 from .people import partner_of, require_couple
-from .serialize import item_out, message_out
+from .serialize import item_out
 
 # Kinds that hold nothing a person would search for or want in a feed.
 QUIET_KINDS = frozenset({"score", "place", "water", "budget", "fincfg", "account", "salary"})
@@ -85,17 +85,15 @@ async def search(ctx: Ctx, user: User, q: str, limit: int = 40) -> dict[str, Any
         if len(items) >= limit:
             break
 
-    msgs = await ctx.db.scalars(
-        select(Message)
-        .where(
-            Message.couple_id == require_couple(user),
-            Message.kind == "text",
-            Message.body.ilike(f"%{_like_escape(q)}%", escape="\\"),
-        )
-        .order_by(Message.id.desc())
-        .limit(limit)
-    )
-    return {"q": q, "items": items, "messages": [message_out(m) for m in msgs]}
+    # the chat's own search: honours "delete for me", disappearing messages,
+    # read-receipt settings and keeps each person's stars private
+    from voi.core import textsearch
+
+    from . import messages as msg_svc
+
+    found = await msg_svc.page(ctx, user, 0, limit, q, kind="text") if list(textsearch.terms(q)) else []
+    found = [m for m in found if q.lower() in (m.get("body") or "").lower()]  # the exact text, as typed
+    return {"q": q, "items": items, "messages": found}
 
 
 # ── activity ───────────────────────────────────────────────────────────────

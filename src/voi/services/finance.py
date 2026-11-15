@@ -250,4 +250,5 @@ async def _announce(ctx: Ctx, user: User, cid: int, posted: list[Item], changed:
     for i in out:
         msg = {"t": "items", "kind": "expense", "by": user.id, "action": "create", "item": i}
         await (ctx.hub.send([i["user_id"]], msg) if i["private"] else notify_couple(ctx, cid, msg))
-    return {"posted": out}
+    # the caller only ever gets back what they're allowed to see
+    return {"posted": [i for i in out if not i["private"] or i["user_id"] == user.id]}

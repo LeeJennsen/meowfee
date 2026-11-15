@@ -19,7 +19,7 @@ def test_register_login_and_bad_password(new_client):
     # usernames are case-insensitive
     assert (
         anon.post(
-            "/api/login", json={"username": name.upper(), "password": "password123"}, headers=H
+            "/api/login", json={"username": name.upper(), "password": "tulip-garden-42"}, headers=H
         ).status_code
         == 200
     )
@@ -225,7 +225,7 @@ def test_csv_export_neutralises_formulas(pair):
 def test_sessions_list_and_revoke(new_client):
     name = f"dev{next(_seq)}"
     phone, laptop = new_client(), new_client()
-    body = {"username": name, "password": "password123"}
+    body = {"username": name, "password": "tulip-garden-42"}
     phone.post("/api/register", json=body, headers={**H, "user-agent": "Phone"})
     laptop.post("/api/login", json=body, headers={**H, "user-agent": "Laptop"})
     sessions = phone.get("/api/sessions").json()
@@ -239,6 +239,6 @@ def test_sessions_list_and_revoke(new_client):
     assert phone.delete("/api/sessions/zz", headers=H).status_code == 400
     # Changing the password signs out every other device.
     laptop.post("/api/login", json=body, headers=H)
-    phone.patch("/api/me", json={"old_password": "password123", "password": "password456"}, headers=H)
+    phone.patch("/api/me", json={"old_password": "tulip-garden-42", "password": "password456"}, headers=H)
     assert laptop.get("/api/me").status_code == 401
     assert phone.get("/api/me").status_code == 200

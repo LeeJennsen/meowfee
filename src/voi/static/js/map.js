@@ -78,12 +78,13 @@ function travel(km) {
   return road < 3 ? `🚶 ${t(road / 5)} walk · 🚗 ${t(road / 30)} drive` : `🚗 ${t(road / (road > 60 ? 80 : 40))} drive`;
 }
 
+const pct = (v) => Math.max(0, Math.min(100, Math.round(Number(v)) || 0));   // a number, whatever arrives
 const esc = (t) => String(t ?? "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
 /** A round photo pin, with a little label: name, online dot, battery. */
 function pin(user, color, live = null) {
   const b = live?.battery;
   const label = live
-    ? `<div class="map-label"><i class="dot${live.online ? " on" : ""}"></i>${esc(user?.display_name || "")}${b ? ` · ${b.charging ? "⚡" : "🔋"}${b.level}%` : ""}</div>`
+    ? `<div class="map-label"><i class="dot${live.online ? " on" : ""}"></i>${esc(user?.display_name || "")}${b ? ` · ${b.charging ? "⚡" : "🔋"}${pct(b.level)}%` : ""}</div>`
     : `<div class="map-label">You</div>`;
   return L.divIcon({ className: "map-mark-wrap", iconSize: [140, 78], iconAnchor: [70, 24],
     html: `<div class="map-mark"><div class="map-pin" style="background:${color}">${avatarHTML(user)}</div>${label}</div>` });
@@ -96,10 +97,10 @@ function partnerPopup(l) {
   return `<div class="map-pop"><b>${esc(store.partner?.display_name || "")}</b><table>
     ${row("Status", online)}
     ${row("Doing", st?.text ? `${esc(st.emoji || "")} ${esc(st.text)}` : act?.text ? `${esc(act.emoji || "")} ${esc(act.text)}` : "")}
-    ${row("Battery", b ? `${b.charging ? "⚡ Charging, " : "🔋 "}${b.level}%` : "")}
+    ${row("Battery", b ? `${b.charging ? "⚡ Charging, " : "🔋 "}${pct(b.level)}%` : "")}
     ${row("Place", l.place ? `📍 ${esc(l.place)}` : "")}
-    ${row("Speed", p?.speed > 1 ? `${Math.round(p.speed * 3.6)} km/h` : "")}
-    ${row("Location", p ? `±${Math.round(p.acc || 0)} m · ${ago(p.at)}` : "")}
+    ${row("Speed", Number(p?.speed) > 1 ? `${Math.round(Number(p.speed) * 3.6)} km/h` : "")}
+    ${row("Location", p ? `±${Math.round(Number(p.acc) || 0)} m · ${esc(ago(p.at))}` : "")}
   </table></div>`;
 }
 
@@ -238,7 +239,7 @@ async function renderMap(view) {
     const places = await loadItems("place");
     for (const pl of places) {
       L.circle([pl.lat, pl.lng], { radius: pl.radius || 150, color: "#8b5cf6", weight: 1, fillOpacity: 0.1 }).addTo(layers.places);
-      L.marker([pl.lat, pl.lng], { icon: L.divIcon({ className: "", html: `<div style="font-size:22px">${pl.emoji || "⭐"}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }) })
+      L.marker([pl.lat, pl.lng], { icon: L.divIcon({ className: "", html: `<div style="font-size:22px">${esc(String(pl.emoji || "⭐").slice(0, 8))}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }) })
         .addTo(layers.places).bindPopup(h("div", h("b", pl.name), h("br"), h("small", `${pl.radius || 150} m · arrival alerts on`), h("br"),
           h("button.btn.small.line", { style: { marginTop: "6px" }, onclick: async () => { if (await confirmBox(`Remove “${pl.name}”?`)) { await removeItem("place", pl.id).catch(fail); drawPlaces(); } } }, "Remove")));
     }

@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from voi.core.errors import Conflict, NotFound, TooMany
 from voi.core.security import invite_code
-from voi.db import Couple, Item, Media, User
+from voi.db import Couple, Item, Media, Message, User
 from voi.schemas.api import CouplePatch
 
 from . import accounts, live
@@ -58,6 +58,46 @@ async def _members(ctx: Ctx, couple_id: int) -> int:
     return await ctx.db.scalar(select(func.count()).where(User.couple_id == couple_id)) or 0
 
 
+async def _former_content(ctx: Ctx, couple_id: int) -> bool:
+    """Has this space had a partner who left (so it holds a shared history)?"""
+    c = await ctx.db.get(Couple, couple_id)
+    if c and (c.settings or {}).get("former_partner"):
+        return True
+    members = select(User.id).where(User.couple_id == couple_id)
+    for model in (Item, Message, Media):
+        if await ctx.db.scalar(
+            select(model.id).where(model.couple_id == couple_id, model.user_id.not_in(members)).limit(1)
+        ):
+            return True
+    return False
+
+
+async def link_code(ctx: Ctx, user: User) -> dict[str, Any]:
+    """Your code for linking a partner. If your space still holds history with a
+    previous partner, you move to a fresh space first (taking everything you made;
+    the old chat stays behind), so a new partner never sees it."""
+    cid = require_couple(user)
+    if await _members(ctx, cid) > 1:
+        raise Conflict("You're already linked with someone")
+    couple = await ctx.db.get(Couple, cid)
+    if await _former_content(ctx, cid):
+        fresh = await _new_space(ctx)
+        await ctx.db.execute(
+            sql_update(Item).where(Item.couple_id == cid, Item.user_id == user.id).values(couple_id=fresh.id)
+        )
+        await ctx.db.execute(
+            sql_update(Media)
+            .where(Media.couple_id == cid, Media.user_id == user.id)
+            .values(couple_id=fresh.id)
+        )
+        user.couple_id = fresh.id
+        couple = fresh
+    elif not couple.invite_code:
+        couple.invite_code = invite_code()
+    await ctx.db.commit()
+    return await accounts.me(ctx, user)
+
+
 async def create(ctx: Ctx, user: User) -> dict[str, Any]:
     """Start your own space (use voi on your own; link a partner any time)."""
     if user.couple_id:
@@ -80,6 +120,8 @@ async def join(ctx: Ctx, user: User, code: str) -> dict[str, Any]:
         raise Conflict("That's your own code: give it to your partner")
     if await _members(ctx, couple.id) >= 2:
         raise Conflict("That couple is already complete")
+    if await _former_content(ctx, couple.id):
+        raise Conflict("That code has expired. Ask for a new one.")
     old = user.couple_id
     if old:
         if await _members(ctx, old) > 1:
@@ -110,8 +152,9 @@ async def update(ctx: Ctx, user: User, body: CouplePatch) -> dict[str, Any]:
 
 async def leave(ctx: Ctx, user: User) -> dict[str, Any]:
     """Uncouple: you go back to a space of your own (with a new link code), taking
-    your personal trackers and private things; shared history stays with the old
-    space, which also gets a new link code for your ex-partner."""
+    your personal trackers and private things. Shared history stays with your
+    ex-partner's space, which gets no open code: if they link someone new, they
+    start a fresh space first (see link_code), so nobody new sees your history."""
     old_id = require_couple(user)
     if await _members(ctx, old_id) < 2:
         raise Conflict("You're not linked with anyone")
@@ -143,7 +186,8 @@ async def leave(ctx: Ctx, user: User) -> dict[str, Any]:
     )
     old = await ctx.db.get(Couple, old_id)
     if old is not None:
-        old.invite_code = invite_code()  # they can link with someone again
+        old.invite_code = None  # holds history with the leaver: linking someone new starts a fresh space
+        old.settings = {**(old.settings or {}), "former_partner": True}
     user.couple_id = fresh.id
     await live.forget_location(ctx, user.id)
     await ctx.db.commit()
