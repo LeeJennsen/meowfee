@@ -57,34 +57,50 @@ export async function authScreen(mode = "login") {
   let info = { mode: "open", providers: [] };
   try { info = { ...info, ...(await api("/api/signup", { quiet: true })) }; } catch { /* older server */ }
   signinError();
-  let method = "email";
-  const code = info.mode === "code" ? h("input", { type: "text", placeholder: "Invite code", autocomplete: "off", autocapitalize: "none" }) : null;
-  const who = h("input", { type: "text", placeholder: "Email, phone or username", autocomplete: "username", autocapitalize: "none", inputmode: "email" });
-  const id = h("input", { autocapitalize: "none" });
-  const n = h("input", { type: "text", placeholder: "Your name", autocomplete: "name" });
-  const p = h("input", { type: "password", placeholder: mode === "login" ? "Password" : "Password (8+ characters)", autocomplete: mode === "login" ? "current-password" : "new-password" });
-  const show = h("button.linkish.pw-show", { type: "button", onclick: () => { p.type = p.type === "password" ? "text" : "password"; show.textContent = p.type === "password" ? "Show" : "Hide"; } }, "Show");
-  const methodField = () => {
-    const [type, ph, ac, im] = { email: ["email", "you@example.com", "email", "email"], phone: ["tel", "Phone, e.g. 012-345 6789", "tel", "tel"], username: ["text", "Username (letters, numbers, . _)", "username", "text"] }[method];
-    Object.assign(id, { type, placeholder: ph, autocomplete: ac, inputMode: im, value: "" });
+  const field = (attrs) => h("input", { autocapitalize: "none", autocorrect: "off", spellcheck: false, ...attrs });
+  const code = info.mode === "code" ? field({ type: "text", placeholder: "Invite code", autocomplete: "off" }) : null;
+  const who = field({ type: "text", placeholder: "Email, phone or username", autocomplete: "username" });
+  const n = field({ type: "text", placeholder: "Your name", autocomplete: "name", autocapitalize: "words", maxlength: 40 });
+  const u = field({ type: "text", placeholder: "Username (letters, numbers, . _)", autocomplete: "username", maxlength: 32 });
+  const em = field({ type: "email", placeholder: "Email", autocomplete: "email", inputmode: "email" });
+  const ph = field({ type: "tel", placeholder: "Phone, e.g. 012-345 6789", autocomplete: "tel", inputmode: "tel" });
+  const pwBox = (placeholder, autocomplete) => {
+    const input = field({ type: "password", placeholder, autocomplete });
+    const show = h("button.linkish.pw-show", { type: "button", "aria-label": "Show password", onclick: () => {
+      input.type = input.type === "password" ? "text" : "password";
+      show.textContent = input.type === "password" ? "Show" : "Hide";
+    } }, "Show");
+    return [input, h("div.pw-wrap", input, show)];
   };
-  methodField();
-  const chips = h("div.chips.auth-method", { role: "tablist" }, [["email", "✉️ Email"], ["phone", "📱 Phone"], ["username", "👤 Username"]].map(([k, l]) =>
-    h("button.chip" + (k === method ? ".on" : ""), { type: "button", role: "tab", onclick: (e) => { method = k; chips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === e.currentTarget)); methodField(); id.focus(); } }, l)));
+  const [p, pWrap] = pwBox(mode === "login" ? "Password" : "Password (8+ characters)", mode === "login" ? "current-password" : "new-password");
+  const [p2, p2Wrap] = pwBox("Confirm password", "new-password");
+  // Everything is needed to sign up; say which one is missing or off, and put the cursor there.
+  const check = () => {
+    const bad = (el, msg) => { toast(msg); el.focus(); return false; };
+    if (code && !code.value.trim()) return bad(code, "Enter the invite code");
+    if (!n.value.trim()) return bad(n, "Enter your name");
+    if (!/^[A-Za-z0-9_.]{3,32}$/.test(u.value.trim())) return bad(u, "Username: 3–32 letters, numbers, . or _");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em.value.trim())) return bad(em, "Enter a valid email");
+    if ((ph.value.match(/\d/g) || []).length < 8) return bad(ph, "Enter a valid phone number");
+    if (p.value.length < 8) return bad(p, "Password needs at least 8 characters");
+    if (p.value !== p2.value) return bad(p2, "The passwords don't match");
+    return true;
+  };
   const submit = h("button.btn.block", { type: "submit" }, mode === "login" ? "Sign in" : "Create account");
   const form = h("form.stack", {
+    noValidate: true,
     onsubmit: async (e) => {
       e.preventDefault();
+      if (mode === "register" && !check()) return;
       submit.disabled = true;
       try {
         if (mode === "login") await post("/api/login", { username: who.value, password: p.value });
-        else await post("/api/register", { [method]: id.value, password: p.value, display_name: n.value, invite_code: code ? code.value : "" });
+        else await post("/api/register", { username: u.value.trim(), email: em.value.trim(), phone: ph.value.trim(), password: p.value, display_name: n.value.trim(), invite_code: code ? code.value.trim() : "" });
         boot();
       } catch (err) { fail(err); } finally { submit.disabled = false; }
     },
   },
-  mode === "login" ? who : [chips, id, n, code],
-  h("div.pw-wrap", p, show),
+  mode === "login" ? [who, pWrap] : [code, n, u, em, ph, pWrap, p2Wrap],
   submit);
   const closed = mode === "register" && info.mode === "closed";
   if (closed) form.replaceChildren(h("p.center.muted", "Sign-up is closed on this server. Ask whoever runs it to let you in."));
@@ -98,7 +114,7 @@ export async function authScreen(mode = "login") {
     form, social,
     mode === "login" ? h("p.center.muted", h("small", "Signed up with a username? That still works. Add your email or phone later in Settings.")) : null,
   ));
-  (mode === "login" ? who : id).focus?.();
+  (mode === "login" ? who : code || n).focus?.();
 }
 
 // ── first run: your own space, or join your partner's ────────────────────────

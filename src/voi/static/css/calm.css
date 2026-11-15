@@ -104,7 +104,7 @@
 [data-look="calm"] .icon-btn:active { transform: translateY(1px); box-shadow: none; }
 
 [data-look="calm"] label.field { font-weight: 700; font-size: .84rem; margin-bottom: 10px; }
-[data-look="calm"] :is(input:not([type]), input[type=text], input[type=password], input[type=number], input[type=date], input[type=time],
+[data-look="calm"] :is(input:not([type]), input[type=text], input[type=password], input[type=email], input[type=tel], input[type=number], input[type=date], input[type=time],
   input[type=datetime-local], input[type=search], input[type=url], select, textarea) {
   min-height: 44px; padding: 10px 14px; font-size: 16px; border-width: 1px; box-shadow: none;   /* 16px: phones don't zoom in */
 }
