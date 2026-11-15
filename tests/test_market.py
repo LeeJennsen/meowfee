@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from voi.services import alerts, fx, market, rules_feed
+from kopimew.services import alerts, fx, market, rules_feed
 
 from .conftest import H
 
@@ -185,7 +185,7 @@ def test_alerts_fire_once(client, pair):
         {"symbol": "1155.KL", "op": "above", "price": 9.9}, {"symbol": "1155.KL", "op": "below", "price": 9.0}]}, headers=H).json()  # fmt: skip
     app = client.app
     st = app.state
-    from voi.services.context import Ctx
+    from kopimew.services.context import Ctx
 
     async def go():
         async with st.db.session() as s:

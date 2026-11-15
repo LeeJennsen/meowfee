@@ -5,11 +5,11 @@ import asyncio
 import fakeredis
 import pytest
 
-from voi.core import security
-from voi.core.ratelimit import MemoryRateLimiter, RedisRateLimiter
-from voi.realtime.hub import build_hub
-from voi.schemas.items import ItemValidationError, validate_item
-from voi.services.live import distance_m
+from kopimew.core import security
+from kopimew.core.ratelimit import MemoryRateLimiter, RedisRateLimiter
+from kopimew.realtime.hub import build_hub
+from kopimew.schemas.items import ItemValidationError, validate_item
+from kopimew.services.live import distance_m
 
 
 def test_password_hash_roundtrip():

@@ -1,15 +1,15 @@
-# HTTPS in front of voi.
-#  - VOI_DOMAIN=<this computer's LAN IP, e.g. 192.168.0.230> + CADDY_TLS=internal:
+# HTTPS in front of kopimew.
+#  - KOPIMEW_DOMAIN=<this computer's LAN IP, e.g. 192.168.0.230> + CADDY_TLS=internal:
 #    Caddy's own certificate, for home use (phones show a one-time warning).
-#  - VOI_DOMAIN=voi.example.com + CADDY_TLS=you@example.com: a real Let's Encrypt
+#  - KOPIMEW_DOMAIN=kopimew.example.com + CADDY_TLS=you@example.com: a real Let's Encrypt
 #    certificate (the domain must point at this machine, ports 80/443 open).
 {
 	# Browsers don't send a server name (SNI) when opening an IP address, so
 	# tell Caddy which certificate to use when none is sent.
-	default_sni {$VOI_DOMAIN}
+	default_sni {$KOPIMEW_DOMAIN}
 }
 
-{$VOI_DOMAIN} {
+{$KOPIMEW_DOMAIN} {
 	tls {$CADDY_TLS}
 	encode zstd gzip
 

@@ -1,4 +1,4 @@
-"""End-to-end tests of the voi API: accounts, pairing, sharing, items, chat, photos, socket."""
+"""End-to-end tests of the kopimew API: accounts, pairing, sharing, items, chat, photos, socket."""
 
 from .conftest import H, _seq, user
 

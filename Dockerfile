@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ── runtime: just Python + the virtualenv, running as a non-root user ─────────
 FROM python:3.12-slim AS runtime
 ARG VERSION=dev
-LABEL org.opencontainers.image.title="voi" \
+LABEL org.opencontainers.image.title="kopimew" \
       org.opencontainers.image.description="A private app for two" \
       org.opencontainers.image.version="${VERSION}"
 # Tesseract reads receipt photos on the server (English + Malay), offline.
@@ -24,24 +24,24 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-msa \
  && rm -rf /var/lib/apt/lists/* \
  && python -m pip uninstall -y pip setuptools wheel 2>/dev/null || true   # not needed at runtime: less to attack
-RUN groupadd --system --gid 10001 voi \
- && useradd --system --uid 10001 --gid voi --home /app --shell /usr/sbin/nologin voi \
- && mkdir -p /data/media && chown -R voi:voi /data
-COPY --from=build --chown=voi:voi /app/.venv /app/.venv
+RUN groupadd --system --gid 10001 kopimew \
+ && useradd --system --uid 10001 --gid kopimew --home /app --shell /usr/sbin/nologin kopimew \
+ && mkdir -p /data/media && chown -R kopimew:kopimew /data
+COPY --from=build --chown=kopimew:kopimew /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    VOI_ENV=prod \
-    VOI_HOST=0.0.0.0 \
-    VOI_PORT=8000 \
-    VOI_MEDIA_DIR=/data/media \
-    VOI_DATABASE_URL=sqlite+aiosqlite:////data/voi.db \
-    VOI_LOG_JSON=true
+    KOPIMEW_ENV=prod \
+    KOPIMEW_HOST=0.0.0.0 \
+    KOPIMEW_PORT=8000 \
+    KOPIMEW_MEDIA_DIR=/data/media \
+    KOPIMEW_DATABASE_URL=sqlite+aiosqlite:////data/kopimew.db \
+    KOPIMEW_LOG_JSON=true
 WORKDIR /app
-USER voi
+USER kopimew
 VOLUME ["/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
   CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).status == 200 else 1)"]
-ENTRYPOINT ["voi"]
+ENTRYPOINT ["kopimew"]
 CMD ["serve"]

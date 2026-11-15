@@ -2,7 +2,7 @@
 
 import asyncio
 
-from voi.services import weather
+from kopimew.services import weather
 
 RAW = {
     "timezone": "Asia/Kuala_Lumpur",

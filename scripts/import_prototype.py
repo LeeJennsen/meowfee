@@ -1,9 +1,9 @@
-"""Copy data from the first voi prototype (single SQLite file, pre-migrations)
+"""Copy data from the first kopimew prototype (single SQLite file, pre-migrations)
 into the current schema.
 
-    uv run python scripts/import_prototype.py data/voi-v0.db
+    uv run python scripts/import_prototype.py data/kopimew-v0.db
 
-Writes to VOI_DATABASE_URL (default data/voi.db), which must be empty. Passwords
+Writes to KOPIMEW_DATABASE_URL (default data/kopimew.db), which must be empty. Passwords
 keep working (same scrypt parameters) and existing logins stay signed in.
 """
 
@@ -20,9 +20,9 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
-from voi.config import get_settings
-from voi.core.security import hash_token
-from voi.db import Couple, Database, Item, LiveState, LocationPoint, Media, Message, Session, User
+from kopimew.config import get_settings
+from kopimew.core.security import hash_token
+from kopimew.db import Couple, Database, Item, LiveState, LocationPoint, Media, Message, Session, User
 
 
 def ts(x: float | None) -> datetime | None:

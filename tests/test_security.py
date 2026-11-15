@@ -33,7 +33,7 @@ def test_live_state_is_reduced_to_safe_shapes(client, pair):
 def test_partner_never_gets_your_private_profile_bits(pair):
     a, b = pair
     a.patch(
-        "/api/me", json={"profile": {"wallpaper": "/media/x.jpg", "prefs": {"voi.lang": "zh"}}}, headers=H
+        "/api/me", json={"profile": {"wallpaper": "/media/x.jpg", "prefs": {"kopimew.lang": "zh"}}}, headers=H
     )
     seen = b.get("/api/me").json()["partner"]["profile"]
     assert "wallpaper" not in seen and "prefs" not in seen
@@ -100,11 +100,11 @@ def test_weak_passwords_are_refused(new_client):
 
 
 def test_google_never_takes_over_an_account_by_email(client, monkeypatch, new_client):
-    from voi.services import oauth
+    from kopimew.services import oauth
 
     s = client.app.state.settings
     for k, v in {
-        "public_url": "https://voi.test",
+        "public_url": "https://kopimew.test",
         "google_client_id": "cid",
         "google_client_secret": "sec",
     }.items():
@@ -126,18 +126,18 @@ def test_google_never_takes_over_an_account_by_email(client, monkeypatch, new_cl
     import urllib.parse
 
     state = urllib.parse.parse_qs(urllib.parse.urlparse(r.headers["location"]).query)["state"][0]
-    cookie = f"voi_oauth={r.cookies['voi_oauth']}"
+    cookie = f"kopimew_oauth={r.cookies['kopimew_oauth']}"
     client.cookies.clear()
     r = client.get(
         f"/api/oauth/google/callback?code=x&state={state}", headers={"cookie": cookie}, follow_redirects=False
     )
     client.cookies.clear()
-    assert "signin_error" in r.headers["location"] and "voi_session" not in r.cookies
+    assert "signin_error" in r.headers["location"] and "kopimew_session" not in r.cookies
 
 
 def test_admin_role_and_suspension(client, monkeypatch, new_client):
-    from voi.services import admin
-    from voi.services.context import Ctx
+    from kopimew.services import admin
+    from kopimew.services.context import Ctx
 
     boss, bad = user("boss"), user("spammer")
     boss_name = boss.get("/api/me").json()["user"]["username"]
@@ -194,7 +194,7 @@ def test_socket_refuses_other_websites(client, pair):
     with (
         pytest.raises(WebSocketDisconnect),
         client.websocket_connect(
-            "/ws", headers={"cookie": f"voi_session={a.token}", "origin": "https://evil.example"}
+            "/ws", headers={"cookie": f"kopimew_session={a.token}", "origin": "https://evil.example"}
         ) as ws,
     ):
         ws.receive_json()
@@ -215,3 +215,20 @@ def test_app_wide_rate_limit(client, monkeypatch, pair):
         del client.app.state.limiter._counts[k]  # earlier tests searched food this minute too
     codes = [a.get("/api/food/search", params={"q": "nasi"}).status_code for _ in range(5)]
     assert codes[:3].count(429) == 0 and codes[3:] == [429, 429]
+
+
+def test_sessions_and_headers_from_before_the_rename_still_work(client, pair):
+    """Phones signed in as voi stay signed in: the old cookie and header are accepted,
+    and the cookie is moved to its new name."""
+    a, _ = pair
+    client.cookies.clear()
+    r = client.get("/api/me", headers={"cookie": f"voi_session={a.token}"})
+    assert r.status_code == 200
+    assert r.cookies.get("kopimew_session") == a.token
+    r = client.patch(
+        "/api/me",
+        json={"display_name": "Old App"},
+        headers={"cookie": f"voi_session={a.token}", "x-voi": "1"},
+    )
+    assert r.status_code == 200
+    client.cookies.clear()

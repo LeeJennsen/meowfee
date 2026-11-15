@@ -1,7 +1,7 @@
 # Builds the KopiMew Android app (a Trusted Web Activity around the web app).
 #   - push a tag like v1.18      -> signed APK + AAB attached to a GitHub release
 #   - Actions -> Android app -> Run workflow -> signed APK + AAB as build artifacts
-# Needs repo secrets VOI_KEYSTORE_BASE64 and VOI_KEYSTORE_PASSWORD (the signing key).
+# Needs repo secrets KOPIMEW_KEYSTORE_BASE64 and KOPIMEW_KEYSTORE_PASSWORD (the signing key).
 name: Android app
 on:
   push:
@@ -19,7 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      VOI_URL: ${{ inputs.url || vars.VOI_URL || 'https://kopimew.tail9f2b42.ts.net' }}
+      KOPIMEW_URL: ${{ inputs.url || vars.KOPIMEW_URL || 'https://kopimew.tail9f2b42.ts.net' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -32,33 +32,33 @@ jobs:
           sudo apt-get install -y -qq librsvg2-bin >/dev/null
           for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
             dir="android/app/src/main/res/mipmap-${d%%:*}"; mkdir -p "$dir"
-            rsvg-convert -w "${d##*:}" -h "${d##*:}" src/voi/static/icon.svg -o "$dir/ic_launcher.png"
+            rsvg-convert -w "${d##*:}" -h "${d##*:}" src/kopimew/static/icon.svg -o "$dir/ic_launcher.png"
           done
 
       - name: Signing key
         env:
-          KEYSTORE_B64: ${{ secrets.VOI_KEYSTORE_BASE64 }}
-          KEYSTORE_PW: ${{ secrets.VOI_KEYSTORE_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.KOPIMEW_KEYSTORE_BASE64 || secrets.VOI_KEYSTORE_BASE64 }}
+          KEYSTORE_PW: ${{ secrets.KOPIMEW_KEYSTORE_PASSWORD || secrets.VOI_KEYSTORE_PASSWORD }}
         run: |
-          [ -n "$KEYSTORE_B64" ] || { echo "::error::add the VOI_KEYSTORE_BASE64 secret"; exit 1; }
+          [ -n "$KEYSTORE_B64" ] || { echo "::error::add the KOPIMEW_KEYSTORE_BASE64 secret"; exit 1; }
           printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.p12"
           pw=$(printf '%s' "$KEYSTORE_PW" | tr -d ' \r\n')    # tolerate pasted whitespace
           echo "::add-mask::$pw"
           if ! openssl pkcs12 -in "$RUNNER_TEMP/release.p12" -passin "pass:$pw" -noout 2>/dev/null; then
-            echo "::error title=Wrong signing password::VOI_KEYSTORE_PASSWORD does not open the keystore in VOI_KEYSTORE_BASE64 (paste only the value, no 'Value:' and no spaces)"
+            echo "::error title=Wrong signing password::KOPIMEW_KEYSTORE_PASSWORD does not open the keystore in KOPIMEW_KEYSTORE_BASE64 (paste only the value, no 'Value:' and no spaces)"
             exit 1
           fi
-          echo "VOI_KEYSTORE_PASSWORD=$pw" >> "$GITHUB_ENV"
+          echo "KOPIMEW_KEYSTORE_PASSWORD=$pw" >> "$GITHUB_ENV"
 
       - name: Build signed APK + AAB
         working-directory: android
         env:
-          VOI_KEYSTORE: ${{ runner.temp }}/release.p12
+          KOPIMEW_KEYSTORE: ${{ runner.temp }}/release.p12
         run: |
           version="${GITHUB_REF_NAME#v}"; [[ $GITHUB_REF == refs/tags/* ]] || version="0.0.${GITHUB_RUN_NUMBER}-dev"
           set -o pipefail
           if ! gradle --no-daemon assembleRelease bundleRelease \
-                 -PvoiUrl="$VOI_URL" -PversionName="$version" -PversionCode="${GITHUB_RUN_NUMBER}" 2>&1 | tee ../gradle.log; then
+                 -PkopimewUrl="$KOPIMEW_URL" -PversionName="$version" -PversionCode="${GITHUB_RUN_NUMBER}" 2>&1 | tee ../gradle.log; then
             # surface the cause as an annotation (visible on the run page and via the API)
             msg=$(grep -E -A25 "What went wrong|^e: |error:" ../gradle.log | head -60)
             msg="${msg//'%'/'%25'}"; msg="${msg//$'\r'/}"; msg="${msg//$'\n'/'%0A'}"
@@ -71,12 +71,12 @@ jobs:
           rm -f "$RUNNER_TEMP/release.p12"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: voi-android, path: dist/, retention-days: 30 }
+        with: { name: kopimew-android, path: dist/, retention-days: 30 }
 
       - name: Attach to the GitHub release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "voi $GITHUB_REF_NAME" --notes "Android app for voi $GITHUB_REF_NAME"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "kopimew $GITHUB_REF_NAME" --notes "Android app for kopimew $GITHUB_REF_NAME"
           gh release upload "$GITHUB_REF_NAME" dist/* --clobber

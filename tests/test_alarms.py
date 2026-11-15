@@ -2,14 +2,14 @@
 
 from datetime import datetime
 
-from voi.services import reminders as r
+from kopimew.services import reminders as r
 
 from .conftest import H
 
 
 def _runner(client):
     st = client.app.state
-    from voi.services.context import Ctx
+    from kopimew.services.context import Ctx
 
     async def go(now):
         async with st.db.session() as s:

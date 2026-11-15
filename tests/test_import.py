@@ -6,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from voi.services import statements as st
+from kopimew.services import statements as st
 
 from .conftest import H
 

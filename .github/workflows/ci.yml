@@ -11,12 +11,12 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_USER: voi
-          POSTGRES_PASSWORD: voi
-          POSTGRES_DB: voi_test
+          POSTGRES_USER: kopimew
+          POSTGRES_PASSWORD: kopimew
+          POSTGRES_DB: kopimew_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U voi" --health-interval 5s --health-timeout 3s --health-retries 20
+          --health-cmd "pg_isready -U kopimew" --health-interval 5s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -33,11 +33,11 @@ jobs:
       - name: Tests (PostgreSQL)
         run: uv run pytest
         env:
-          VOI_TEST_DATABASE_URL: postgresql+asyncpg://voi:voi@localhost:5432/voi_test
+          KOPIMEW_TEST_DATABASE_URL: postgresql+asyncpg://kopimew:kopimew@localhost:5432/kopimew_test
       - name: Migrations are in sync with the models
         run: |
-          VOI_DATABASE_URL=sqlite+aiosqlite:///./ci.db uv run voi migrate
-          VOI_DATABASE_URL=sqlite+aiosqlite:///./ci.db uv run alembic check
+          KOPIMEW_DATABASE_URL=sqlite+aiosqlite:///./ci.db uv run kopimew migrate
+          KOPIMEW_DATABASE_URL=sqlite+aiosqlite:///./ci.db uv run alembic check
 
   docker:
     runs-on: ubuntu-latest
@@ -50,11 +50,11 @@ jobs:
           context: .
           push: false
           load: true
-          tags: voi:ci
+          tags: kopimew:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Container starts and is healthy
         run: |
-          docker run -d --name voi -p 8000:8000 voi:ci
+          docker run -d --name kopimew -p 8000:8000 kopimew:ci
           for i in $(seq 1 30); do curl -fs localhost:8000/readyz && exit 0; sleep 1; done
-          docker logs voi; exit 1
+          docker logs kopimew; exit 1

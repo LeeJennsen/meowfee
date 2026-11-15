@@ -2,7 +2,7 @@
 
 import asyncio
 
-from voi.services import holidays as hol
+from kopimew.services import holidays as hol
 
 ICS = """BEGIN:VCALENDAR
 BEGIN:VEVENT

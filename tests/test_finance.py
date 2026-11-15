@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from voi.finance import malaysia as my
+from kopimew.finance import malaysia as my
 
 from .conftest import H, user
 
@@ -161,9 +161,9 @@ def test_recurring_until_stops_it():
 
 
 # ── Singapore, Indonesia, custom ───────────────────────────────────────────
-from voi.finance import indonesia as idn  # noqa: E402
-from voi.finance import singapore as sg  # noqa: E402
-from voi.finance.payroll import calculate  # noqa: E402
+from kopimew.finance import indonesia as idn  # noqa: E402
+from kopimew.finance import singapore as sg  # noqa: E402
+from kopimew.finance.payroll import calculate  # noqa: E402
 
 
 @pytest.mark.parametrize(
@@ -234,7 +234,7 @@ def test_countries_and_payroll_api(pair):
 def test_fx_cache_and_fallback():
     import asyncio
 
-    from voi.services import fx
+    from kopimew.services import fx
 
     fx._cache.clear()
     calls = []
@@ -342,7 +342,7 @@ def test_tp1_moves_relief_into_monthly_pcb():
 
 
 def test_rule_overrides_and_validation(pair):
-    from voi.finance.rules import RuleError, merge
+    from kopimew.finance.rules import RuleError, merge
 
     official = my.RULES["YA2026"]
     changed = merge(
@@ -538,7 +538,7 @@ def test_recurring_income_keeps_currency_and_whose_it_is(pair):
 
 
 def test_recurring_run_uses_the_phones_date_within_a_day(pair, client):
-    from voi.core.time import utcnow
+    from kopimew.core.time import utcnow
 
     a, _ = pair
     # the server's local day (its home time zone), which a far-off phone date falls back to

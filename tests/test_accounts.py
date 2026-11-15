@@ -55,11 +55,11 @@ def test_existing_user_adds_details_later_and_partner_cannot_see_them(pair):
 
 
 def test_google_sign_in_creates_then_reuses_account(client, monkeypatch, new_client):
-    from voi.services import oauth
+    from kopimew.services import oauth
 
     s = client.app.state.settings
     for k, v in {
-        "public_url": "https://voi.test",
+        "public_url": "https://kopimew.test",
         "google_client_id": "cid",
         "google_client_secret": "sec",
     }.items():
@@ -73,7 +73,9 @@ def test_google_sign_in_creates_then_reuses_account(client, monkeypatch, new_cli
         r = client.get(f"/api/oauth/google/start?link={1 if link_token else 0}", follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"].startswith("https://accounts.google.com/")
         state = urllib.parse.parse_qs(urllib.parse.urlparse(r.headers["location"]).query)["state"][0]
-        cookie = f"voi_oauth={r.cookies['voi_oauth']}" + (f"; voi_session={link_token}" if link_token else "")
+        cookie = f"kopimew_oauth={r.cookies['kopimew_oauth']}" + (
+            f"; kopimew_session={link_token}" if link_token else ""
+        )
         client.cookies.clear()
         r = client.get(
             f"/api/oauth/google/callback?code=x&state={state}",
@@ -85,15 +87,15 @@ def test_google_sign_in_creates_then_reuses_account(client, monkeypatch, new_cli
 
     r = sign_in()
     assert r.status_code == 303 and r.headers["location"] == "/", r.headers
-    tok = r.cookies["voi_session"]
-    me = client.get("/api/me", headers={"cookie": f"voi_session={tok}"}).json()
+    tok = r.cookies["kopimew_session"]
+    me = client.get("/api/me", headers={"cookie": f"kopimew_session={tok}"}).json()
     assert me["account"]["email"] == "sam@gmail.com" and me["account"]["has_password"] is False
     assert me["account"]["linked"][0]["provider"] == "google"
     client.cookies.clear()
-    r2 = sign_in()  # same Google account → same voi account
-    uid2 = client.get("/api/me", headers={"cookie": f"voi_session={r2.cookies['voi_session']}"}).json()[
-        "user"
-    ]["id"]
+    r2 = sign_in()  # same Google account → same kopimew account
+    uid2 = client.get(
+        "/api/me", headers={"cookie": f"kopimew_session={r2.cookies['kopimew_session']}"}
+    ).json()["user"]["id"]
     client.cookies.clear()
     assert uid2 == me["user"]["id"]
     # a bad state is refused
@@ -112,7 +114,7 @@ def test_google_sign_in_creates_then_reuses_account(client, monkeypatch, new_cli
 
 def test_settings_follow_the_account_and_stay_private(pair):
     a, b = pair
-    prefs = {"voi.sound": '{"music": true, "style": "jazz"}', "voi.lang": "zh"}
+    prefs = {"kopimew.sound": '{"music": true, "style": "jazz"}', "kopimew.lang": "zh"}
     assert a.patch("/api/me", json={"profile": {"prefs": prefs}}, headers=H).status_code == 200
     assert a.get("/api/me").json()["account"]["prefs"] == prefs
     assert "prefs" not in a.get("/api/me").json()["user"]["profile"]

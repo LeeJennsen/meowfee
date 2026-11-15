@@ -1882,7 +1882,7 @@ wheels = [
 ]
 
 [[package]]
-name = "voi"
+name = "kopimew"
 version = "1.16.0"
 source = { editable = "." }
 dependencies = [

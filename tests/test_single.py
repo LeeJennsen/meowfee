@@ -1,4 +1,4 @@
-"""Using voi on your own: a solo space, linking a partner later, and uncoupling."""
+"""Using kopimew on your own: a solo space, linking a partner later, and uncoupling."""
 
 from .conftest import H, user
 

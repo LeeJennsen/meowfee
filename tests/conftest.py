@@ -4,18 +4,18 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from voi.app import create_app
-from voi.config import Settings
+from kopimew.app import create_app
+from kopimew.config import Settings
 
 
 @pytest.fixture(scope="session")
 def client(tmp_path_factory):
     """One client (one event loop) for the whole run, like one real server."""
-    tmp = tmp_path_factory.mktemp("voi")
+    tmp = tmp_path_factory.mktemp("kopimew")
     settings = Settings(
         env="test",
-        # Set VOI_TEST_DATABASE_URL to run the suite against PostgreSQL.
-        database_url=os.environ.get("VOI_TEST_DATABASE_URL", f"sqlite+aiosqlite:///{tmp}/test.db"),
+        # Set KOPIMEW_TEST_DATABASE_URL to run the suite against PostgreSQL.
+        database_url=os.environ.get("KOPIMEW_TEST_DATABASE_URL", f"sqlite+aiosqlite:///{tmp}/test.db"),
         media_dir=tmp / "media",
         log_level="WARNING",
         fx_url=None,  # no network in tests
@@ -42,14 +42,14 @@ class UserClient:
     def _headers(self, headers: dict | None) -> dict:
         h = dict(headers or {})
         if self.token:
-            h["cookie"] = f"voi_session={self.token}"
+            h["cookie"] = f"kopimew_session={self.token}"
         return h
 
     def request(self, method: str, url: str, headers: dict | None = None, **kw):
         self._c.cookies.clear()
         r = self._c.request(method, url, headers=self._headers(headers), **kw)
-        if "voi_session" in r.cookies:
-            self.token = r.cookies["voi_session"]
+        if "kopimew_session" in r.cookies:
+            self.token = r.cookies["kopimew_session"]
         self._c.cookies.clear()
         return r
 
@@ -76,7 +76,7 @@ def new_client(client):
 
 
 # ── people ─────────────────────────────────────────────────────────────────
-H = {"x-voi": "1"}
+H = {"x-kopimew": "1"}
 _seq = itertools.count()
 
 

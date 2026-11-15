@@ -2,7 +2,7 @@
 
 import asyncio
 
-from voi.services import foods
+from kopimew.services import foods
 
 HITS = [
     {
