@@ -4,7 +4,7 @@
   try {
     var t = JSON.parse(localStorage.getItem("voi.theme") || "{}");
     var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
-    var mode = !t.mode || t.mode === "auto" ? (dark ? "dark" : "light") : t.mode;
+    var mode = t.mode === "auto" ? (dark ? "dark" : "light") : t.mode === "dark" ? "dark" : "light";  // default: light
     document.documentElement.dataset.theme = t.theme || "kinari";
     document.documentElement.dataset.look = t.look || "calm";
     document.documentElement.dataset.mode = mode;

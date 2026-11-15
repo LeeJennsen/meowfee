@@ -6,7 +6,8 @@ export function themeGet() { try { return JSON.parse(localStorage.getItem("voi.t
 export function themeSet(t) {
   const cur = { ...themeGet(), ...t };
   try { localStorage.setItem("voi.theme", JSON.stringify(cur)); } catch {}
-  const mode = !cur.mode || cur.mode === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : cur.mode;
+  // Not chosen yet: the light pastel (Kinari) look. "auto" follows the device.
+  const mode = cur.mode === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : cur.mode === "dark" ? "dark" : "light";
   // Themes from before the redesign (rose, ocean, …) fall back to the default pair.
   const th = THEMES.find((x) => x[0] === cur.theme) || THEMES[0];
   const root = document.documentElement;

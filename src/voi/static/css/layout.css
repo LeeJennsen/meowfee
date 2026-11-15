@@ -49,7 +49,7 @@
 
 /* wide screens: the sidebar is always there, collapsible to an icon rail */
 @media (min-width: 900px) {
-  #app { padding-left: var(--side-w); transition: padding-left .28s ease; }
+  #app:has(> .sidebar) { padding-left: var(--side-w); transition: padding-left .28s ease; }
   .sidebar { transform: none; width: var(--side-w); box-shadow: none; }
   .side-collapse { display: grid; place-items: center; }
   .nav, .menu-btn, .drawer-bg { display: none !important; }

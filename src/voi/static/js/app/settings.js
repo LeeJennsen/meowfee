@@ -302,7 +302,7 @@ function lookPage(view) {
       h("div.theme-group", "Café"), h("div.theme-swatches", THEMES.filter((x) => x[5] === "cafe").map(swatch)),
       h("div.spacer"),
       h("div.chips", [["auto", "🌓 Auto"], ["light", "☀️ Light"], ["dark", "🌙 Dark"]].map(([k, l]) =>
-        h("button.chip" + ((t.mode || "auto") === k ? ".on" : ""), { onclick: () => { themeSet({ mode: k }); again(); } }, l))),
+        h("button.chip" + ((t.mode || "light") === k ? ".on" : ""), { onclick: () => { themeSet({ mode: k }); again(); } }, l))),
       h("div.theme-group", "Background"), backgroundRow(view, again)),
     effectsCard(view, again),
     homeCard(view),
