@@ -27,11 +27,12 @@ import { authScreen, logout, refreshMe, providerButton } from "./session.js";
 import { themeGet, themeSet } from "./theme.js";
 import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper } from "./layout.js";
 import { devicesCard } from "./devices.js";
-import { soundPrefs, setSound, play, MUSIC_STYLES, setMusicStyle, SOUND_PACKS, previewPack } from "../fx/sound.js";
+import { soundPrefs, setSound, play, MUSIC_STYLES, setMusicStyle, SOUND_PACKS, previewPack, petVoice, ringTone, RINGTONES, RINGBACKS } from "../fx/sound.js";
 import { LANGS, lang, setLang } from "../core/i18n.js";
 import { rerender, updatePill, startApp } from "./router.js";
 import { stopDevice, syncGeo } from "./device.js";
-import { fxGet, fxSet, startCats, stopCats, COATS, ACCESSORIES, confetti } from "../fx/index.js";
+import { fxGet, fxSet, startCats, stopCats, confetti } from "../fx/index.js";
+import { SPECIES, ACCESSORIES, OUTFITS, petSVG, speciesOf, coatOf, firstCoat } from "../fx/pets.js";
 
 // ── sharing ────────────────────────────────────────────────────────────────
 export async function saveSharing(patchData) {
@@ -178,8 +179,8 @@ function profilePage(view) {
         ], async (d) => { await saveProfile(d); draw(); }) }, "Edit")),
         h("p.muted", h("small", "Handy at a clinic or in an emergency. Your partner can see it too.")),
         kv([["Blood type", p.blood_type], ["Allergies", p.allergies], ["Conditions", p.conditions], ["Emergency contact", p.emergency]])),
-      h("div.card", h("div.row.between", h("h3", "🐾 Your cat"), h("button.btn.small.ghost", { onclick: () => catSheet(view) }, "Change")),
-        h("small.muted", `${p.cat_name || COATS[p.cat_coat]?.name || "Surprise coat"}: your partner sees it too.`)),
+      h("div.card", h("div.row.between", h("h3", `${speciesOf(p.cat_species).icon} Your pet`), h("button.btn.small.ghost", { onclick: () => catSheet(view) }, "Change")),
+        h("small.muted", `${(p.cat_name || coatOf(p.cat_species || "cat", p.cat_coat).name)} the ${speciesOf(p.cat_species).name.toLowerCase()}: your partner sees it too.`)),
     );
   };
   draw();
@@ -372,27 +373,46 @@ function effectsCard(view) {
     h("small", "Full adds the 3D café, drifting petals and a sparkle trail. Gentle keeps tap effects and the cats. Still turns motion off."),
     h("ul.list", { style: { marginTop: "8px" } }, h("li",
       h("span", { style: { fontSize: "1.5rem" } }, "🐈"),
-      h("div.grow", h("b", "Cats on screen"), h("br"), h("small", "Drag one to carry it, flick to throw, tap to pet")),
+      h("div.grow", h("b", "Pets on screen"), h("br"), h("small", "Drag to carry, flick to throw, tap to pet, hold for commands")),
       h("label.switch", cats, h("span"))),
     h("li",
       h("span", { style: { fontSize: "1.5rem" } }, "🎀"),
-      h("div.grow", h("b", "Your cat"), h("br"),
-        h("small", `${store.me.profile?.cat_name || COATS[store.me.profile?.cat_coat]?.name || "Surprise coat"}: name, coat and accessory. Double-tap a cat for a treat.`)),
+      h("div.grow", h("b", "Your pet"), h("br"),
+        h("small", `${store.me.profile?.cat_name || coatOf(store.me.profile?.cat_species || "cat", store.me.profile?.cat_coat).name}: animal, look, accessory and outfit. Double-tap your pet for a treat.`)),
       h("button.btn.ghost", { onclick: () => catSheet(view) }, "Change"))));
 }
 
 // Sound effects and ambient music (made live in the browser; saved on this device).
 function soundCard() {
   const p = soundPrefs();
-  const sw = (key, on) => { const i = h("input", { type: "checkbox", checked: on }); i.addEventListener("change", () => { setSound({ [key]: i.checked }); if (key === "effects" && i.checked) play("success"); }); return h("label.switch", i, h("span")); };
-  const vol = h("input", { type: "range", min: 0, max: 1, step: 0.05, value: p.volume, "aria-label": "Volume" });
-  vol.addEventListener("input", () => setSound({ volume: Number(vol.value) }));
-  vol.addEventListener("change", () => play("receive"));
+  const sw = (key, on, after) => { const i = h("input", { type: "checkbox", checked: on }); i.addEventListener("change", () => { setSound({ [key]: i.checked }); after?.(i.checked); }); return h("label.switch", i, h("span")); };
+  // one slider per channel; each saves to your account and is heard right away
+  const slider = (key, label, max, hear) => {
+    const v = soundPrefs()[key];
+    const out = h("small.vol-pct", `${Math.round(v * 100)}%`);
+    const r = h("input", { type: "range", min: 0, max, step: 0.05, value: v, "aria-label": label });
+    r.addEventListener("input", () => { setSound({ [key]: Number(r.value) }); out.textContent = `${Math.round(r.value * 100)}%`; });
+    r.addEventListener("change", () => hear?.());
+    return h("label.field.vol-row", h("span", label), h("div.row", r, out));
+  };
+  let preview = null;
+  const tryTone = (k) => { preview?.(); preview = ringTone(k, { ramp: false, seconds: 2.6 }); setTimeout(() => { preview?.(); preview = null; }, 3000); };
+  const toneChips = (key, list) => { const box = h("div.chips"); const draw = () => box.replaceChildren(...list.map(([k, l]) => h("button.chip" + ((soundPrefs()[key] || list[0][0]) === k ? ".on" : ""), { onclick: () => { setSound({ [key]: k }); if (k !== "none") tryTone(k); draw(); } }, l))); draw(); return box; };
   return h("div.card", h("h3", "🎵 Sound"),
     h("ul.list",
-      h("li", h("span", { style: { fontSize: "1.4rem" } }, "🔔"), h("div.grow", h("b", "Sound effects"), h("br"), h("small", "Soft chimes for messages, sending, celebrations and the cats")), sw("effects", p.effects)),
+      h("li", h("span", { style: { fontSize: "1.4rem" } }, "🔔"), h("div.grow", h("b", "Sound effects"), h("br"), h("small", "Taps, messages, sending, celebrations")), sw("effects", p.effects, (on) => on && play("success"))),
+      h("li", h("span", { style: { fontSize: "1.4rem" } }, "🐾"), h("div.grow", h("b", "Pet sounds"), h("br"), h("small", "Meows, barks, purrs and squeaks")), sw("pets", p.pets !== false)),
       h("li", h("span", { style: { fontSize: "1.4rem" } }, "🎶"), h("div.grow", h("b", "Music"), h("br"), h("small", "Background music while voi is open: pick a style below")), sw("music", p.music))),
-    h("label.field", { style: { marginTop: "8px" } }, h("span", "Volume"), vol),
+    h("div.theme-group", "Volume"),
+    slider("volume", "🔊 Overall", 1, () => play("receive")),
+    slider("fx_vol", "🔔 Effects", 1, () => play("success")),
+    slider("pet_vol", "🐾 Pets", 1, () => petVoice(store.me.profile?.cat_species || "cat", "meow")),
+    slider("music_vol", "🎶 Music", 1),
+    slider("ring_vol", "📞 Ringtones & alarms", 1, () => tryTone(soundPrefs().ringtone || "phone")),
+    slider("call_vol", "🗣️ Call voice (your partner's voice in calls)", 3),
+    h("small.muted", "Call voice can go above 100% to boost a quiet call. You can also change it during a call."),
+    h("div.theme-group", "Ringtone (incoming calls)"), toneChips("ringtone", RINGTONES),
+    h("div.theme-group", "While calling (before they answer)"), toneChips("ringback", RINGBACKS),
     packPicker(),
     musicPicker());
 }
@@ -447,19 +467,38 @@ function backgroundRow(view) {
     p.wallpaper ? h("label.field", h("span", "Dim the photo so text stays easy to read"), dim) : h("small", "Use one of your photos behind everything. Only you see it."));
 }
 
-// Name and coat of your cat (also in "Your profile", at the bottom).
+// Your pet: animal, look, accessory, outfit and name, with a live preview.
 export function catSheet(view) {
   const p = store.me.profile || {};
-  formSheet("Your cat 🐾", [
-    { name: "cat_name", label: "Cat's name", value: p.cat_name || "", placeholder: "Mochi" },
-    { name: "cat_coat", label: "Coat", type: "chips", value: p.cat_coat || "", options: [["", "Surprise me"], ...Object.entries(COATS).map(([k, c]) => [k, c.name])] },
-    { name: "cat_acc", label: "Accessory (in your theme's colour)", type: "chips", value: p.cat_acc || "none", options: Object.entries(ACCESSORIES) },
-  ], async (profile) => {
-    const r = await patch("/api/me", { profile });
-    store.me = r.user;
-    startCats();
-    toast("Saved — say hi to your cat");
-    rerender();
+  const st = { species: SPECIES[p.cat_species] ? p.cat_species : "cat", coat: p.cat_coat || "", acc: p.cat_acc || "none", outfit: p.cat_outfit || "none", name: p.cat_name || "" };
+  if (!speciesOf(st.species).coats[st.coat]) st.coat = firstCoat(st.species);
+  sheet("Your pet 🐾", (close) => {
+    const body = h("div.stack.pet-maker");
+    const name = h("input", { type: "text", maxlength: 20, placeholder: "Name" }); name.addEventListener("input", () => (st.name = name.value));
+    const draw = () => {
+      const preview = h("div.pet-preview"); preview.innerHTML = petSVG(st.species, st.coat, st.acc, st.outfit);
+      name.placeholder = coatOf(st.species, st.coat).name; name.value = st.name;
+      const chips = (opts, get, set, cls = "") => h("div.chips" + cls, opts.map(([k, l]) => h("button.chip" + (get() === k ? ".on" : ""), { type: "button", onclick: () => { set(k); draw(); } }, l)));
+      const coatChip = ([k, c]) => { const b = h("button.coat-chip" + (st.coat === k ? ".on" : ""), { type: "button", title: c.name, onclick: () => { st.coat = k; draw(); } }); b.innerHTML = petSVG(st.species, k, "none", "none") + `<small>${c.name}</small>`; return b; };
+      body.replaceChildren(
+        preview,
+        h("label.field", h("span", "Name"), name),
+        h("div.field", h("span", "Animal"), chips(Object.entries(SPECIES).map(([k, x]) => [k, `${x.icon} ${x.name}`]), () => st.species, (k) => { st.species = k; st.coat = firstCoat(k); petVoice(k, "meow"); })),
+        h("div.field", h("span", "Look"), h("div.coat-grid", Object.entries(speciesOf(st.species).coats).map(coatChip))),
+        h("div.field", h("span", "Accessory"), chips(Object.entries(ACCESSORIES), () => st.acc, (k) => (st.acc = k))),
+        h("div.field", h("span", "Outfit"), chips(Object.entries(OUTFITS), () => st.outfit, (k) => (st.outfit = k))),
+        h("small.muted", "Accessories and outfits use your theme's colours. Your partner sees your pet too."),
+        h("div.grid2",
+          h("button.btn.ghost", { type: "button", onclick: () => petVoice(st.species, ["meow", "trill", "purr", "mrrow"][Math.floor(Math.random() * 4)]) }, "🔊 Hear it"),
+          h("button.btn", { type: "button", onclick: async () => {
+            try {
+              const r = await patch("/api/me", { profile: { cat_species: st.species, cat_coat: st.coat, cat_acc: st.acc, cat_outfit: st.outfit, cat_name: st.name.trim() } });
+              store.me = r.user; startCats(); close(); toast(`Say hi to ${st.name.trim() || coatOf(st.species, st.coat).name}!`); if (view) rerender();
+            } catch (e) { fail(e); }
+          } }, "Save")));
+    };
+    draw();
+    return body;
   });
 }
 

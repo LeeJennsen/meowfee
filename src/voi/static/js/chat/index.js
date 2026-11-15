@@ -63,7 +63,7 @@ async function renderChat(view) {
     unreadFrom: null, newBelow: 0, uploads: new Map(), partnerTyping: null, seen: new Set(), drawn: false,
     term: "", flash: null, quiet: 0, selecting: null, pinIndex: 0, effect: null,
   };
-  const msgs = h("div.msgs", { role: "log", "aria-live": "polite" });
+  const msgs = h("div.msgs", { role: "log", "aria-live": "polite" }, h("div.chat-loading", h("span.spinner"), "Loading messages…"));
   const pinBar = h("div.pin-bar.hidden");
   const status = h("small.chat-status");
   const toBottom = h("button.to-bottom.hidden", { "aria-label": "Jump to latest", onclick: () => latest() }, "⌄", h("span.badge.hidden"));

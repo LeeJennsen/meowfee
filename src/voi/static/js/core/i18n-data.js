@@ -16592,6 +16592,322 @@ export const TEXT = {
 "Eat regular meals; don't skip breakfast.": [
 "按时吃饭；不要不吃早餐。",
 "Makan pada waktu tetap; jangan langkau sarapan."
+],
+"Pets on screen": [
+"屏幕上的宠物",
+"Haiwan peliharaan di skrin"
+],
+"Drag to carry, flick to throw, tap to pet, hold for commands": [
+"拖动来抱起，轻扫来抛出，点按来摸摸，长按下指令",
+"Seret untuk angkat, kuis untuk baling, ketik untuk belai, tahan untuk arahan"
+],
+"Your pet": [
+"你的宠物",
+"Haiwan peliharaan anda"
+],
+"Taps, messages, sending, celebrations": [
+"点按、消息、发送、庆祝",
+"Ketikan, mesej, penghantaran, sambutan"
+],
+"Pet sounds": [
+"宠物声音",
+"Bunyi haiwan peliharaan"
+],
+"Meows, barks, purrs and squeaks": [
+"喵喵、汪汪、呼噜和吱吱",
+"Ngiau, salakan, dengkur dan ciut"
+],
+"🔊 Overall": [
+"🔊 总音量",
+"🔊 Keseluruhan"
+],
+"🔔 Effects": [
+"🔔 音效",
+"🔔 Kesan bunyi"
+],
+"🐾 Pets": [
+"🐾 宠物",
+"🐾 Haiwan peliharaan"
+],
+"🎶 Music": [
+"🎶 音乐",
+"🎶 Muzik"
+],
+"📞 Ringtones & alarms": [
+"📞 铃声和闹钟",
+"📞 Nada dering & penggera"
+],
+"🗣️ Call voice (your partner's voice in calls)": [
+"🗣️ 通话语音（通话中伴侣的声音）",
+"🗣️ Suara panggilan (suara pasangan anda semasa panggilan)"
+],
+"Call voice can go above 100% to boost a quiet call. You can also change it during a call.": [
+"通话语音可以调到 100% 以上，让小声的通话更清楚。通话中也可以调整。",
+"Suara panggilan boleh melebihi 100% untuk kuatkan panggilan yang perlahan. Anda juga boleh ubahnya semasa panggilan."
+],
+"Ringtone (incoming calls)": [
+"铃声（来电）",
+"Nada dering (panggilan masuk)"
+],
+"While calling (before they answer)": [
+"拨号时（对方接听前）",
+"Semasa memanggil (sebelum dijawab)"
+],
+"Your pet 🐾": [
+"你的宠物 🐾",
+"Haiwan peliharaan anda 🐾"
+],
+"Animal": [
+"动物",
+"Haiwan"
+],
+"Look": [
+"造型",
+"Rupa"
+],
+"Accessory": [
+"配饰",
+"Aksesori"
+],
+"Accessories and outfits use your theme's colours. Your partner sees your pet too.": [
+"配饰和服装会使用你的主题颜色。你的伴侣也能看到你的宠物。",
+"Aksesori dan pakaian guna warna tema anda. Pasangan anda juga nampak haiwan peliharaan anda."
+],
+"🔊 Hear it": [
+"🔊 试听",
+"🔊 Dengar"
+],
+"Call volume": [
+"通话音量",
+"Kelantangan panggilan"
+],
+"Loading messages…": [
+"正在加载消息…",
+"Memuatkan mesej…"
+],
+"Cat": [
+"猫咪",
+"Kucing"
+],
+"Dog": [
+"狗狗",
+"Anjing"
+],
+"Bear": [
+"小熊",
+"Beruang"
+],
+"Bunny": [
+"兔兔",
+"Arnab"
+],
+"Panda": [
+"熊猫",
+"Panda"
+],
+"Fox": [
+"狐狸",
+"Musang"
+],
+"Hamster": [
+"仓鼠",
+"Hamster"
+],
+"Penguin": [
+"企鹅",
+"Penguin"
+],
+"Crown": [
+"皇冠",
+"Mahkota"
+],
+"Round glasses": [
+"圆眼镜",
+"Cermin mata bulat"
+],
+"Headphones": [
+"耳机",
+"Fon kepala"
+],
+"Party hat": [
+"派对帽",
+"Topi parti"
+],
+"Bandana": [
+"头巾",
+"Bandana"
+],
+"Halo": [
+"光环",
+"Halo"
+],
+"No outfit": [
+"无服装",
+"Tiada pakaian"
+],
+"Striped sweater": [
+"条纹毛衣",
+"Sweater berjalur"
+],
+"Raincoat": [
+"雨衣",
+"Baju hujan"
+],
+"Kimono": [
+"和服",
+"Kimono"
+],
+"Hero cape": [
+"英雄披风",
+"Jubah wira"
+],
+"Sailor suit": [
+"水手服",
+"Baju kelasi"
+],
+"Baju Melayu": [
+"马来装",
+"Baju Melayu"
+],
+"Overalls": [
+"背带裤",
+"Baju overall"
+],
+"Pajamas": [
+"睡衣",
+"Baju tidur"
+],
+"Tuxedo": [
+"燕尾服",
+"Tuksedo"
+],
+"Santa suit": [
+"圣诞老人装",
+"Baju Santa"
+],
+"woof!": [
+"汪！",
+"guk!"
+],
+"arf arf!": [
+"汪汪！",
+"guk guk!"
+],
+"*wags tail*": [
+"*摇尾巴*",
+"*kibas ekor*"
+],
+"rawr~": [
+"嗷呜~",
+"rawr~"
+],
+"*big hug*": [
+"*大大的拥抱*",
+"*peluk erat*"
+],
+"grr… (friendly)": [
+"呜…（友善的）",
+"grr… (mesra)"
+],
+"*hop hop*": [
+"*蹦蹦跳跳*",
+"*lompat lompat*"
+],
+"*nose wiggle*": [
+"*动动鼻子*",
+"*gerak-gerak hidung*"
+],
+"*binky!*": [
+"*开心蹦跳！*",
+"*lompat gembira!*"
+],
+"*munch bamboo*": [
+"*啃竹子*",
+"*kunyah buluh*"
+],
+"*roll*": [
+"*打滚*",
+"*berguling*"
+],
+"yip!": [
+"嘤！",
+"yip!"
+],
+"*sly grin*": [
+"*狡黠一笑*",
+"*senyum licik*"
+],
+"what does the fox say?": [
+"狐狸怎么叫？",
+"musang bunyi macam mana?"
+],
+"ack ack!": [
+"嘎嘎！",
+"ack ack!"
+],
+"squeak!": [
+"吱吱！",
+"ciut!"
+],
+"*stuffs cheeks*": [
+"*塞满腮帮子*",
+"*sumbat pipi*"
+],
+"*runs on wheel*": [
+"*在跑轮上跑*",
+"*lari atas roda*"
+],
+"honk!": [
+"嘎嘎！",
+"hon!"
+],
+"*waddle waddle*": [
+"*摇摇摆摆*",
+"*terkedek-kedek*"
+],
+"*slides*": [
+"*滑滑*",
+"*meluncur*"
+],
+"📞 Classic ring": [
+"📞 经典铃声",
+"📞 Deringan klasik"
+],
+"☎️ Old phone bell": [
+"☎️ 老式电话铃",
+"☎️ Loceng telefon lama"
+],
+"🇬🇧 Double ring": [
+"🇬🇧 双响铃",
+"🇬🇧 Deringan berganda"
+],
+"🎐 Chimes": [
+"🎐 风铃",
+"🎐 Loceng angin"
+],
+"🎹 Piano": [
+"🎹 钢琴",
+"🎹 Piano"
+],
+"🐱 Kitty meows": [
+"🐱 小猫喵喵",
+"🐱 Ngiau kucing"
+],
+"Soft tone": [
+"柔和提示音",
+"Nada lembut"
+],
+"Classic ring": [
+"经典铃声",
+"Deringan klasik"
+],
+"Chimes": [
+"风铃",
+"Loceng angin"
+],
+"Silent": [
+"静音",
+"Senyap"
 ]
 };
 export const PATTERNS = {
@@ -18902,5 +19218,21 @@ export const PATTERNS = {
 "About {1} a year in fund fees, taken inside the funds. Over decades that's a large share of your returns; try the Fee impact calculator.": [
 "每年约{1}的基金费用，从基金内部扣除。几十年下来，这会占你回报的很大一部分；试试“费用影响”计算器。",
 "Kira-kira {1} setahun dalam yuran dana, diambil dalam dana itu sendiri. Selama berdekad, itu bahagian besar pulangan anda; cuba kalkulator Kesan yuran."
+],
+"{1} Your pet": [
+"{1} 你的宠物",
+"{1} Haiwan peliharaan anda"
+],
+"{1} the {2}: your partner sees it too.": [
+"{2} {1}：你的伴侣也能看到哦。",
+"{1} si {2}: pasangan anda pun nampak."
+],
+"{1}: animal, look, accessory and outfit. Double-tap your pet for a treat.": [
+"{1}：动物、造型、配饰和服装。双击宠物给它小零食。",
+"{1}: haiwan, rupa, aksesori dan pakaian. Ketik dua kali pada haiwan peliharaan untuk beri hadiah."
+],
+"{1} the {2}": [
+"{2} {1}",
+"{1} si {2}"
 ]
 };

@@ -2,6 +2,7 @@
 import { h, $, clear, post, store, bus, send, toast, fail } from "../core.js";
 import { mediaConstraints, useSpeaker } from "../app/devices.js";
 import { avatarFill } from "../app/layout.js";
+import { callTone, soundPrefs, setSound } from "../fx/sound.js";
 
 // ── calls ──────────────────────────────────────────────────────────────────
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
@@ -11,22 +12,37 @@ export function initCalls() {
   bus.on("ws:rtc", onSignal);
 }
 
-function ringtone() {
-  let ctx, stop = false;
-  try { ctx = new AudioContext(); } catch { return () => {}; }
-  const beep = () => {
-    if (stop) return;
-    for (const [f, t] of [[880, 0], [660, 0.18]]) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = f; g.gain.value = 0.08;
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.15);
-    }
-    navigator.vibrate?.([300, 200, 300]);
-    setTimeout(beep, 1800);
-  };
-  beep();
-  return () => { stop = true; ctx.close().catch(() => {}); };
+// Your chosen ringtone (incoming) or ringback (while it rings for them), with vibration.
+function ringtone(which = "in") {
+  const stop = callTone(which);
+  const vib = which === "in" ? setInterval(() => navigator.vibrate?.([300, 200, 300]), 1800) : 0;
+  if (which === "in") navigator.vibrate?.([300, 200, 300]);
+  return () => { stop(); clearInterval(vib); navigator.vibrate?.(0); };
+}
+
+// Your partner's voice goes through a volume control, so a quiet call can be boosted
+// past 100%. (Chrome only lets Web Audio hear a call that's also attached to a
+// media element, so the element stays attached but muted.)
+let boostCtx = null;
+function boostVoice(stream) {
+  if (!call || !stream.getAudioTracks().length) return;
+  try {
+    boostCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    boostCtx.resume?.();
+    call.boostSrc?.disconnect();
+    const src = boostCtx.createMediaStreamSource(stream), gain = boostCtx.createGain();
+    gain.gain.value = soundPrefs().call_vol ?? 1.5;
+    src.connect(gain).connect(boostCtx.destination);
+    const sink = JSON.parse(localStorage.getItem("voi.devices") || "{}").speaker;
+    if (sink && boostCtx.setSinkId) boostCtx.setSinkId(sink).catch(() => {});
+    call.boostSrc = src; call.boost = gain;
+    call.ui.remote.muted = true;   // heard through the boost instead
+  } catch { call.ui.remote.muted = false; }
+}
+function setCallVolume(v) {
+  setSound({ call_vol: v });
+  if (call?.boost) call.boost.gain.setTargetAtTime(v, boostCtx.currentTime, 0.05);
+  else if (call?.ui.remote) call.ui.remote.volume = Math.min(1, v);
 }
 
 function callUI({ incoming, video }) {
@@ -57,6 +73,7 @@ function newPeer() {
     if (!call.remoteStream.getTracks().includes(e.track)) call.remoteStream.addTrack(e.track);
     e.track.addEventListener("ended", () => call?.remoteStream?.removeTrack(e.track));
     if (call.ui.remote.srcObject !== call.remoteStream) { call.ui.remote.srcObject = call.remoteStream; useSpeaker(call.ui.remote); }
+    if (e.track.kind === "audio") boostVoice(call.remoteStream);
   };
   pc.onconnectionstatechange = () => {
     if (!call) return;
@@ -93,6 +110,7 @@ async function startCall(video) {
     const offer = await call.pc.createOffer();
     await call.pc.setLocalDescription(offer);
     send({ t: "rtc", type: "offer", sdp: offer, video });
+    call.stopRing = ringtone("out");
     call.timeout = setTimeout(() => {
       if (call && !call.started) { send({ t: "rtc", type: "hangup" }); logCall(`📞 Missed ${video ? "video" : "voice"} call`, { missed: true, video }); endCall("No answer"); }
     }, 45000);
@@ -151,6 +169,7 @@ async function acceptCall() {
 function connected() {
   if (call.started) return;
   call.started = Date.now();
+  call.stopRing?.(); call.stopRing = null;
   clearTimeout(call.timeout);
   call.ui.info.querySelector(".avatar")?.classList.remove("pulse");
   call.ui.status.textContent = "Connected";
@@ -165,6 +184,13 @@ function connected() {
 function inCallControls() {
   const c = call.ui.controls;
   clear(c);
+  if (!call.ui.ui.querySelector(".call-vol")) {
+    const v = soundPrefs().call_vol ?? 1.5;
+    const pct = h("small", `${Math.round(v * 100)}%`);
+    const r = h("input", { type: "range", min: 0, max: 3, step: 0.1, value: v, "aria-label": "Call volume" });
+    r.addEventListener("input", () => { setCallVolume(Number(r.value)); pct.textContent = `${Math.round(r.value * 100)}%`; });
+    call.ui.info.after(h("div.call-vol", h("span", "🔈"), r, h("span", "🔊"), pct));
+  }
   const mute = btn("🎙️", "", () => {
     const t = call.local.getAudioTracks()[0]; t.enabled = !t.enabled;
     mute.classList.toggle("off", !t.enabled); mute.textContent = t.enabled ? "🎙️" : "🔇";
@@ -247,6 +273,7 @@ function endCall(reason, failed = false) {
     const s = Math.floor((Date.now() - c.started) / 1000);
     logCall(`${c.video ? "🎥 Video" : "📞 Voice"} call · ${Math.floor(s / 60)}m ${s % 60}s`, { video: !!c.video, seconds: s });
   }
+  try { c.boostSrc?.disconnect(); c.boost?.disconnect(); } catch {}
   c.local?.getTracks().forEach((t) => t.stop());
   c.screen?.track?.stop(); c.screen?.stream?.getTracks().forEach((t) => t.stop());
   try { c.pc?.close(); } catch {}

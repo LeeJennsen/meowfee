@@ -1783,19 +1783,22 @@ details.suggest .chips { padding-top: 6px; }
 .map-pop td:first-child { color: var(--ink-soft); }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--raised); color: var(--ink); }
 
-/* ── chat fills the screen like a messenger: no floating bottom bar, the
-   message box sits on the bottom edge (or right on top of the keyboard) ── */
-.in-chat .nav { display: none !important; }
+/* ── chat fills the space between the top bar and the bottom bar (the bottom bar
+   steps aside while the keyboard is open, so the message box sits right on it) ── */
 .in-chat main { padding-bottom: 0; }
 .in-chat { overflow: hidden; overscroll-behavior: none; }
 .in-chat .chat {
   position: fixed; z-index: 5; left: 0; right: 0; margin: 0 auto; max-width: 760px;
-  top: var(--chat-top, 64px); bottom: var(--chat-kb, 0px); height: auto;
+  top: var(--chat-top, 64px); bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom)); height: auto;
   background: var(--paper);
 }
-@media (min-width: 900px) { .in-chat .chat { left: var(--side-w); } }
-.in-chat .composer { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
-.in-chat.kb-open .composer { padding-bottom: 8px; }
+.in-chat.kb-open .nav { display: none !important; }
+.in-chat.kb-open .chat { bottom: var(--chat-kb, 0px); }
+@media (min-width: 900px) { .in-chat .chat { left: var(--side-w); bottom: 0; } }
+/* no sliding entrance for the chat panel: it simply fades in */
+.enter > .chat { animation: chat-in .25s ease-out both !important; transform: none !important; }
+@keyframes chat-in { from { opacity: 0; } }
+.in-chat .fab { display: none; }
 .composer textarea { overflow-y: hidden; scrollbar-width: thin; }
 .send-btn, .mic-btn { display: grid; place-items: center; font-size: 0; }
 .send-btn svg, .mic-btn svg { width: 22px; height: 22px; }
@@ -1889,3 +1892,20 @@ details.suggest .chips { padding-top: 6px; }
 .cat-cmds { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 10px; }
 .cat-cmd { display: grid; place-items: center; gap: 2px; padding: 12px 6px; border-radius: 16px; border: 0; background: var(--paper-2); color: var(--ink); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
 .cat-cmd span { font-size: 1.6rem; }
+.chat-loading { margin: auto; display: flex; align-items: center; gap: 10px; color: var(--ink-soft); font-size: .9rem; }
+.chat-loading .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--rule); border-top-color: var(--me); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.vol-row .row { gap: 10px; align-items: center; }
+.vol-row input[type=range] { flex: 1; }
+.vol-pct { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.pet-preview { width: 150px; height: 130px; margin: 0 auto; }
+.pet-preview svg { width: 100%; height: 100%; overflow: visible; }
+.coat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.coat-chip { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 14px; border: 2px solid transparent; background: var(--paper-2); cursor: pointer; font: inherit; color: var(--ink); }
+.coat-chip svg { width: 48px; height: 42px; overflow: visible; }
+.coat-chip small { font-size: .7rem; font-weight: 700; }
+.coat-chip.on { border-color: var(--me); background: var(--me-tint); }
+.call-vol { display: flex; align-items: center; gap: 8px; color: #fff; margin: 8px auto 0; width: min(320px, 90%); }
+.call-vol input { flex: 1; }
+.pet-preview .zzz, .pet-preview .eye-closed, .pet-preview .paw-up,
+.coat-chip .zzz, .coat-chip .eye-closed, .coat-chip .paw-up { display: none; }

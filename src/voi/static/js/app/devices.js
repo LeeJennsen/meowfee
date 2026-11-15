@@ -9,7 +9,7 @@ export const canPickSpeaker = typeof HTMLMediaElement !== "undefined" && "setSin
 /** getUserMedia constraints with your chosen devices ("ideal": falls back if one is unplugged). */
 export function mediaConstraints(video, facing = "user") {
   const p = devicePrefs();
-  const audio = { echoCancellation: true, noiseSuppression: true, ...(p.mic ? { deviceId: { ideal: p.mic } } : {}) };
+  const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(p.mic ? { deviceId: { ideal: p.mic } } : {}) };
   const cam = p.camera ? { deviceId: { ideal: p.camera } } : { facingMode: facing };
   return { audio, video: video ? { ...cam, width: { ideal: 1280 }, height: { ideal: 720 } } : false };
 }

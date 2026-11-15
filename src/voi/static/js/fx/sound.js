@@ -4,7 +4,8 @@
 // Settings: voi.sound {effects, music, volume, style}, saved to your account (core/prefsync).
 const KEY = "voi.sound";
 // Until someone changes it: sound effects on, music on, lo-fi beats.
-const DEFAULTS = { effects: true, music: true, volume: 0.5, style: "lofi", pack: "chimes" };
+const DEFAULTS = { effects: true, music: true, volume: 0.7, style: "lofi", pack: "chimes",
+  fx_vol: 0.8, pet_vol: 0.8, music_vol: 0.6, ring_vol: 0.9, call_vol: 1.5, ringtone: "classic", ringback: "soft" };
 export function soundPrefs() {
   try { return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; }
   catch { return { ...DEFAULTS }; }
@@ -12,18 +13,30 @@ export function soundPrefs() {
 export function setSound(p) {
   const next = { ...soundPrefs(), ...p };
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
-  if (master) master.gain.value = next.volume;
+  applyLevels(next);
   if ("music" in p) next.music ? startMusic() : stopMusic();
   return next;
 }
 
-let ctx = null, master = null, reverb = null;
+let ctx = null, master = null, reverb = null, fxBus = null, petBus = null, ringBus = null;
+const musicLevel = () => soundPrefs().music_vol ?? 0.6;
+function applyLevels(p) {
+  if (!master) return;
+  master.gain.value = p.volume;
+  fxBus.gain.value = p.fx_vol ?? 0.8; petBus.gain.value = p.pet_vol ?? 0.8; ringBus.gain.value = p.ring_vol ?? 0.9;
+  if (musicBus && current) musicBus.gain.setTargetAtTime(musicLevel(), ctx.currentTime, 0.2);
+}
 function audio() {
   if (!ctx) {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
     ctx = new C();
     master = ctx.createGain(); master.gain.value = soundPrefs().volume; master.connect(ctx.destination);
+    // one channel each, so effects, pet sounds and music have their own volume
+    fxBus = ctx.createGain(); fxBus.connect(master);
+    petBus = ctx.createGain(); petBus.connect(master);
+    ringBus = ctx.createGain(); ringBus.connect(master);
+    applyLevels(soundPrefs());
     // a short soft room: a feedback delay, filtered
     const d = ctx.createDelay(); d.delayTime.value = 0.18;
     const fb = ctx.createGain(); fb.gain.value = 0.28;
@@ -53,7 +66,7 @@ function note(freq, at = 0, { dur = 0.35, vol = 0.18, type = "sine", wet = true 
     const og = a.createGain(); og.gain.value = lvl; o.connect(og).connect(g);
     o.start(t); o.stop(t + dur + 0.05);
   }
-  g.connect(master); if (wet) g.connect(reverb);
+  g.connect(fxBus); if (wet) g.connect(reverb);
 }
 
 const N = { C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880, C6: 1046.5, E6: 1318.5, G4: 392, A4: 440, E4: 329.63 };
@@ -70,7 +83,7 @@ function voice(t, { f0 = [600, 900, 500], dur = 0.6, formants = [[900, 1400], [1
     bp.frequency.setValueAtTime(from, t); bp.frequency.exponentialRampToValueAtTime(to, t + dur * 0.4); bp.frequency.exponentialRampToValueAtTime(from * 0.8, t + dur);
     o.connect(bp).connect(g);
   }
-  g.connect(master); g.connect(reverb);
+  g.connect(petBus);
   o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
 }
 function purr(t, dur = 1.6, vol = 0.12) {
@@ -80,7 +93,7 @@ function purr(t, dur = 1.6, vol = 0.12) {
   const n = a.createBufferSource(); n.buffer = buf;
   const lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 380;
   const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.2); g.gain.setValueAtTime(vol, t + dur - 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  n.connect(lp).connect(g).connect(master); n.start(t);
+  n.connect(lp).connect(g).connect(petBus); n.start(t);
 }
 function hiss(t, dur = 0.5, vol = 0.07) {
   const a = audio(); if (!a) return;
@@ -88,7 +101,7 @@ function hiss(t, dur = 0.5, vol = 0.07) {
   for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   const n = a.createBufferSource(); n.buffer = buf; const hp = a.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 3500;
   const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  n.connect(hp).connect(g).connect(master); n.start(t);
+  n.connect(hp).connect(g).connect(petBus); n.start(t);
 }
 const CAT = {
   meow: () => { const t = audio()?.currentTime; if (t == null) return; voice(t, { f0: [520 + Math.random() * 120, 820 + Math.random() * 200, 460], dur: 0.55 + Math.random() * 0.2 }); },
@@ -97,8 +110,84 @@ const CAT = {
   trill: () => { const t = audio()?.currentTime; if (t == null) return; voice(t, { f0: [500, 760, 700], dur: 0.35, vol: 0.08, type: "triangle" }); voice(t + 0.12, { f0: [700, 900, 820], dur: 0.25, vol: 0.06, type: "triangle" }); },
   purr: () => { const t = audio()?.currentTime; if (t != null) purr(t); },
   hiss: () => { const t = audio()?.currentTime; if (t != null) hiss(t); },
-  munch: () => { const a = audio(); if (!a) return; for (let i = 0; i < 4; i++) { const t = a.currentTime + i * 0.16; const n = a.createBufferSource(); const len = Math.floor(a.sampleRate * 0.05), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let j = 0; j < len; j++) d[j] = (Math.random() * 2 - 1) * (1 - j / len); n.buffer = buf; const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1500 + Math.random() * 800; const g = a.createGain(); g.gain.value = 0.12; n.connect(bp).connect(g).connect(master); n.start(t); } },
+  munch: () => { const a = audio(); if (!a) return; for (let i = 0; i < 4; i++) { const t = a.currentTime + i * 0.16; const n = a.createBufferSource(); const len = Math.floor(a.sampleRate * 0.05), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let j = 0; j < len; j++) d[j] = (Math.random() * 2 - 1) * (1 - j / len); n.buffer = buf; const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1500 + Math.random() * 800; const g = a.createGain(); g.gain.value = 0.12; n.connect(bp).connect(g).connect(petBus); n.start(t); } },
 };
+
+// Every species has its own voice for each kind of moment the pets use:
+// meow (happy), mew (short), mrrow (loud / thrown), trill (playful), purr (content),
+// hiss (annoyed), munch (eating).
+const at0 = () => audio()?.currentTime;
+function rumble(t, f = 90, dur = 0.6, vol = 0.12) {
+  const a = audio(); if (!a) return;
+  const o = a.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.8, t + dur);
+  const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 18; lg.gain.value = vol * 0.6; lfo.connect(lg);
+  const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  lg.connect(g.gain);
+  const lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 500;
+  o.connect(lp).connect(g).connect(petBus); o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+}
+function thump(t, vol = 0.25) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.connect(g).connect(petBus); o.start(t); o.stop(t + 0.25); }
+const V = (f0, dur, extra = {}) => () => { const t = at0(); if (t != null) voice(t, { f0, dur, ...extra }); };
+const twice = (fn, gap = 0.22) => () => { fn(); setTimeout(fn, gap * 1000); };
+export const PET_VOICES = {
+  cat: CAT,
+  dog: {
+    meow: twice(V([300, 380, 240], 0.16, { formants: [[700, 1100], [1500, 2200]], vol: 0.16 })),   // woof woof
+    mew: V([900, 1300, 900], 0.12, { vol: 0.1 }),                                                     // yip
+    mrrow: V([420, 640, 470], 1.1, { formants: [[700, 1000], [1400, 1900]], vol: 0.12 }),             // awoo
+    trill: () => { const a = audio(); if (!a) return; for (let i = 0; i < 4; i++) setTimeout(() => CAT.hiss && hiss(a.currentTime, 0.12, 0.03), i * 180); },   // panting
+    purr: V([700, 950, 800], 0.45, { type: "triangle", vol: 0.08 }),                                   // happy whine
+    hiss: () => { const t = at0(); if (t != null) rumble(t, 110, 0.7, 0.14); },                        // growl
+    munch: CAT.munch,
+  },
+  bear: {
+    meow: V([160, 230, 140], 0.6, { formants: [[400, 700], [900, 1300]], vol: 0.18 }),                // rawr
+    mew: V([200, 240, 190], 0.2, { formants: [[400, 650], [900, 1200]], vol: 0.14 }),                 // grunt
+    mrrow: V([140, 260, 120], 1.0, { formants: [[350, 750], [800, 1400]], vol: 0.18 }),               // big yawn
+    trill: V([260, 330, 300], 0.5, { type: "triangle", formants: [[500, 600], [1000, 1100]], vol: 0.1 }),   // hum
+    purr: () => { const t = at0(); if (t != null) rumble(t, 70, 1.4, 0.12); },
+    hiss: () => { const t = at0(); if (t != null) hiss(t, 0.4, 0.09); },                               // huff
+    munch: CAT.munch,
+  },
+  bunny: {
+    meow: V([1300, 1700, 1400], 0.14, { type: "triangle", vol: 0.07 }), mew: V([1600, 1900, 1700], 0.08, { type: "triangle", vol: 0.06 }),
+    mrrow: V([1200, 1900, 1100], 0.3, { type: "triangle", vol: 0.08 }), trill: twice(V([1500, 1800, 1600], 0.08, { type: "triangle", vol: 0.06 }), 0.12),
+    purr: () => { const a = audio(); if (!a) return; for (let i = 0; i < 6; i++) setTimeout(() => click(0.03), i * 70); },   // tooth purr
+    hiss: () => { const t = at0(); if (t != null) { thump(t); thump(t + 0.25); } },                  // foot thump
+    munch: CAT.munch,
+  },
+  panda: {
+    meow: V([440, 540, 420], 0.4, { formants: [[700, 1100], [1300, 2000]], vol: 0.11 }),               // bleat
+    mew: V([520, 600, 500], 0.16, { vol: 0.09 }), mrrow: V([360, 560, 330], 0.8, { formants: [[600, 1000], [1200, 1800]], vol: 0.13 }),
+    trill: twice(V([600, 700, 640], 0.12, { type: "triangle", vol: 0.07 })), purr: () => { const t = at0(); if (t != null) rumble(t, 85, 1.1, 0.1); },
+    hiss: () => { const t = at0(); if (t != null) hiss(t, 0.3, 0.07); }, munch: CAT.munch,
+  },
+  fox: {
+    meow: V([800, 1200, 650], 0.22, { vol: 0.11 }), mew: V([1000, 1300, 1100], 0.1, { vol: 0.09 }),
+    mrrow: V([700, 1500, 600], 0.6, { formants: [[1000, 1600], [2000, 3000]], vol: 0.12 }),            // fox scream
+    trill: twice(V([900, 1150, 950], 0.1, { vol: 0.08 }), 0.14), purr: V([500, 600, 520], 0.5, { type: "triangle", vol: 0.07 }),
+    hiss: () => { const t = at0(); if (t != null) hiss(t, 0.4, 0.07); }, munch: CAT.munch,
+  },
+  hamster: {
+    meow: V([1800, 2300, 1900], 0.1, { type: "triangle", vol: 0.06 }), mew: V([2100, 2400, 2200], 0.06, { type: "triangle", vol: 0.05 }),
+    mrrow: twice(V([1700, 2400, 1800], 0.12, { type: "triangle", vol: 0.06 }), 0.15), trill: twice(twice(V([2000, 2300, 2100], 0.05, { type: "triangle", vol: 0.05 }), 0.08), 0.2),
+    purr: () => { const a = audio(); if (!a) return; for (let i = 0; i < 8; i++) setTimeout(() => click(0.02), i * 55); },
+    hiss: V([2500, 2200, 2000], 0.2, { type: "sawtooth", vol: 0.05 }), munch: () => { const a = audio(); if (!a) return; for (let i = 0; i < 8; i++) setTimeout(() => click(0.03), i * 90); },
+  },
+  penguin: {
+    meow: V([500, 650, 480], 0.35, { type: "square", formants: [[800, 1100], [1600, 2100]], vol: 0.09 }),   // honk
+    mew: V([600, 700, 620], 0.12, { type: "square", vol: 0.07 }),
+    mrrow: twice(V([450, 700, 420], 0.3, { type: "square", formants: [[800, 1200], [1600, 2300]], vol: 0.1 }), 0.32),   // trumpeting
+    trill: twice(V([650, 800, 700], 0.1, { type: "square", vol: 0.06 }), 0.13), purr: V([380, 420, 400], 0.6, { type: "triangle", vol: 0.07 }),
+    hiss: () => { const t = at0(); if (t != null) hiss(t, 0.35, 0.06); }, munch: CAT.munch,
+  },
+};
+/** A pet's voice: petVoice("dog", "meow") barks. */
+export function petVoice(species, kind) {
+  const p = soundPrefs();
+  if (p.pets === false || document.visibilityState !== "visible") return;
+  try { ((PET_VOICES[species] || PET_VOICES.cat)[kind] || CAT[kind])?.(); } catch {}
+}
 
 // ── sound packs for the app's effects ────────────────────────────────────────
 const blip = (f, at, o = {}) => note(f, at, o);
@@ -130,10 +219,10 @@ const PACKS = {
     tap: () => click(0.04), send: () => { click(0.07); click(0.05, 0.05); }, receive: () => { click(0.06); click(0.06, 0.09); }, success: () => [0, 0.06, 0.12].forEach((d) => click(0.07, d)), error: () => click(0.1), open: () => click(0.03),
   },
 };
-function bubble(f, dur, at = 0) { const a = audio(); if (!a) return; const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.9, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.14, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.02); }
-function mar(f, at, vol = 0.12) { const a = audio(); if (!a) return; const t = a.currentTime + at, g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); for (const [m, l] of [[1, 1], [4, 0.25], [10, 0.06]]) { const o = a.createOscillator(), og = a.createGain(); o.frequency.value = f * m; og.gain.value = l; o.connect(og).connect(g); o.start(t); o.stop(t + 0.55); } g.connect(master); g.connect(reverb); }
-function sq(f, at, dur) { const a = audio(); if (!a) return; const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.05, t); g.gain.setValueAtTime(0.0001, t + dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.01); }
-function click(vol, at = 0) { const a = audio(); if (!a) return; const t = a.currentTime + at, len = Math.floor(a.sampleRate * 0.012), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2; const n = a.createBufferSource(); n.buffer = buf; const g = a.createGain(); g.gain.value = vol * 3; n.connect(g).connect(master); n.start(t); }
+function bubble(f, dur, at = 0) { const a = audio(); if (!a) return; const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.9, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.14, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(fxBus); o.start(t); o.stop(t + dur + 0.02); }
+function mar(f, at, vol = 0.12) { const a = audio(); if (!a) return; const t = a.currentTime + at, g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); for (const [m, l] of [[1, 1], [4, 0.25], [10, 0.06]]) { const o = a.createOscillator(), og = a.createGain(); o.frequency.value = f * m; og.gain.value = l; o.connect(og).connect(g); o.start(t); o.stop(t + 0.55); } g.connect(fxBus); g.connect(reverb); }
+function sq(f, at, dur) { const a = audio(); if (!a) return; const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.05, t); g.gain.setValueAtTime(0.0001, t + dur); o.connect(g).connect(fxBus); o.start(t); o.stop(t + dur + 0.01); }
+function click(vol, at = 0) { const a = audio(); if (!a) return; const t = a.currentTime + at, len = Math.floor(a.sampleRate * 0.012), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2; const n = a.createBufferSource(); n.buffer = buf; const g = a.createGain(); g.gain.value = vol * 3; n.connect(g).connect(fxBus); n.start(t); }
 export const SOUND_PACKS = [["chimes", "🎐 Soft chimes"], ["bubbles", "🫧 Bubbles"], ["marimba", "🪘 Marimba"], ["retro", "👾 8-bit"], ["kitty", "🐱 Kitty"], ["clicks", "⌨️ Clicks"]];
 const SOUNDS = {
   pet: () => (Math.random() < 0.5 ? CAT.purr() : CAT.mew()),
@@ -158,7 +247,7 @@ const outNode = () => OUT || musicBus;
 let musicBus = null, noiseBuf = null, seqTimer = 0, nextT = 0, stepN = 0, beds = [], current = null;
 function bus2() {
   const a = audio(); if (!a) return null;
-  if (!musicBus) { musicBus = a.createGain(); musicBus.gain.value = 0.55; musicBus.connect(master); }
+  if (!musicBus) { musicBus = a.createGain(); musicBus.gain.value = musicLevel(); musicBus.connect(master); }
   return a;
 }
 function noise() {
@@ -366,7 +455,7 @@ let bedTimer = 0;
 export function startMusic() {
   const a = bus2(); if (!a || current) return;
   current = styleOf();
-  musicBus.gain.cancelScheduledValues(a.currentTime); musicBus.gain.setValueAtTime(0.55, a.currentTime);
+  musicBus.gain.cancelScheduledValues(a.currentTime); musicBus.gain.setValueAtTime(musicLevel(), a.currentTime);
   if (current.bed) { startBed(current.bed); return; }
   const st = current, stepDur = 60 / st.bpm / (st.steps === 16 ? 4 : st.steps === 6 ? 2 : st.steps === 4 ? 1 : 2);
   nextT = a.currentTime + 0.1; stepN = 0;
@@ -395,13 +484,13 @@ export function setMusicStyle(k) {
 }
 document.addEventListener("visibilitychange", () => {
   if (!musicBus || !ctx) return;
-  musicBus.gain.setTargetAtTime(document.visibilityState === "visible" && current ? 0.55 : 0.0001, ctx.currentTime, 0.4);
+  musicBus.gain.setTargetAtTime(document.visibilityState === "visible" && current ? musicLevel() : 0.0001, ctx.currentTime, 0.4);
 });
 
 /** Re-read the saved settings (e.g. they just arrived from your account) and follow them. */
 export function applySound() {
   const p = soundPrefs();
-  if (master) master.gain.value = p.volume;
+  applyLevels(p);
   if (!p.music) { stopMusic(); return; }
   if (current && current.k !== p.style) { stopMusic(); setTimeout(startMusic, 350); }
   else if (!current && ctx) startMusic();   // only once audio is unlocked by a tap
@@ -426,10 +515,37 @@ const PHRASE = {
   classic: (t) => [0, 0.25, 0.5, 0.75].forEach((d) => INST.square(t + d, 88, 0.12, 0.05)),
   digital: (t) => [0, 0.12, 0.24, 0.6, 0.72, 0.84].forEach((d) => INST.square(t + d, 93, 0.06, 0.04)),
 };
+// Phone-style tones for calls.
+function dual(t, f1, f2, dur, vol = 0.07) {
+  const a = audio(), g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.setValueAtTime(vol, t + dur - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  for (const f of [f1, f2]) { const o = a.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t); o.stop(t + dur + 0.02); }
+  g.connect(outNode());
+}
+Object.assign(PHRASE, {
+  phone: (t) => { dual(t, 440, 480, 0.9); dual(t + 1.1, 440, 480, 0.9); },                           // a classic ring, twice
+  oldphone: (t) => { const a = audio(), o = a.createOscillator(), lfo = a.createOscillator(), lg = a.createGain(), g = a.createGain();   // bell ringer
+    o.frequency.value = 1150; lfo.frequency.value = 22; lg.gain.value = 0.06; lfo.connect(lg).connect(g.gain); g.gain.value = 0.06; o.connect(g).connect(outNode());
+    o.start(t); lfo.start(t); o.stop(t + 1.4); lfo.stop(t + 1.4); },
+  uk: (t) => { dual(t, 400, 450, 0.4); dual(t + 0.6, 400, 450, 0.4); },
+  soft: (t) => dual(t, 425, 425, 1.0, 0.04),                                                           // gentle ringback
+  kitty: (t) => { const w = audio(); setTimeout(() => CAT.meow(), Math.max(0, (t - w.currentTime) * 1000)); setTimeout(() => CAT.mew(), Math.max(0, (t - w.currentTime) * 1000) + 700); },
+  lofi: (t) => [[60, 64, 67, 71], [57, 60, 64, 67]].forEach((ch, i) => ch.forEach((m) => INST.epiano(t + i * 0.9, m, 0.8, 0.06))),
+});
+export const RINGTONES = [["phone", "📞 Classic ring"], ["oldphone", "☎️ Old phone bell"], ["uk", "🇬🇧 Double ring"], ["marimba", "🪘 Marimba"], ["chimes", "🎐 Chimes"],
+  ["piano", "🎹 Piano"], ["harp", "🪕 Harp"], ["lofi", "☕ Lo-fi"], ["digital", "📟 Digital"], ["birds", "🐦 Birdsong"], ["kitty", "🐱 Kitty meows"]];
+export const RINGBACKS = [["soft", "Soft tone"], ["phone", "Classic ring"], ["chimes", "Chimes"], ["lofi", "Lo-fi"], ["none", "Silent"]];
+/** The call ringtone (incoming) or ringback (outgoing), until stop(). */
+export function callTone(which = "in") {
+  const p = soundPrefs();
+  const k = which === "in" ? p.ringtone || "phone" : p.ringback || "soft";
+  if (k === "none") return () => {};
+  return ringTone(k, { ramp: false, seconds: which === "in" ? 2.6 : 3 });
+}
+
 /** Ring an alarm tone until the returned stop() is called. */
 export function ringTone(kind = "chimes", { ramp = true, seconds = 2.2 } = {}) {
   const a = bus2(); if (!a) return () => {};
-  const g = a.createGain(); g.connect(master);
+  const g = a.createGain(); g.connect(ringBus);
   const start = a.currentTime;
   g.gain.setValueAtTime(ramp ? 0.15 : 1, start);
   if (ramp) g.gain.linearRampToValueAtTime(1, start + 45);   // soft to full over 45 s
