@@ -49,8 +49,12 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(32), unique=True)  # stored lower-case
-    email: Mapped[str | None] = mapped_column(String(254), unique=True, index=True)  # lower-case; sign in with it
-    phone: Mapped[str | None] = mapped_column(String(20), unique=True, index=True)  # +60123456789; sign in with it
+    email: Mapped[str | None] = mapped_column(
+        String(254), unique=True, index=True
+    )  # lower-case; sign in with it
+    phone: Mapped[str | None] = mapped_column(
+        String(20), unique=True, index=True
+    )  # +60123456789; sign in with it
     display_name: Mapped[str] = mapped_column(String(40))
     password_hash: Mapped[str] = mapped_column(String(255))
     couple_id: Mapped[int | None] = mapped_column(ForeignKey("couples.id", ondelete="SET NULL"), index=True)

@@ -65,13 +65,17 @@ async def oauth_start(provider: str, request: Request, link: int = 0):
 
 
 @router.get("/oauth/{provider}/callback")
-async def oauth_callback(provider: str, request: Request, ctx: CtxDep, code: str = "", state: str = "", error: str = ""):
+async def oauth_callback(
+    provider: str, request: Request, ctx: CtxDep, code: str = "", state: str = "", error: str = ""
+):
     kept = request.cookies.get(OAUTH_COOKIE, "").split(":")
     link = len(kept) == 3 and kept[2] == "1"
     back = "/#/settings/account" if link else "/"
 
     def oops(msg: str) -> Response:
-        r = RedirectResponse(f"{back}{'&' if '?' in back else '?'}signin_error={urllib.parse.quote(msg)}", status_code=303)
+        r = RedirectResponse(
+            f"{back}{'&' if '?' in back else '?'}signin_error={urllib.parse.quote(msg)}", status_code=303
+        )
         r.delete_cookie(OAUTH_COOKIE, path="/api/oauth")
         return r
 

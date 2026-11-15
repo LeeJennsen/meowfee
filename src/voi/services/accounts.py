@@ -72,8 +72,13 @@ async def free_username(ctx: Ctx, base: str) -> str:
 
 
 async def register(
-    ctx: Ctx, username: str, password: str | None, display_name: str, device: tuple[str, str] = ("", ""),
-    email: str = "", phone: str = "",
+    ctx: Ctx,
+    username: str,
+    password: str | None,
+    display_name: str,
+    device: tuple[str, str] = ("", ""),
+    email: str = "",
+    phone: str = "",
 ) -> str:
     user = await create_user(ctx, username, password, display_name, email=email, phone=phone)
     return await _new_session(ctx, user, device)
@@ -126,7 +131,11 @@ async def login(ctx: Ctx, username: str, password: str, client: str, user_agent:
     if not await ctx.limiter.hit(f"login:{client}:{key}", limit=10, window_s=300):
         raise TooMany("Too many attempts — wait a few minutes.")
     user = await find_login(ctx, username)
-    if not user or user.password_hash.startswith("!") or not await security.verify_password(password, user.password_hash):
+    if (
+        not user
+        or user.password_hash.startswith("!")
+        or not await security.verify_password(password, user.password_hash)
+    ):
         raise Unauthorized("Wrong sign-in details or password")
     return await _new_session(ctx, user, (user_agent, client))
 

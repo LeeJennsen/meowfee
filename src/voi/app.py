@@ -177,7 +177,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             h.setdefault("Cache-Control", "no-store")
         return resp
 
-    for r in (auth, couple, live, items, messages, chat, media, overview, finance, health, market, system, ws):
+    for r in (
+        auth,
+        couple,
+        live,
+        items,
+        messages,
+        chat,
+        media,
+        overview,
+        finance,
+        health,
+        market,
+        system,
+        ws,
+    ):
         app.include_router(r.router)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app
