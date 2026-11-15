@@ -1,6 +1,6 @@
 // fx/sound — gentle sound effects and optional ambient music, made live with the
 // Web Audio API (no audio files to download, nothing copyrighted). Soft, rounded
-// tones in a pentatonic scale to match voi's calm notebook look.
+// tones in a pentatonic scale to match KopiMew's calm notebook look.
 // Settings: voi.sound {effects, music, volume, style}, saved to your account (core/prefsync).
 const KEY = "voi.sound";
 // Until someone changes it: sound effects on, music on, lo-fi beats.
@@ -240,7 +240,7 @@ export function previewPack(k) { const p = PACKS[k]; if (!p) return; try { audio
 // ── music: a little generative band ─────────────────────────────────────────
 // Each style is a tempo, a chord loop and a pattern that plays synthesised
 // instruments step by step. All made live, so it never repeats exactly and nothing
-// is downloaded. Plays only while voi is on screen.
+// is downloaded. Plays only while KopiMew is on screen.
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
 let OUT = null;
 const outNode = () => OUT || musicBus;

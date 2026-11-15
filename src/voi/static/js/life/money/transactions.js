@@ -63,7 +63,7 @@ export function transactions(m, state, draw) {
       tags.length ? sel("tag", [["", "Any tag"], ...tags.map((t) => [t, "#" + t])], "Tag") : null,
       h("button.btn.small.ghost", { onclick: () => { f.all = !f.all; draw(); } }, f.all ? "This month" : "All time")),
     h("div.tx-summary", h("span", `${list.length} transaction${list.length === 1 ? "" : "s"}`), h("span.in", `+${money(inSum)}`), h("span.out", `−${money(outSum)}`),
-      h("a.btn.small.ghost", { href: "/api/export/expense.csv", download: "voi-transactions.csv" }, "CSV")),
+      h("a.btn.small.ghost", { href: "/api/export/expense.csv", download: "kopimew-transactions.csv" }, "CSV")),
     list.length ? Object.entries(byDay).map(([d, xs]) => h("section.card.day",
       h("div.row.between", h("small.day-h", dateLabel(d)), h("small.muted", `−${money(xs.filter((x) => !x.inv && isSpend(x)).reduce((s, x) => s + shareFor(x), 0))} ${{ all: "together", me: "yours", ours: "shared", partner: "theirs" }[view.scope]}`)),
       h("ul.list", xs.map((x) => (x.inv ? invRow(x) : txRow(m, x, () => (mine(x) || !x.private) && transactionForm(m, x)))))))

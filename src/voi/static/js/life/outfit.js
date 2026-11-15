@@ -171,7 +171,7 @@ export async function outfit(_, state, draw) {
 
   if (state.tab === "wardrobe") {
     return h("div.life-tool", head,
-      h("p.muted", h("small", "Add what you own and voi builds outfits from it, matched to the weather and occasion, and avoids what you wore in the last 3 days.")),
+      h("p.muted", h("small", "Add what you own and KopiMew builds outfits from it, matched to the weather and occasion, and avoids what you wore in the last 3 days.")),
       h("button.btn.block", { onclick: () => garmentSheet(null, draw) }, "➕ Add an item"),
       CATS.map(([k, l]) => { const list = wardrobe.filter((g) => g.cat === k); return list.length ? h("section.card", h("h3", `${l} (${list.length})`),
         h("ul.list", list.map((g) => h("li", { onclick: () => garmentSheet(g, draw), style: { cursor: "pointer" } },
@@ -221,5 +221,5 @@ export async function outfit(_, state, draw) {
     todays ? h("section.card", h("h3", "How did today's outfit feel?"),
       h("div.chips", [1, 2, 3, 4, 5].map((r) => h("button.chip" + (todays.rating === r ? ".on" : ""), { onclick: () => saveItem("outfit", todays.id, { rating: r }).then(draw).catch(fail) }, "★".repeat(r)))),
       h("small.muted", "Ratings help you spot what works.")) : null,
-    !wardrobe.length ? h("p.center.muted", h("small", "Tip: add your own clothes under Wardrobe and voi suggests from them.")) : null);
+    !wardrobe.length ? h("p.center.muted", h("small", "Tip: add your own clothes under Wardrobe and KopiMew suggests from them.")) : null);
 }

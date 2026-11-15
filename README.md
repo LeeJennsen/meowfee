@@ -1,8 +1,10 @@
-# voi — just the two of you
+# KopiMew 🐾☕
 
-voi is a private app for couples that you host yourself. You can share where you are and how
-you're doing, plan your life together, track health and money, chat, call and play games.
-Everything stays on your own server. You install it on both phones from the browser, and it
+KopiMew is a private app you host yourself: for one person, or two people together. You can
+share where you are and how you're doing, plan your life, track health and money, chat, call,
+watch together and play games.
+Everything stays on your own server. (In the code and server settings it's still called
+`voi`, its working name: the Python package, `VOI_*` settings and storage keys.) You install it on both phones from the browser, and it
 then works like a normal app.
 
 ## Run it

@@ -22,7 +22,7 @@ import { watchAlarms } from "../life/alarms.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
-export const routes = { home: { title: () => "voi", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/home" },
+export const routes = { home: { title: () => "KopiMew", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/home" },
   ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes };
 
 // On your own, the couple-only places are greyed out until you link a partner.
@@ -37,7 +37,7 @@ function needPartner(view, key) {
   const [ic, what] = LOCKED_WHAT[key] || ["🎮", "Live games"];
   view.append(h("div.need-partner",
     h("div.big", ic), h("h2", `${what} need a partner`),
-    h("p.muted", "voi works on your own too. When you're ready, link with your partner: share your code, or type theirs."),
+    h("p.muted", "KopiMew works on your own too. When you're ready, link with your partner: share your code, or type theirs."),
     linkPartnerBox()));
 }
 export let cleanup = null, started = false, current = null;
@@ -105,7 +105,7 @@ function sidebar() {
   const me = store.me;
   return h("aside.sidebar", { "aria-label": "Menu" },
     h("div.side-head",
-      h("a.side-brand", { href: "#/home", onclick: sameClose }, h("span.side-logo", "voi"), h("span.l.side-sub", store.partner ? `you & ${(store.partner?.display_name ?? "your partner")}` : "just you, for now")),
+      h("a.side-brand", { href: "#/home", onclick: sameClose }, h("span.side-title", h("img.side-icon", { src: "/static/icon.svg", alt: "" }), h("span.side-logo", "KopiMew")), h("span.l.side-sub", store.partner ? `you & ${(store.partner?.display_name ?? "your partner")}` : "just you, for now")),
       h("button.side-collapse", { onclick: toggleSidebar, "aria-label": "Collapse or expand the menu", title: "Collapse menu" }, "«")),
     h("nav.side-nav", NAV.map(([k, , l]) => (SUBS[k] ? group(k, l) : link(k, l)))),
     h("div.side-sep"),
@@ -122,7 +122,7 @@ export function shell() {
     h("div.drawer-bg", { onclick: closeDrawer }),
     h("header.topbar",
       h("button.icon-btn.menu-btn", { onclick: toggleSidebar, "aria-label": "Menu", title: "Menu" }, "☰"),
-      h("button.back.hidden", { onclick: () => history.back() }, "‹"), h("div.title", "voi"), sharingPill(),
+      h("button.back.hidden", { onclick: () => history.back() }, "‹"), h("div.title", "KopiMew"), sharingPill(),
       h("div.top-actions",
         h("button.icon-btn", { onclick: openSearch, title: "Search", "aria-label": "Search everything" }, icon("search")),
         h("button.icon-btn.bell", { onclick: openActivity, title: "What's new", "aria-label": "What's new" }, icon("bell"), h("span.badge.hidden", { id: "bell-badge" })),

@@ -24,7 +24,7 @@ export async function salary(m, state, draw) {
       h("section.card.center.pay-empty",
         h("div.story-ring", "💼"),
         h("h2", "What do you really take home?"),
-        h("p.muted", "Pick the country you work in and enter your pay. voi works out the pension contributions (EPF, CPF or BPJS), social security, income tax and what you cost your employer. Working somewhere else? Enter that country's rules yourself."),
+        h("p.muted", "Pick the country you work in and enter your pay. KopiMew works out the pension contributions (EPF, CPF or BPJS), social security, income tax and what you cost your employer. Working somewhere else? Enter that country's rules yourself."),
         h("div.chips", { style: { justifyContent: "center" } }, list.map((c) => h("button.chip", { onclick: () => setupSheet(m, { country: c.code }, list) }, `${c.flag} ${c.code === "XX" ? "Other" : c.name}`)))),
       disclaimer());
   }
@@ -167,7 +167,7 @@ function reliefSpendCard(m, s, r) {
         h("small.muted", [tagged[k] ? `${M(tagged[k])} tagged` : null, entered[k] ? `${M(entered[k])} entered` : null, `limit ${M(c.cap)}`].filter(Boolean).join(" · ")),
         h("div.progress.thin" + (p >= 1 ? ".good" : ""), h("i", { style: { width: `${p * 100}%` } }))),
         h("b", pct(p)));
-    })) : h("p.muted", "Tag spending that counts for tax relief (books, gadgets, internet, gym, dental, childcare, SSPN…) when you add or edit it, and voi adds it up against each limit."),
+    })) : h("p.muted", "Tag spending that counts for tax relief (books, gadgets, internet, gym, dental, childcare, SSPN…) when you add or edit it, and KopiMew adds it up against each limit."),
     box,
     maybe.length ? h("button.btn.small.ghost", { onclick: () => reliefReview(m, maybe, cat) }, `🔎 ${maybe.length} transaction${maybe.length > 1 ? "s" : ""} look claimable (${M(maybe.reduce((t, x) => t + toMYR(x), 0))})`) : null,
     room.length && rate > 0 ? h("p.muted", `Before 31 Dec: ${room.map(([k, v]) => `${M(v)} of ${cat[k].label.split(":")[0].toLowerCase()} relief unused (about ${M(v * rate)} in tax)`).join("; ")}. Only worth it for things you'd buy anyway.`) : null,
@@ -385,11 +385,11 @@ export function setupSheet(m, s = {}, list = []) {
       fxLabel.textContent = `Exchange rate: 1 ${from} = ? ${to} (optional)`;
       fxRate.placeholder = today > 0 ? `${today.toLocaleString(undefined, { maximumFractionDigits: 6 })} today` : "no rate yet: enter one";
       fxHint.textContent = today > 0 ? `Leave blank to use today's rate (${fx.date || "latest"}). Enter your employer's rate or the rate your bank gives you to fix it.`
-        : `voi has no ${from}→${to} rate. Enter the rate you're paid at, or add one in Money settings.`;
+        : `KopiMew has no ${from}→${to} rate. Enter the rate you're paid at, or add one in Money settings.`;
     };
     const drawForeign = () => foreignBox.replaceChildren(...(employment.value === "foreign" ? [
       h("label.field", h("span", "Where is the company? (optional)"), employerCountry),
-      h("small.muted", "No contributions or tax are taken from your pay. You still pay tax where you live, so voi sets the monthly amount aside for you."),
+      h("small.muted", "No contributions or tax are taken from your pay. You still pay tax where you live, so KopiMew sets the monthly amount aside for you."),
     ] : []));
     const drawExtra = () => {
       const c = countrySel.value, info = list.find((x) => x.code === c);

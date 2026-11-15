@@ -1,5 +1,5 @@
-// life/alarms — detailed alarms. The server rings them as a push (even when voi
-// is closed); while voi is open on screen they ring here instead: a full-screen
+// life/alarms — detailed alarms. The server rings them as a push (even when KopiMew
+// is closed); while KopiMew is open on screen they ring here instead: a full-screen
 // alarm with your chosen tone (getting louder), vibration, Snooze and Stop, and an
 // optional wake-up challenge so you don't switch it off half asleep.
 import { h, store, post, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, fromKey, dateLabel, bus } from "../core.js";
@@ -92,7 +92,7 @@ function alarmSheet(a) {
   }, { onClose: () => preview?.() });
 }
 
-// ── ringing (while voi is open) ────────────────────────────────────────────
+// ── ringing (while KopiMew is open) ────────────────────────────────────────────
 let ringing = null;
 const RUNG_KEY = "voi.alarm.rung";
 const rung = () => { try { return JSON.parse(localStorage.getItem(RUNG_KEY) || "{}"); } catch { return {}; } };
@@ -129,7 +129,7 @@ function ringScreen(a, key) {
   ringing = el;
 }
 
-/** Checks your alarms every few seconds while voi is open. */
+/** Checks your alarms every few seconds while KopiMew is open. */
 let watching = false;
 export function watchAlarms() {
   if (watching) return; watching = true;
@@ -166,7 +166,7 @@ export async function alarms(_, state, draw) {
     catch (e) { fail(e); }
   };
   return h("div.life-tool",
-    notif !== "granted" ? h("section.card", h("p", "⏰ Turn on notifications so alarms ring even when voi is closed."), h("small.muted", "Settings → Sound & notifications. While voi is open, alarms ring right here.")) : null,
+    notif !== "granted" ? h("section.card", h("p", "⏰ Turn on notifications so alarms ring even when KopiMew is closed."), h("small.muted", "Settings → Sound & notifications. While KopiMew is open, alarms ring right here.")) : null,
     nd ? h("section.card.next-alarm",
       h("small.muted", "Next alarm"),
       h("div.row.between", h("b.alarm-big", na.time), h("div.right", h("b", `in ${inText(nd)}`), h("br"), h("small", nd.toLocaleDateString([], { weekday: "long" })))),

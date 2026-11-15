@@ -41,7 +41,7 @@ export function txRow(m, x, onClick) {
   const sign = x.type === "income" ? "+" : x.type === "transfer" ? "" : "−";
   const to = x.type === "transfer" ? m.account.find((a) => a.id === x.to_account) : null;
   const goal = x.goal ? m.goal.find((g) => g.id === x.goal) : null;
-  const where = x.type === "transfer" ? `${acc?.name || "outside voi"} → ${to?.name || "outside voi"}${to && isLiability(to) ? " (repayment)" : ""}` : acc?.name;
+  const where = x.type === "transfer" ? `${acc?.name || "outside KopiMew"} → ${to?.name || "outside KopiMew"}${to && isLiability(to) ? " (repayment)" : ""}` : acc?.name;
   const meta = [incomeWho(x), x.type === "transfer" ? null : x.split === "shared" ? "50/50" : x.split === "for_partner" ? "for partner" : null,
     where, goal ? `🎯 ${goal.title}` : null, repeatLabel(m, x), ...(x.tags || []).map((t) => "#" + t), x.private ? "🔒" : null].filter(Boolean).join(" · ");
   return h("li.tx" + (x.recurring ? ".rep" : ""), { onclick: onClick, tabindex: 0 },

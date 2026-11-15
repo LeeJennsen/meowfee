@@ -1,6 +1,6 @@
 // life/money/quickadd — add a transaction by typing it the way you'd say it:
 // "grab 12.50", "lunch 18 shared", "salary 5000 in", "tng reload 50 from
-// maybank", "rm20 kopi yesterday", "1.2k rent". voi shows what it understood
+// maybank", "rm20 kopi yesterday", "1.2k rent". KopiMew shows what it understood
 // before saving, and "More details" opens the full form already filled in.
 // A receipt photo can fill it too (when the server can read receipts).
 import { h, api, store, sheet, money, addItem, toast, fail, dayKey, dateLabel } from "../../core.js";
@@ -117,7 +117,7 @@ export function quickAdd(m) {
         [parsed.amount ? money(parsed.amount, parsed.currency) : "amount?", parsed.amount ? "" : "warn"],
         [parsed.cat || "category?", parsed.cat ? "" : "warn"],
         [parsed.title, ""],
-        parsed.type === "transfer" ? [`${acc?.name || "outside voi"} → ${to?.name}`, ""] : [acc ? `${parsed.type === "income" ? "into" : "from"} ${acc.name}${parsed.guessedAccount ? " (as last time)" : ""}` : "no account", acc ? "" : "dim"],
+        parsed.type === "transfer" ? [`${acc?.name || "outside KopiMew"} → ${to?.name}`, ""] : [acc ? `${parsed.type === "income" ? "into" : "from"} ${acc.name}${parsed.guessedAccount ? " (as last time)" : ""}` : "no account", acc ? "" : "dim"],
         [parsed.date === dayKey() ? "today" : dateLabel(parsed.date), ""],
         parsed.type === "expense" ? [parsed.split === "shared" ? "💞 50/50" : parsed.split === "for_partner" ? `for ${store.partner?.display_name}` : "just me", ""] : null,
       ].filter(Boolean);

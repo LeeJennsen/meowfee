@@ -68,7 +68,7 @@ async def cancel(sid: int, user: UserDep, ctx: CtxDep):
 async def export(user: UserDep, ctx: CtxDep):
     return PlainTextResponse(
         await messages.export_text(ctx, user),
-        headers={"Content-Disposition": 'attachment; filename="voi-chat.txt"'},
+        headers={"Content-Disposition": 'attachment; filename="kopimew-chat.txt"'},
     )
 
 
@@ -119,7 +119,7 @@ async def export_zip(user: UserDep, ctx: CtxDep):
     return StreamingResponse(
         chunks(),
         media_type="application/zip",
-        headers={"Content-Disposition": 'attachment; filename="voi-chat.zip"'},
+        headers={"Content-Disposition": 'attachment; filename="kopimew-chat.zip"'},
     )
 
 

@@ -385,7 +385,7 @@ function alertForm(m, symbol, name) {
     const price = h("input", { type: "number", step: "any", min: 0, inputmode: "decimal", placeholder: q?.price ? `now ${num(q.price)}` : "price" });
     const note = h("input", { maxlength: 120, placeholder: "Note (optional): e.g. time to buy more" });
     return h("div.stack",
-      h("p.muted", `Now ${priceText(q)}. voi checks every couple of minutes, even with the app closed, and sends you a notification once.`),
+      h("p.muted", `Now ${priceText(q)}. KopiMew checks every couple of minutes, even with the app closed, and sends you a notification once.`),
       ops, h("label.field", h("span", `Price${q?.currency ? ` (${q.currency})` : ""}`), price), note,
       h("button.btn.block", { onclick: async () => {
         const v = Number(price.value);

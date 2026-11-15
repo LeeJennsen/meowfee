@@ -71,7 +71,7 @@ def check(feed: dict[str, Any]) -> dict[str, Any]:
         official = getattr(mod, "RULES", {}).get(y) if mod else None
         if official is None:
             problems.append(
-                f"Change {i + 1}: no {c} {y} rules in this version of voi (update the app for new years)"
+                f"Change {i + 1}: no {c} {y} rules in this version of KopiMew (update the app for new years)"
             )
             continue
         try:
@@ -106,7 +106,7 @@ async def latest(url: str | None, token: str | None = None, fetch=_get) -> dict[
         raw = await asyncio.to_thread(fetch, url, token) if url else json.loads(BUNDLED.read_text())
         out = {
             **check(raw),
-            "source": "your rules file" if url else "built into voi",
+            "source": "your rules file" if url else "built into KopiMew",
             "checked": int(now),
             "error": None,
         }

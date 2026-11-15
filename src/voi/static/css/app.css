@@ -469,9 +469,10 @@ input[type=checkbox] { accent-color: var(--me); width: 22px; height: 22px; }
 /* ── sign in / pairing ────────────────────────────────── */
 .auth { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding: 24px; max-width: 420px; margin: 0 auto; position: relative; }
 .logo { position: relative; text-align: center; margin-bottom: 10px; }
-.logo span { display: inline-block; font-family: var(--display); font-size: 4.2rem; color: #fff; -webkit-text-stroke: 3px var(--me); paint-order: stroke fill; text-shadow: 0 6px 0 var(--me-strong), 0 14px 30px var(--glow); animation: bob 3s ease-in-out infinite; }
-.logo::before { content: "☕"; position: absolute; left: calc(50% - 120px); top: 10px; font-size: 2.2rem; animation: float 3s ease-in-out infinite; }
-.logo::after { content: "🍓"; position: absolute; right: calc(50% - 120px); top: 0; font-size: 2rem; animation: float 3.4s .6s ease-in-out infinite; }
+.logo span { display: block; font-family: var(--display); font-size: clamp(2.4rem, 11vw, 3.4rem); line-height: 1.1; color: #fff; -webkit-text-stroke: 3px var(--me); paint-order: stroke fill; text-shadow: 0 6px 0 var(--me-strong), 0 14px 30px var(--glow); animation: bob 3s ease-in-out infinite; }
+.logo-icon { width: 96px; height: 96px; border-radius: 28px; display: block; margin: 0 auto 6px; box-shadow: 0 8px 24px var(--glow), 0 2px 0 var(--me-strong); animation: bob 3s ease-in-out infinite; }
+.logo::before { content: "🐾"; position: absolute; left: calc(50% - 110px); top: 18px; font-size: 1.6rem; animation: float 3s ease-in-out infinite; }
+.logo::after { content: "🍓"; position: absolute; right: calc(50% - 110px); top: 6px; font-size: 1.6rem; animation: float 3.4s .6s ease-in-out infinite; }
 .code { font-family: var(--display); font-size: 2.3rem; letter-spacing: .2em; text-align: center; padding: 16px 0 16px .2em; background: var(--raised); color: var(--me-strong); border: 3px dashed var(--me); border-radius: var(--r); animation: beat 2s infinite; }
 
 .theme-swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }

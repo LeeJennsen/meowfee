@@ -89,7 +89,7 @@ async def oauth_callback(
         if link:
             user = await accounts.user_for_token(ctx, request.cookies.get(COOKIE))
             if not user:
-                return oops("Sign in to voi first")
+                return oops("Sign in to KopiMew first")
             await oauth.link(ctx, user, provider, info)
             resp = RedirectResponse(back, status_code=303)
         else:
@@ -191,5 +191,5 @@ async def delete_me(user: UserDep, ctx: CtxDep):
 async def export(user: UserDep, ctx: CtxDep):
     return JSONResponse(
         await accounts.export(ctx, user),
-        headers={"Content-Disposition": 'attachment; filename="voi-export.json"'},
+        headers={"Content-Disposition": 'attachment; filename="kopimew-export.json"'},
     )

@@ -1,6 +1,6 @@
 // life/money/paydays — salaries don't always land on payday. Income set to
 // "ask me first" waits for you to confirm it arrived; you can record it early
-// (it moves on to next month's payday) or say "not yet" and voi waits until
+// (it moves on to next month's payday) or say "not yet" and KopiMew waits until
 // the date you pick. Recording it also runs its payday auto-transfers.
 import { h, store, money, sheet, post, loadItems, bus, saveItem, toast, fail, dayKey, fromKey, daysBetween, dateLabel } from "../../core.js";
 import { mine } from "../common.js";
@@ -111,12 +111,12 @@ export function delaySheet(m, r) {
       if (!key || key <= today()) return toast("Pick a day after today");
       try {
         await saveItem("recurring", r.id, { hold_until: key });
-        toast(r.auto === false ? `OK, voi will ask again on ${dateLabel(key)}` : `OK, it will be added on ${dateLabel(key)} instead`);
+        toast(r.auto === false ? `OK, KopiMew will ask again on ${dateLabel(key)}` : `OK, it will be added on ${dateLabel(key)} instead`);
         close();
       } catch (e) { fail(e); }
     };
     return h("div.stack",
-      h("p.muted", r.auto === false ? "voi won't count it until you confirm it arrived. When should it ask again?" : "It won't be added until then, so your balance doesn't show money you don't have yet."),
+      h("p.muted", r.auto === false ? "KopiMew won't count it until you confirm it arrived. When should it ask again?" : "It won't be added until then, so your balance doesn't show money you don't have yet."),
       h("div.chips", [[1, "Tomorrow"], [3, "In 3 days"], [7, "In a week"]].map(([n, l]) => h("button.chip", { onclick: () => save(addDays(today(), n)) }, l))),
       h("label.field", h("span", "Or pick a day"), pick),
       h("button.btn.block", { onclick: () => save(pick.value) }, "Wait until then"));

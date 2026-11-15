@@ -1,6 +1,6 @@
-// voi service worker: caches the app shell so it opens offline and installs as an app.
+// KopiMew service worker: caches the app shell so it opens offline and installs as an app.
 // API calls always go to the network.
-const CACHE = "voi-v50";
+const CACHE = "kopimew-v1";
 // The minimum to open offline. Every other file is cached the first time it loads.
 const SHELL = ["/", "/static/css/app.css", "/static/css/stickers.css", "/static/css/effects.css", "/static/css/editor.css", "/static/css/calm.css", "/static/css/layout.css", "/static/icon.svg", "/static/manifest.webmanifest",
   "/static/js/theme-boot.js", "/static/js/app.js", "/static/vendor/leaflet/leaflet.js", "/static/vendor/leaflet/leaflet.css"];
@@ -42,7 +42,7 @@ self.addEventListener("notificationclick", (e) => {
     e.waitUntil(req.catch(() => {}));
     return;
   }
-  if (e.action === "decline") {   // tell the caller straight away; voi stays closed
+  if (e.action === "decline") {   // tell the caller straight away; KopiMew stays closed
     e.waitUntil(fetch("/api/calls/decline", { method: "POST", headers: { "x-voi": "1" }, credentials: "same-origin" }).catch(() => {}));
     return;
   }
@@ -54,17 +54,17 @@ self.addEventListener("notificationclick", (e) => {
   }));
 });
 
-// Web Push: a new message while voi is closed (or in the background).
+// Web Push: a new message while KopiMew is closed (or in the background).
 self.addEventListener("push", (e) => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch { d = { title: "voi", body: e.data?.text() }; }
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: "KopiMew", body: e.data?.text() }; }
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (cs) => {
     // A call ended before it was answered: the ringing notification becomes a missed call.
     if (d.ended) {
       for (const n of await self.registration.getNotifications({ tag: "call" })) n.close();
       return self.registration.showNotification(d.title, { body: d.body, tag: "call-missed", icon: "/static/icon.svg", badge: "/static/icon.svg", data: { url: d.url || "/#/chat" } });
     }
-    // Medicine time: shown even while voi is open, stays until you answer it.
+    // Medicine time: shown even while KopiMew is open, stays until you answer it.
     if (d.medicine) {
       return self.registration.showNotification(d.title, {
         body: d.body, tag: d.tag, renotify: true, requireInteraction: true, icon: "/static/icon.svg", badge: "/static/icon.svg",
@@ -72,7 +72,7 @@ self.addEventListener("push", (e) => {
         actions: [{ action: "taken", title: "✅ Taken" }, { action: "msnooze", title: "⏰ In 10 min" }],
       });
     }
-    // If voi is open and on screen, the app shows it itself.
+    // If KopiMew is open and on screen, the app shows it itself.
     if (cs.some((c) => c.visibilityState === "visible" && c.focused)) return;
     // Alarm: stays until stopped, long vibration, Snooze / Stop.
     if (d.alarm) {
@@ -90,8 +90,8 @@ self.addEventListener("push", (e) => {
         actions: [{ action: "answer", title: "📞 Answer" }, { action: "decline", title: "Decline" }],
       });
     }
-    return self.registration.showNotification(d.title || "voi", {
-      body: d.body || "New message", tag: d.tag || "voi", renotify: true, icon: "/static/icon.svg", badge: "/static/icon.svg",
+    return self.registration.showNotification(d.title || "KopiMew", {
+      body: d.body || "New message", tag: d.tag || "KopiMew", renotify: true, icon: "/static/icon.svg", badge: "/static/icon.svg",
       data: { url: d.url || "/#/chat" }, vibrate: [80, 40, 80],
     });
   }));

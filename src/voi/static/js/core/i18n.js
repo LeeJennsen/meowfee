@@ -1,4 +1,4 @@
-// core/i18n — voi in 简体中文 (zh) and Bahasa Melayu (ms).
+// core/i18n — KopiMew in 简体中文 (zh) and Bahasa Melayu (ms).
 // Interface text is written in English throughout the app; this swaps known
 // strings for the chosen language as screens appear (text, placeholders, button
 // labels). It never touches what people write: messages, notes, names.
@@ -55,7 +55,7 @@ const T = [
   ["Share answer", "分享回答", "Kongsi jawapan"], ["Answers stay hidden until you've both replied.", "两人都回答后才会显示答案。", "Jawapan disembunyikan sehingga kedua-dua anda menjawab."],
   ["Coming up", "即将到来", "Akan datang"], ["Your day in numbers", "今天的数据", "Hari anda dalam angka"], ["Tool shortcuts", "工具快捷方式", "Pintasan alat"],
   ["Date idea", "约会灵感", "Idea janji temu"], ["Your mood today", "你今天的心情", "Mood anda hari ini"], ["Check in today", "今天打卡", "Daftar masuk hari ini"],
-  ["Online", "在线", "Dalam talian"], ["In voi right now", "正在使用 voi", "Sedang dalam voi"], ["Hasn't been online yet", "还没上线过", "Belum pernah dalam talian"],
+  ["Online", "在线", "Dalam talian"], ["In KopiMew right now", "正在使用 KopiMew", "Sedang dalam KopiMew"], ["Hasn't been online yet", "还没上线过", "Belum pernah dalam talian"],
   ["Last seen hidden", "已隐藏最后上线时间", "Kali terakhir dilihat disembunyikan"], ["Not shared", "未分享", "Tidak dikongsi"], ["On the map", "在地图上", "Di peta"],
   ["Finding…", "定位中……", "Mencari…"], ["Set status", "设置状态", "Tetapkan status"], ["Clear status", "清除状态", "Kosongkan status"],
   ["What are you up to?", "你在做什么？", "Anda sedang buat apa?"], ["See all", "查看全部", "Lihat semua"], ["Nothing planned", "暂无计划", "Tiada rancangan"],
@@ -136,12 +136,12 @@ const T = [
   // map & music
   ["🗺️ Map style", "🗺️ 地图样式", "🗺️ Gaya peta"], ["Map style", "地图样式", "Gaya peta"], ["✨ Auto", "✨ 自动", "✨ Auto"], ["🗺️ Streets", "🗺️ 街道", "🗺️ Jalan"],
   ["🤍 Soft", "🤍 柔和", "🤍 Lembut"], ["🌙 Dark", "🌙 深色", "🌙 Gelap"], ["🛰️ Satellite", "🛰️ 卫星", "🛰️ Satelit"], ["🧭 Humanitarian", "🧭 人道主义", "🧭 Kemanusiaan"],
-  ["Music", "音乐", "Muzik"], ["Music style", "音乐风格", "Gaya muzik"], ["Background music while voi is open: pick a style below", "打开 voi 时的背景音乐：在下方选择风格", "Muzik latar semasa voi dibuka: pilih gaya di bawah"],
+  ["Music", "音乐", "Muzik"], ["Music style", "音乐风格", "Gaya muzik"], ["Background music while KopiMew is open: pick a style below", "打开 KopiMew 时的背景音乐：在下方选择风格", "Muzik latar semasa KopiMew dibuka: pilih gaya di bawah"],
   ["Status", "状态", "Status"], ["Battery", "电量", "Bateri"], ["Place", "地点", "Tempat"], ["Speed", "速度", "Kelajuan"], ["Location", "位置", "Lokasi"], ["Doing", "正在做", "Sedang buat"],
   ["Every screen, menu and button. Things people write (messages, notes, names) stay as written.", "所有页面、菜单和按钮。大家写的内容（消息、笔记、名字）保持原样。", "Semua skrin, menu dan butang. Apa yang orang tulis (mesej, nota, nama) kekal seperti asal."],
   ["Good", "好", "Baik"], ["Miss", "想念", "Rindu"], ["Love", "爱", "Sayang"], ["Light", "浅色", "Cerah"], ["Never", "从不", "Tidak pernah"],
   ["Get my code", "获取我的代码", "Dapatkan kod saya"], ["Terms", "条款", "Terma"], ["Privacy policy", "隐私政策", "Dasar privasi"], ["Terms of use", "使用条款", "Terma penggunaan"],
-  ["By creating an account you agree to the ", "创建账户即表示你同意", "Dengan mencipta akaun, anda bersetuju dengan "], ["Run this voi", "管理此 voi", "Urus voi ini"], ["Admin", "管理员", "Pentadbir"], ["Accounts", "账户", "Akaun"], ["Suspend", "停用", "Gantung"], ["Restore", "恢复", "Pulihkan"],
+  ["By creating an account you agree to the ", "创建账户即表示你同意", "Dengan mencipta akaun, anda bersetuju dengan "], ["Run this KopiMew", "管理此 KopiMew", "Urus KopiMew ini"], ["Admin", "管理员", "Pentadbir"], ["Accounts", "账户", "Akaun"], ["Suspend", "停用", "Gantung"], ["Restore", "恢复", "Pulihkan"],
 ];
 const DICT = new Map(Object.entries(TEXT).map(([en, [zh, ms]]) => [en, { zh, ms }]));
 for (const [en, zh, ms] of T) DICT.set(en, { zh, ms });   // the hand-written table wins
@@ -208,7 +208,7 @@ function translate(root, l) {
 }
 
 let observer = null;
-// Dates and times written with the browser's default locale follow voi's language instead.
+// Dates and times written with the browser's default locale follow KopiMew's language instead.
 const LOCALE = { zh: "zh-CN", ms: "ms-MY" };
 let datesPatched = false;
 function patchDates(l) {

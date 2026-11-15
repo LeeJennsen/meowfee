@@ -79,7 +79,7 @@ export function transactionForm(m, x = {}, preset = {}) {
   if (type === "income" && store.partner) fields.push(earnerField(x, m));
   fields.push({ name: "account", label: type === "transfer" ? "From account" : type === "income" ? "Paid into" : "Paid from", type: "select", value: x.account ?? "",
     options: type === "income" ? incomeAccountOptions(m, x.earner === "partner" && (!x.id || mine(x)) ? "partner" : "me") : accountOptions(m) });
-  if (type === "transfer") fields.push({ name: "to_account", label: "To account", type: "select", value: x.to_account ?? "", options: accountOptions(m, "Outside voi") });
+  if (type === "transfer") fields.push({ name: "to_account", label: "To account", type: "select", value: x.to_account ?? "", options: accountOptions(m, "Outside KopiMew") });
   if (type !== "income" && goals.length) fields.push({ name: "goal", label: "Counts towards a goal", type: "select", value: x.goal ?? "", options: [["", "No goal"], ...goals.map((g) => [g.id, `${g.emoji || "🎯"} ${g.title}`])] });
   if (type === "expense") fields.push({ name: "split", label: "Who it's for", type: "select", value: x.split || "mine", options: [["mine", "Just me"], ["shared", "Shared 50/50"], ["for_partner", `I paid for ${store.partner?.display_name}`]] });
   fields.push({ name: "date", label: "Date", type: "date", value: x.date || dayKey() });
@@ -157,7 +157,7 @@ export function transactionForm(m, x = {}, preset = {}) {
         // Repeating item first, so this transaction is linked to it (🔁 on both phones).
         const r = await addItem("recurring", { ...recFields(null), every: d.repeat, next: start(d.repeat), auto, private: out.private });
         out.recurring = r.id;
-        note = auto ? "Saved. It will repeat automatically." : "Saved. voi will ask you on each payday.";
+        note = auto ? "Saved. It will repeat automatically." : "Saved. KopiMew will ask you on each payday.";
       }
     }
     if (x.id) await saveItem("expense", x.id, out);
@@ -211,7 +211,7 @@ export function adjustBalance(m, a) {
   const now = accountBalance(m, a);
   formSheet(`Update ${a.name}`, [
     { name: "actual", label: isLiability(a) ? "What you owe now" : "Actual balance now", type: "number", value: Math.abs(now), required: true, inputmode: "decimal",
-      hint: "voi adds an adjustment so the balance matches your bank." },
+      hint: "KopiMew adds an adjustment so the balance matches your bank." },
   ], async (d) => {
     const target = (isLiability(a) ? -1 : 1) * Math.abs(d.actual), diff = Math.round((target - now) * 100) / 100;
     if (!diff) return;

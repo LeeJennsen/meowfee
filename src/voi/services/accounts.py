@@ -47,7 +47,7 @@ def norm_phone(v: str) -> str | None:
     elif digits.startswith("00"):
         out = "+" + digits[2:]
     elif digits.startswith("0"):
-        out = "+60" + digits[1:]  # local format (voi's home is Malaysia)
+        out = "+60" + digits[1:]  # local format (KopiMew's home is Malaysia)
     else:
         out = "+" + digits
     if not 8 <= len(out) - 1 <= 15:
@@ -64,7 +64,7 @@ async def _taken(ctx: Ctx, col: Any, value: str, me: int | None = None) -> bool:
 
 async def free_username(ctx: Ctx, base: str) -> str:
     """A unique username from an email or name: "lee.j" → "lee.j", "lee.j2", …"""
-    base = re.sub(r"[^a-z0-9_.]", "", base.lower())[:24] or "voi"
+    base = re.sub(r"[^a-z0-9_.]", "", base.lower())[:24] or "KopiMew"
     if len(base) < 3:
         base = (base + "user")[:24]
     name, n = base, 1
@@ -101,7 +101,7 @@ async def create_user(
     if ph and await _taken(ctx, User.phone, ph):
         raise Conflict("That phone number already has an account. Sign in instead.")
     if not username:
-        username = await free_username(ctx, em.split("@")[0] if em else (display_name or "voi"))
+        username = await free_username(ctx, em.split("@")[0] if em else (display_name or "KopiMew"))
     user = User(
         username=username,
         email=em,

@@ -169,7 +169,7 @@ async function start(image, title, resolve) {
   let base = null, w = BLANK, h = BLANK;
   if (photo) {
     let bmp;
-    try { bmp = await loadBitmap(image); } catch (err) { console.warn("voi editor: could not read image", err); resolve(null); return; }
+    try { bmp = await loadBitmap(image); } catch (err) { console.warn("KopiMew editor: could not read image", err); resolve(null); return; }
     const nw = bmp.width || bmp.naturalWidth, nh = bmp.height || bmp.naturalHeight;
     const k = Math.min(1, MAX_EDGE / Math.max(nw, nh));
     w = Math.max(1, Math.round(nw * k)); h = Math.max(1, Math.round(nh * k));
@@ -623,7 +623,7 @@ async function start(image, title, resolve) {
       const blob = await new Promise((res) => out.toBlob(res, photo ? "image/jpeg" : "image/png", photo ? 0.9 : undefined));
       close(blob || null);
     } catch (err) {
-      console.warn("voi editor: export failed", err);
+      console.warn("KopiMew editor: export failed", err);
       busy = false; doneBtn.disabled = false; root.classList.remove("busy");
     }
   }

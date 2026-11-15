@@ -157,7 +157,7 @@ async def update(ctx: Ctx, user: User, patch: dict[str, Any]) -> None:
     for k in ("battery", "activity", "status", "app_state"):
         if k in patch:
             data[k] = _clean_state(k, patch[k])
-    if isinstance(patch.get("screen"), str):  # the part of voi last used (e.g. "Chat")
+    if isinstance(patch.get("screen"), str):  # the part of KopiMew last used (e.g. "Chat")
         data["screen"] = patch["screen"].strip()[:40]
     note: str | None = None
     coords = _coords(patch.get("location")) if s["location"] else None

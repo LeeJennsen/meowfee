@@ -1,4 +1,4 @@
-// app/icons — line icons drawn for voi (stroke = currentColor), used in the dock and top bar.
+// app/icons — line icons drawn for KopiMew (stroke = currentColor), used in the dock and top bar.
 import { h } from "../core.js";
 
 const PATHS = {

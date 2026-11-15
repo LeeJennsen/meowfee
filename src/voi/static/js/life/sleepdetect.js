@@ -1,7 +1,7 @@
-// life/sleepdetect — nobody presses "going to bed". voi notes when you left it
+// life/sleepdetect — nobody presses "going to bed". KopiMew notes when you left it
 // at night and when you came back in the morning; a long night-time gap becomes a
 // suggested night (bed → wake) you save with one tap. Stays on this device.
-// Accurate when you check voi before bed and on waking; times can be adjusted.
+// Accurate when you check KopiMew before bed and on waking; times can be adjusted.
 import { toast, loadItems, addItem, dayKey, store } from "../core.js";
 
 const HIDDEN = "voi.lastHidden", GUESS = "voi.sleepGuess";
@@ -38,7 +38,7 @@ export async function saveGuess(quality = null) {
 let on = false;
 export function initSleepDetect() {
   if (on) return; on = true;
-  check();   // opened from closed: the time since voi was last hidden counts too
+  check();   // opened from closed: the time since KopiMew was last hidden counts too
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") set(HIDDEN, Date.now() / 1000);
     else check();

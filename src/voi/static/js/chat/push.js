@@ -1,4 +1,4 @@
-// chat/push — notifications while voi is closed (Web Push through the service worker).
+// chat/push — notifications while KopiMew is closed (Web Push through the service worker).
 import { api, post } from "../core.js";
 
 const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
@@ -6,7 +6,7 @@ export const pushSupported = () => "serviceWorker" in navigator && "PushManager"
 export const pushOn = () => { try { return localStorage.getItem("voi.push") === "1"; } catch { return false; } };
 
 export async function enablePush() {
-  if (!pushSupported()) throw new Error("This browser can't receive notifications when voi is closed. On iPhone, add voi to your Home Screen first.");
+  if (!pushSupported()) throw new Error("This browser can't receive notifications when KopiMew is closed. On iPhone, add KopiMew to your Home Screen first.");
   if ((await Notification.requestPermission()) !== "granted") throw new Error("Notifications are blocked. Allow them for this site in your browser settings.");
   const reg = await navigator.serviceWorker.ready;
   const { key } = await api("/api/chat/push/key");

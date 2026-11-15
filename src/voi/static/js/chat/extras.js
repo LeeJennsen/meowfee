@@ -40,7 +40,7 @@ function icsDate(ts, allDay) {
 const icsText = (s = "") => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 export function downloadIcs(m) {
   const e = m.meta, allDay = !!e.all_day;
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//voi//chat//EN", "BEGIN:VEVENT", `UID:voi-${m.id}@voi`, `DTSTAMP:${icsDate(Date.now() / 1000)}`,
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//voi//chat//EN", "BEGIN:VEVENT", `UID:kopimew-${m.id}@voi`, `DTSTAMP:${icsDate(Date.now() / 1000)}`,
     allDay ? `DTSTART;VALUE=DATE:${icsDate(e.at, true)}` : `DTSTART:${icsDate(e.at)}`,
     e.end ? (allDay ? `DTEND;VALUE=DATE:${icsDate(e.end + 86400, true)}` : `DTEND:${icsDate(e.end)}`) : (allDay ? "" : `DTEND:${icsDate(e.at + 3600)}`),
     `SUMMARY:${icsText(m.body)}`, e.place ? `LOCATION:${icsText(e.place)}` : "", e.note ? `DESCRIPTION:${icsText(e.note)}` : "",
@@ -119,7 +119,7 @@ export function remindSheet(m) {
       catch (e) { fail(e); }
     };
     const custom = h("input", { type: "datetime-local", value: localInput(nextHour(2)) });
-    return h("div.stack", h("small.muted", "Only you get the reminder (turn on notifications in chat info to get it when voi is closed)."),
+    return h("div.stack", h("small.muted", "Only you get the reminder (turn on notifications in chat info to get it when KopiMew is closed)."),
       ...opts.map(([l, secs, fn]) => h("button.btn.ghost.block", { onclick: () => set(fn ? fn() : new Date(Date.now() + secs * 1000)) }, l)),
       h("div.row", custom, h("button.btn", { onclick: () => set(new Date(custom.value)) }, "Set")));
   });

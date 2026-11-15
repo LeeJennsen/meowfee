@@ -25,7 +25,7 @@ export async function boot() {
   startApp();  // with or without a partner: on your own, the couple parts are greyed out
 }
 export function renderOffline(e) {
-  clear(app).append(h("div.auth", h("div.logo", h("span", "voi")), h("p.center", "Can't reach the server."), h("p.center.muted", e.message),
+  clear(app).append(h("div.auth", h("div.logo", h("img.logo-icon", { src: "/static/icon.svg", alt: "" }), h("span", "KopiMew")), h("p.center", "Can't reach the server."), h("p.center.muted", e.message),
     h("button.btn", { onclick: () => location.reload() }, "Try again")));
 }
 
@@ -134,7 +134,7 @@ export async function authScreen(mode = "login") {
   const social = info.providers.length && !(mode === "register" && info.mode !== "open")
     ? [h("div.or-line", h("span", "or")), h("div.stack", info.providers.map((x) => providerButton(x)))] : null;
   clear(app).append(h("div.auth",
-    h("div.logo", h("span", "voi")),
+    h("div.logo", h("img.logo-icon", { src: "/static/icon.svg", alt: "" }), h("span", "KopiMew")),
     h("p.center.muted", mode === "login" ? "Welcome back." : "Your day, your plans, your world: on your own or with your person."),
     h("div.seg.auth-tabs", h("button" + (mode === "login" ? ".on" : ""), { onclick: () => mode !== "login" && authScreen("login") }, "Sign in"),
       h("button" + (mode === "register" ? ".on" : ""), { onclick: () => mode !== "register" && authScreen("register") }, "Create account")),
@@ -152,9 +152,9 @@ export function pairScreen() {
   const start = async () => { try { await post("/api/couple"); await refreshMe(); startApp(); } catch (e) { fail(e); } };
   const join = async () => { try { await post("/api/couple/join", { code: code.value }); await refreshMe(); burst("💞"); startApp(); } catch (e) { fail(e); } };
   clear(app).append(h("div.auth",
-    h("div.logo", h("span", "voi")),
+    h("div.logo", h("img.logo-icon", { src: "/static/icon.svg", alt: "" }), h("span", "KopiMew")),
     h("p.center", `Hi ${store.me.display_name}!`),
-    h("p.center.muted", "Use voi on your own, or link with your partner. You can link (or unlink) any time in Settings."),
+    h("p.center.muted", "Use KopiMew on your own, or link with your partner. You can link (or unlink) any time in Settings."),
     h("div.spacer"),
     h("button.btn.block", { onclick: start }, "Start on my own"),
     h("p.center.muted", "— or, if your partner gave you a code —"),
@@ -165,7 +165,7 @@ export function pairScreen() {
 bus.on("ws:paired", async () => { await refreshMe(); toast("💞 You're connected!", { big: true }); burst("💞"); startApp(); });
 // An admin suspended this account (or it was signed out elsewhere): leave right away.
 bus.on("ws:signedout", () => { if (store.me) { toast("You've been signed out."); bus.emit("signedout"); } });
-bus.on("ws:unpaired", async () => { await refreshMe(); toast("You're no longer linked. voi carries on with just you."); stopDevice(); startApp(); });
+bus.on("ws:unpaired", async () => { await refreshMe(); toast("You're no longer linked. KopiMew carries on with just you."); stopDevice(); startApp(); });
 
 export async function logout() {
   try { await post("/api/logout"); } catch {}

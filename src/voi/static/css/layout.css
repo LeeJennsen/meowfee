@@ -20,7 +20,10 @@
 
 .side-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px 14px; }
 .side-brand { flex: 1; min-width: 0; display: flex; flex-direction: column; text-decoration: none; color: var(--ink); }
-.side-logo { font-family: var(--display); font-size: 1.7rem; line-height: 1.05; color: var(--me-strong); }
+.side-logo { font-family: var(--display); font-size: 1.45rem; line-height: 1.05; color: var(--me-strong); }
+.side-icon { width: 30px; height: 30px; border-radius: 9px; vertical-align: middle; margin-right: 8px; }
+.side-title { display: flex; align-items: center; }
+.side-collapsed .side-logo { display: none; }
 .side-sub { font-size: .78rem; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side-collapse {
   width: 34px; height: 34px; flex: none; border-radius: 10px; border: 1px solid var(--rule); background: var(--raised);

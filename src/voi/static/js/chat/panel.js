@@ -1,7 +1,7 @@
 // chat/panel — the expression panel under the message box, like WhatsApp's:
 // Emoji · GIFs · Stickers. Stickers are built-in packs, text stickers, and the
 // couple's own library (saved from chat or made from a photo). GIF search runs
-// through the voi server (KLIPY/GIPHY), so phones never contact the provider.
+// through the KopiMew server (KLIPY/GIPHY), so phones never contact the provider.
 import { h, api, post, del, toast, fail, sheet, bus } from "../core.js";
 import { emojiPicker } from "./emoji.js";
 import { PACKS, stickerEl, textStickerEl, TEXT_STYLES, findStickers } from "./stickers.js";

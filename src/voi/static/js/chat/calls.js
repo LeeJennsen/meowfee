@@ -1,4 +1,4 @@
-// chat/calls — voice and video calls (WebRTC, signalled over the voi socket).
+// chat/calls — voice and video calls (WebRTC, signalled over the KopiMew socket).
 import { h, $, clear, post, store, bus, send, toast, fail } from "../core.js";
 import { mediaConstraints, useSpeaker } from "../app/devices.js";
 import { avatarFill } from "../app/layout.js";

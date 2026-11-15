@@ -72,7 +72,7 @@ def parse_ics(text: str) -> list[dict[str, Any]]:
 
 
 def _fetch(code: str) -> str:
-    req = urllib.request.Request(URL.format(COUNTRIES[code][1]), headers={"User-Agent": "voi-calendar"})  # noqa: S310
+    req = urllib.request.Request(URL.format(COUNTRIES[code][1]), headers={"User-Agent": "kopimew-calendar"})  # noqa: S310
     with urllib.request.urlopen(req, timeout=12) as r:  # noqa: S310 (fixed https URL)
         return r.read(4 * 1024 * 1024).decode("utf-8", "replace")
 

@@ -102,7 +102,7 @@ async def notify_message(ctx: Ctx, sender: User, msg: Message) -> None:
     show = (partner.profile or {}).get("push_preview", True) is not False
     once = (msg.meta or {}).get("once")
     payload = {
-        "title": sender.display_name if msg.kind != "system" else "voi",
+        "title": sender.display_name if msg.kind != "system" else "KopiMew",
         "body": ("New message" if not show or once else _preview(sender, msg)),
         "tag": f"chat-{msg.couple_id}",
         "url": "/#/chat",

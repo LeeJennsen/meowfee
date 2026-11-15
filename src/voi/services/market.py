@@ -65,7 +65,7 @@ def clean(symbols: list[str]) -> list[str]:
 
 def _get(url: str) -> Any:
     req = urllib.request.Request(  # noqa: S310 (fixed https base from settings)
-        url, headers={"User-Agent": "Mozilla/5.0 (voi)", "Accept": "application/json"}
+        url, headers={"User-Agent": "Mozilla/5.0 (KopiMew)", "Accept": "application/json"}
     )
     with urllib.request.urlopen(req, timeout=8) as r:  # noqa: S310
         return json.loads(r.read().decode())

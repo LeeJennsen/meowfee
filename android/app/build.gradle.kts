@@ -8,15 +8,15 @@ plugins {
 }
 
 // The address baked into the app (override: -PvoiUrl=https://...)
-val voiUrl: String = providers.gradleProperty("voiUrl").getOrElse("https://voi.tail9f2b42.ts.net").trimEnd('/')
+val voiUrl: String = providers.gradleProperty("voiUrl").getOrElse("https://kopimew.tail9f2b42.ts.net").trimEnd('/')
 val voiHost: String = URI(voiUrl).host
 
 android {
-    namespace = "com.leejennsen.voi"
+    namespace = "com.leejennsen.kopimew"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.leejennsen.voi"
+        applicationId = "com.leejennsen.kopimew"
         minSdk = 24   // Android 7.0+, required by androidbrowserhelper
         targetSdk = 36
         versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()

@@ -118,16 +118,16 @@ export function chatInfo(ctx) {
           toggle(prof.read_receipts !== false, (i) => saveProfile({ read_receipts: i.checked }).then(() => toast("Saved")).catch(fail)))),
       h("h3", "🔔 Notifications"),
       h("ul.list",
-        h("li", h("div.grow", h("b", "When voi is closed"), h("br"), h("small.muted", pushSupported() ? "Get a notification for new messages, even with the app closed." : "Not supported here. On iPhone, add voi to your Home Screen first.")),
+        h("li", h("div.grow", h("b", "When KopiMew is closed"), h("br"), h("small.muted", pushSupported() ? "Get a notification for new messages, even with the app closed." : "Not supported here. On iPhone, add KopiMew to your Home Screen first.")),
           pushSupported() ? toggle(pushOn(), async (i) => { try { if (i.checked) { await enablePush(); toast("Notifications on 🔔"); } else { await disablePush(); toast("Notifications off"); } } catch (e) { i.checked = !i.checked; fail(e); } }) : null),
         h("li", h("div.grow", h("b", "Show message text"), h("br"), h("small.muted", "Off shows just “New message” on your lock screen.")),
           toggle(prof.push_preview !== false, (i) => saveProfile({ push_preview: i.checked }).then(() => toast("Saved")).catch(fail)))),
       h("h3", "🕓 Scheduled messages & reminders"), schedBox,
       h("h3", "📞 Calls"), callsBox,
       h("h3", "📤 Export"),
-      h("a.btn.ghost.block", { href: "/api/chat/export", download: "voi-chat.txt" }, "Download the whole chat (.txt)"),
-      h("a.btn.ghost.block", { href: "/api/chat/export.zip", download: "voi-chat.zip", style: { marginTop: "8px" } }, "Download chat with photos & files (.zip)"),
-      h("small.muted.center", { style: { display: "block", marginTop: "10px" } }, "Messages are sent over HTTPS and stored only on your own voi server."));
+      h("a.btn.ghost.block", { href: "/api/chat/export", download: "kopimew-chat.txt" }, "Download the whole chat (.txt)"),
+      h("a.btn.ghost.block", { href: "/api/chat/export.zip", download: "kopimew-chat.zip", style: { marginTop: "8px" } }, "Download chat with photos & files (.zip)"),
+      h("small.muted.center", { style: { display: "block", marginTop: "10px" } }, "Messages are sent over HTTPS and stored only on your own KopiMew server."));
     tabs.firstChild.click();
     return box;
   });

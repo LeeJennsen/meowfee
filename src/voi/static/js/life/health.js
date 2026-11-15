@@ -91,7 +91,7 @@ export async function health(_, state, draw) {
   const tabs = [["today", "Today"], ["meds", "Medicines"], ["fever", "Fever"], ["guide", "Guide"]];
   const body = { today: todayTab, meds: medsTab, fever: feverTab, guide: guideTab }[state.tab](mine, state, draw);
   return h("div.life-tool",
-    h("div.card.health-note", h("small", "⚕️ voi helps you remember and keep track. It isn't medical advice and doesn't replace a doctor or pharmacist. In an emergency call ", h("b", "999"), " (or 112 from a mobile).")),
+    h("div.card.health-note", h("small", "⚕️ KopiMew helps you remember and keep track. It isn't medical advice and doesn't replace a doctor or pharmacist. In an emergency call ", h("b", "999"), " (or 112 from a mobile).")),
     h("div.seg", tabs.map(([k, l]) => h("button" + (state.tab === k ? ".on" : ""), { onclick: () => { state.tab = k; draw(); } }, l))),
     body,
     state.tab === "meds" || state.tab === "today" ? fab(() => medSheet(null)) : state.tab === "fever" ? fab(() => symptomSheet(null)) : null);
@@ -163,7 +163,7 @@ function medsTab(mine) {
           h("small", [m.reason && `For ${m.reason}`, m.prn || !m.times?.length ? "When needed" : `${m.times.join(", ")}${m.days?.length && m.days.length < 7 ? ` · ${m.days.map((d) => DAY[d]).join(" ")}` : ""}`,
             m.end ? (ended ? "course finished" : `until ${dateLabel(m.end)}`) : null, m.stock != null ? `${m.stock} left` : null].filter(Boolean).join(" · "))),
         h("label.switch", sw, h("span")));
-    })) : h("div.card.center", h("p", "No medicines yet."), h("small.muted", "Add what you take, what it's for and when. voi reminds you on your phone, with Taken and Snooze buttons.")),
+    })) : h("div.card.center", h("p", "No medicines yet."), h("small.muted", "Add what you take, what it's for and when. KopiMew reminds you on your phone, with Taken and Snooze buttons.")),
     h("h2.section-title", "Common medicines"),
     h("p.muted", h("small", "Usual adult doses from the pack. Children's doses differ. Always read the label or ask a pharmacist, especially if pregnant, breastfeeding, or taking other medicines.")),
     h("ul.list.card", COMMON_MEDS.map((c) => h("li", { onclick: () => commonSheet(c), style: { cursor: "pointer" } },

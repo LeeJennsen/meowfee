@@ -19,7 +19,7 @@ export const PURPOSES = [
 ];
 const purposeOf = (r) => PURPOSES.find(([k]) => k === r.purpose) || PURPOSES[PURPOSES.length - 1];
 const partnerName = () => store.partner?.display_name || "Partner";
-const accName = (a) => (a ? `${a.emoji || ACCOUNT_TYPES[a.type]?.[0] || "🏦"} ${a.name}${a.joint ? " (ours)" : mine(a) ? "" : ` (${partnerName()}'s)`}` : "an account outside voi");
+const accName = (a) => (a ? `${a.emoji || ACCOUNT_TYPES[a.type]?.[0] || "🏦"} ${a.name}${a.joint ? " (ours)" : mine(a) ? "" : ` (${partnerName()}'s)`}` : "an account outside KopiMew");
 
 // From: accounts I can move money out of. To: anything visible, loans and cards too.
 const fromAccounts = (m) => m.account.filter((a) => canEdit(a) && !a.archived && !isLiability(a));

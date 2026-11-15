@@ -170,7 +170,7 @@ def test_endpoints(pair):
     a, b = pair
     assert a.get("/api/market/quotes?s=1155.KL").json() == {"quotes": {}, "on": False}  # off in tests
     assert a.get("/api/market/quotes?s=bad%20one").status_code == 400
-    assert a.get("/api/finance/rules-feed").json()["source"] == "built into voi"
+    assert a.get("/api/finance/rules-feed").json()["source"] == "built into KopiMew"
     w = a.post("/api/items/watch", json={"symbols": ["1155.KL", "USDMYR=X"], "private": True,
                                           "alerts": [{"symbol": "1155.KL", "op": "above", "price": 10}]}, headers=H)  # fmt: skip
     assert w.status_code == 200, w.text

@@ -113,10 +113,10 @@ export function renderSettings(view) {
       row("🔔", "Sound & notifications", "Alerts, sounds, music, call devices", "#/settings/sound")),
     group("Privacy",
       row("🛡️", "Privacy & data", "Location history, download or delete your data", "#/settings/privacy")),
-    store.account?.role === "admin" ? group("Admin", row("🧑‍✈️", "Run this voi", "Accounts, numbers, suspend misuse", "#/settings/admin")) : null,
-    h("div.card", h("h3", "📲 Install"), h("p.muted", "Add voi to your home screen: in Chrome tap ⋮ → “Install app”; in Safari tap Share → “Add to Home Screen”.")),
+    store.account?.role === "admin" ? group("Admin", row("🧑‍✈️", "Run this KopiMew", "Accounts, numbers, suspend misuse", "#/settings/admin")) : null,
+    h("div.card", h("h3", "📲 Install"), h("p.muted", "Add KopiMew to your home screen: in Chrome tap ⋮ → “Install app”; in Safari tap Share → “Add to Home Screen”.")),
     h("button.btn.ghost.block", { onclick: logout }, "Sign out"),
-    h("p.center.muted", h("small", "voi · your data stays on your own server")),
+    h("p.center.muted", h("small", "KopiMew · your data stays on your own server")),
   );
 }
 
@@ -233,7 +233,7 @@ async function accountPage(view) {
               try { const r = await del(`/api/oauth/${pv.key}`); store.account = r.account; draw(); } catch (e) { fail(e); }
             } }, "Unlink"))
           : providerButton(pv, true)))
-          : h("p.muted", h("small", "Google and Microsoft sign-in aren't switched on for this server yet. Whoever runs voi can turn them on."))),
+          : h("p.muted", h("small", "Google and Microsoft sign-in aren't switched on for this server yet. Whoever runs KopiMew can turn them on."))),
       h("div.card", h("h3", "Password"),
         h("button.btn.ghost.block", { onclick: passwordSheet }, acc.has_password === false ? "Set a password" : "Change password")),
       lockCard(view),
@@ -267,7 +267,7 @@ function partnerPage(view) {
   const p = store.partner, c = store.couple || {};
   if (!p) {
     fill(view, h("div.card", h("h3", "💞 Link a partner"),
-      h("p.muted", "voi works on your own. Link with your partner to share chat, calls, the live map, games, plans and money."),
+      h("p.muted", "KopiMew works on your own. Link with your partner to share chat, calls, the live map, games, plans and money."),
       linkPartnerBox()));
     return;
   }
@@ -278,7 +278,7 @@ function partnerPage(view) {
       h("div.spacer"), h("button.btn.ghost.block", { onclick: coupleSheet }, "Couple name & anniversary")),
     h("div.card", h("h3", "🔒 What you share"), h("p.muted", `Choose exactly what ${p.display_name} can see.`), h("button.btn.ghost.block", { onclick: sharingSheet }, "Manage sharing")),
     h("div.card", h("h3", "Uncouple"),
-      h("p.muted", h("small", "You both go back to using voi on your own. Your personal trackers (sleep, water, weight, food, diary…) and private things come with you; shared history stays with the space. You can link again any time.")),
+      h("p.muted", h("small", "You both go back to using KopiMew on your own. Your personal trackers (sleep, water, weight, food, diary…) and private things come with you; shared history stays with the space. You can link again any time.")),
       h("button.btn.line.block", { onclick: async () => {
         if (!(await confirmBox(`Uncouple from ${p.display_name}? Live sharing stops right away.`, { ok: "Uncouple", danger: true }))) return;
         try { await post("/api/couple/leave"); await refreshMe(); stopDevice(); toast("You're on your own now. Link again any time."); location.hash = "#/home"; startApp(); } catch (e) { fail(e); }
@@ -324,7 +324,7 @@ function lookPage(view) {
 function soundPage(view) {
   const notifState = !("Notification" in window) ? "Not supported on this browser" : Notification.permission;
   fill(view,
-    h("div.card", h("h3", "🔔 Notifications"), h("p.muted", `Status: ${notifState}. Messages, calls, reminders, alarms and medicine times arrive even when voi is closed.`),
+    h("div.card", h("h3", "🔔 Notifications"), h("p.muted", `Status: ${notifState}. Messages, calls, reminders, alarms and medicine times arrive even when KopiMew is closed.`),
       "Notification" in window && Notification.permission !== "granted"
         ? h("button.btn.ghost.block", { onclick: () => Notification.requestPermission().then(() => soundPage(clear(view))) }, "Turn on notifications") : null),
     soundCard(),
@@ -375,7 +375,7 @@ function privacyPage(view) {
         })())),
     h("div.card", h("h3", "Your data"),
       h("div.stack",
-        h("a.btn.ghost.block", { href: "/api/export", download: "voi-export.json" }, "Download my data"),
+        h("a.btn.ghost.block", { href: "/api/export", download: "kopimew-export.json" }, "Download my data"),
         h("div.row", { style: { justifyContent: "center", gap: "14px" } }, h("a", { href: "/privacy", target: "_blank" }, "Privacy policy"), h("a", { href: "/terms", target: "_blank" }, "Terms of use")),
         h("button.btn.danger.block", { onclick: async () => { if (await confirmBox("Delete your account and everything you've added? This can't be undone.", { ok: "Delete forever", danger: true })) { try { await api("/api/me", { method: "DELETE" }); disconnect(); stopDevice(); authScreen("register"); } catch (e) { fail(e); } } } }, "Delete account"))));
 }
@@ -437,7 +437,7 @@ function soundCard() {
     h("ul.list",
       h("li", h("span", { style: { fontSize: "1.4rem" } }, "🔔"), h("div.grow", h("b", "Sound effects"), h("br"), h("small", "Taps, messages, sending, celebrations")), sw("effects", p.effects, (on) => on && play("success"))),
       h("li", h("span", { style: { fontSize: "1.4rem" } }, "🐾"), h("div.grow", h("b", "Pet sounds"), h("br"), h("small", "Meows, barks, purrs and squeaks")), sw("pets", p.pets !== false)),
-      h("li", h("span", { style: { fontSize: "1.4rem" } }, "🎶"), h("div.grow", h("b", "Music"), h("br"), h("small", "Background music while voi is open: pick a style below")), sw("music", p.music))),
+      h("li", h("span", { style: { fontSize: "1.4rem" } }, "🎶"), h("div.grow", h("b", "Music"), h("br"), h("small", "Background music while KopiMew is open: pick a style below")), sw("music", p.music))),
     h("div.theme-group", "Volume"),
     slider("volume", "🔊 Overall", 1, () => play("receive")),
     slider("fx_vol", "🔔 Effects", 1, () => play("success")),
@@ -556,7 +556,7 @@ function lockCard(view) {
     .map(([v, l]) => h("option", { value: v, selected: lockAfter() === v }, l)));
   afterSel.addEventListener("change", () => { setLockAfter(Number(afterSel.value)); toast("Saved"); });
   return h("div.card", h("h3", "🔐 App lock"),
-    h("p.muted", "Ask for a PIN when voi opens or comes back from the background, so someone borrowing this phone can't peek. It applies to this device only."),
+    h("p.muted", "Ask for a PIN when KopiMew opens or comes back from the background, so someone borrowing this phone can't peek. It applies to this device only."),
     on ? h("div.stack",
       h("label.field", h("span", "Lock"), afterSel),
       h("div.grid2",

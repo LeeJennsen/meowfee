@@ -31,7 +31,7 @@ export function distanceKm(a, b) {
 
 // Map tiles from services that need no API key (CARTO now asks for one and
 // draws "API KEY REQUIRED" over its tiles). OpenStreetMap's own servers need the
-// site in the Referer, which voi's privacy header strips, so the tiles ask for it.
+// site in the Referer, which KopiMew's privacy header strips, so the tiles ask for it.
 const OSM_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const ESRI_ATTR = 'Tiles © <a href="https://www.esri.com">Esri</a>';
 const esri = (path, opts = {}) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${path}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19, maxNativeZoom: 16, attribution: ESRI_ATTR, ...opts });
@@ -62,7 +62,7 @@ function tiles(map, src = resolve(mapStyle())) {
   group.eachLayer((layer) => layer.on("tileerror", () => {
     if (++errors !== 6 || !map || src === "backup") return;
     map.removeLayer(group); tiles(map, "backup").addTo(map);
-    toast("That map style didn't load, so voi switched to a backup map");
+    toast("That map style didn't load, so KopiMew switched to a backup map");
   }));
   return group;
 }
@@ -93,7 +93,7 @@ function pin(user, color, live = null) {
 function partnerPopup(l) {
   const p = l.location, b = l.battery, st = l.status, act = l.activity;
   const row = (k, v) => (v ? `<tr><td>${k}</td><td>${v}</td></tr>` : "");
-  const online = l.online ? (l.app_state === "active" ? "🟢 In voi now" : "🟢 Online") : l.last_seen ? `⚪ Last seen ${ago(l.last_seen)}` : "⚪ Offline";
+  const online = l.online ? (l.app_state === "active" ? "🟢 In KopiMew now" : "🟢 Online") : l.last_seen ? `⚪ Last seen ${ago(l.last_seen)}` : "⚪ Offline";
   return `<div class="map-pop"><b>${esc(store.partner?.display_name || "")}</b><table>
     ${row("Status", online)}
     ${row("Doing", st?.text ? `${esc(st.emoji || "")} ${esc(st.text)}` : act?.text ? `${esc(act.emoji || "")} ${esc(act.text)}` : "")}

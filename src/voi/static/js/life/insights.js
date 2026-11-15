@@ -70,7 +70,7 @@ export async function insights(_, state, draw) {
       h("p.muted", "Download any tracker as a spreadsheet (CSV). Opens in Excel, Numbers or Google Sheets."),
       h("div.chips", { style: { flexWrap: "wrap" } },
         [["expense", "💰 Budget"], ["food", "🍱 Food"], ["exercise", "🏃 Exercise"], ["sleep", "😴 Sleep"], ["weight", "⚖️ Weight"], ["mood", "🌈 Moods"], ["event", "📅 Calendar"], ["moment", "💞 Story"]]
-          .map(([k, l]) => h("a.chip", { href: `/api/export/${k}.csv`, download: `voi-${k}.csv` }, l)))));
+          .map(([k, l]) => h("a.chip", { href: `/api/export/${k}.csv`, download: `kopimew-${k}.csv` }, l)))));
 }
 
 // One square per day per person, coloured by mood score.
@@ -132,5 +132,5 @@ async function wellbeing(days) {
     h("h3", "🌿 Wellbeing"),
     h("div.wb-row", tile("You", me), them ? tile((store.partner?.display_name ?? "your partner"), them) : null),
     h("small.muted", "Out of 100: sleep, water and activity against your own goals, plus mood. Needs at least two of them logged."),
-    notes.length ? h("ul.wb-notes", notes.map((t) => h("li", t))) : h("p.muted", "Keep logging and voi will point out what's changing."));
+    notes.length ? h("ul.wb-notes", notes.map((t) => h("li", t))) : h("p.muted", "Keep logging and KopiMew will point out what's changing."));
 }

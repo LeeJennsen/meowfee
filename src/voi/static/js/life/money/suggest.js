@@ -35,9 +35,9 @@ export function suggestions(m, pay) {
   for (const d of ds) {
     if (d.st?.method === "flat") add("info", "🚗", `${d.a.name}: really ${d.st.eir.toFixed(2)}% a year`, `Flat ${d.a.rate}% on an old hire-purchase contract. Settling today costs about ${rm(d.st.settle, d.cur)} after the Rule of 78 rebate.`, "debts");
     if (d.kind === "card" && d.owed > 0 && !d.a.installment && isFinite(d.interestLeft) && d.interestLeft > d.owed * 0.2) add("warn", "💳", `${d.a.name}: minimum payments cost ${rm(d.interestLeft, d.cur)} in interest`, "Paying more than the minimum each month clears it years sooner.", "debts");
-    if (!d.rate && d.owed > 0) add("info", "🧾", `Add the interest rate for ${d.a.name}`, "Then voi can work out what it costs and when it ends.", "debts");
+    if (!d.rate && d.owed > 0) add("info", "🧾", `Add the interest rate for ${d.a.name}`, "Then KopiMew can work out what it costs and when it ends.", "debts");
   }
-  if (!m.salary.some(mine)) add("info", "🧾", "Add your salary", "Pick your country (Malaysia, Singapore, Indonesia or your own rules). voi works out pension, social security and tax, and what you actually take home.", "pay");
+  if (!m.salary.some(mine)) add("info", "🧾", "Add your salary", "Pick your country (Malaysia, Singapore, Indonesia or your own rules). KopiMew works out pension, social security and tax, and what you actually take home.", "pay");
 
   // Savings rate
   if (st.income > 0 && st.rate != null) {

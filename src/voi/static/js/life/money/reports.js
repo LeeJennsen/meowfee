@@ -95,5 +95,5 @@ export function reports(m, state, draw, ctx) {
     h("section.card", h("h3", "⬇️ Export"), h("p.muted", `Spreadsheet files (CSV) for Excel or Google Sheets, amounts in their own currency (${fx.base} is your base).`),
       h("div.chips",
         [["expense", "🧾 Transactions"], ["recurring", "📆 Bills"], ["account", "🏦 Accounts"], ["holding", "📈 Investments"], ["itx", "📒 Investment history"], ["goal", "🎯 Goals"]]
-          .map(([k, l]) => h("a.chip", { href: `/api/export/${k}.csv`, download: `voi-${k}.csv` }, l)))));
+          .map(([k, l]) => h("a.chip", { href: `/api/export/${k}.csv`, download: `kopimew-${k}.csv` }, l)))));
 }

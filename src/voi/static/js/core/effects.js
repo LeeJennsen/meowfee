@@ -22,6 +22,6 @@ export function burst(emoji, n = 12) {
 
 export function notify(title, body) {
   if (document.visibilityState === "visible" || !("Notification" in window) || Notification.permission !== "granted") return;
-  navigator.serviceWorker?.ready.then((r) => r.showNotification(title, { body, icon: "/static/icon.svg", badge: "/static/icon.svg", tag: "voi" }))
+  navigator.serviceWorker?.ready.then((r) => r.showNotification(title, { body, icon: "/static/icon.svg", badge: "/static/icon.svg", tag: "KopiMew" }))
     .catch(() => new Notification(title, { body }));
 }

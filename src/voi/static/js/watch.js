@@ -2,7 +2,7 @@
 // Paste a YouTube / YouTube Music, Spotify or a direct video/audio link; it loads
 // for both of you, and play, pause and seeking follow whoever touched it last.
 // YouTube is driven through its embed's postMessage API (no extra scripts);
-// Spotify through its official iFrame API. Messages travel over the voi socket.
+// Spotify through its official iFrame API. Messages travel over the KopiMew socket.
 import { h, store, bus, send, toast, sheet } from "./core.js";
 import { currentRoute } from "./app.js";
 import { burstAt } from "./fx/particles.js";
@@ -102,7 +102,7 @@ function filePlayer(src) {
 }
 const makePlayer = (src) => (src.kind === "youtube" ? youtubePlayer(src) : src.kind === "spotify" ? spotifyPlayer(src) : filePlayer(src));
 
-// ── shared session (one per couple, lives while voi is open) ────────────────
+// ── shared session (one per couple, lives while KopiMew is open) ────────────────
 const S = { src: null, player: null, quietUntil: 0, partnerHere: false, lastSent: 0 };
 const wsend = (m) => send({ t: "watch", ...m });
 const quiet = (ms = 1200) => (S.quietUntil = Date.now() + ms);   // don't echo changes we were told to make

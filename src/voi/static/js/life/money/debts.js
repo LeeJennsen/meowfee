@@ -223,7 +223,7 @@ export function debtForm(m, a = {}, kind = null) {
     h("button.btn.small.line", { type: "button", onclick: () => { close(); accountForm(m, a); } }, "Account settings / delete")) : null });
 }
 
-// Record a payment: a transfer from one of your accounts (or from outside voi) into the debt.
+// Record a payment: a transfer from one of your accounts (or from outside KopiMew) into the debt.
 export function payDebt(m, d) {
   const { a, cur } = d;
   // Pay from my own or a joint account.
@@ -232,7 +232,7 @@ export function payDebt(m, d) {
   const fields = [
     { name: "amount", label: `Amount (${cur})`, type: "number", value: due || (d.payment ? Math.round(d.payment * 100) / 100 : ""), required: true, inputmode: "decimal", min: 0 },
     { name: "date", label: "Paid on", type: "date", value: dayKey() },
-    { name: "account", label: "Paid from", type: "select", value: sources.find(isLiquid)?.id ?? "", options: [["", "Not tracked in voi"], ...sources.map((x) => [x.id, `${x.emoji || ACCOUNT_TYPES[x.type]?.[0] || ""} ${x.name}`])] },
+    { name: "account", label: "Paid from", type: "select", value: sources.find(isLiquid)?.id ?? "", options: [["", "Not tracked in KopiMew"], ...sources.map((x) => [x.id, `${x.emoji || ACCOUNT_TYPES[x.type]?.[0] || ""} ${x.name}`])] },
   ];
   if (d.st) fields.push({ name: "extra", label: "Extra payment on top of the monthly instalment", type: "checkbox", value: false,
     hint: "This loan follows its terms, so monthly instalments are already counted. Tick this for prepayments that cut the balance." });

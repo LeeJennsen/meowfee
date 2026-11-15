@@ -1,5 +1,5 @@
 // life/money/import — bring in a bank or e-wallet statement (Maybank2u, Ryt,
-// Touch 'n Go, any bank): CSV, Excel or PDF. voi reads it on the server,
+// Touch 'n Go, any bank): CSV, Excel or PDF. KopiMew reads it on the server,
 // shows every line with a suggested type and category, spots ones you
 // already typed in (so nothing is counted twice), skips lines imported
 // before, and checks the balance against the statement's closing balance.
@@ -54,7 +54,7 @@ export function importSheet(m, accountId = null) {
           h("li", "Ryt Bank and other digital banks: download the monthly statement (PDF) in the app, and send it to yourself."),
           h("li", "Touch 'n Go eWallet: request the transaction history (statement) in the app; it arrives as a file you can save."),
           h("li", "Password-protected PDFs: open it once and save or print a copy without the password."),
-          h("li", "Nothing is sent anywhere but your own voi server."))),
+          h("li", "Nothing is sent anywhere but your own KopiMew server."))),
       box);
   });
 }
@@ -160,26 +160,26 @@ function review(m, pv, close, remap) {
     pv.signs_unknown ? h("p.warn-text", "This file doesn't say which lines are money in. They're all counted as spending: change the ones that were money in to Income or Transfer.") : null,
     pv.signs_from_balance ? h("small.muted", "Money in and out was worked out from the running balance.") : null,
     mapBox,
-    h("div.chips", [["all", "All"], ["new", "New"], ["cat", "Need a category"], ["match", "Already in voi"], ["check", "To check"]].map(([k, l]) =>
+    h("div.chips", [["all", "All"], ["new", "New"], ["cat", "Need a category"], ["match", "Already in KopiMew"], ["check", "To check"]].map(([k, l]) =>
       h("button.chip" + (filter === k ? ".on" : ""), { onclick: (e) => { filter = k; shown = PAGE; e.target.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === e.target)); draw(); } }, l))),
     list,
     h("div.set-save", go));
 }
 
-// After importing: does voi's balance match the statement's closing balance?
+// After importing: does KopiMew's balance match the statement's closing balance?
 function balanceCheck(acc, pv) {
   const cb = pv.closing_balance;
   if (!cb || !acc) return;
   setTimeout(async () => {
     const m = await loadMoney(true);
     const a = m.account.find((x) => x.id === acc.id) || acc;
-    const voi = accountBalance(m, a, cb.date);
+    const ours = accountBalance(m, a, cb.date);
     const statement = isLiability(a) ? -Math.abs(cb.balance) : cb.balance;
-    const diff = Math.round((statement - voi) * 100) / 100;
+    const diff = Math.round((statement - ours) * 100) / 100;
     if (Math.abs(diff) < 0.01) return toast(`✅ ${a.name} matches the statement: ${money(statement, curOf(a))} on ${dateLabel(cb.date)}`);
     sheet("Balance check", (close) => h("div.stack",
-      h("p", `On ${dateLabel(cb.date)} the statement says ${a.name} had `, h("b", money(statement, curOf(a))), `, but voi works out `, h("b", money(voi, curOf(a))), ` (a difference of ${money(Math.abs(diff), curOf(a))}).`),
-      h("p.muted", "Usually it's transactions from before this statement that aren't in voi, or a different opening balance."),
+      h("p", `On ${dateLabel(cb.date)} the statement says ${a.name} had `, h("b", money(statement, curOf(a))), `, but KopiMew works out `, h("b", money(ours, curOf(a))), ` (a difference of ${money(Math.abs(diff), curOf(a))}).`),
+      h("p.muted", "Usually it's transactions from before this statement that aren't in KopiMew, or a different opening balance."),
       h("button.btn.block", { onclick: async () => {
         try {
           await addItem("expense", { type: diff > 0 ? "income" : "expense", amount: Math.abs(diff), currency: curOf(a), account: a.id, title: "Balance adjustment (statement)",

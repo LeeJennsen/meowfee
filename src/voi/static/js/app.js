@@ -1,4 +1,4 @@
-// voi entry point. The app lives in ./app/; this re-exports it (other screens
+// KopiMew entry point. The app lives in ./app/; this re-exports it (other screens
 // import from here) and starts it.
 export * from "./app/session.js";
 export * from "./app/theme.js";

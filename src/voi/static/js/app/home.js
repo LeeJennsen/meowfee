@@ -71,7 +71,7 @@ function daysInfo() {
     next = daysBetween(new Date(), n);
   }
   const milestone = [100, 200, 365, 500, 730, 1000, 1095, 1500, 1825, 2000, 2500, 3000, 3650].find((m) => m > days);
-  return { days, next, milestone, label: c.anniversary ? "days together" : "days on voi" };
+  return { days, next, milestone, label: c.anniversary ? "days together" : "days on KopiMew" };
 }
 
 // Built once per visit to Home and kept across refreshes, so the 3D scene isn't rebuilt.
@@ -118,7 +118,7 @@ export function partnerCard(keepMap = null) {
   const paused = l.paused_until > Date.now() / 1000;
   const act = l.activity;
   const seen = l.sharing?.last_seen === false ? "Last seen hidden"
-    : l.online ? (l.app_state === "active" ? `In voi right now${l.screen ? ` · ${l.screen}` : ""}` : `Online${l.screen ? ` · last in ${l.screen}` : ""}`)
+    : l.online ? (l.app_state === "active" ? `In KopiMew right now${l.screen ? ` · ${l.screen}` : ""}` : `Online${l.screen ? ` · last in ${l.screen}` : ""}`)
       : l.last_seen ? `Last seen ${ago(l.last_seen)}${l.screen ? ` · in ${l.screen}` : ""}` : "Hasn't been online yet";
   const where = l.place || distanceText(distanceNow()) || (l.location ? "On the map" : l.sharing?.location ? "Finding…" : "Not shared");
   const card = h("section.card.partner-card",

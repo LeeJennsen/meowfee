@@ -1,5 +1,5 @@
 // life/story — your relationship on one timeline: the day you met, the moments
-// you add, and the milestones voi counts for you (day 100, 1 year, …).
+// you add, and the milestones KopiMew counts for you (day 100, 1 year, …).
 import {
   h,
   store,
@@ -61,7 +61,7 @@ export async function story(_, state, draw) {
       h("div.card.story-hero.center",
         h("div.story-ring", "💞"),
         h("h2", "When did it all start?"),
-        h("p.muted", "Add the day you got together. voi will count your days, remind you of anniversaries and mark milestones like day 100."),
+        h("p.muted", "Add the day you got together. KopiMew will count your days, remind you of anniversaries and mark milestones like day 100."),
         h("button.btn", { onclick: coupleSheet }, "Set our anniversary")),
       momentsOnly(moments, state, draw),
       fab(() => momentForm()));

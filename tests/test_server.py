@@ -154,7 +154,7 @@ def test_export_and_delete(pair):
 
 def test_static_app_served(new_client):
     c = new_client()
-    assert "voi" in c.get("/").text
+    assert "KopiMew" in c.get("/").text
     assert c.get("/healthz").json() == {"ok": True}
     assert c.get("/readyz").json()["database"] == "ok"
     assert "Content-Security-Policy" in c.get("/").headers

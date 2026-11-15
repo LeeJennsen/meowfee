@@ -53,9 +53,9 @@ export function showLock({ onForgot } = {}) {
     const onKey = (e) => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("⌫"); };
     document.addEventListener("keydown", onKey);
     const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
-    const el = h("div.lock", { role: "dialog", "aria-modal": "true", "aria-label": "voi is locked" },
+    const el = h("div.lock", { role: "dialog", "aria-modal": "true", "aria-label": "KopiMew is locked" },
       h("div.lock-card",
-        h("div.lock-cat", "🐱"), h("h2", "voi is locked"), msg, dots,
+        h("div.lock-cat", "🐱"), h("h2", "KopiMew is locked"), msg, dots,
         h("div.keypad", keys.map((k) => k ? h("button", { type: "button", onclick: () => press(k), "aria-label": k === "⌫" ? "Delete" : k }, k) : h("span"))),
         onForgot ? h("button.btn.ghost.small", { onclick: () => { shown = false; el.remove(); document.removeEventListener("keydown", onKey); clearPin(); toast("PIN removed. Sign in again."); onForgot(); } }, "Forgot PIN? Sign out") : null));
     paint();

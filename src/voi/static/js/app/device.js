@@ -36,7 +36,7 @@ export function startDevice() {
   deviceOn = true;
   bus.on("socket", (up) => up && pushState());
   document.addEventListener("visibilitychange", () => pushState());
-  addEventListener("hashchange", () => setTimeout(() => pushState(), 300));   // which part of voi you're in
+  addEventListener("hashchange", () => setTimeout(() => pushState(), 300));   // which part of KopiMew you're in
   if (navigator.getBattery) {
     navigator.getBattery().then((b) => {
       battery = b;
@@ -105,14 +105,14 @@ bus.on("ws:msg", ({ msg }) => {
     const [emoji] = (msg.body || "❤️ ").split(" ");
     burst(emoji);
     toast(`${store.partner?.display_name}: ${msg.body}`, { big: true });
-    notify(store.partner?.display_name || "voi", msg.body);
+    notify(store.partner?.display_name || "KopiMew", msg.body);
   } else if (msg.kind === "system") {
     toast(msg.body);
-    notify("voi", msg.body);
+    notify("KopiMew", msg.body);
   } else if (localStorage.getItem("voi.push") !== "1") {
     // With push on, the service worker shows the notification; don't show two.
     const label = { photo: "📷 Photo", video: "🎥 Video", voice: "🎤 Voice message", file: "📄 Document", poll: "📊 Poll", location: "📍 Location" }[msg.kind];
-    notify(store.partner?.display_name || "voi", msg.meta?.once ? "New message" : label || msg.body);
+    notify(store.partner?.display_name || "KopiMew", msg.meta?.once ? "New message" : label || msg.body);
   }
 });
 

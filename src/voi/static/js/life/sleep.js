@@ -44,7 +44,7 @@ export async function sleep(_, state, draw) {
     guess ? h("section.card.sleep-guess",
       h("h3", "😴 Last night, detected"),
       h("p", `${hm(guess.start)} → ${hm(guess.end)} · ${hrs(guess.hours)}`),
-      h("small.muted", "From when you left voi and came back. How did you sleep?"),
+      h("small.muted", "From when you left KopiMew and came back. How did you sleep?"),
       h("div.chips", { style: { marginTop: "6px" } }, [1, 2, 3, 4, 5].map((q) => h("button.chip", { onclick: async () => { await saveGuess(q).catch(fail); draw(); } }, FACES[q]))),
       h("div.row", h("button.btn.small", { onclick: async () => { await saveGuess().catch(fail); draw(); } }, "Save"),
         h("button.btn.small.ghost", { onclick: () => { const g = guess; dismissGuess(); nightSheet({ bed: g.start, wake: g.end, hours: g.hours, day: g.day, _new: true }); } }, "Adjust times"),

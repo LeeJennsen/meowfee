@@ -85,9 +85,9 @@ export const TEXT = {
 "天在一起",
 "hari bersama"
 ],
-"days on voi": [
-"天使用 voi",
-"hari di voi"
+"days on KopiMew": [
+"天使用 KopiMew",
+"hari di KopiMew"
 ],
 "Drag to spin, tap a heart": [
 "拖动旋转，点一下爱心",
@@ -329,9 +329,9 @@ export const TEXT = {
 "输入你的 PIN",
 "Masukkan PIN anda"
 ],
-"voi is locked": [
-"voi 已锁定",
-"voi dikunci"
+"KopiMew is locked": [
+"KopiMew 已锁定",
+"KopiMew dikunci"
 ],
 "PIN removed. Sign in again.": [
 "PIN 已移除，请重新登录。",
@@ -353,9 +353,9 @@ export const TEXT = {
 "实时游戏",
 "Permainan langsung"
 ],
-"voi works on your own too. When you're ready, link with your partner: share your code, or type theirs.": [
-"voi 一个人也能用。准备好后，就和伴侣连结：分享你的代码，或输入对方的代码。",
-"voi boleh digunakan sendiri juga. Bila dah sedia, pautkan dengan pasangan: kongsi kod anda, atau taip kod dia."
+"KopiMew works on your own too. When you're ready, link with your partner: share your code, or type theirs.": [
+"KopiMew 一个人也能用。准备好后，就和伴侣连结：分享你的代码，或输入对方的代码。",
+"KopiMew boleh digunakan sendiri juga. Bila dah sedia, pautkan dengan pasangan: kongsi kod anda, atau taip kod dia."
 ],
 "just you, for now": [
 "暂时只有你",
@@ -469,9 +469,9 @@ export const TEXT = {
 "6 位代码",
 "Kod 6 huruf"
 ],
-"Use voi on your own, or link with your partner. You can link (or unlink) any time in Settings.": [
-"一个人使用 voi，或与伴侣连结。你随时可以在设置中连结（或解除连结）。",
-"Guna voi sendiri, atau pautkan dengan pasangan. Anda boleh paut (atau nyahpaut) bila-bila masa dalam Tetapan."
+"Use KopiMew on your own, or link with your partner. You can link (or unlink) any time in Settings.": [
+"一个人使用 KopiMew，或与伴侣连结。你随时可以在设置中连结（或解除连结）。",
+"Guna KopiMew sendiri, atau pautkan dengan pasangan. Anda boleh paut (atau nyahpaut) bila-bila masa dalam Tetapan."
 ],
 "— or, if your partner gave you a code —": [
 "— 或者，如果伴侣给了你代码 —",
@@ -481,9 +481,9 @@ export const TEXT = {
 "💞 你们已连结！",
 "💞 Anda sudah berhubung!"
 ],
-"You're no longer linked. voi carries on with just you.": [
-"你们已解除连结。voi 会继续陪着你。",
-"Anda tidak lagi dipautkan. voi diteruskan dengan anda seorang."
+"You're no longer linked. KopiMew carries on with just you.": [
+"你们已解除连结。KopiMew 会继续陪着你。",
+"Anda tidak lagi dipautkan. KopiMew diteruskan dengan anda seorang."
 ],
 "What you share": [
 "你共享的内容",
@@ -589,9 +589,9 @@ export const TEXT = {
 "📲 安装",
 "📲 Pasang"
 ],
-"voi · your data stays on your own server": [
-"voi · 你的数据保存在你自己的服务器上",
-"voi · data anda kekal di pelayan anda sendiri"
+"KopiMew · your data stays on your own server": [
+"KopiMew · 你的数据保存在你自己的服务器上",
+"KopiMew · data anda kekal di pelayan anda sendiri"
 ],
 "Name (what your partner sees)": [
 "名字（伴侣看到的）",
@@ -793,13 +793,13 @@ export const TEXT = {
 "解除连结",
 "Nyahpaut"
 ],
-"Google and Microsoft sign-in aren't switched on for this server yet. Whoever runs voi can turn them on.": [
-"此服务器尚未开启 Google 和 Microsoft 登录。voi 的管理员可以开启。",
-"Log masuk Google dan Microsoft belum dihidupkan untuk pelayan ini. Pengendali voi boleh menghidupkannya."
+"Google and Microsoft sign-in aren't switched on for this server yet. Whoever runs KopiMew can turn them on.": [
+"此服务器尚未开启 Google 和 Microsoft 登录。KopiMew 的管理员可以开启。",
+"Log masuk Google dan Microsoft belum dihidupkan untuk pelayan ini. Pengendali KopiMew boleh menghidupkannya."
 ],
 "Your code: your partner types it in their voi.": [
-"你的代码：让伴侣在他们的 voi 中输入。",
-"Kod anda: pasangan taip dalam voi mereka."
+"你的代码：让伴侣在他们的 KopiMew 中输入。",
+"Kod anda: pasangan taip dalam KopiMew mereka."
 ],
 "Code copied": [
 "代码已复制",
@@ -821,9 +821,9 @@ export const TEXT = {
 "💞 连结伴侣",
 "💞 Pautkan pasangan"
 ],
-"voi works on your own. Link with your partner to share chat, calls, the live map, games, plans and money.": [
-"voi 一个人也能用。与伴侣连结即可共享聊天、通话、实时地图、游戏、计划和财务。",
-"voi boleh digunakan sendiri. Pautkan dengan pasangan untuk berkongsi sembang, panggilan, peta langsung, permainan, rancangan dan wang."
+"KopiMew works on your own. Link with your partner to share chat, calls, the live map, games, plans and money.": [
+"KopiMew 一个人也能用。与伴侣连结即可共享聊天、通话、实时地图、游戏、计划和财务。",
+"KopiMew boleh digunakan sendiri. Pautkan dengan pasangan untuk berkongsi sembang, panggilan, peta langsung, permainan, rancangan dan wang."
 ],
 "Couple name": [
 "情侣名称",
@@ -1033,9 +1033,9 @@ export const TEXT = {
 "15 分钟后",
 "Selepas 15 minit"
 ],
-"Ask for a PIN when voi opens or comes back from the background, so someone borrowing this phone can't peek. It applies to this device only.": [
-"打开 voi 或从后台返回时要求输入 PIN，借用手机的人就无法偷看。仅适用于此设备。",
-"Minta PIN bila voi dibuka atau kembali dari latar belakang, supaya orang yang pinjam telefon ini tak boleh intai. Hanya untuk peranti ini."
+"Ask for a PIN when KopiMew opens or comes back from the background, so someone borrowing this phone can't peek. It applies to this device only.": [
+"打开 KopiMew 或从后台返回时要求输入 PIN，借用手机的人就无法偷看。仅适用于此设备。",
+"Minta PIN bila KopiMew dibuka atau kembali dari latar belakang, supaya orang yang pinjam telefon ini tak boleh intai. Hanya untuk peranti ini."
 ],
 "Lock": [
 "锁定",
@@ -1209,8 +1209,8 @@ export const TEXT = {
 "涂鸦",
 "Contengan"
 ],
-"voi editor: could not read image": [
-"voi 编辑器：无法读取图片",
+"KopiMew editor: could not read image": [
+"KopiMew 编辑器：无法读取图片",
 "Editor voi: tidak dapat membaca imej"
 ],
 "Drawing area": [
@@ -1297,8 +1297,8 @@ export const TEXT = {
 "贴纸大小",
 "Saiz pelekat"
 ],
-"voi editor: export failed": [
-"voi 编辑器：导出失败",
+"KopiMew editor: export failed": [
+"KopiMew 编辑器：导出失败",
 "Editor voi: eksport gagal"
 ],
 "send with effect": [
@@ -1585,9 +1585,9 @@ export const TEXT = {
 "⏰ 提醒我",
 "⏰ Ingatkan saya"
 ],
-"Only you get the reminder (turn on notifications in chat info to get it when voi is closed).": [
-"只有你会收到提醒（在聊天信息中开启通知，voi 关闭时也能收到）。",
-"Hanya anda terima peringatan (hidupkan pemberitahuan dalam info sembang untuk terima bila voi ditutup)."
+"Only you get the reminder (turn on notifications in chat info to get it when KopiMew is closed).": [
+"只有你会收到提醒（在聊天信息中开启通知，KopiMew 关闭时也能收到）。",
+"Hanya anda terima peringatan (hidupkan pemberitahuan dalam info sembang untuk terima bila KopiMew ditutup)."
 ],
 "Video notes aren't supported in this browser": [
 "此浏览器不支持视频留言",
@@ -2525,17 +2525,17 @@ export const TEXT = {
 "已读回执",
 "Resit baca"
 ],
-"When voi is closed": [
-"voi 关闭时",
-"Bila voi ditutup"
+"When KopiMew is closed": [
+"KopiMew 关闭时",
+"Bila KopiMew ditutup"
 ],
 "Get a notification for new messages, even with the app closed.": [
 "即使应用已关闭，也能收到新消息通知。",
 "Terima pemberitahuan mesej baharu, walaupun aplikasi ditutup."
 ],
-"Not supported here. On iPhone, add voi to your Home Screen first.": [
-"此处不支持。在 iPhone 上，请先将 voi 添加到主屏幕。",
-"Tidak disokong di sini. Di iPhone, tambah voi ke Skrin Utama dahulu."
+"Not supported here. On iPhone, add KopiMew to your Home Screen first.": [
+"此处不支持。在 iPhone 上，请先将 KopiMew 添加到主屏幕。",
+"Tidak disokong di sini. Di iPhone, tambah KopiMew ke Skrin Utama dahulu."
 ],
 "Notifications on 🔔": [
 "通知已开启 🔔",
@@ -2573,9 +2573,9 @@ export const TEXT = {
 "下载聊天记录及照片和文件 (.zip)",
 "Muat turun sembang dengan foto & fail (.zip)"
 ],
-"Messages are sent over HTTPS and stored only on your own voi server.": [
-"消息通过 HTTPS 发送，仅保存在你自己的 voi 服务器上。",
-"Mesej dihantar melalui HTTPS dan disimpan hanya di pelayan voi anda sendiri."
+"Messages are sent over HTTPS and stored only on your own KopiMew server.": [
+"消息通过 HTTPS 发送，仅保存在你自己的 KopiMew 服务器上。",
+"Mesej dihantar melalui HTTPS dan disimpan hanya di pelayan KopiMew anda sendiri."
 ],
 "Upload failed: no connection": [
 "上传失败：无网络连接",
@@ -2721,9 +2721,9 @@ export const TEXT = {
 "已移除",
 "Dibuang"
 ],
-"This browser can't receive notifications when voi is closed. On iPhone, add voi to your Home Screen first.": [
-"此浏览器无法在 voi 关闭时接收通知。在 iPhone 上，请先将 voi 添加到主屏幕。",
-"Pelayar ini tidak dapat menerima pemberitahuan bila voi ditutup. Di iPhone, tambah voi ke Skrin Utama dahulu."
+"This browser can't receive notifications when KopiMew is closed. On iPhone, add KopiMew to your Home Screen first.": [
+"此浏览器无法在 KopiMew 关闭时接收通知。在 iPhone 上，请先将 KopiMew 添加到主屏幕。",
+"Pelayar ini tidak dapat menerima pemberitahuan bila KopiMew ditutup. Di iPhone, tambah KopiMew ke Skrin Utama dahulu."
 ],
 "Notifications are blocked. Allow them for this site in your browser settings.": [
 "通知已被阻止。请在浏览器设置中允许此网站发送通知。",
@@ -5313,9 +5313,9 @@ export const TEXT = {
 "对方分享位置时显示。",
 "Dipaparkan bila mereka berkongsi lokasi."
 ],
-"Weather by Open-Meteo.com, fetched by your voi server.": [
-"天气数据来自 Open-Meteo.com，由你的 voi 服务器获取。",
-"Cuaca oleh Open-Meteo.com, diambil oleh pelayan voi awak."
+"Weather by Open-Meteo.com, fetched by your KopiMew server.": [
+"天气数据来自 Open-Meteo.com，由你的 KopiMew 服务器获取。",
+"Cuaca oleh Open-Meteo.com, diambil oleh pelayan KopiMew awak."
 ],
 "😎 Casual": [
 "😎 休闲",
@@ -5653,9 +5653,9 @@ export const TEXT = {
 "⏰ 闹钟以通知形式响起，请先开启通知。",
 "⏰ Penggera berbunyi sebagai pemberitahuan, jadi hidupkan pemberitahuan dulu."
 ],
-"Settings → 🔔 Notifications. They ring even when voi is closed.": [
-"设置 → 🔔 通知。即使关闭 voi 也会响。",
-"Tetapan → 🔔 Pemberitahuan. Ia tetap berbunyi walaupun voi ditutup."
+"Settings → 🔔 Notifications. They ring even when KopiMew is closed.": [
+"设置 → 🔔 通知。即使关闭 KopiMew 也会响。",
+"Tetapan → 🔔 Pemberitahuan. Ia tetap berbunyi walaupun KopiMew ditutup."
 ],
 "No alarms yet.": [
 "还没有闹钟。",
@@ -6649,9 +6649,9 @@ export const TEXT = {
 "40 °C 或以上：今天就看医生；若意识混乱、非常嗜睡或呼吸急促，请拨打 999。",
 "40 °C atau lebih: jumpa doktor hari ini, atau hubungi 999 jika keliru, sangat mengantuk atau sesak nafas."
 ],
-"⚕️ voi helps you remember and keep track. It isn't medical advice and doesn't replace a doctor or pharmacist. In an emergency call": [
-"⚕️ voi 帮你记住和追踪，但不是医疗建议，也不能取代医生或药剂师。紧急情况请拨打",
-"⚕️ voi membantu anda ingat dan menjejak. Ia bukan nasihat perubatan dan tidak menggantikan doktor atau ahli farmasi. Dalam kecemasan, hubungi"
+"⚕️ KopiMew helps you remember and keep track. It isn't medical advice and doesn't replace a doctor or pharmacist. In an emergency call": [
+"⚕️ KopiMew 帮你记住和追踪，但不是医疗建议，也不能取代医生或药剂师。紧急情况请拨打",
+"⚕️ KopiMew membantu anda ingat dan menjejak. Ia bukan nasihat perubatan dan tidak menggantikan doktor atau ahli farmasi. Dalam kecemasan, hubungi"
 ],
 "(or 112 from a mobile).": [
 "（手机也可拨 112）。",
@@ -6685,9 +6685,9 @@ export const TEXT = {
 "还没有药物。",
 "Belum ada ubat."
 ],
-"Add what you take, what it's for and when. voi reminds you on your phone, with Taken and Snooze buttons.": [
-"添加你服用的药、用途和时间。voi 会在手机上提醒你，并提供“已服用”和“稍后提醒”按钮。",
-"Tambah apa yang anda ambil, untuk apa dan bila. voi mengingatkan anda di telefon, dengan butang Sudah Ambil dan Tunda."
+"Add what you take, what it's for and when. KopiMew reminds you on your phone, with Taken and Snooze buttons.": [
+"添加你服用的药、用途和时间。KopiMew 会在手机上提醒你，并提供“已服用”和“稍后提醒”按钮。",
+"Tambah apa yang anda ambil, untuk apa dan bila. KopiMew mengingatkan anda di telefon, dengan butang Sudah Ambil dan Tunda."
 ],
 "Usual adult doses from the pack. Children's doses differ. Always read the label or ask a pharmacist, especially if pregnant, breastfeeding, or taking other medicines.": [
 "以上为包装上的一般成人剂量，儿童剂量不同。请务必阅读标签或咨询药剂师，尤其是怀孕、哺乳或正在服用其他药物时。",
@@ -7037,9 +7037,9 @@ export const TEXT = {
 "满分 100：睡眠、饮水、运动对比你自己的目标，加上心情。需至少记录其中两项。",
 "Daripada 100: tidur, air dan aktiviti berbanding matlamat sendiri, serta mood. Perlu sekurang-kurangnya dua dicatat."
 ],
-"Keep logging and voi will point out what's changing.": [
-"持续记录，voi 会告诉你有什么变化。",
-"Teruskan mencatat dan voi akan tunjukkan apa yang berubah."
+"Keep logging and KopiMew will point out what's changing.": [
+"持续记录，KopiMew 会告诉你有什么变化。",
+"Teruskan mencatat dan KopiMew akan tunjukkan apa yang berubah."
 ],
 "same as before": [
 "和之前一样",
@@ -8993,9 +8993,9 @@ export const TEXT = {
 "付款账户",
 "Dibayar dari"
 ],
-"Not tracked in voi": [
-"未在 voi 中记录",
-"Tidak dijejak dalam voi"
+"Not tracked in KopiMew": [
+"未在 KopiMew 中记录",
+"Tidak dijejak dalam KopiMew"
 ],
 "Extra payment on top of the monthly instalment": [
 "每月分期之外的额外还款",
@@ -10001,9 +10001,9 @@ export const TEXT = {
 "转入账户",
 "Ke akaun"
 ],
-"Outside voi": [
-"voi 外",
-"Di luar voi"
+"Outside KopiMew": [
+"KopiMew 外",
+"Di luar KopiMew"
 ],
 "Counts towards a goal": [
 "计入目标",
@@ -10105,9 +10105,9 @@ export const TEXT = {
 "已保存，将自动重复。",
 "Disimpan. Ia akan berulang secara automatik."
 ],
-"Saved. voi will ask you on each payday.": [
-"已保存。voi 会在每个发薪日问你。",
-"Disimpan. voi akan tanya anda setiap hari gaji."
+"Saved. KopiMew will ask you on each payday.": [
+"已保存。KopiMew 会在每个发薪日问你。",
+"Disimpan. KopiMew akan tanya anda setiap hari gaji."
 ],
 "🔁 Edit the auto-transfer": [
 "🔁 编辑自动转账",
@@ -10185,9 +10185,9 @@ export const TEXT = {
 "目前实际余额",
 "Baki sebenar sekarang"
 ],
-"voi adds an adjustment so the balance matches your bank.": [
-"voi 会添加调整，让余额与银行一致。",
-"voi menambah pelarasan supaya baki sepadan dengan bank anda."
+"KopiMew adds an adjustment so the balance matches your bank.": [
+"KopiMew 会添加调整，让余额与银行一致。",
+"KopiMew menambah pelarasan supaya baki sepadan dengan bank anda."
 ],
 "Balance adjustment": [
 "余额调整",
@@ -10833,9 +10833,9 @@ export const TEXT = {
 "有密码保护的 PDF：打开一次，然后保存或打印一份无密码的副本。",
 "PDF dilindungi kata laluan: buka sekali dan simpan atau cetak salinan tanpa kata laluan."
 ],
-"Nothing is sent anywhere but your own voi server.": [
-"数据只会发送到你自己的 voi 服务器。",
-"Tiada apa dihantar ke mana-mana selain pelayan voi anda sendiri."
+"Nothing is sent anywhere but your own KopiMew server.": [
+"数据只会发送到你自己的 KopiMew 服务器。",
+"Tiada apa dihantar ke mana-mana selain pelayan KopiMew anda sendiri."
 ],
 "imported before": [
 "之前已导入",
@@ -10897,9 +10897,9 @@ export const TEXT = {
 "需要类别",
 "Perlu kategori"
 ],
-"Already in voi": [
-"已在 voi 中",
-"Sudah ada dalam voi"
+"Already in KopiMew": [
+"已在 KopiMew 中",
+"Sudah ada dalam KopiMew"
 ],
 "To check": [
 "待检查",
@@ -10909,9 +10909,9 @@ export const TEXT = {
 "余额核对",
 "Semakan baki"
 ],
-"Usually it's transactions from before this statement that aren't in voi, or a different opening balance.": [
-"通常是此账单之前的交易未录入 voi，或期初余额不同。",
-"Biasanya ia transaksi sebelum penyata ini yang tiada dalam voi, atau baki pembukaan berbeza."
+"Usually it's transactions from before this statement that aren't in KopiMew, or a different opening balance.": [
+"通常是此账单之前的交易未录入 KopiMew，或期初余额不同。",
+"Biasanya ia transaksi sebelum penyata ini yang tiada dalam KopiMew, atau baki pembukaan berbeza."
 ],
 "Balance adjustment (statement)": [
 "余额调整（账单）",
@@ -11798,8 +11798,8 @@ export const TEXT = {
 "Perubahan anda sendiri dalam Tetapan › Peraturan masih diutamakan. Anda boleh buat asal dengan menetap semula di sana."
 ],
 "✅ You're on the rules built into this version of voi.": [
-"✅ 你正在使用此版本 voi 内置的规则。",
-"✅ Anda menggunakan peraturan terbina dalam versi voi ini."
+"✅ 你正在使用此版本 KopiMew 内置的规则。",
+"✅ Anda menggunakan peraturan terbina dalam versi KopiMew ini."
 ],
 "Go back to the built-in rules": [
 "恢复内置规则",
@@ -12217,9 +12217,9 @@ export const TEXT = {
 "选择今天之后的日期",
 "Pilih hari selepas hari ini"
 ],
-"voi won't count it until you confirm it arrived. When should it ask again?": [
-"确认到账前 voi 不会计入。什么时候再问你？",
-"voi tidak akan mengiranya sehingga anda sahkan ia dah masuk. Bila patut tanya lagi?"
+"KopiMew won't count it until you confirm it arrived. When should it ask again?": [
+"确认到账前 KopiMew 不会计入。什么时候再问你？",
+"KopiMew tidak akan mengiranya sehingga anda sahkan ia dah masuk. Bila patut tanya lagi?"
 ],
 "It won't be added until then, so your balance doesn't show money you don't have yet.": [
 "在那之前不会添加，这样余额不会显示你还没拿到的钱。",
@@ -12693,9 +12693,9 @@ export const TEXT = {
 "你实际能拿到多少？",
 "Berapa sebenarnya gaji bersih anda?"
 ],
-"Pick the country you work in and enter your pay. voi works out the pension contributions (EPF, CPF or BPJS), social security, income tax and what you cost your employer. Working somewhere else? Enter that country's rules yourself.": [
-"选择你工作的国家并输入薪资。voi 会算出退休金缴款（公积金、CPF 或 BPJS）、社会保障、所得税以及雇主为你付出的成本。在其他地方工作？自己输入那个国家的规则。",
-"Pilih negara anda bekerja dan masukkan gaji anda. voi mengira caruman pencen (KWSP, CPF atau BPJS), keselamatan sosial, cukai pendapatan dan kos anda kepada majikan. Bekerja di tempat lain? Masukkan peraturan negara itu sendiri."
+"Pick the country you work in and enter your pay. KopiMew works out the pension contributions (EPF, CPF or BPJS), social security, income tax and what you cost your employer. Working somewhere else? Enter that country's rules yourself.": [
+"选择你工作的国家并输入薪资。KopiMew 会算出退休金缴款（公积金、CPF 或 BPJS）、社会保障、所得税以及雇主为你付出的成本。在其他地方工作？自己输入那个国家的规则。",
+"Pilih negara anda bekerja dan masukkan gaji anda. KopiMew mengira caruman pencen (KWSP, CPF atau BPJS), keselamatan sosial, cukai pendapatan dan kos anda kepada majikan. Bekerja di tempat lain? Masukkan peraturan negara itu sendiri."
 ],
 "⚠️ Can't work out this pay yet": [
 "⚠️ 暂时无法计算此薪资",
@@ -12869,9 +12869,9 @@ export const TEXT = {
 "用于我的税务计算",
 "Guna dalam cukai saya"
 ],
-"Tag spending that counts for tax relief (books, gadgets, internet, gym, dental, childcare, SSPN…) when you add or edit it, and voi adds it up against each limit.": [
-"添加或编辑支出时，标记可享税务减免的项目（书籍、电子产品、网络、健身房、牙科、托儿、SSPN…），voi 会按各项上限累计。",
-"Tandakan perbelanjaan yang layak untuk pelepasan cukai (buku, gajet, internet, gim, pergigian, penjagaan kanak-kanak, SSPN…) semasa menambah atau menyuntingnya, dan voi akan menjumlahkannya mengikut setiap had."
+"Tag spending that counts for tax relief (books, gadgets, internet, gym, dental, childcare, SSPN…) when you add or edit it, and KopiMew adds it up against each limit.": [
+"添加或编辑支出时，标记可享税务减免的项目（书籍、电子产品、网络、健身房、牙科、托儿、SSPN…），KopiMew 会按各项上限累计。",
+"Tandakan perbelanjaan yang layak untuk pelepasan cukai (buku, gajet, internet, gim, pergigian, penjagaan kanak-kanak, SSPN…) semasa menambah atau menyuntingnya, dan KopiMew akan menjumlahkannya mengikut setiap had."
 ],
 "Keep receipts for 7 years. Suggestions are a guide: check each relief's conditions.": [
 "收据保留 7 年。建议仅供参考：请核对每项减免的条件。",
@@ -13141,9 +13141,9 @@ export const TEXT = {
 "公司在哪里？（可选）",
 "Di mana syarikat itu? (pilihan)"
 ],
-"No contributions or tax are taken from your pay. You still pay tax where you live, so voi sets the monthly amount aside for you.": [
-"不会从你的薪资中扣除缴款或税款。你仍需在居住地缴税，所以 voi 会为你预留每月金额。",
-"Tiada caruman atau cukai dipotong daripada gaji anda. Anda masih membayar cukai di tempat anda tinggal, jadi voi mengetepikan jumlah bulanan untuk anda."
+"No contributions or tax are taken from your pay. You still pay tax where you live, so KopiMew sets the monthly amount aside for you.": [
+"不会从你的薪资中扣除缴款或税款。你仍需在居住地缴税，所以 KopiMew 会为你预留每月金额。",
+"Tiada caruman atau cukai dipotong daripada gaji anda. Anda masih membayar cukai di tempat anda tinggal, jadi KopiMew mengetepikan jumlah bulanan untuk anda."
 ],
 "Your EPF rate": [
 "你的公积金费率",
@@ -13265,9 +13265,9 @@ export const TEXT = {
 "家庭共用",
 "Isi rumah bersama"
 ],
-"an account outside voi": [
-"voi 以外的账户",
-"akaun di luar voi"
+"an account outside KopiMew": [
+"KopiMew 以外的账户",
+"akaun di luar KopiMew"
 ],
 "RM500 · 25% of Salary · on payday": [
 "RM500 · 薪水的 25% · 发薪日",
@@ -13605,13 +13605,13 @@ export const TEXT = {
 "每月多还一点最低还款以上的金额，能提早好几年还清。",
 "Membayar lebih daripada minimum setiap bulan melunaskannya bertahun lebih awal."
 ],
-"Then voi can work out what it costs and when it ends.": [
-"这样 voi 就能算出它的成本和结束时间。",
-"Kemudian voi boleh mengira kosnya dan bila ia tamat."
+"Then KopiMew can work out what it costs and when it ends.": [
+"这样 KopiMew 就能算出它的成本和结束时间。",
+"Kemudian KopiMew boleh mengira kosnya dan bila ia tamat."
 ],
-"Pick your country (Malaysia, Singapore, Indonesia or your own rules). voi works out pension, social security and tax, and what you actually take home.": [
-"选择你的国家（马来西亚、新加坡、印尼或自定义规则）。voi 会算出退休金、社会保障和税，以及你实际拿到多少。",
-"Pilih negara anda (Malaysia, Singapura, Indonesia atau peraturan anda sendiri). voi mengira pencen, keselamatan sosial dan cukai, serta gaji bersih sebenar anda."
+"Pick your country (Malaysia, Singapore, Indonesia or your own rules). KopiMew works out pension, social security and tax, and what you actually take home.": [
+"选择你的国家（马来西亚、新加坡、印尼或自定义规则）。KopiMew 会算出退休金、社会保障和税，以及你实际拿到多少。",
+"Pilih negara anda (Malaysia, Singapura, Indonesia atau peraturan anda sendiri). KopiMew mengira pencen, keselamatan sosial dan cukai, serta gaji bersih sebenar anda."
 ],
 "Spending more than you earn": [
 "花的比赚的多",
@@ -13981,9 +13981,9 @@ export const TEXT = {
 "💤 小睡",
 "💤 Tidur sekejap"
 ],
-"From when you left voi and came back. How did you sleep?": [
-"从你离开 voi 到回来的时间。睡得怎么样？",
-"Dari masa anda tinggalkan voi dan kembali. Bagaimana tidur anda?"
+"From when you left KopiMew and came back. How did you sleep?": [
+"从你离开 KopiMew 到回来的时间。睡得怎么样？",
+"Dari masa anda tinggalkan KopiMew dan kembali. Bagaimana tidur anda?"
 ],
 "I'm awake": [
 "我醒了",
@@ -14109,9 +14109,9 @@ export const TEXT = {
 "一切从什么时候开始？",
 "Bila semuanya bermula?"
 ],
-"Add the day you got together. voi will count your days, remind you of anniversaries and mark milestones like day 100.": [
-"添加你们在一起的那天。voi 会帮你们数日子、提醒纪念日，并标记第 100 天之类的里程碑。",
-"Tambah hari anda mula bersama. voi akan mengira hari anda, mengingatkan ulang tahun dan menandakan pencapaian seperti hari ke-100."
+"Add the day you got together. KopiMew will count your days, remind you of anniversaries and mark milestones like day 100.": [
+"添加你们在一起的那天。KopiMew 会帮你们数日子、提醒纪念日，并标记第 100 天之类的里程碑。",
+"Tambah hari anda mula bersama. KopiMew akan mengira hari anda, mengingatkan ulang tahun dan menandakan pencapaian seperti hari ke-100."
 ],
 "Set our anniversary": [
 "设定我们的纪念日",
@@ -14781,13 +14781,13 @@ export const TEXT = {
 "OpenStreetMap，鲜艳配色",
 "OpenStreetMap, warna terang"
 ],
-"That map style didn't load, so voi switched to a backup map": [
-"该地图样式加载失败，voi 已切换到备用地图",
-"Gaya peta itu gagal dimuatkan, jadi voi beralih ke peta sandaran"
+"That map style didn't load, so KopiMew switched to a backup map": [
+"该地图样式加载失败，KopiMew 已切换到备用地图",
+"Gaya peta itu gagal dimuatkan, jadi KopiMew beralih ke peta sandaran"
 ],
-"🟢 In voi now": [
-"🟢 正在使用 voi",
-"🟢 Dalam voi sekarang"
+"🟢 In KopiMew now": [
+"🟢 正在使用 KopiMew",
+"🟢 Dalam KopiMew sekarang"
 ],
 "🟢 Online": [
 "🟢 在线",
@@ -15209,13 +15209,13 @@ export const TEXT = {
 "闹钟",
 "Penggera"
 ],
-"⏰ Turn on notifications so alarms ring even when voi is closed.": [
-"⏰ 开启通知，即使关闭 voi 闹钟也会响。",
-"⏰ Hidupkan pemberitahuan supaya penggera berbunyi walaupun voi ditutup."
+"⏰ Turn on notifications so alarms ring even when KopiMew is closed.": [
+"⏰ 开启通知，即使关闭 KopiMew 闹钟也会响。",
+"⏰ Hidupkan pemberitahuan supaya penggera berbunyi walaupun KopiMew ditutup."
 ],
-"Settings → Sound & notifications. While voi is open, alarms ring right here.": [
-"设置 → 声音与通知。voi 开着的时候，闹钟会直接在这里响。",
-"Tetapan → Bunyi & pemberitahuan. Semasa voi dibuka, penggera berbunyi di sini."
+"Settings → Sound & notifications. While KopiMew is open, alarms ring right here.": [
+"设置 → 声音与通知。KopiMew 开着的时候，闹钟会直接在这里响。",
+"Tetapan → Bunyi & pemberitahuan. Semasa KopiMew dibuka, penggera berbunyi di sini."
 ],
 "Next alarm": [
 "下一个闹钟",
@@ -16261,9 +16261,9 @@ export const TEXT = {
 "⭐ 最爱：多推荐它",
 "⭐ Kegemaran: cadangkan lebih kerap"
 ],
-"Add what you own and voi builds outfits from it, matched to the weather and occasion, and avoids what you wore in the last 3 days.": [
-"添加你拥有的衣服，voi 会根据天气和场合帮你搭配，并避开你最近 3 天穿过的。",
-"Tambah pakaian anda dan voi akan gayakan daripadanya, ikut cuaca dan majlis, serta elak apa yang anda pakai dalam 3 hari lepas."
+"Add what you own and KopiMew builds outfits from it, matched to the weather and occasion, and avoids what you wore in the last 3 days.": [
+"添加你拥有的衣服，KopiMew 会根据天气和场合帮你搭配，并避开你最近 3 天穿过的。",
+"Tambah pakaian anda dan KopiMew akan gayakan daripadanya, ikut cuaca dan majlis, serta elak apa yang anda pakai dalam 3 hari lepas."
 ],
 "➕ Add an item": [
 "➕ 添加单品",
@@ -16341,9 +16341,9 @@ export const TEXT = {
 "评分能帮你找出合适的搭配。",
 "Penilaian bantu anda tahu apa yang sesuai."
 ],
-"Tip: add your own clothes under Wardrobe and voi suggests from them.": [
-"小贴士：在“衣橱”添加你的衣服，voi 就会从中推荐。",
-"Tip: tambah pakaian anda di Almari dan voi akan cadangkan daripadanya."
+"Tip: add your own clothes under Wardrobe and KopiMew suggests from them.": [
+"小贴士：在“衣橱”添加你的衣服，KopiMew 就会从中推荐。",
+"Tip: tambah pakaian anda di Almari dan KopiMew akan cadangkan daripadanya."
 ],
 "Spotify didn't load": [
 "Spotify 加载失败",
@@ -16393,13 +16393,13 @@ export const TEXT = {
 "此浏览器会自行选择扬声器（手机也是如此）；通话时请使用手机的音频菜单。",
 "Pelayar ini memilih pembesar suara sendiri (seperti telefon); gunakan menu audio telefon anda semasa panggilan."
 ],
-"Add voi to your home screen: in Chrome tap ⋮ → “Install app”; in Safari tap Share → “Add to Home Screen”.": [
-"将 voi 添加到主屏幕：在 Chrome 中点按 ⋮ → “安装应用”；在 Safari 中点按 分享 → “添加到主屏幕”。",
-"Tambah voi ke skrin utama: dalam Chrome ketik ⋮ → “Pasang apl”; dalam Safari ketik Kongsi → “Tambah ke Skrin Utama”."
+"Add KopiMew to your home screen: in Chrome tap ⋮ → “Install app”; in Safari tap Share → “Add to Home Screen”.": [
+"将 KopiMew 添加到主屏幕：在 Chrome 中点按 ⋮ → “安装应用”；在 Safari 中点按 分享 → “添加到主屏幕”。",
+"Tambah KopiMew ke skrin utama: dalam Chrome ketik ⋮ → “Pasang apl”; dalam Safari ketik Kongsi → “Tambah ke Skrin Utama”."
 ],
-"You both go back to using voi on your own. Your personal trackers (sleep, water, weight, food, diary…) and private things come with you; shared history stays with the space. You can link again any time.": [
-"你们将各自回到独立使用 voi。你的个人记录（睡眠、饮水、体重、饮食、日记……）和私密内容会跟着你；共享记录留在空间中。你们可以随时重新连接。",
-"Anda berdua kembali menggunakan voi sendiri-sendiri. Penjejak peribadi anda (tidur, air, berat, makanan, diari…) dan perkara peribadi ikut bersama anda; sejarah kongsi kekal dalam ruang itu. Anda boleh pautkan semula bila-bila masa."
+"You both go back to using KopiMew on your own. Your personal trackers (sleep, water, weight, food, diary…) and private things come with you; shared history stays with the space. You can link again any time.": [
+"你们将各自回到独立使用 KopiMew。你的个人记录（睡眠、饮水、体重、饮食、日记……）和私密内容会跟着你；共享记录留在空间中。你们可以随时重新连接。",
+"Anda berdua kembali menggunakan KopiMew sendiri-sendiri. Penjejak peribadi anda (tidur, air, berat, makanan, diari…) dan perkara peribadi ikut bersama anda; sejarah kongsi kekal dalam ruang itu. Anda boleh pautkan semula bila-bila masa."
 ],
 "This device can't share its screen (phones mostly can't yet; use a computer)": [
 "此设备无法共享屏幕（大多数手机暂不支持；请使用电脑）",
@@ -17032,7 +17032,7 @@ export const PATTERNS = {
 "Nyahpaut {1}? Anda akan log masuk dengan e-mel, telefon atau nama pengguna."
 ],
 "Link with me on voi: my code is {1}": [
-"在 voi 上和我配对吧：我的代码是 {1}",
+"在 KopiMew 上和我配对吧：我的代码是 {1}",
 "Pautkan dengan saya di voi: kod saya {1}"
 ],
 "Choose exactly what {1} can see.": [
@@ -17043,9 +17043,9 @@ export const PATTERNS = {
 "与 {1} 解除配对？实时分享将立即停止。",
 "Putuskan pasangan dengan {1}? Perkongsian langsung akan berhenti serta-merta."
 ],
-"Status: {1}. Messages, calls, reminders, alarms and medicine times arrive even when voi is closed.": [
-"状态：{1}。即使 voi 已关闭，消息、通话、提醒、闹钟和服药时间也会送达。",
-"Status: {1}. Mesej, panggilan, peringatan, penggera dan waktu ubat tetap sampai walaupun voi ditutup."
+"Status: {1}. Messages, calls, reminders, alarms and medicine times arrive even when KopiMew is closed.": [
+"状态：{1}。即使 KopiMew 已关闭，消息、通话、提醒、闹钟和服药时间也会送达。",
+"Status: {1}. Mesej, panggilan, peringatan, penggera dan waktu ubat tetap sampai walaupun KopiMew ditutup."
 ],
 "{1}: name, coat and accessory. Double-tap a cat for a treat.": [
 "{1}：名字、毛色和配饰。双击猫咪给它零食。",
@@ -18200,7 +18200,7 @@ export const PATTERNS = {
 "Sentiasa buat begini untuk “{1}”"
 ],
 "Already in voi: “{1}” ({2}). Ticked = link them, so it isn't counted twice.": [
-"voi 中已有：“{1}”（{2}）。勾选 = 关联它们，避免重复计算。",
+"KopiMew 中已有：“{1}”（{2}）。勾选 = 关联它们，避免重复计算。",
 "Sudah ada dalam voi: “{1}” ({2}). Tanda = pautkan, supaya tidak dikira dua kali."
 ],
 "Show {1} more": [
@@ -18375,9 +18375,9 @@ export const PATTERNS = {
 "现在 {1}",
 "sekarang {1}"
 ],
-"Now {1}. voi checks every couple of minutes, even with the app closed, and sends you a notification once.": [
-"现在 {1}。即使应用已关闭，voi 也会每隔几分钟检查一次，并给你发一次通知。",
-"Sekarang {1}. voi menyemak setiap beberapa minit, walaupun aplikasi ditutup, dan menghantar pemberitahuan sekali."
+"Now {1}. KopiMew checks every couple of minutes, even with the app closed, and sends you a notification once.": [
+"现在 {1}。即使应用已关闭，KopiMew 也会每隔几分钟检查一次，并给你发一次通知。",
+"Sekarang {1}. KopiMew menyemak setiap beberapa minit, walaupun aplikasi ditutup, dan menghantar pemberitahuan sekali."
 ],
 "It's already {1} {2}: you'll be notified on the next check.": [
 "已经 {1} {2}：下次检查时会通知你。",
@@ -18483,9 +18483,9 @@ export const PATTERNS = {
 "{1} 未到账",
 "{1} belum masuk"
 ],
-"OK, voi will ask again on {1}": [
-"好的，voi 会在 {1} 再问你",
-"OK, voi akan tanya lagi pada {1}"
+"OK, KopiMew will ask again on {1}": [
+"好的，KopiMew 会在 {1} 再问你",
+"OK, KopiMew akan tanya lagi pada {1}"
 ],
 "OK, it will be added on {1} instead": [
 "好的，将改为在 {1} 添加",
@@ -18695,9 +18695,9 @@ export const PATTERNS = {
 "留空则使用今日汇率（{1}）。输入雇主的汇率或银行给的汇率来固定它。",
 "Biarkan kosong untuk guna kadar hari ini ({1}). Masukkan kadar majikan atau kadar bank anda untuk menetapkannya."
 ],
-"voi has no {1}→{2} rate. Enter the rate you're paid at, or add one in Money settings.": [
-"voi 没有 {1}→{2} 的汇率。请输入你的薪资汇率，或在财务设置中添加。",
-"voi tiada kadar {1}→{2}. Masukkan kadar gaji anda, atau tambah dalam tetapan Wang."
+"KopiMew has no {1}→{2} rate. Enter the rate you're paid at, or add one in Money settings.": [
+"KopiMew 没有 {1}→{2} 的汇率。请输入你的薪资汇率，或在财务设置中添加。",
+"KopiMew tiada kadar {1}→{2}. Masukkan kadar gaji anda, atau tambah dalam tetapan Wang."
 ],
 "Enter the {1} to {2} exchange rate": [
 "输入 {1} 兑 {2} 的汇率",
