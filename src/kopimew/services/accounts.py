@@ -36,25 +36,6 @@ def norm_email(v: str) -> str | None:
     return v
 
 
-def norm_phone(v: str) -> str | None:
-    """Keep digits and a leading +; a local Malaysian 01x number becomes +601x."""
-    v = (v or "").strip()
-    if not v:
-        return None
-    digits = re.sub(r"\D", "", v)
-    if v.startswith("+"):
-        out = "+" + digits
-    elif digits.startswith("00"):
-        out = "+" + digits[2:]
-    elif digits.startswith("0"):
-        out = "+60" + digits[1:]  # local format (KopiMew's home is Malaysia)
-    else:
-        out = "+" + digits
-    if not 8 <= len(out) - 1 <= 15:
-        raise BadRequest("That phone number doesn't look right")
-    return out
-
-
 async def _taken(ctx: Ctx, col: Any, value: str, me: int | None = None) -> bool:
     q = select(User.id).where(col == value)
     if me:
@@ -81,31 +62,36 @@ async def register(
     display_name: str,
     device: tuple[str, str] = ("", ""),
     email: str = "",
-    phone: str = "",
+    email_verified: bool = False,
 ) -> str:
-    user = await create_user(ctx, username, password, display_name, email=email, phone=phone)
+    user = await create_user(
+        ctx, username, password, display_name, email=email, email_verified=email_verified
+    )
     return await _new_session(ctx, user, device)
 
 
 async def create_user(
-    ctx: Ctx, username: str, password: str | None, display_name: str, email: str = "", phone: str = ""
+    ctx: Ctx,
+    username: str,
+    password: str | None,
+    display_name: str,
+    email: str = "",
+    email_verified: bool = False,
 ) -> User:
-    em, ph = norm_email(email), norm_phone(phone)
+    em = norm_email(email)
     username = (username or "").lower()
-    if not (username or em or ph):
-        raise BadRequest("Choose a username, or sign up with your email or phone")
+    if not (username or em):
+        raise BadRequest("Choose a username and enter your email")
     if username and await _taken(ctx, User.username, username):
         raise Conflict("That username is taken")
     if em and await _taken(ctx, User.email, em):
         raise Conflict("That email already has an account. Sign in instead.")
-    if ph and await _taken(ctx, User.phone, ph):
-        raise Conflict("That phone number already has an account. Sign in instead.")
     if not username:
         username = await free_username(ctx, em.split("@")[0] if em else (display_name or "KopiMew"))
     user = User(
         username=username,
         email=em,
-        phone=ph,
+        email_verified=bool(em and email_verified),
         display_name=(display_name or username)[:40],
         # no password (signed up with Google/Microsoft): "!" never matches a hash
         password_hash=await _strong_hash(password, username, em or "")
@@ -127,15 +113,10 @@ async def _strong_hash(password: str, username: str, email: str) -> str:
 
 
 async def find_login(ctx: Ctx, who: str) -> User | None:
-    """Username, email or phone number."""
+    """Username or email."""
     who = who.strip()
     if "@" in who:
         return await ctx.db.scalar(select(User).where(User.email == who.lower()))
-    if re.fullmatch(r"[+\d][\d\s()-]{6,}", who):
-        try:
-            return await ctx.db.scalar(select(User).where(User.phone == norm_phone(who)))
-        except BadRequest:
-            return None
     return await ctx.db.scalar(select(User).where(User.username == who.lower()))
 
 
@@ -326,7 +307,6 @@ async def me(ctx: Ctx, user: User) -> dict[str, Any]:
         # only ever sent to yourself (your partner gets user_out without these)
         "account": {
             "email": user.email or "",
-            "phone": user.phone or "",
             "has_password": not user.password_hash.startswith("!"),
             "email_verified": bool(user.email_verified),
             "linked": [{"provider": i.provider, "email": i.email or ""} for i in links],
@@ -361,11 +341,6 @@ async def update_me(ctx: Ctx, user: User, body: MePatch, current_token: str = ""
         if em != user.email:
             user.email_verified = False  # a new address has to be verified again
         user.email = em
-    if body.phone is not None:
-        ph = norm_phone(body.phone)
-        if ph and await _taken(ctx, User.phone, ph, user.id):
-            raise Conflict("That phone number is used by another account")
-        user.phone = ph
     if body.password:
         has_password = not user.password_hash.startswith("!")
         if has_password and not await security.verify_password(body.old_password or "", user.password_hash):

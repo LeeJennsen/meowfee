@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from kopimew.api.deps import COOKIE, CtxDep, UserDep, client_ip, has_app_header, session_token
-from kopimew.core.errors import AppError, Forbidden, TooMany
+from kopimew.core.errors import AppError, BadRequest, Forbidden, TooMany
 from kopimew.schemas.api import LoginIn, MePatch, RegisterIn
 from kopimew.services import accounts, mail, oauth
 
@@ -135,8 +135,23 @@ async def register(body: RegisterIn, request: Request, ctx: CtxDep):
         if not hmac.compare_digest(body.invite_code.encode(), settings.registration_code.encode()):
             raise Forbidden("That invite code isn't right")
     device = (request.headers.get("user-agent", ""), client_ip(request))
+    # The email must be theirs: a code sent to it (when this server can send email).
+    verified = False
+    if mail.configured(settings) or (settings.env == "test" and body.email_code):
+        if not body.email:
+            raise BadRequest("Enter your email")
+        if not body.email_code:
+            raise BadRequest("Enter the code we emailed you")
+        await mail.check_signup_code(ctx, accounts.norm_email(body.email) or "", body.email_code)
+        verified = True
     token = await accounts.register(
-        ctx, body.username, body.password, body.display_name, device, email=body.email, phone=body.phone
+        ctx,
+        body.username,
+        body.password,
+        body.display_name,
+        device,
+        email=body.email,
+        email_verified=verified,
     )
     return _with_cookie(request, token)
 
@@ -211,17 +226,13 @@ class ForgotIn(BaseModel):
 
 
 class ResetIn(BaseModel):
-    token: str = Field(min_length=20, max_length=200)
+    who: str = Field(min_length=3, max_length=254)
+    code: str = Field(min_length=4, max_length=12)
     password: str = Field(min_length=8, max_length=256)
 
 
-def _base_url(request: Request) -> str:
-    st = request.app.state.settings
-    if st.public_url:
-        return st.public_url
-    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
-    return f"{proto}://{host}"
+class SignupCodeIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
 
 
 @router.post("/me/email/send-code")
@@ -234,10 +245,19 @@ async def email_verify(body: CodeIn, user: UserDep, ctx: CtxDep):
     return await mail.check_verify_code(ctx, user, body.code)
 
 
+@router.post("/signup/code")
+async def signup_code(body: SignupCodeIn, request: Request, ctx: CtxDep):
+    """Step 1 of signing up: email a code that proves the address is theirs."""
+    _csrf(request)
+    if _signup_mode(request.app.state.settings) == "closed":
+        raise Forbidden("Sign-up is closed")
+    return await mail.send_signup_code(ctx, body.email, client_ip(request))
+
+
 @router.post("/password/forgot")
 async def password_forgot(body: ForgotIn, request: Request, ctx: CtxDep):
     _csrf(request)
-    await mail.send_reset(ctx, body.who, _base_url(request), client_ip(request))
+    await mail.send_reset(ctx, body.who, client_ip(request))
     return {"ok": True}  # the same answer whether or not the account exists
 
 
@@ -246,5 +266,5 @@ async def password_reset(body: ResetIn, request: Request, ctx: CtxDep):
     _csrf(request)
     if not await ctx.limiter.hit(f"reset-try:{client_ip(request)}", limit=20, window_s=3600):
         raise TooMany("Too many attempts. Try again later.")
-    await mail.reset_password(ctx, body.token, body.password)
+    await mail.reset_password(ctx, body.who, body.code, body.password)
     return {"ok": True}

@@ -1,4 +1,4 @@
-"""Sign in with username, email or phone; account details stay private; Google/Microsoft."""
+"""Sign in with username or email; account details stay private; Google/Microsoft."""
 
 import urllib.parse
 
@@ -11,21 +11,42 @@ def _reg(new_client, **body):
     return c, r
 
 
-def test_signup_and_login_with_email_or_phone(new_client):
-    c, r = _reg(new_client, email="Mei.Ling@Example.com", phone="012-345 6789", display_name="Mei")
+def test_signup_needs_the_emailed_code_and_login_by_email(client, monkeypatch, new_client):
+    import re as _re
+
+    from kopimew.services import mail
+
+    for k, v in {"smtp_host": "smtp.test", "smtp_user": "bot@test", "smtp_password": "x"}.items():
+        monkeypatch.setattr(client.app.state.settings, k, v)  # "email is set up"
+    body = {
+        "username": "meiling",
+        "email": "Mei.Ling@Example.com",
+        "password": "tulip-garden-42",
+        "display_name": "Mei",
+    }
+    c = new_client()
+    assert c.post("/api/register", json=body, headers=H).status_code == 400  # no code yet
+    assert c.post("/api/signup/code", json={"email": body["email"]}, headers=H).status_code == 200
+    code = _re.search(
+        r"\b(\d{6})\b", next(m for m in reversed(mail.SENT) if m["to"] == "mei.ling@example.com")["text"]
+    ).group(1)
+    wrong = "000000" if code != "000000" else "111111"
+    assert c.post("/api/register", json={**body, "email_code": wrong}, headers=H).status_code == 400
+    r = c.post("/api/register", json={**body, "email_code": code}, headers=H)
     assert r.status_code == 200, r.text
     acc = c.get("/api/me").json()["account"]
-    assert acc == {
-        "email": "mei.ling@example.com",
-        "phone": "+60123456789",
-        "has_password": True,
-        "email_verified": False,
-        "linked": [],
-        "prefs": None,
-        "role": "user",
-    }
-    assert c.get("/api/me").json()["user"]["username"].startswith("mei.ling")
-    for who in ("MEI.LING@example.com", "+60 12-345 6789", "0123456789"):
+    assert acc["email"] == "mei.ling@example.com" and acc["email_verified"] is True and "phone" not in acc
+    assert (
+        c.post(
+            "/api/register", json={**body, "username": "meiling2", "email_code": code}, headers=H
+        ).status_code
+        == 400
+    )  # used up
+    assert (
+        new_client().post("/api/signup/code", json={"email": "mei.ling@example.com"}, headers=H).status_code
+        == 400
+    )  # taken
+    for who in ("MEI.LING@example.com", "meiling"):
         assert (
             new_client()
             .post("/api/login", json={"username": who, "password": "tulip-garden-42"}, headers=H)
@@ -34,23 +55,19 @@ def test_signup_and_login_with_email_or_phone(new_client):
         ), who
     assert (
         new_client()
-        .post("/api/login", json={"username": "0123456789", "password": "nope-nope"}, headers=H)
+        .post("/api/login", json={"username": "meiling", "password": "nope-nope"}, headers=H)
         .status_code
         == 401
     )
-    # taken
-    assert _reg(new_client, email="mei.ling@example.com")[1].status_code == 409
-    assert _reg(new_client)[1].status_code == 400  # nothing to sign in with
-    assert _reg(new_client, email="not-an-email")[1].status_code == 400
 
 
 def test_existing_user_adds_details_later_and_partner_cannot_see_them(pair):
     a, b = pair
-    r = a.patch("/api/me", json={"email": "alice@example.org", "phone": "+44 7700 900123"}, headers=H)
+    r = a.patch("/api/me", json={"email": "alice@example.org"}, headers=H)
     assert r.status_code == 200, r.text
     assert r.json()["account"]["email"] == "alice@example.org"
     seen = b.get("/api/me").json()["partner"]
-    assert "email" not in seen and "phone" not in seen
+    assert "email" not in seen
     assert b.patch("/api/me", json={"email": "alice@example.org"}, headers=H).status_code == 409
     assert a.patch("/api/me", json={"email": ""}, headers=H).json()["account"]["email"] == ""
 

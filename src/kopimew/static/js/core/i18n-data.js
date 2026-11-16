@@ -17664,6 +17664,234 @@ export const TEXT = {
 "entries": [
 "条记录",
 "entri"
+],
+"Your code: your partner types it in their kopimew.": [
+"你的代码：让伴侣在他们的 kopimew 中输入。",
+"Kod anda: pasangan taip dalam kopimew mereka."
+],
+"✅ You're on the rules built into this version of kopimew.": [
+"✅ 你正在使用此版本 kopimew 内置的规则。",
+"✅ Anda menggunakan peraturan terbina dalam versi kopimew ini."
+],
+"days on KopiMew": [
+"天使用 KopiMew",
+"hari di KopiMew"
+],
+"KopiMew is locked": [
+"KopiMew 已锁定",
+"KopiMew dikunci"
+],
+"KopiMew works on your own too. When you're ready, link with your partner: share your code, or type theirs.": [
+"KopiMew 一个人也能用。准备好后再和伴侣配对：分享你的代码，或输入对方的代码。",
+"KopiMew boleh digunakan sendiri juga. Bila sedia, pautkan dengan pasangan: kongsi kod anda atau taip kod mereka."
+],
+"Email or username": [
+"邮箱或用户名",
+"E-mel atau nama pengguna"
+],
+"Signed up with a username? That still works. Add your email later in Settings.": [
+"用用户名注册的？照样可以登录。之后可在设置中添加邮箱。",
+"Daftar dengan nama pengguna? Masih boleh. Tambah e-mel kemudian dalam Tetapan."
+],
+"Enter the 6-digit code": [
+"输入 6 位验证码",
+"Masukkan kod 6 digit"
+],
+"Check your email": [
+"请查看你的邮箱",
+"Semak e-mel anda"
+],
+"New code sent": [
+"新验证码已发送",
+"Kod baharu dihantar"
+],
+"Send a new code": [
+"重新发送验证码",
+"Hantar kod baharu"
+],
+"Change email": [
+"更换邮箱",
+"Tukar e-mel"
+],
+"Your email": [
+"你的邮箱",
+"E-mel anda"
+],
+"Email me a code": [
+"发验证码到我的邮箱",
+"E-melkan kod kepada saya"
+],
+"We'll email you a 6-digit code to choose a new password.": [
+"我们会发送一个 6 位验证码到你的邮箱，用来设置新密码。",
+"Kami akan e-melkan kod 6 digit untuk anda pilih kata laluan baharu."
+],
+"Use a different email": [
+"使用其他邮箱",
+"Guna e-mel lain"
+],
+"Use KopiMew on your own, or link with your partner. You can link (or unlink) any time in Settings.": [
+"可以一个人用 KopiMew，也可以和伴侣配对。随时可在设置中配对（或解除）。",
+"Guna KopiMew sendiri atau pautkan dengan pasangan. Anda boleh paut (atau nyahpaut) bila-bila masa dalam Tetapan."
+],
+"You're no longer linked. KopiMew carries on with just you.": [
+"你们已解除配对。KopiMew 会继续陪着你。",
+"Anda tidak lagi dipautkan. KopiMew diteruskan dengan anda sahaja."
+],
+"Add your email, gender, birthday and nationality.": [
+"添加你的邮箱、性别、生日和国籍。",
+"Tambah e-mel, jantina, tarikh lahir dan kewarganegaraan anda."
+],
+"KopiMew · your data stays on your own server": [
+"KopiMew · 你的数据保存在你自己的服务器上",
+"KopiMew · data anda kekal di pelayan anda sendiri"
+],
+"Google and Microsoft sign-in aren't switched on for this server yet. Whoever runs KopiMew can turn them on.": [
+"此服务器尚未开启 Google 和 Microsoft 登录。KopiMew 的管理员可以开启。",
+"Log masuk Google dan Microsoft belum dihidupkan untuk pelayan ini. Pentadbir KopiMew boleh menghidupkannya."
+],
+"KopiMew works on your own. Link with your partner to share chat, calls, the live map, games, plans and money.": [
+"KopiMew 一个人也能用。和伴侣配对后可共享聊天、通话、实时地图、游戏、计划和财务。",
+"KopiMew boleh digunakan sendiri. Pautkan dengan pasangan untuk berkongsi sembang, panggilan, peta langsung, permainan, rancangan dan wang."
+],
+"Ask for a PIN when KopiMew opens or comes back from the background, so someone borrowing this phone can't peek. It applies to this device only.": [
+"KopiMew 打开或从后台返回时要求输入 PIN，借用手机的人就看不到内容。仅对此设备生效。",
+"Minta PIN apabila KopiMew dibuka atau kembali dari latar belakang, supaya orang yang meminjam telefon ini tidak dapat mengintai. Hanya untuk peranti ini."
+],
+"KopiMew editor: could not read image": [
+"KopiMew 编辑器：无法读取图片",
+"Editor KopiMew: tidak dapat membaca imej"
+],
+"KopiMew editor: export failed": [
+"KopiMew 编辑器：导出失败",
+"Editor KopiMew: eksport gagal"
+],
+"Only you get the reminder (turn on notifications in chat info to get it when KopiMew is closed).": [
+"只有你会收到提醒（在聊天信息中开启通知，KopiMew 关闭时也能收到）。",
+"Hanya anda menerima peringatan (hidupkan pemberitahuan dalam info sembang untuk menerimanya apabila KopiMew ditutup)."
+],
+"When KopiMew is closed": [
+"KopiMew 关闭时",
+"Apabila KopiMew ditutup"
+],
+"Not supported here. On iPhone, add KopiMew to your Home Screen first.": [
+"此处不支持。在 iPhone 上请先把 KopiMew 添加到主屏幕。",
+"Tidak disokong di sini. Di iPhone, tambah KopiMew ke Skrin Utama dahulu."
+],
+"Messages are sent over HTTPS and stored only on your own KopiMew server.": [
+"消息通过 HTTPS 发送，只保存在你自己的 KopiMew 服务器上。",
+"Mesej dihantar melalui HTTPS dan disimpan hanya di pelayan KopiMew anda sendiri."
+],
+"GIF search is off on this server (set KOPIMEW_GIF_KEY). Saved GIFs and GIFs from your phone still work.": [
+"此服务器已关闭 GIF 搜索（需设置 KOPIMEW_GIF_KEY）。已保存的 GIF 和手机里的 GIF 仍可使用。",
+"Carian GIF dimatikan pada pelayan ini (tetapkan KOPIMEW_GIF_KEY). GIF yang disimpan dan GIF dari telefon anda masih boleh digunakan."
+],
+"This browser can't receive notifications when KopiMew is closed. On iPhone, add KopiMew to your Home Screen first.": [
+"此浏览器无法在 KopiMew 关闭时接收通知。在 iPhone 上请先把 KopiMew 添加到主屏幕。",
+"Pelayar ini tidak dapat menerima pemberitahuan apabila KopiMew ditutup. Di iPhone, tambah KopiMew ke Skrin Utama dahulu."
+],
+"⏰ Turn on notifications so alarms ring even when KopiMew is closed.": [
+"⏰ 开启通知，KopiMew 关闭时闹钟也会响。",
+"⏰ Hidupkan pemberitahuan supaya penggera berbunyi walaupun KopiMew ditutup."
+],
+"Settings → Sound & notifications. While KopiMew is open, alarms ring right here.": [
+"设置 → 声音与通知。KopiMew 打开时，闹钟会直接在这里响。",
+"Tetapan → Bunyi & pemberitahuan. Semasa KopiMew dibuka, penggera berbunyi di sini."
+],
+"Weather by Open-Meteo.com, fetched by your KopiMew server.": [
+"天气来自 Open-Meteo.com，由你的 KopiMew 服务器获取。",
+"Cuaca oleh Open-Meteo.com, diambil oleh pelayan KopiMew anda."
+],
+"⚕️ KopiMew helps you remember and keep track. It isn't medical advice and doesn't replace a doctor or pharmacist. In an emergency call": [
+"⚕️ KopiMew 帮你记住和记录，但不是医疗建议，也不能代替医生或药剂师。紧急情况请拨打",
+"⚕️ KopiMew membantu anda ingat dan menjejak. Ia bukan nasihat perubatan dan tidak menggantikan doktor atau ahli farmasi. Dalam kecemasan, hubungi"
+],
+"Add what you take, what it's for and when. KopiMew reminds you on your phone, with Taken and Snooze buttons.": [
+"添加你服用的药、用途和时间。KopiMew 会在手机上提醒你，并附有“已服用”和“稍后提醒”按钮。",
+"Tambah apa yang anda ambil, untuk apa dan bila. KopiMew mengingatkan anda di telefon, dengan butang Sudah ambil dan Tunda."
+],
+"Keep logging and KopiMew will point out what's changing.": [
+"坚持记录，KopiMew 会指出有哪些变化。",
+"Teruskan merekod dan KopiMew akan tunjukkan apa yang berubah."
+],
+"Not tracked in KopiMew": [
+"未在 KopiMew 中记录",
+"Tidak dijejak dalam KopiMew"
+],
+"Saved. KopiMew will ask you on each payday.": [
+"已保存。KopiMew 会在每个发薪日问你。",
+"Disimpan. KopiMew akan bertanya pada setiap hari gaji."
+],
+"KopiMew adds an adjustment so the balance matches your bank.": [
+"KopiMew 会添加一笔调整，让余额与银行一致。",
+"KopiMew menambah pelarasan supaya baki sepadan dengan bank anda."
+],
+"Nothing is sent anywhere but your own KopiMew server.": [
+"数据只会发送到你自己的 KopiMew 服务器。",
+"Tiada apa dihantar ke mana-mana selain pelayan KopiMew anda sendiri."
+],
+"Already in KopiMew": [
+"已在 KopiMew 中",
+"Sudah ada dalam KopiMew"
+],
+"Usually it's transactions from before this statement that aren't in KopiMew, or a different opening balance.": [
+"通常是这份账单之前的交易没有记在 KopiMew 中，或期初余额不同。",
+"Biasanya ia transaksi sebelum penyata ini yang tiada dalam KopiMew, atau baki pembukaan yang berbeza."
+],
+"Live prices are switched off on this server (KOPIMEW_MARKET_URL is empty).": [
+"此服务器已关闭实时价格（KOPIMEW_MARKET_URL 为空）。",
+"Harga langsung dimatikan pada pelayan ini (KOPIMEW_MARKET_URL kosong)."
+],
+"KopiMew won't count it until you confirm it arrived. When should it ask again?": [
+"在你确认到账前，KopiMew 不会计入。什么时候再问你？",
+"KopiMew tidak akan mengiranya sehingga anda sahkan ia sudah masuk. Bila patut tanya lagi?"
+],
+"Pick the country you work in and enter your pay. KopiMew works out the pension contributions (EPF, CPF or BPJS), social security, income tax and what you cost your employer. Working somewhere else? Enter that country's rules yourself.": [
+"选择你工作的国家并输入薪水。KopiMew 会算出公积金（EPF、CPF 或 BPJS）、社会保险、所得税以及雇主的成本。在其他国家工作？请自行输入该国规则。",
+"Pilih negara tempat anda bekerja dan masukkan gaji. KopiMew mengira caruman pencen (KWSP, CPF atau BPJS), keselamatan sosial, cukai pendapatan dan kos anda kepada majikan. Bekerja di tempat lain? Masukkan peraturan negara itu sendiri."
+],
+"Tag spending that counts for tax relief (books, gadgets, internet, gym, dental, childcare, SSPN…) when you add or edit it, and KopiMew adds it up against each limit.": [
+"添加或编辑支出时标记可扣税的项目（书籍、电子产品、网络、健身、牙科、托儿、SSPN…），KopiMew 会按每项上限累计。",
+"Tandakan perbelanjaan yang layak untuk pelepasan cukai (buku, gajet, internet, gim, pergigian, penjagaan anak, SSPN…) semasa menambah atau menyunting, dan KopiMew menjumlahkannya mengikut setiap had."
+],
+"No contributions or tax are taken from your pay. You still pay tax where you live, so KopiMew sets the monthly amount aside for you.": [
+"薪水中不扣任何供款或税。你仍需在居住地纳税，所以 KopiMew 会每月帮你预留这笔钱。",
+"Tiada caruman atau cukai dipotong daripada gaji anda. Anda masih membayar cukai di tempat tinggal, jadi KopiMew mengasingkan jumlah bulanan untuk anda."
+],
+"an account outside KopiMew": [
+"KopiMew 以外的账户",
+"akaun di luar KopiMew"
+],
+"Then KopiMew can work out what it costs and when it ends.": [
+"这样 KopiMew 就能算出费用和结束时间。",
+"Kemudian KopiMew boleh mengira kosnya dan bila ia tamat."
+],
+"Pick your country (Malaysia, Singapore, Indonesia or your own rules). KopiMew works out pension, social security and tax, and what you actually take home.": [
+"选择你的国家（马来西亚、新加坡、印尼或自定规则）。KopiMew 会算出公积金、社会保险和税，以及实际到手的薪水。",
+"Pilih negara anda (Malaysia, Singapura, Indonesia atau peraturan sendiri). KopiMew mengira pencen, keselamatan sosial dan cukai, serta gaji bersih anda."
+],
+"Add what you own and KopiMew builds outfits from it, matched to the weather and occasion, and avoids what you wore in the last 3 days.": [
+"添加你的衣物，KopiMew 会根据天气和场合搭配穿搭，并避开最近 3 天穿过的。",
+"Tambah pakaian anda dan KopiMew menggayakan pakaian mengikut cuaca dan majlis, serta mengelak apa yang dipakai dalam 3 hari lepas."
+],
+"Tip: add your own clothes under Wardrobe and KopiMew suggests from them.": [
+"提示：在衣橱中添加你自己的衣服，KopiMew 会从中推荐。",
+"Petua: tambah pakaian anda di Almari dan KopiMew akan mencadangkan daripadanya."
+],
+"From when you left KopiMew and came back. How did you sleep?": [
+"根据你离开和回到 KopiMew 的时间。睡得怎么样？",
+"Dari masa anda tinggalkan KopiMew sehingga kembali. Bagaimana tidur anda?"
+],
+"Add the day you got together. KopiMew will count your days, remind you of anniversaries and mark milestones like day 100.": [
+"添加你们在一起的日子。KopiMew 会计算天数、提醒纪念日，并标记第 100 天等里程碑。",
+"Tambah hari anda mula bersama. KopiMew akan mengira hari, mengingatkan ulang tahun dan menandakan pencapaian seperti hari ke-100."
+],
+"That map style didn't load, so KopiMew switched to a backup map": [
+"该地图样式加载失败，KopiMew 已切换到备用地图",
+"Gaya peta itu tidak dimuatkan, jadi KopiMew bertukar ke peta sandaran"
+],
+"🟢 In KopiMew now": [
+"🟢 正在使用 KopiMew",
+"🟢 Dalam KopiMew sekarang"
 ]
 };
 export const PATTERNS = {
@@ -20046,5 +20274,29 @@ export const PATTERNS = {
 "Best days: {1} – {2}. Ovulation tests and basal temperature (a rise of ~0.3 °C after ovulation) make it more precise.": [
 "最佳日子：{1} – {2}。使用排卵试纸和基础体温（排卵后升高约 0.3 °C）可以更精确。",
 "Hari terbaik: {1} – {2}. Ujian ovulasi dan suhu basal (naik ~0.3 °C selepas ovulasi) menjadikannya lebih tepat."
+],
+"Link with me on kopimew: my code is {1}": [
+"在 kopimew 上和我配对吧：我的代码是 {1}",
+"Pautkan dengan saya di kopimew: kod saya {1}"
+],
+"Already in kopimew: “{1}” ({2}). Ticked = link them, so it isn't counted twice.": [
+"kopimew 中已有：“{1}”（{2}）。勾选 = 关联它们，避免重复计算。",
+"Sudah ada dalam kopimew: “{1}” ({2}). Tanda = pautkan, supaya tidak dikira dua kali."
+],
+"We sent a 6-digit code to {1}. It works for 15 minutes (look in spam too).": [
+"我们已把 6 位验证码发送到 {1}，15 分钟内有效（也请看看垃圾邮件）。",
+"Kami telah hantar kod 6 digit ke {1}. Sah selama 15 minit (semak juga folder spam)."
+],
+"If {1} has a KopiMew account, a code is on its way. It works for 15 minutes (check spam too).": [
+"如果 {1} 有 KopiMew 账号，验证码正在发送中，15 分钟内有效（也请看看垃圾邮件）。",
+"Jika {1} ada akaun KopiMew, kod sedang dihantar. Sah selama 15 minit (semak juga folder spam)."
+],
+"Unlink {1}? You'll sign in with your email or username instead.": [
+"解除 {1} 的关联？之后改用邮箱或用户名登录。",
+"Nyahpaut {1}? Anda akan log masuk dengan e-mel atau nama pengguna."
+],
+"Status: {1}. Messages, calls, reminders, alarms and medicine times arrive even when KopiMew is closed.": [
+"状态：{1}。即使 KopiMew 已关闭，消息、来电、提醒、闹钟和服药时间也会送达。",
+"Status: {1}. Mesej, panggilan, peringatan, penggera dan waktu ubat tetap sampai walaupun KopiMew ditutup."
 ]
 };

@@ -30,7 +30,7 @@ def test_verify_email_with_a_code(pair):
     assert a.get("/api/me").json()["account"]["email_verified"] is False
 
 
-def test_forgot_and_reset_password(new_client):
+def test_forgot_and_reset_password_with_a_code(new_client):
     c = user("forgetful")
     c.patch("/api/me", json={"email": "forgetful@example.com"}, headers=H)
     other = new_client()
@@ -43,30 +43,39 @@ def test_forgot_and_reset_password(new_client):
     assert other.post("/api/password/forgot", json={"who": "forgetful@example.com"}, headers=H).json() == {
         "ok": True
     }
-    token = re.search(r"token=([\w-]+)", _last("forgetful@example.com")["text"]).group(1)
+    code = re.search(r"\b(\d{6})\b", _last("forgetful@example.com")["text"]).group(1)
+    who = "forgetful@example.com"
+    wrong = "000000" if code != "000000" else "111111"
     assert (
         other.post(
-            "/api/password/reset", json={"token": token, "password": "password123"}, headers=H
+            "/api/password/reset",
+            json={"who": who, "code": wrong, "password": "new-garden-path-7"},
+            headers=H,
+        ).status_code
+        == 400
+    )
+    assert (
+        other.post(
+            "/api/password/reset", json={"who": who, "code": code, "password": "password123"}, headers=H
         ).status_code
         == 400
     )  # too common
     assert (
         other.post(
-            "/api/password/reset", json={"token": token, "password": "new-garden-path-7"}, headers=H
+            "/api/password/reset", json={"who": who, "code": code, "password": "new-garden-path-7"}, headers=H
         ).status_code
         == 200
     )
     assert c.get("/api/me").status_code == 401  # old sessions are signed out
     assert (
         other.post(
-            "/api/password/reset", json={"token": token, "password": "another-path-88"}, headers=H
+            "/api/password/reset", json={"who": who, "code": code, "password": "another-path-88"}, headers=H
         ).status_code
         == 400
     )  # once only
-    name = "forgetful@example.com"
     assert (
         new_client()
-        .post("/api/login", json={"username": name, "password": "new-garden-path-7"}, headers=H)
+        .post("/api/login", json={"username": who, "password": "new-garden-path-7"}, headers=H)
         .status_code
         == 200
     )

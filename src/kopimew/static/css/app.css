@@ -1970,3 +1970,4 @@ details.suggest .chips { padding-top: 6px; }
 .cycle-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
 .cycle-bars i { width: 100%; max-width: 28px; background: #e46a86; border-radius: 8px 8px 3px 3px; }
 .cycle-partner { border-left: 4px solid #e46a86; }
+.code-input { text-align: center; font-size: 1.6rem !important; letter-spacing: .5em; font-weight: 800; font-variant-numeric: tabular-nums; }

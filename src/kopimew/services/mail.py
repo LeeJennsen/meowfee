@@ -134,55 +134,93 @@ async def check_verify_code(ctx: Ctx, user: User, code: str) -> dict[str, Any]:
     return {"ok": True, "verified": True}
 
 
-# ── forgot password ─────────────────────────────────────────────────────────
-async def send_reset(ctx: Ctx, who: str, base_url: str, client: str) -> None:
+# ── shared: a 6-digit code for an email address ────────────────────────────
+def _code_page(title: str, lead: str, code: str) -> str:
+    return _page(title, f'<p>{lead}</p><p style="font-size:30px;font-weight:800;letter-spacing:.25em;margin:8px 0">{code}</p>'
+                 "<p>It works for 15 minutes. Don't share it with anyone.</p>")  # fmt: skip
+
+
+async def _issue(ctx: Ctx, purpose: str, email: str, user_id: int | None) -> str:
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    await ctx.db.execute(delete(AuthCode).where(AuthCode.purpose == purpose, AuthCode.target == email))
+    ctx.db.add(AuthCode(user_id=user_id, purpose=purpose, code_hash=_hash(f"{purpose}:{email}:{code}"), target=email,
+                        attempts=0, expires_at=utcnow() + timedelta(minutes=15)))  # fmt: skip
+    await ctx.db.commit()
+    return code
+
+
+async def _consume(ctx: Ctx, purpose: str, email: str, code: str) -> AuthCode:
+    row = await ctx.db.scalar(select(AuthCode).where(AuthCode.purpose == purpose, AuthCode.target == email))
+    if not row or row.expires_at.replace(tzinfo=None) < utcnow().replace(tzinfo=None):
+        raise BadRequest("That code has expired. Ask for a new one.")
+    row.attempts += 1
+    if row.attempts > 5:
+        await ctx.db.delete(row)
+        await ctx.db.commit()
+        raise TooMany("Too many tries. Ask for a new code.")
+    if not secrets.compare_digest(row.code_hash, _hash(f"{purpose}:{email}:{code.strip()}")):
+        await ctx.db.commit()
+        raise BadRequest("That code isn't right")
+    await ctx.db.delete(row)
+    return row
+
+
+# ── sign up: prove the email is yours ───────────────────────────────────────
+async def send_signup_code(ctx: Ctx, email: str, client: str) -> dict[str, Any]:
+    from . import accounts
+
+    em = accounts.norm_email(email)
+    if not em:
+        raise BadRequest("Enter your email")
+    await _limit(ctx, f"mail-signup-ip:{client}", 10, 3600)
+    await _limit(ctx, f"mail-signup:{em}", 4, 3600)
+    if await accounts._taken(ctx, User.email, em):
+        raise BadRequest("That email already has an account. Sign in instead.")
+    code = await _issue(ctx, "signup", em, None)
+    await deliver(ctx.settings, em, f"Your KopiMew sign-up code: {code}",
+                  f"Your KopiMew sign-up code is {code}. It works for 15 minutes.",
+                  _code_page("Welcome to KopiMew", "Here's your code to finish creating your account:", code))  # fmt: skip
+    return {"ok": True, "sent_to": em}
+
+
+async def check_signup_code(ctx: Ctx, email: str, code: str) -> None:
+    await _consume(ctx, "signup", email, code)
+
+
+# ── forgot password: a code to type in ──────────────────────────────────────
+async def send_reset(ctx: Ctx, who: str, client: str) -> None:
     """Always looks the same from outside (no 'no such account'), whatever happens."""
     from . import accounts
 
     await _limit(ctx, f"mail-reset-ip:{client}", 10, 3600)
     user = await accounts.find_login(ctx, who)
     if not user or not user.email or user.disabled:
+        audit.info("password reset requested for an unknown or email-less account from %s", client)
         return
-    if not await ctx.limiter.hit(f"mail-reset:{user.id}", limit=3, window_s=3600):
+    if not await ctx.limiter.hit(f"mail-reset:{user.id}", limit=4, window_s=3600):
         return
-    token = secrets.token_urlsafe(32)
-    await ctx.db.execute(delete(AuthCode).where(AuthCode.user_id == user.id, AuthCode.purpose == "reset"))
-    ctx.db.add(AuthCode(user_id=user.id, purpose="reset", code_hash=_hash(token), target=user.email,
-                        attempts=0, expires_at=utcnow() + timedelta(minutes=30)))  # fmt: skip
-    await ctx.db.commit()
-    link = f"{base_url.rstrip('/')}/#/reset?token={token}"
-    audit.info("password reset requested user=%s from %s", user.id, client)
-    button = ("background:#d9879a;color:#fff;padding:12px 18px;border-radius:12px;"
-              "text-decoration:none;font-weight:700")  # fmt: skip
-    text = (f"Hi {user.display_name},\n\nReset your password here (works once, for 30 minutes):\n{link}\n\n"
-            "If you didn't ask for this, ignore this email: your password stays the same.")  # fmt: skip
-    body = (f"<p>Hi {html.escape(user.display_name)},</p><p>Tap below to choose a new password. "
-            "The link works once, for 30 minutes.</p>"
-            f'<p style="margin:18px 0"><a href="{html.escape(link)}" style="{button}">Choose a new password</a></p>'
-            "<p>If you didn't ask for this, ignore this email: your password stays the same.</p>")  # fmt: skip
+    code = await _issue(ctx, "reset", user.email, user.id)
+    audit.info("password reset code sent user=%s from %s", user.id, client)
     with contextlib.suppress(BadRequest):  # the response stays the same either way
-        await deliver(
-            ctx.settings, user.email, "Reset your KopiMew password", text, _page("Reset your password", body)
-        )
+        await deliver(ctx.settings, user.email, f"Your KopiMew password reset code: {code}",
+                      f"Hi {user.display_name},\n\nYour code to reset your KopiMew password is {code}. It works for 15 minutes.\n\n"
+                      "If you didn't ask for this, ignore this email: your password stays the same.",
+                      _code_page("Reset your password", f"Hi {html.escape(user.display_name)}, here's your code to choose a new password:", code))  # fmt: skip
 
 
-async def reset_password(ctx: Ctx, token: str, password: str) -> None:
+async def reset_password(ctx: Ctx, who: str, code: str, password: str) -> None:
     from kopimew.core import security
     from kopimew.db import Session
 
-    row = await ctx.db.scalar(
-        select(AuthCode).where(AuthCode.code_hash == _hash(token), AuthCode.purpose == "reset")
-    )
-    if not row or row.expires_at.replace(tzinfo=None) < utcnow().replace(tzinfo=None):
-        raise BadRequest("That link has expired. Ask for a new one.")
-    user = await ctx.db.get(User, row.user_id)
-    if not user or user.disabled:
-        raise BadRequest("That link has expired. Ask for a new one.")
+    from . import accounts
+
+    user = await accounts.find_login(ctx, who)
+    if not user or not user.email or user.disabled:
+        raise BadRequest("That code has expired. Ask for a new one.")
     security.check_password_strength(password, user.username, user.email or "")
+    await _consume(ctx, "reset", user.email, code)
     user.password_hash = await security.hash_password(password)
-    if row.target and row.target == user.email:
-        user.email_verified = True  # they proved they read that inbox
-    await ctx.db.delete(row)
+    user.email_verified = True  # they proved they read that inbox
     await ctx.db.execute(delete(Session).where(Session.user_id == user.id))  # signed out everywhere
     await ctx.db.commit()
     audit.info("password reset done user=%s", user.id)

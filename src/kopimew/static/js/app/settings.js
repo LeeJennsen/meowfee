@@ -100,18 +100,18 @@ const group = (title, ...rows) => h("div.card.set-group", title ? h("h4", title)
 export function renderSettings(view) {
   clear(view);
   const me = store.me, acc = store.account || {}, prof = me.profile || {};
-  const done = [prof.gender, prof.birthday, prof.nationality, acc.email || acc.phone].filter(Boolean).length;
+  const done = [prof.gender, prof.birthday, prof.nationality, acc.email].filter(Boolean).length;
   fill(view,
     h("div.card", h("div.set-hero",
       h("button.avatar.lg.av-edit", { onclick: () => changePicture("avatar", view), "aria-label": "Change profile picture", title: "Change profile picture" }, avatarFill(me), h("i.av-cam", "📷")),
-      h("div.grow", h("h2", me.display_name), h("small", [`@${me.username}`, acc.email, acc.phone].filter(Boolean).join(" · "))),
+      h("div.grow", h("h2", me.display_name), h("small", [`@${me.username}`, acc.email].filter(Boolean).join(" · "))),
       h("a.btn.small.ghost", { href: "#/settings/profile" }, "Edit"))),
     done < 4 ? h("a.card.row", { href: "#/settings/profile", style: { textDecoration: "none", color: "inherit" } },
       h("span", { style: { fontSize: "1.5rem" } }, "📝"),
-      h("div.grow", h("b", "Finish your profile"), h("br"), h("small.muted", "Add your email or phone, gender, birthday and nationality.")), h("span.chev", "›")) : null,
+      h("div.grow", h("b", "Finish your profile"), h("br"), h("small.muted", "Add your email, gender, birthday and nationality.")), h("span.chev", "›")) : null,
     group("Account",
       row("👤", "Personal info", "Name, gender, birthday, nationality, address", "#/settings/profile"),
-      row("🔑", "Sign-in & security", [acc.email ? "Email" : null, acc.phone ? "Phone" : null, acc.linked?.length ? acc.linked.map((x) => x.provider[0].toUpperCase() + x.provider.slice(1)).join(", ") : null, "password, devices, app lock"].filter(Boolean).join(" · "), "#/settings/account")),
+      row("🔑", "Sign-in & security", [acc.email ? "Email" : null, acc.linked?.length ? acc.linked.map((x) => x.provider[0].toUpperCase() + x.provider.slice(1)).join(", ") : null, "password, devices, app lock"].filter(Boolean).join(" · "), "#/settings/account")),
     group("You & your partner",
       row("💞", store.partner ? `Linked with ${store.partner.display_name}` : "Link a partner", store.partner ? "Couple name, anniversary, uncouple" : "Share your code, or type theirs", "#/settings/partner"),
       store.partner ? row("📍", "What you share", "Location, battery, activity, last seen", sharingSheet) : null),
@@ -229,7 +229,6 @@ async function accountPage(view) {
       h("div.card", h("h3", "Ways to sign in"), h("p.muted", h("small", "Use any of these with your password.")),
         h("ul.list",
           line("✉️", acc.email ? (acc.email_verified ? "Email ✓ verified" : "Email · not verified") : "Email", acc.email, () => edit("email", "Email", "email", acc.email, "you@example.com"), async () => { await patch("/api/me", { email: "" }).then((r) => { store.account = r.account; draw(); }).catch(fail); }),
-          line("📱", "Phone", acc.phone, () => edit("phone", "Phone", "tel", acc.phone, "e.g. 012-345 6789 or +60 12-345 6789"), async () => { await patch("/api/me", { phone: "" }).then((r) => { store.account = r.account; draw(); }).catch(fail); }),
           line("👤", "Username", `@${me.username}`, () => edit("username", "Username", "text", me.username, "letters, numbers, . and _")))),
       acc.email && !acc.email_verified ? h("div.card", h("h3", "✉️ Verify your email"),
         h("p.muted", h("small", "So you can reset a forgotten password and get alerts about new sign-ins. We'll send a 6-digit code.")),
@@ -239,7 +238,7 @@ async function accountPage(view) {
         providers.length ? h("div.stack", providers.map((pv) => linked(pv.key)
           ? h("div.row", providerIcon(pv.key), h("div.grow", h("b", pv.name), h("br"), h("small", linked(pv.key).email || "Linked")),
             h("button.btn.small.line", { onclick: async () => {
-              if (!(await confirmBox(`Unlink ${pv.name}? You'll sign in with your email, phone or username instead.`, { ok: "Unlink" }))) return;
+              if (!(await confirmBox(`Unlink ${pv.name}? You'll sign in with your email or username instead.`, { ok: "Unlink" }))) return;
               try { const r = await del(`/api/oauth/${pv.key}`); store.account = r.account; draw(); } catch (e) { fail(e); }
             } }, "Unlink"))
           : providerButton(pv, true)))

@@ -58,9 +58,6 @@ class User(Base):
     disabled: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false()
     )  # suspended by an admin
-    phone: Mapped[str | None] = mapped_column(
-        String(20), unique=True, index=True
-    )  # +60123456789; sign in with it
     display_name: Mapped[str] = mapped_column(String(40))
     password_hash: Mapped[str] = mapped_column(String(255))
     couple_id: Mapped[int | None] = mapped_column(ForeignKey("couples.id", ondelete="SET NULL"), index=True)
@@ -89,8 +86,10 @@ class AuthCode(Base):
     __tablename__ = "auth_codes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    purpose: Mapped[str] = mapped_column(String(16))  # verify | reset
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )  # none: sign-up
+    purpose: Mapped[str] = mapped_column(String(16))  # signup | verify | reset
     code_hash: Mapped[str] = mapped_column(String(64), index=True)
     target: Mapped[str | None] = mapped_column(String(254))  # the email it was sent to
     attempts: Mapped[int] = mapped_column(Integer, default=0)
