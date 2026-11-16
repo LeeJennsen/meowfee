@@ -23,6 +23,7 @@ import { NUDGES, STATUSES, MOODS, DAILY_QUESTIONS, DATE_IDEAS } from "../data.js
 import { startsOn } from "../life/calendar.js";
 import { nextCountdownDate } from "../life/countdowns.js";
 import { miniMap, updateMiniMap, distanceKm } from "../map.js";
+import { partnerCycleCard } from "../life/period.js";
 import { TOOL_GROUPS, toolsIn, todayCalories, monthSpend } from "../life.js";
 import { rerender } from "./router.js";
 import { avatarFill } from "./layout.js";
@@ -101,6 +102,13 @@ function cafeSub() {
     where === "Together" ? "You're together right now 💕 " : where ? `${where}. ` : "",
     next === 0 ? "Happy anniversary! 🎉" : next != null ? `Anniversary in ${next} days` : "Add your anniversary in Settings",
     milestone && next != null ? `, day ${milestone} in ${milestone - days}.` : ".");
+}
+
+// Your partner's period summary, only if they chose to share it.
+function cycleSlot() {
+  const slot = h("div.cycle-slot");
+  loadItems("cycle_share").then((list) => { const c = partnerCycleCard(list); if (c) slot.replaceChildren(c); }).catch(() => {});
+  return slot;
 }
 
 // On your own: a gentle card to link a partner whenever you're ready.
@@ -189,6 +197,7 @@ export async function renderHome(view) {
       hero.el,
       cafeSub(),
       show("partner") ? (store.partner ? partnerCard() : linkCard()) : null,
+      store.partner ? cycleSlot() : null,
 
       show("nudges") && store.partner ? [h("h2.section-title", `Send ${name} something`), stamps()] : null,
 

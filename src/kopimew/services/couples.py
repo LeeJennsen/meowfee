@@ -39,6 +39,9 @@ PERSONAL_KINDS = (
     "medicine",
     "dose",
     "symptom",
+    "sound",
+    "cycle",
+    "cycle_share",
 )
 
 

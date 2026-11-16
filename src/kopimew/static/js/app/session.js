@@ -1,5 +1,5 @@
 // app/session
-import { h, $, clear, api, post, store, bus, connect, disconnect, toast, fail, burst } from "../core.js";
+import { h, $, clear, api, post, store, bus, connect, disconnect, toast, fail, burst, sheet } from "../core.js";
 import { applyAccountPrefs, stopPrefSync } from "../core/prefsync.js";
 import { apply as applyFx } from "../fx/state.js";
 import { applySound, stopMusic } from "../fx/sound.js";
@@ -14,6 +14,7 @@ import { stopCats } from "../fx/index.js";
 // ── boot ───────────────────────────────────────────────────────────────────
 export async function boot() {
   themeSet({});
+  if (location.hash.startsWith("#/reset")) return resetScreen();   // from a "forgot password" email
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   try {
     await refreshMe();
@@ -139,10 +140,47 @@ export async function authScreen(mode = "login") {
     h("div.seg.auth-tabs", h("button" + (mode === "login" ? ".on" : ""), { onclick: () => mode !== "login" && authScreen("login") }, "Sign in"),
       h("button" + (mode === "register" ? ".on" : ""), { onclick: () => mode !== "register" && authScreen("register") }, "Create account")),
     form, social,
+    mode === "login" && info.email ? h("p.center", h("button.linkish", { onclick: forgotSheet }, "Forgot password?")) : null,
     mode === "login" ? h("p.center.muted", h("small", "Signed up with a username? That still works. Add your email or phone later in Settings.")) : null,
     h("p.center.muted.legal", h("small", mode === "register" ? "By creating an account you agree to the " : "", h("a", { href: "/terms", target: "_blank" }, "Terms"), " · ", h("a", { href: "/privacy", target: "_blank" }, "Privacy policy"))),
   ));
   (mode === "login" ? who : code || n).focus?.();
+}
+
+// ── forgot password ────────────────────────────────────────────────────────
+function forgotSheet() {
+  sheet("Forgot your password?", (close) => {
+    const who = h("input", { type: "text", placeholder: "Your email (or username / phone)", autocomplete: "username", autocapitalize: "none" });
+    const go = h("button.btn.block", { onclick: async () => {
+      if (!who.value.trim()) return toast("Enter your email");
+      go.disabled = true;
+      try { await post("/api/password/forgot", { who: who.value.trim() }); close(); toast("If that account has an email, a reset link is on its way. Check your inbox (and spam).", { big: true }); }
+      catch (e) { fail(e); } finally { go.disabled = false; }
+    } }, "Send me a reset link");
+    return h("div.stack", h("p.muted", "We'll email a link to choose a new password. It works once, for 30 minutes."), who, go,
+      h("small.muted", "Signed up without an email? Ask the person who runs KopiMew to help."));
+  });
+}
+function resetScreen() {
+  const token = new URLSearchParams(location.hash.split("?")[1] || "").get("token") || "";
+  const p1 = h("input", { type: "password", placeholder: "New password (8+ characters)", autocomplete: "new-password" });
+  const p2 = h("input", { type: "password", placeholder: "Type it again", autocomplete: "new-password" });
+  const btn = h("button.btn.block", { onclick: async () => {
+    if (p1.value.length < 8) return toast("Use at least 8 characters");
+    if (p1.value !== p2.value) return toast("The passwords don't match");
+    btn.disabled = true;
+    try {
+      await post("/api/password/reset", { token, password: p1.value });
+      history.replaceState(null, "", "/");
+      toast("Password changed. Sign in with your new password.", { big: true });
+      authScreen("login");
+    } catch (e) { fail(e); } finally { btn.disabled = false; }
+  } }, "Save new password");
+  clear(app).append(h("div.auth",
+    h("div.logo", h("img.logo-icon", { src: "/static/icon.svg", alt: "" }), h("span", "KopiMew")),
+    h("p.center", "Choose a new password"),
+    h("div.stack", p1, p2, btn),
+    h("p.center", h("button.linkish", { onclick: () => { history.replaceState(null, "", "/"); authScreen("login"); } }, "Back to sign in"))));
 }
 
 // ── first run: your own space, or join your partner's ────────────────────────

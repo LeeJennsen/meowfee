@@ -58,7 +58,7 @@ def _matches(content_type: str, head: bytes) -> bool:
 
 
 async def upload_chat_file(
-    ctx: Ctx, user: User, content_type: str, body: bytes, filename: str
+    ctx: Ctx, user: User, content_type: str, body: bytes, filename: str, private: bool = False
 ) -> dict[str, Any]:
     """Store a chat attachment. The message that uses it is sent separately."""
     cid = require_couple(user)
@@ -83,7 +83,7 @@ async def upload_chat_file(
                 user_id=user.id,
                 content_type=content_type,
                 size=len(body),
-                private=False,
+                private=private,  # e.g. your own ringtones and music: only you
                 name=clean,
             )
         )

@@ -218,6 +218,19 @@ async def notify_medicine(ctx: Ctx, user: User, item_id: int, med: dict[str, Any
     asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload, urgency="high", ttl=3600))
 
 
+async def notify_simple(
+    ctx: Ctx, user: User, title: str, body: str, url: str = "/", tag: str = "kopimew"
+) -> None:
+    """A plain notification to all of one person's devices."""
+    subs = list(await ctx.db.scalars(select(PushSubscription).where(PushSubscription.user_id == user.id)))
+    if not subs:
+        return
+    targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
+    asyncio.get_running_loop().create_task(
+        _deliver(ctx, targets, {"title": title, "body": body, "url": url, "tag": tag})
+    )
+
+
 async def _deliver(
     ctx: Ctx,
     targets: list[tuple[str, str, str]],

@@ -6,6 +6,8 @@
 import { h, store, bus, send, toast, sheet } from "./core.js";
 import { currentRoute } from "./app.js";
 import { burstAt } from "./fx/particles.js";
+import { mediaPlaying } from "./fx/sound.js";
+import { startCall } from "./chat/calls.js";
 
 const RECENT_KEY = "kopimew.watch.recent";
 const recent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch { return []; } };
@@ -100,7 +102,7 @@ function filePlayer(src) {
     destroy: () => el.pause(), onUser: (f) => (cb = f),
   };
 }
-const makePlayer = (src) => (src.kind === "youtube" ? youtubePlayer(src) : src.kind === "spotify" ? spotifyPlayer(src) : filePlayer(src));
+export const makePlayer = (src) => (src.kind === "youtube" ? youtubePlayer(src) : src.kind === "spotify" ? spotifyPlayer(src) : filePlayer(src));
 
 // ── shared session (one per couple, lives while KopiMew is open) ────────────────
 const S = { src: null, player: null, quietUntil: 0, partnerHere: false, lastSent: 0 };
@@ -121,9 +123,9 @@ function applyState(m) {
   if (!m.playing && p.playing()) p.pause();
 }
 function load(src, { tell = true, view = null } = {}) {
-  S.player?.destroy();
+  S.player?.destroy(); mediaPlaying("watch", false);
   S.src = src; S.player = makePlayer(src);
-  S.player.onUser(() => broadcastState());
+  S.player.onUser(() => { mediaPlaying("watch", S.player.playing()); broadcastState(); });
   remember(src);
   if (tell) wsend({ type: "load", src, by: store.me.id });
   bus.emit("watch:changed");
@@ -188,6 +190,11 @@ export function watchTogether(view) {
   const list = h("ul.list");
   view.append(
     status, stage, reacts,
+    // talk while you watch: a small voice panel with mic, deafen, camera, screen and volume
+    h("div.watch-voice",
+      h("button.btn.small", { onclick: () => startCall(false, { compact: true }) }, "🎙️ Join voice"),
+      h("button.btn.small.ghost", { onclick: () => startCall(true, { compact: true }) }, "📹 Join with camera"),
+      h("small.muted", { style: { alignSelf: "center" } }, "Mute, deafen, camera and screen share are in the voice panel.")),
     h("div.watch-bar", input, h("button.btn", { onclick: go }, "Play for both")),
     h("div.chips", { style: { marginTop: "8px" } },
       h("a.chip", { href: "https://www.youtube.com/results?search_query=", target: "_blank", rel: "noopener" }, "🔎 Find on YouTube"),
@@ -200,5 +207,5 @@ export function watchTogether(view) {
   draw();
   wsend({ type: "hello" });
   const offs = [bus.on("watch:changed", draw), bus.on("watch:react", float)];
-  return () => { offs.forEach((o) => o()); wsend({ type: "bye" }); if (S.player?.el?.isConnected) S.player.el.remove(); };
+  return () => { offs.forEach((o) => o()); wsend({ type: "bye" }); if (S.player?.el?.isConnected) S.player.el.remove(); mediaPlaying("watch", false); };
 }

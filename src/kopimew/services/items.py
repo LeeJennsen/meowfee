@@ -93,7 +93,7 @@ def _redact(out: dict[str, Any], item: Item, user: User) -> dict[str, Any]:
     return out
 
 
-FILE_KINDS = ("photo", "diary", "moment")  # items that point at an uploaded file
+FILE_KINDS = ("photo", "diary", "moment", "sound")  # items that point at an uploaded file
 # Kinds whose content only the author may change (the partner may still react/see):
 AUTHOR_ONLY_EDIT = frozenset(
     {"diary", "letter", "salary", "mood", "answer", "photo", "medicine", "symptom", "dose"}

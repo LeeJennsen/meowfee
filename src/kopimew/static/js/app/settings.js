@@ -19,6 +19,10 @@ import {
   defaultCurrency,
   ago,
   del,
+  loadItems,
+  addItem,
+  saveItem,
+  removeItem,
 } from "../core.js";
 import { lockSupported, lockEnabled, lockAfter, setPin, setLockAfter, clearPin } from "./lock.js";
 import { HOME_SECTIONS, homeHidden, setHomeHidden } from "./home.js";
@@ -27,6 +31,9 @@ import { authScreen, logout, refreshMe, providerButton } from "./session.js";
 import { themeGet, themeSet } from "./theme.js";
 import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper } from "./layout.js";
 import { devicesCard } from "./devices.js";
+import { mediaPrefs, setMediaPrefs } from "./mediadock.js";
+import { setMyMusic, FX_EVENTS, anyRingTone } from "../fx/sound.js";
+import { uploadChatFile } from "../chat/media.js";
 import { soundPrefs, setSound, play, MUSIC_STYLES, setMusicStyle, SOUND_PACKS, previewPack, petVoice, ringTone, RINGTONES, RINGBACKS } from "../fx/sound.js";
 import { LANGS, lang, setLang } from "../core/i18n.js";
 import { rerender, updatePill, startApp } from "./router.js";
@@ -221,9 +228,12 @@ async function accountPage(view) {
     fill(view,
       h("div.card", h("h3", "Ways to sign in"), h("p.muted", h("small", "Use any of these with your password.")),
         h("ul.list",
-          line("✉️", "Email", acc.email, () => edit("email", "Email", "email", acc.email, "you@example.com"), async () => { await patch("/api/me", { email: "" }).then((r) => { store.account = r.account; draw(); }).catch(fail); }),
+          line("✉️", acc.email ? (acc.email_verified ? "Email ✓ verified" : "Email · not verified") : "Email", acc.email, () => edit("email", "Email", "email", acc.email, "you@example.com"), async () => { await patch("/api/me", { email: "" }).then((r) => { store.account = r.account; draw(); }).catch(fail); }),
           line("📱", "Phone", acc.phone, () => edit("phone", "Phone", "tel", acc.phone, "e.g. 012-345 6789 or +60 12-345 6789"), async () => { await patch("/api/me", { phone: "" }).then((r) => { store.account = r.account; draw(); }).catch(fail); }),
           line("👤", "Username", `@${me.username}`, () => edit("username", "Username", "text", me.username, "letters, numbers, . and _")))),
+      acc.email && !acc.email_verified ? h("div.card", h("h3", "✉️ Verify your email"),
+        h("p.muted", h("small", "So you can reset a forgotten password and get alerts about new sign-ins. We'll send a 6-digit code.")),
+        h("button.btn.block", { onclick: verifyEmail }, `Send a code to ${acc.email}`)) : null,
       h("div.card", h("h3", "Linked accounts"),
         h("p.muted", h("small", "Sign in with one tap using an account you already have.")),
         providers.length ? h("div.stack", providers.map((pv) => linked(pv.key)
@@ -241,6 +251,13 @@ async function accountPage(view) {
     );
   };
   draw();
+}
+async function verifyEmail() {
+  try { await post("/api/me/email/send-code"); } catch (e) { return fail(e); }
+  formSheet("Enter the code", [{ name: "code", label: `We sent a 6-digit code to ${store.account?.email}. Check spam too.`, inputmode: "numeric", required: true, placeholder: "123456" }], async (d) => {
+    await post("/api/me/email/verify", { code: d.code });
+    await refreshMe(); toast("Email verified ✓"); rerender();
+  }, { submit: "Verify" });
 }
 const providerIcon = (key) => { const a = providerButton({ key, name: "" }); return a.querySelector(".prov-icon"); };
 
@@ -446,11 +463,68 @@ function soundCard() {
     slider("ring_vol", "📞 Ringtones & alarms", 1, () => tryTone(soundPrefs().ringtone || "phone")),
     slider("call_vol", "🗣️ Call voice (your partner's voice in calls)", 3),
     h("small.muted", "Call voice can go above 100% to boost a quiet call. You can also change it during a call."),
-    h("div.theme-group", "Ringtone (incoming calls)"), toneChips("ringtone", RINGTONES),
-    h("div.theme-group", "While calling (before they answer)"), toneChips("ringback", RINGBACKS),
+    h("div.theme-group", "Ringtone (incoming calls)"), toneChips("ringtone", [...RINGTONES, ...mySoundChoices()]),
+    h("div.theme-group", "While calling (before they answer)"), toneChips("ringback", [...RINGBACKS, ...mySoundChoices()]),
+    mySoundsCard(),
+    h("div.theme-group", "Chat media (videos, voice notes, YouTube & Spotify links)"),
+    h("ul.list",
+      mediaSwitch("keep", "📌 Keep playing when I leave the chat", "Until it ends, in a little player you can control anywhere"),
+      mediaSwitch("loop", "🔁 Loop", "Play videos, voice notes and songs again and again")),
+    h("small.muted", "Background music pauses by itself while anything else is playing."),
     packPicker(),
     musicPicker());
 }
+function mediaSwitch(key, label, sub) {
+  const i = h("input", { type: "checkbox", checked: !!mediaPrefs()[key] });
+  i.addEventListener("change", () => setMediaPrefs({ [key]: i.checked }));
+  return h("li", h("div.grow", h("b", label), h("br"), h("small.muted", sub)), h("label.switch", i, h("span")));
+}
+// ── your own sounds ──────────────────────────────────────────────────────────
+const mySounds = () => (store.items.sound || []).filter((x) => x.user_id === store.me.id);
+const mySoundChoices = () => mySounds().map((x) => [`custom:${x.file}`, `🎵 ${x.name}`]);
+export function syncMyMusic() { setMyMusic(mySounds().filter((x) => x.in_music).map((x) => x.file)); }
+function mySoundsCard() {
+  const box = h("div.my-sounds");
+  const input = h("input", { type: "file", accept: "audio/*", multiple: true, style: { display: "none" } });
+  let preview = null;
+  const draw = () => {
+    const list = mySounds(), fx = soundPrefs().custom_fx || {};
+    const useMenu = (x) => sheet(`Use “${x.name}” as…`, (close) => {
+      const k = `custom:${x.file}`;
+      const opt = (label, on, fn) => h("li", { style: { cursor: "pointer" }, onclick: async () => { await fn(); close(); draw(); toast("Saved"); } },
+        h("span.grow", label), on ? h("b", "✓") : null);
+      return h("ul.list",
+        opt("📞 Ringtone", soundPrefs().ringtone === k, () => setSound({ ringtone: k })),
+        opt("⏳ While calling", soundPrefs().ringback === k, () => setSound({ ringback: k })),
+        opt(x.in_music ? "🎵 Remove from My music" : "🎵 Add to My music", x.in_music, async () => { await saveItem("sound", x.id, { in_music: !x.in_music }); syncMyMusic(); }),
+        ...FX_EVENTS.map(([e, l]) => opt(`🔔 ${l}`, fx[e] === k, () => setSound({ custom_fx: { ...fx, [e]: fx[e] === k ? undefined : k } }))),
+        h("li", h("small.muted", "Alarms: pick it as the alarm sound when you edit an alarm.")));
+    });
+    box.replaceChildren(
+      h("div.theme-group", "My sounds"),
+      list.length ? h("ul.list", list.map((x) => h("li",
+        h("button.md-btn", { "aria-label": "Play", onclick: () => { preview?.(); preview = anyRingTone(`custom:${x.file}`, { ramp: false }); setTimeout(() => { preview?.(); preview = null; }, 8000); } }, "▶"),
+        h("div.grow", h("b", x.name), h("br"), h("small.muted", [x.in_music ? "in My music" : null, soundPrefs().ringtone === `custom:${x.file}` ? "ringtone" : null,
+          ...Object.entries(fx).filter(([, v]) => v === `custom:${x.file}`).map(([e]) => FX_EVENTS.find((f) => f[0] === e)?.[1])].filter(Boolean).join(" · ") || "not used yet")),
+        h("button.btn.small.ghost", { onclick: () => useMenu(x) }, "Use as…"),
+        h("button.icon-btn", { "aria-label": "Remove", onclick: async () => { if (await confirmBox(`Remove ${x.name}?`)) { await removeItem("sound", x.id).catch(fail); syncMyMusic(); draw(); } } }, "🗑")))) :
+        h("p.muted", h("small", "Add your own audio (MP3, M4A, OGG, WAV, up to 25 MB) to use as a ringtone, alarm, background music or sound effect. Only you can hear them.")),
+      h("button.btn.ghost.block", { onclick: () => input.click() }, "➕ Add audio files"));
+  };
+  input.addEventListener("change", async () => {
+    for (const f of input.files) {
+      try {
+        toast(`Uploading ${f.name}…`);
+        const up = await uploadChatFile(f, f.name, null, { private: true });
+        await addItem("sound", { name: f.name.replace(/\.[^.]+$/, "").slice(0, 80), file: up.file, in_music: false });
+      } catch (e) { fail(e); }
+    }
+    input.value = ""; syncMyMusic(); draw(); toast("Added. Tap “Use as…” to choose where it plays.");
+  });
+  loadItems("sound").then(draw).catch(() => draw());
+  return h("div", box, input);
+}
+
 function packPicker() {
   const box = h("div.music-pick");
   const draw = () => box.replaceChildren(h("div.theme-group", "Sound effects style"), h("div.chips", SOUND_PACKS.map(([k, l]) => h("button.chip" + ((soundPrefs().pack || "chimes") === k ? ".on" : ""), {

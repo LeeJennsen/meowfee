@@ -166,7 +166,53 @@ async def login(ctx: Ctx, username: str, password: str, client: str, user_agent:
     if security.needs_rehash(user.password_hash):  # quietly move old hashes to today's cost
         user.password_hash = await security.hash_password(password)
     audit.info("login ok user=%s from %s", user.id, client)
-    return await _new_session(ctx, user, (user_agent, client))
+    known = await ctx.db.scalar(
+        select(Session.token_hash)
+        .where(Session.user_id == user.id, Session.user_agent == (user_agent or "")[:200])
+        .limit(1)
+    )
+    token = await _new_session(ctx, user, (user_agent, client))
+    if not known:  # a device this account hasn't used before
+        from . import mail
+
+        mail.signin_alert_later(
+            ctx.settings, user.email, bool(user.email_verified), device_name(user_agent), client
+        )
+    return token
+
+
+def device_name(ua: str) -> str:
+    ua = ua or ""
+    browser = next(
+        (
+            b
+            for k, b in (
+                ("Edg/", "Edge"),
+                ("OPR/", "Opera"),
+                ("Firefox/", "Firefox"),
+                ("Chrome/", "Chrome"),
+                ("Safari/", "Safari"),
+            )
+            if k in ua
+        ),
+        "a browser",
+    )
+    os_ = next(
+        (
+            o
+            for k, o in (
+                ("iPhone", "iPhone"),
+                ("iPad", "iPad"),
+                ("Android", "Android"),
+                ("Windows", "Windows"),
+                ("Mac OS X", "Mac"),
+                ("Linux", "Linux"),
+            )
+            if k in ua
+        ),
+        "",
+    )
+    return f"{browser} on {os_}" if os_ else browser
 
 
 async def session_for(ctx: Ctx, user: User, device: tuple[str, str] = ("", "")) -> str:
@@ -282,6 +328,7 @@ async def me(ctx: Ctx, user: User) -> dict[str, Any]:
             "email": user.email or "",
             "phone": user.phone or "",
             "has_password": not user.password_hash.startswith("!"),
+            "email_verified": bool(user.email_verified),
             "linked": [{"provider": i.provider, "email": i.email or ""} for i in links],
             "prefs": (user.profile or {}).get("prefs"),  # None until first saved
             "role": user.role or "user",
@@ -311,6 +358,8 @@ async def update_me(ctx: Ctx, user: User, body: MePatch, current_token: str = ""
         em = norm_email(body.email)
         if em and await _taken(ctx, User.email, em, user.id):
             raise Conflict("That email is used by another account")
+        if em != user.email:
+            user.email_verified = False  # a new address has to be verified again
         user.email = em
     if body.phone is not None:
         ph = norm_phone(body.phone)

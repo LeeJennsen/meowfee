@@ -1,5 +1,5 @@
 // app/router
-import { h, $, clear, api, store, bus, connect, fail } from "../core.js";
+import { h, $, clear, api, store, bus, connect, fail, loadItems } from "../core.js";
 import { chatRoutes, initCalls, unreadInit } from "../chat.js";
 import { mapRoutes } from "../map.js";
 import { lifeRoutes, TOOL_GROUPS, toolsIn } from "../life.js";
@@ -9,7 +9,7 @@ import { startDevice } from "./device.js";
 import { icon } from "./icons.js";
 import { enter, startCats } from "../fx/index.js";
 import { renderHome } from "./home.js";
-import { renderSettings, sharingSheet, settingsRoutes, linkPartnerBox } from "./settings.js";
+import { renderSettings, sharingSheet, settingsRoutes, linkPartnerBox, syncMyMusic } from "./settings.js";
 import { openSearch } from "./search.js";
 import { loadActivity, openActivity, unseenCount } from "./activity.js";
 import { showLock, watchLock } from "./lock.js";
@@ -19,6 +19,7 @@ import { startI18n } from "../core/i18n.js";
 import { initSleepDetect } from "../life/sleepdetect.js";
 import { initFabLayer } from "./fablayer.js";
 import { watchAlarms } from "../life/alarms.js";
+import { initMediaDock } from "./mediadock.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
@@ -58,6 +59,8 @@ export function startApp() {
     bus.on("activity", updateBell);
     initFabLayer(app);
     watchAlarms();
+    initMediaDock();
+    loadItems("sound").then(() => syncMyMusic()).catch(() => {});   // your own music for "My music"
     bus.on("prefs", () => { if (document.querySelector(".topbar")) { shell(); route(); } });   // settings arrived from your account
   }
   initLayout();

@@ -24,7 +24,7 @@ function applyLevels(p) {
   if (!master) return;
   master.gain.value = p.volume;
   fxBus.gain.value = p.fx_vol ?? 0.8; petBus.gain.value = p.pet_vol ?? 0.8; ringBus.gain.value = p.ring_vol ?? 0.9;
-  if (musicBus && current) musicBus.gain.setTargetAtTime(musicLevel(), ctx.currentTime, 0.2);
+  if (musicBus && current && !ducked) musicBus.gain.setTargetAtTime(musicLevel(), ctx.currentTime, 0.2);
 }
 function audio() {
   if (!ctx) {
@@ -232,6 +232,8 @@ const SOUNDS = {
 /** play("send" | "receive" | "success" | "error" | "tap" | "open" | "pet" | "treat" | "cat:meow" …) */
 export function play(name) {
   if (inCall || !soundPrefs().effects || document.visibilityState !== "visible") return;
+  const k = soundPrefs().custom_fx?.[name];   // your own sound for this moment
+  if (k && isCustom(k)) { audio(); playCustomOnce(k); return; }
   const pack = PACKS[soundPrefs().pack] || PACKS.chimes;
   try { (pack[name] || SOUNDS[name])?.(); } catch {}
 }
@@ -411,6 +413,7 @@ export const MUSIC_STYLES = [
   { k: "focus", g: "Calm", n: "🧠 Deep focus", bpm: 50, steps: 4, prog: prog("Dm7", "Dm7", "Bb", "C"), p(s, _b, ch, t, d) {
     if (s === 0) { ch.forEach((m) => INST.strings(t, m - 12, d * 4.5, 0.016)); INST.bass(t, ch[0] - 24, d * 4, 0.05); }
   } },
+  { k: "mine", g: "Mine", n: "🎵 My music" },
   { k: "rain", g: "Nature", n: "🌧️ Rain", bed: "rain" },
   { k: "ocean", g: "Nature", n: "🌊 Ocean waves", bed: "ocean" },
   { k: "forest", g: "Nature", n: "🐦 Forest birds", bed: "forest" },
@@ -452,6 +455,35 @@ function startBed(kind) {
 }
 let bedTimer = 0;
 
+// Other media playing (a video, voice note, YouTube, Spotify…): background music
+// fades out, and comes back when it all stops. Every <audio>/<video> is noticed by
+// hooking play(); embedded players report through mediaPlaying().
+const playingNow = new Set();
+let ducked = false;
+function updateDuck() {
+  const on = playingNow.size > 0;
+  if (on === ducked) return;
+  ducked = on;
+  if (musicBus && ctx) musicBus.gain.setTargetAtTime(on ? 0.0001 : (current ? musicLevel() : 0.0001), ctx.currentTime, on ? 0.25 : 1.2);
+}
+/** mediaPlaying("watch", true) while an embedded player (YouTube, Spotify) plays. */
+export function mediaPlaying(key, on) { on ? playingNow.add(key) : playingNow.delete(key); updateDuck(); }
+export const isMediaPlaying = () => playingNow.size > 0;
+if (typeof HTMLMediaElement !== "undefined") {
+  const origPlay = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function (...args) {
+    const el = this;
+    if (!el.__kmWatched && !el.dataset?.kmInternal) {
+      el.__kmWatched = true;
+      const off = () => { playingNow.delete(el); updateDuck(); };
+      el.addEventListener("pause", off); el.addEventListener("ended", off); el.addEventListener("emptied", off);
+      el.addEventListener("playing", () => { if (!el.muted && el.volume > 0) { playingNow.add(el); updateDuck(); } });
+      el.addEventListener("volumechange", () => { el.muted || el.volume === 0 ? off() : !el.paused && (playingNow.add(el), updateDuck()); });
+    }
+    return origPlay.apply(el, args);
+  };
+}
+
 // While a call rings or is in progress: no music, effects or pet sounds.
 let inCall = false;
 export function setInCall(on) {
@@ -463,8 +495,9 @@ export function setInCall(on) {
 export function startMusic() {
   const a = bus2(); if (!a || current || inCall) return;
   current = styleOf();
-  musicBus.gain.cancelScheduledValues(a.currentTime); musicBus.gain.setValueAtTime(musicLevel(), a.currentTime);
+  musicBus.gain.cancelScheduledValues(a.currentTime); musicBus.gain.setValueAtTime(ducked ? 0.0001 : musicLevel(), a.currentTime);
   if (current.bed) { startBed(current.bed); return; }
+  if (current.k === "mine") { if (!startMyMusic()) { current = null; } return; }
   const st = current, stepDur = 60 / st.bpm / (st.steps === 16 ? 4 : st.steps === 6 ? 2 : st.steps === 4 ? 1 : 2);
   nextT = a.currentTime + 0.1; stepN = 0;
   const tick = () => {
@@ -481,6 +514,7 @@ export function startMusic() {
 }
 export function stopMusic() {
   clearTimeout(seqTimer); clearTimeout(bedTimer); seqTimer = 0;
+  stopMyMusic();
   current = null;
   beds.forEach((b) => b.stop()); beds = [];
   if (musicBus && ctx) musicBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3);
@@ -492,7 +526,7 @@ export function setMusicStyle(k) {
 }
 document.addEventListener("visibilitychange", () => {
   if (!musicBus || !ctx) return;
-  musicBus.gain.setTargetAtTime(document.visibilityState === "visible" && current ? musicLevel() : 0.0001, ctx.currentTime, 0.4);
+  musicBus.gain.setTargetAtTime(document.visibilityState === "visible" && current && !ducked ? musicLevel() : 0.0001, ctx.currentTime, 0.4);
 });
 
 /** Re-read the saved settings (e.g. they just arrived from your account) and follow them. */
@@ -547,7 +581,7 @@ export function callTone(which = "in") {
   const p = soundPrefs();
   const k = which === "in" ? p.ringtone || "phone" : p.ringback || "soft";
   if (k === "none") return () => {};
-  return ringTone(k, { ramp: false, seconds: which === "in" ? 2.6 : 3 });
+  return anyRingTone(k, { ramp: false, seconds: which === "in" ? 2.6 : 3 });
 }
 
 /** Ring an alarm tone until the returned stop() is called. */
@@ -566,3 +600,54 @@ export function ringTone(kind = "chimes", { ramp = true, seconds = 2.2 } = {}) {
   loop();
   return () => { stopped = true; clearTimeout(timer); g.gain.setTargetAtTime(0.0001, a.currentTime, 0.1); setTimeout(() => g.disconnect(), 600); };
 }
+
+// ── your own sounds (uploaded audio files) ──────────────────────────────────
+// Anywhere a tone is chosen, "custom:<file>" means one of your uploads. It plays
+// through the matching channel, so the volume sliders apply to it too.
+export const isCustom = (k) => typeof k === "string" && k.startsWith("custom:");
+const fileOf = (k) => k.slice(7).replace(/[^0-9a-f.]/g, "");
+function customAudio(k, bus, { loop = false } = {}) {
+  const a = audio(); if (!a) return null;
+  const el = new Audio(`/media/${fileOf(k)}`);
+  el.dataset.kmInternal = "1"; el.crossOrigin = "anonymous"; el.loop = loop; el.preload = "auto";
+  const src = a.createMediaElementSource(el), g = a.createGain();
+  src.connect(g).connect(bus);
+  el.play().catch(() => {});
+  return { el, gain: g, stop: () => { el.pause(); el.removeAttribute("src"); el.load(); try { g.disconnect(); } catch {} } };
+}
+/** A one-shot custom sound on the effects (or pets) channel. */
+function playCustomOnce(k, bus = fxBus) { const c = customAudio(k, bus); if (c) c.el.addEventListener("ended", () => c.stop(), { once: true }); }
+
+// Ring tones: custom files loop on the ringtone channel, fading in like the built-in ones.
+const builtinRingTone = ringTone;
+export function anyRingTone(kind, opts = {}) {
+  if (!isCustom(kind)) return builtinRingTone(kind, opts);
+  bus2(); if (!ringBus) return () => {};
+  const c = customAudio(kind, ringBus, { loop: true });
+  if (!c) return () => {};
+  if (opts.ramp !== false) { c.gain.gain.setValueAtTime(0.15, ctx.currentTime); c.gain.gain.linearRampToValueAtTime(1, ctx.currentTime + 45); }
+  return () => c.stop();
+}
+
+// Sound effects: a custom file per moment (new message, sent, celebration…).
+export const FX_EVENTS = [["receive", "New message"], ["send", "Message sent"], ["success", "Celebration / done"], ["error", "Something went wrong"], ["tap", "Taps"]];
+// "My music": your uploads as the background music, shuffled, one after another.
+let playlist = [], mine = null;
+export function setMyMusic(files) { playlist = files.slice(); }
+export function startMyMusic() {
+  bus2();
+  if (!playlist.length || !musicBus) return false;
+  const order = playlist.map((f) => [Math.random(), f]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  let i = 0;
+  const next = () => {
+    if (current?.k !== "mine") return;
+    mine?.stop();
+    mine = customAudio(`custom:${order[i % order.length]}`, musicBus);
+    i++;
+    mine?.el.addEventListener("ended", next, { once: true });
+    mine?.el.addEventListener("error", () => setTimeout(next, 500), { once: true });
+  };
+  next();
+  return true;
+}
+export function stopMyMusic() { mine?.stop(); mine = null; }

@@ -297,3 +297,58 @@ async def check_medicines(ctx: Ctx, now: datetime | None = None) -> int:
             await notify_medicine(ctx, user, row.id, m, slot)
             sent += 1
     return sent
+
+
+async def check_cycles(ctx: Ctx, now: datetime | None = None) -> int:
+    """Period tracker reminders, once a day each: period due in 2 days, fertile window
+    starts today, and (in the evening) a nudge to log the day. Off unless switched on."""
+    from . import cycle
+    from .push import notify_simple
+
+    now = now or (utcnow() + timedelta(hours=ctx.settings.tz_offset_hours)).replace(tzinfo=None)
+    today = now.date()
+    if now.hour not in (9, 20) or now.minute > 2:
+        return 0
+    sent = 0
+    users = list(
+        await ctx.db.scalars(
+            select(User).where(User.id.in_(select(Item.user_id).where(Item.kind == "cycle").distinct()))
+        )
+    )
+    for user in users:
+        prof = dict(user.profile or {})
+        done = prof.get("cycle_notified") or {}
+        if done.get("date") != today.isoformat():
+            done = {"date": today.isoformat(), "kinds": []}
+        todo: list[tuple[str, str, str]] = []
+        if now.hour == 9:
+            rows = await ctx.db.scalars(select(Item).where(Item.user_id == user.id, Item.kind == "cycle"))
+            pred = cycle.predict([r.data or {} for r in rows], prof, today)
+            if pred and prof.get("cycle_remind_period", True) and (pred["next"] - today).days == 2:
+                todo.append(
+                    (
+                        "period",
+                        "🌸 Period coming soon",
+                        "It may start in about 2 days. Maybe pack some pads or a cup.",
+                    )
+                )
+            if pred and prof.get("cycle_remind_fertile") and pred["fertile_from"] == today:
+                todo.append(
+                    (
+                        "fertile",
+                        "🌱 Fertile window starts today",
+                        "Your fertile days are estimated to begin today.",
+                    )
+                )
+        if now.hour == 20 and prof.get("cycle_remind_log"):
+            todo.append(("log", "📝 How was today?", "Log your flow and symptoms in the period tracker."))
+        for kind, title, body in todo:
+            if kind in done["kinds"]:
+                continue
+            await notify_simple(ctx, user, title, body, "/#/life/period", tag=f"cycle-{kind}")
+            done["kinds"].append(kind)
+            sent += 1
+        if todo:
+            user.profile = {**prof, "cycle_notified": done}
+            await ctx.db.commit()
+    return sent

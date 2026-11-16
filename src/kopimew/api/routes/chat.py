@@ -29,7 +29,7 @@ async def update_settings(body: ChatSettingsIn, user: UserDep, ctx: CtxDep):
 
 
 @router.post("/files")
-async def upload(request: Request, user: UserDep, ctx: CtxDep):
+async def upload(request: Request, user: UserDep, ctx: CtxDep, private: int = 0):
     """Upload an attachment (raw body). Then send a message that refers to it."""
     limit = ctx.settings.max_file_mb * 1024 * 1024
     if int(request.headers.get("content-length") or 0) > limit:
@@ -44,7 +44,7 @@ async def upload(request: Request, user: UserDep, ctx: CtxDep):
 
     name = unquote(request.headers.get("x-file-name", ""))[:200]
     return await media.upload_chat_file(
-        ctx, user, request.headers.get("content-type", ""), b"".join(chunks), name
+        ctx, user, request.headers.get("content-type", ""), b"".join(chunks), name, private=bool(private)
     )
 
 

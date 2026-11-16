@@ -572,7 +572,7 @@ class Alarm(_Doc):
     label: Annotated[str, Field(max_length=80)] = ""
     note: Annotated[str, Field(max_length=300)] = ""  # shown when it rings
     on: bool = True
-    sound: Annotated[str, Field(max_length=20)] = "chimes"
+    sound: Annotated[str, Field(max_length=60)] = "chimes"  # a built-in tone or "custom:<file>"
     ramp: bool = True  # start quiet, get louder
     vibrate: bool = True
     snooze_min: Annotated[int, Field(ge=1, le=60)] = 10
@@ -640,6 +640,41 @@ class Symptom(_Doc):
     notes: Annotated[str, Field(max_length=2000)] = ""
 
 
+class Sound(_Doc):
+    """Your own audio file, for ringtones, alarms, music and sound effects."""
+
+    name: Annotated[str, Field(min_length=1, max_length=80)]
+    file: Annotated[str, Field(pattern=r"^[0-9a-f]{32}\.(weba|ogg|m4a|mp3|aac|wav)$")]
+    duration: Annotated[float, Field(ge=0, le=36_000)] | None = None
+    in_music: bool = False  # part of "My music" (background music playlist)
+
+
+class CycleDay(_Doc):
+    """One day of the period tracker (always private)."""
+
+    day: DateStr
+    flow: Literal["", "spotting", "light", "medium", "heavy"] = ""
+    symptoms: Annotated[list[Annotated[str, Field(max_length=30)]], Field(max_length=30)] = []
+    moods: Annotated[list[Annotated[str, Field(max_length=30)]], Field(max_length=12)] = []
+    discharge: Annotated[str, Field(max_length=20)] = ""  # dry, sticky, creamy, watery, egg-white, unusual
+    temp: Annotated[float, Field(ge=34, le=40)] | None = None  # basal body temperature, °C
+    sex: Literal["", "protected", "unprotected", "none"] = ""
+    test: Literal["", "positive", "negative"] = ""  # ovulation test
+    pill: bool | None = None  # contraceptive pill taken
+    notes: Annotated[str, Field(max_length=1000)] = ""
+
+
+class CycleShare(_Doc):
+    """What a person chose to share with their partner: a summary, never the logs."""
+
+    phase: Annotated[str, Field(max_length=20)] = ""
+    next_period: DateStr | None = None
+    late: Annotated[int, Field(ge=0, le=365)] = 0
+    fertile_from: DateStr | None = None
+    fertile_to: DateStr | None = None
+    updated: DateStr | None = None
+
+
 SCHEMAS: dict[str, type[_Doc]] = {
     "event": Event, "expense": Expense, "budget": Budget, "food": Food, "exercise": Exercise,
     "sleep": Sleep, "water": Water, "weight": Weight, "mood": Mood, "place": Place,
@@ -648,13 +683,13 @@ SCHEMAS: dict[str, type[_Doc]] = {
     "moment": Moment, "account": Account, "goal": Goal, "recurring": Recurring,
     "salary": Salary, "fincfg": FinanceSettings, "holding": Holding, "itx": InvestTx,
     "asset": Asset, "watch": Watchlist, "envelope": Envelope, "moneydate": MoneyDate, "gift": Gift,
-    "outfit": Outfit, "garment": Garment, "alarm": Alarm, "medicine": Medicine, "dose": Dose, "symptom": Symptom,
+    "outfit": Outfit, "garment": Garment, "alarm": Alarm, "medicine": Medicine, "dose": Dose, "symptom": Symptom, "sound": Sound, "cycle": CycleDay, "cycle_share": CycleShare,
 }  # fmt: skip
 KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.
 # Kinds that are always private to their author, whatever the request says
 # (a gift you're buying from your partner's wishlist must stay a surprise).
-ALWAYS_PRIVATE = frozenset({"gift", "alarm"})
+ALWAYS_PRIVATE = frozenset({"gift", "alarm", "sound", "cycle"})
 AUTHOR_ONLY_DELETE = frozenset({"diary", "photo", "answer", "mood", "letter", "salary"})
 
 

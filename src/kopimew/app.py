@@ -94,6 +94,7 @@ async def _background_jobs(app: FastAPI, every: float = 15) -> None:
                 await messages.purge_expired(ctx)
                 await reminders.check_alarms(ctx)  # every tick (~15 s), so alarms ring on time
                 await reminders.check_medicines(ctx)
+                await reminders.check_cycles(ctx)
                 # Price alerts every ~2 minutes (prices are cached for a minute).
                 if tick % max(1, int(120 // every)) == 0:
                     await alerts.check(ctx)

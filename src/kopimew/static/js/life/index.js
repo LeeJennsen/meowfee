@@ -24,6 +24,7 @@ import { weather } from "./daily.js";
 import { outfit } from "./outfit.js";
 import { alarms } from "./alarms.js";
 import { health } from "./health.js";
+import { period } from "./period.js";
 
 export const TOOLS = [
   { key: "story", icon: "💞", name: "Our story", desc: "Days together, milestones, your timeline", render: story },
@@ -38,6 +39,7 @@ export const TOOLS = [
   { key: "sleep", icon: "😴", name: "Sleep", desc: "Bedtime & sleep quality", render: sleep },
   { key: "water", icon: "💧", name: "Water", desc: "Drinks, goal, pace & streak", render: water },
   { key: "weight", icon: "⚖️", name: "Weight", desc: "Body weight & BMI", render: weight },
+  { key: "period", icon: "🌸", name: "Period", desc: "Cycle, predictions, fertile window, symptoms and reminders", render: period },
   { key: "health", icon: "💊", name: "Health", desc: "Medicine reminders, fever & symptoms, self-care guide", render: health },
   { key: "diary", icon: "📔", name: "Diary", desc: "Private or shared entries", render: diary },
   { key: "memos", icon: "🗒️", name: "Memos", desc: "Sticky notes for both", render: memos },
@@ -57,7 +59,7 @@ export const lifeRoutes = {
 
 export const KINDS = { story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
   water: ["water"], weight: ["weight"], diary: ["diary"], memos: ["memo"], lists: ["list"], photos: ["photo"], moods: ["mood"],
-  countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish", "gift"], outfit: ["outfit", "garment"], alarms: ["alarm"], health: ["medicine", "dose", "symptom"] };
+  countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish", "gift"], outfit: ["outfit", "garment"], alarms: ["alarm"], health: ["medicine", "dose", "symptom"], period: ["cycle", "cycle_share"] };
 
 // Re-render a tool when its data changes (also when the partner changes it).
 export async function withRefresh(view, params, tool) {
@@ -89,7 +91,7 @@ export async function withRefresh(view, params, tool) {
 export const TOOL_GROUPS = [
   ["Us", ["story", "calendar", "countdowns", "photos", "letters", "insights"]],
   ["Together", ["budget", "lists", "habits", "wishes"]],
-  ["Body", ["health", "food", "exercise", "sleep", "water", "weight"]],
+  ["Body", ["health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Words & feelings", ["diary", "memos", "moods"]],
   ["Every day", ["weather", "outfit", "alarms"]],
 ];

@@ -14,6 +14,10 @@ import { queue, pending, onOutbox, retry, discard, confirm, newId } from "./outb
 import { chatInfo, WALLPAPERS } from "./info.js";
 import { startCall } from "./calls.js";
 import { avatarFill } from "../app/layout.js";
+import { playLink } from "../app/mediadock.js";
+import { parseLink } from "../watch.js";
+// the first YouTube / Spotify link in a message, if any
+const playable = (body) => (String(body || "").match(/https?:\/\/\S+/g) || []).find((u) => parseLink(u)) || null;
 import { openSearch, markTerm } from "./search.js";
 import { expressionPanel, renderSticker, saveToLibrary } from "./panel.js";
 import { EFFECTS, playEffect, effectFor, bigEmojiAnim } from "./effects.js";
@@ -189,7 +193,9 @@ async function renderChat(view) {
         const n = emojiCount(m.body);
         return [n && n <= 3 ? h(`span.big-emoji.e${n}`, { class: n === 1 ? bigEmojiAnim(m.body.trim()) : "" }, m.body) : h("div.text", rich(m.body)),
           meta.preview ? h("a.preview-card", { href: meta.preview.url, target: "_blank", rel: "noopener noreferrer nofollow" },
-            h("small", meta.preview.site || ""), h("b", meta.preview.title), meta.preview.description ? h("span", meta.preview.description) : null) : null];
+            h("small", meta.preview.site || ""), h("b", meta.preview.title), meta.preview.description ? h("span", meta.preview.description) : null) : null,
+          // YouTube / Spotify links: play right here (keeps playing in the dock, can loop)
+          playable(m.body) ? h("button.btn.small.ghost.play-link", { onclick: (e) => { e.stopPropagation(); playLink(playable(m.body), meta.preview?.title || ""); } }, "▶ Play") : null];
       }
     }
   }

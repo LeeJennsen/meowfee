@@ -88,6 +88,15 @@ class Settings(BaseSettings):
     max_body_kb: int = Field(
         default=1024, description="Largest JSON request body in KB (uploads have their own limits)"
     )
+    smtp_host: str | None = Field(
+        default=None, description="SMTP server for email (verification, password reset)"
+    )
+    smtp_port: int = Field(default=587, description="SMTP port: 587 (STARTTLS) or 465 (SSL)")
+    smtp_user: str | None = Field(default=None, description="SMTP username")
+    smtp_password: str | None = Field(
+        default=None, description="SMTP password (e.g. a Gmail app password). Keep it in .env."
+    )
+    smtp_from: str | None = Field(default=None, description='From address, e.g. "KopiMew <you@gmail.com>"')
     public_url: str | None = Field(
         default=None,
         description="kopimew's public address (e.g. https://kopimew.example.net), for Google/Microsoft sign-in",

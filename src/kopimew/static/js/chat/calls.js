@@ -45,15 +45,15 @@ function setCallVolume(v) {
   else if (call?.ui.remote) call.ui.remote.volume = Math.min(1, v);
 }
 
-function callUI({ incoming, video }) {
+function callUI({ incoming, video, compact = false }) {
   const remote = h("video.remote", { autoplay: true, playsinline: true });
-  const local = h("video.local", { autoplay: true, playsinline: true, muted: true });
-  const status = h("div", incoming ? `Incoming ${video ? "video" : "voice"} call…` : "Calling…");
+  const local = h("video.local" + (video ? "" : ".hidden"), { autoplay: true, playsinline: true, muted: true });
+  const status = h("div.call-status", incoming ? (compact ? "wants to talk while you watch…" : `Incoming ${video ? "video" : "voice"} call…`) : "Calling…");
   const timer = h("small");
   const avatar = h("div.avatar.lg.pulse", avatarFill(store.partner));
-  const info = h("div.info", avatar, h("h2", { style: { marginTop: "12px" } }, store.partner?.display_name), status, timer);
+  const info = h("div.info", avatar, h("div.who", h("h2", store.partner?.display_name), status, timer));
   const controls = h("div.controls");
-  const ui = h("div.call", remote, video ? local : null, info, controls);
+  const ui = h("div.call" + (compact ? ".compact" : ""), remote, local, info, controls);
   document.body.append(ui);
   return { ui, remote, local, status, timer, controls, info };
 }
@@ -83,8 +83,9 @@ function newPeer() {
   return pc;
 }
 
-/** startCall(false) voice, startCall(true) video, startCall("screen") voice + your screen. */
-async function startCall(video) {
+/** startCall(false) voice, startCall(true) video, startCall("screen") voice + your screen.
+ * { compact: true }: a small floating panel (Watch together), Discord-style. */
+async function startCall(video, opts = {}) {
   if (call) return;
   if (!navigator.mediaDevices?.getUserMedia) return toast("Calls need HTTPS and a modern browser");
   let screen = null;
@@ -94,8 +95,8 @@ async function startCall(video) {
     video = true;
   }
   setInCall(true);
-  const ui = callUI({ incoming: false, video });
-  call = { video, ui, pending: [], facing: "user", outgoing: true };
+  const ui = callUI({ incoming: false, video, compact: !!opts.compact });
+  call = { video, ui, pending: [], facing: "user", outgoing: true, compact: !!opts.compact };
   ui.controls.append(btn("✕", "end", () => { send({ t: "rtc", type: "hangup" }); endCall("Cancelled"); }));
   try {
     if (screen) {
@@ -110,7 +111,7 @@ async function startCall(video) {
     call.local.getTracks().forEach((t) => call.pc.addTrack(t, call.local));
     const offer = await call.pc.createOffer();
     await call.pc.setLocalDescription(offer);
-    send({ t: "rtc", type: "offer", sdp: offer, video });
+    send({ t: "rtc", type: "offer", sdp: offer, video, compact: !!call.compact });
     call.stopRing = ringtone("out");
     call.timeout = setTimeout(() => {
       if (call && !call.started) { send({ t: "rtc", type: "hangup" }); logCall(`📞 Missed ${video ? "video" : "voice"} call`, { missed: true, video }); endCall("No answer"); }
@@ -122,12 +123,12 @@ async function onSignal(m) {
   if (m.type === "offer") {
     if (call) { send({ t: "rtc", type: "busy" }); return; }
     setInCall(true);
-    const ui = callUI({ incoming: true, video: m.video });
-    const stopRing = ringtone();
-    call = { video: m.video, ui, pending: [], facing: "user", stopRing, offer: m.sdp };
+    const ui = callUI({ incoming: true, video: m.video, compact: !!m.compact });
+    const stopRing = ringtone(m.compact ? "out" : "in");   // voice in Watch together rings softly
+    call = { video: m.video, ui, pending: [], facing: "user", stopRing, offer: m.sdp, compact: !!m.compact };
     ui.controls.append(
       btn("✕", "end", () => { stopRing(); send({ t: "rtc", type: "decline" }); endCall("Declined"); }),
-      btn(m.video ? "🎥" : "📞", "accept", () => acceptCall()));
+      btn(m.video ? "🎥" : m.compact ? "🎧" : "📞", "accept", () => acceptCall()));
     call.timeout = setTimeout(() => { if (call && !call.started) endCall("Missed call"); }, 45000);
   } else if (!call) {
     return;
@@ -141,8 +142,8 @@ async function onSignal(m) {
   } else if (m.type === "hangup") endCall("Call ended");
   else if (m.type === "decline") { logCall(`📞 ${(store.partner?.display_name ?? "your partner")} declined the call`, { missed: true, video: !!call?.video }); endCall("Declined"); }
   else if (m.type === "busy") endCall(`${(store.partner?.display_name ?? "your partner")} is on another call`);
-  else if (m.type === "video") { if (call.ui.remote) call.ui.info.classList.toggle("hidden", !!m.on); }
-  else if (m.type === "screen") { call.ui.ui.classList.toggle("their-screen", !!m.on); call.ui.info.classList.toggle("hidden", !!m.on || call.video); if (m.on) toast(`🖥️ ${store.partner?.display_name || "Your partner"} is sharing their screen`); }
+  else if (m.type === "video") { call.theirCam = !!m.on; call.ui.ui.classList.toggle("has-video", !!m.on); if (!call.compact) call.ui.info.classList.toggle("hidden", !!m.on); }
+  else if (m.type === "screen") { call.ui.ui.classList.toggle("their-screen", !!m.on); call.ui.ui.classList.toggle("has-video", !!m.on || !!call.theirCam); call.ui.info.classList.toggle("hidden", !!m.on || call.video); if (m.on) toast(`🖥️ ${store.partner?.display_name || "Your partner"} is sharing their screen`); }
   else if (m.type === "renegotiate") {   // they added their screen to a voice call
     await call.pc.setRemoteDescription(m.sdp);
     const answer = await call.pc.createAnswer(); await call.pc.setLocalDescription(answer);
@@ -193,7 +194,7 @@ function inCallControls() {
     r.addEventListener("input", () => { setCallVolume(Number(r.value)); pct.textContent = `${Math.round(r.value * 100)}%`; });
     call.ui.info.after(h("div.call-vol", h("span", "🔈"), r, h("span", "🔊"), pct));
   }
-  const mute = btn("🎙️", "", () => {
+  const mute = btn("🎙️", "mic-toggle", () => {
     const t = call.local.getAudioTracks()[0]; t.enabled = !t.enabled;
     mute.classList.toggle("off", !t.enabled); mute.textContent = t.enabled ? "🎙️" : "🔇";
   });
@@ -218,13 +219,59 @@ function inCallControls() {
     });
     c.append(cam, flip);
   }
+  // Deafen: you hear nothing and your mic goes quiet too (like Discord)
+  const deaf = btn("🎧", "", () => {
+    call.deaf = !call.deaf;
+    const t = call.local.getAudioTracks()[0];
+    if (call.deaf) { call.micBefore = t?.enabled; if (t) t.enabled = false; } else if (t) t.enabled = call.micBefore !== false;
+    if (call.boost) call.boost.gain.value = call.deaf ? 0 : (soundPrefs().call_vol ?? 1.5); else call.ui.remote.muted = call.deaf;
+    deaf.classList.toggle("off", call.deaf); deaf.title = call.deaf ? "Undeafen" : "Deafen";
+    c.querySelector(".mic-toggle")?.classList.toggle("off", !(t?.enabled));
+  });
+  deaf.title = "Deafen";
+  c.append(deaf);
+  if (!call.video) {   // a voice call can switch the camera on any time
+    const cam = btn("📷", "off", () => (call.camOn ? cameraOff(cam) : cameraOn(cam)));
+    cam.title = "Camera";
+    c.append(cam);
+  }
   if (navigator.mediaDevices?.getDisplayMedia) {
     const share = btn("🖥️", "", () => (call.screen?.on ? stopShare() : shareScreen()));
     share.title = "Share your screen"; share.classList.add("share-btn");
     c.append(share);
   }
+  const size = btn(call.compact ? "⤢" : "⤡", "", () => { call.compact = !call.compact; call.ui.ui.classList.toggle("compact", call.compact); size.textContent = call.compact ? "⤢" : "⤡"; });
+  size.title = "Bigger / smaller";
+  c.append(size);
   c.append(btn("✕", "end", () => { send({ t: "rtc", type: "hangup" }); endCall("Call ended"); }));
   if (call.screen) { call.screen.on = true; send({ t: "rtc", type: "screen", on: true }); markShare(true); }
+}
+
+// ── camera on/off during a voice call ──────────────────────────────────────
+async function renegotiate() {
+  const offer = await call.pc.createOffer(); await call.pc.setLocalDescription(offer);
+  send({ t: "rtc", type: "renegotiate", sdp: offer });
+}
+async function cameraOn(button) {
+  if (call.screen?.on) return toast("Stop sharing your screen first");
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia(mediaConstraints(true, call.facing)); } catch (e) { return fail(e); }
+  const track = stream.getVideoTracks()[0];
+  const sender = call.pc.getSenders().find((x) => x.track?.kind === "video") || call.videoSender || call.screenSender;
+  if (sender) { await sender.replaceTrack(track); call.videoSender = sender; }
+  else { call.videoSender = call.pc.addTrack(track, call.local); await renegotiate(); }
+  call.local.addTrack(track); call.camTrack = track; call.camOn = true;
+  call.ui.local.srcObject = call.local; call.ui.local.classList.remove("hidden");
+  call.ui.ui.classList.add("my-video");
+  send({ t: "rtc", type: "video", on: true });
+  button.classList.remove("off");
+}
+async function cameraOff(button) {
+  call.camTrack?.stop(); call.local.removeTrack(call.camTrack); call.camTrack = null; call.camOn = false;
+  try { await call.videoSender?.replaceTrack(null); } catch {}
+  call.ui.local.classList.add("hidden"); call.ui.ui.classList.remove("my-video");
+  send({ t: "rtc", type: "video", on: false });
+  button.classList.add("off");
 }
 
 // ── screen sharing ─────────────────────────────────────────────────────────

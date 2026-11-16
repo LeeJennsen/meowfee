@@ -20,10 +20,10 @@ export async function uploadPhoto(file, { caption = "", album = "", toChat = fal
 }
 
 // Upload any chat attachment; reports progress 0–1. Resolves {file, mime, size, name}.
-export function uploadChatFile(blob, name = "", onProgress) {
+export function uploadChatFile(blob, name = "", onProgress, { private: priv = false } = {}) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/chat/files");
+    xhr.open("POST", priv ? "/api/chat/files?private=1" : "/api/chat/files");
     xhr.setRequestHeader("x-kopimew", "1");
     xhr.setRequestHeader("content-type", (blob.type || "application/octet-stream").split(";")[0]);
     xhr.setRequestHeader("x-file-name", encodeURIComponent(name || blob.name || ""));
@@ -53,7 +53,7 @@ export function videoMeta(file) {
 }
 
 export function viewPhoto(src, caption, extra, { video = false, noSave = false } = {}) {
-  const media = video ? h("video", { src, controls: true, autoplay: true, playsinline: true }) : h("img", { src, alt: caption || "" });
+  const media = video ? h("video", { src, controls: true, autoplay: true, playsinline: true, "data-chat": "1", "data-title": caption || "Video" }) : h("img", { src, alt: caption || "" });
   const v = h("div.viewer", { onclick: (e) => { if (e.target === v || (e.target.tagName === "IMG" && !noSave)) close(); } },
     media,
     h("div.bar", h("div.grow", caption || ""), extra || null,

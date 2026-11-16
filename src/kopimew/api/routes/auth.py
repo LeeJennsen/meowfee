@@ -4,11 +4,12 @@ import urllib.parse
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
+from pydantic import BaseModel, Field
 
 from kopimew.api.deps import COOKIE, CtxDep, UserDep, client_ip, has_app_header, session_token
 from kopimew.core.errors import AppError, Forbidden, TooMany
 from kopimew.schemas.api import LoginIn, MePatch, RegisterIn
-from kopimew.services import accounts, oauth
+from kopimew.services import accounts, mail, oauth
 
 router = APIRouter(prefix="/api", tags=["auth"])
 log = logging.getLogger("kopimew.auth")
@@ -46,7 +47,11 @@ def _signup_mode(settings) -> str:
 async def signup_mode(request: Request):
     """Tells the sign-up screen whether to ask for an invite code."""
     settings = request.app.state.settings
-    return {"mode": _signup_mode(settings), "providers": oauth.enabled(settings)}
+    return {
+        "mode": _signup_mode(settings),
+        "providers": oauth.enabled(settings),
+        "email": mail.configured(settings),
+    }
 
 
 # ── Google / Microsoft ───────────────────────────────────────────────────────
@@ -194,3 +199,52 @@ async def export(user: UserDep, ctx: CtxDep):
         await accounts.export(ctx, user),
         headers={"Content-Disposition": 'attachment; filename="kopimew-export.json"'},
     )
+
+
+# ── email: verify, forgot password ──────────────────────────────────────────
+class CodeIn(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+
+
+class ForgotIn(BaseModel):
+    who: str = Field(min_length=3, max_length=254)
+
+
+class ResetIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    password: str = Field(min_length=8, max_length=256)
+
+
+def _base_url(request: Request) -> str:
+    st = request.app.state.settings
+    if st.public_url:
+        return st.public_url
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    return f"{proto}://{host}"
+
+
+@router.post("/me/email/send-code")
+async def email_send_code(user: UserDep, ctx: CtxDep):
+    return await mail.send_verify_code(ctx, user)
+
+
+@router.post("/me/email/verify")
+async def email_verify(body: CodeIn, user: UserDep, ctx: CtxDep):
+    return await mail.check_verify_code(ctx, user, body.code)
+
+
+@router.post("/password/forgot")
+async def password_forgot(body: ForgotIn, request: Request, ctx: CtxDep):
+    _csrf(request)
+    await mail.send_reset(ctx, body.who, _base_url(request), client_ip(request))
+    return {"ok": True}  # the same answer whether or not the account exists
+
+
+@router.post("/password/reset")
+async def password_reset(body: ResetIn, request: Request, ctx: CtxDep):
+    _csrf(request)
+    if not await ctx.limiter.hit(f"reset-try:{client_ip(request)}", limit=20, window_s=3600):
+        raise TooMany("Too many attempts. Try again later.")
+    await mail.reset_password(ctx, body.token, body.password)
+    return {"ok": True}

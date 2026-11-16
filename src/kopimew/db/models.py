@@ -53,6 +53,7 @@ class User(Base):
     email: Mapped[str | None] = mapped_column(
         String(254), unique=True, index=True
     )  # lower-case; sign in with it
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     role: Mapped[str] = mapped_column(String(10), default="user", server_default="user")  # user | admin
     disabled: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false()
@@ -79,6 +80,21 @@ class Identity(Base):
     provider: Mapped[str] = mapped_column(String(20))
     subject: Mapped[str] = mapped_column(String(255))
     email: Mapped[str | None] = mapped_column(String(254))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class AuthCode(Base):
+    """One-time codes: email verification (6 digits) and password-reset links."""
+
+    __tablename__ = "auth_codes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(16))  # verify | reset
+    code_hash: Mapped[str] = mapped_column(String(64), index=True)
+    target: Mapped[str | None] = mapped_column(String(254))  # the email it was sent to
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(TS)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 

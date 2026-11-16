@@ -19,6 +19,7 @@ def test_signup_and_login_with_email_or_phone(new_client):
         "email": "mei.ling@example.com",
         "phone": "+60123456789",
         "has_password": True,
+        "email_verified": False,
         "linked": [],
         "prefs": None,
         "role": "user",

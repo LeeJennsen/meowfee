@@ -211,10 +211,13 @@ def test_sticker_library_refuses_partners_private_files(pair):
 def test_app_wide_rate_limit(client, monkeypatch, pair):
     a, _ = pair
     monkeypatch.setattr(client.app.state.settings, "fetches_per_minute", 3)
-    for k in [k for k in client.app.state.limiter._counts if k.startswith("fetch:")]:
-        del client.app.state.limiter._counts[k]  # earlier tests searched food this minute too
-    codes = [a.get("/api/food/search", params={"q": "nasi"}).status_code for _ in range(5)]
-    assert codes[:3].count(429) == 0 and codes[3:] == [429, 429]
+    for _attempt in range(2):  # the counter's minute can roll over mid-test once; never twice in a row
+        for k in [k for k in client.app.state.limiter._counts if k.startswith("fetch:")]:
+            del client.app.state.limiter._counts[k]  # earlier tests searched food this minute too
+        codes = [a.get("/api/food/search", params={"q": "nasi"}).status_code for _ in range(5)]
+        if codes[:3].count(429) == 0 and codes[3:] == [429, 429]:
+            break
+    assert codes[:3].count(429) == 0 and codes[3:] == [429, 429], codes
 
 
 def test_sessions_and_headers_from_before_the_rename_still_work(client, pair):

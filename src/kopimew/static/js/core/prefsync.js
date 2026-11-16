@@ -6,7 +6,7 @@
 import { api } from "./api.js";
 
 export const SYNCED = ["kopimew.sound", "kopimew.theme", "kopimew.fx", "kopimew.lang", "kopimew.home.hidden", "kopimew.pins", "kopimew.currency",
-  "kopimew.mapstyle", "kopimew.side", "kopimew.side.open", "kopimew.money.view", "kopimew.emoji.recent", "kopimew.stickers.recent", "kopimew.watch.recent"];
+  "kopimew.mapstyle", "kopimew.side", "kopimew.side.open", "kopimew.money.view", "kopimew.emoji.recent", "kopimew.stickers.recent", "kopimew.watch.recent", "kopimew.media"];
 
 let applying = false, timer = 0, ready = false;
 const store = window.localStorage;

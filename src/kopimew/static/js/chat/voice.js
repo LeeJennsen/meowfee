@@ -1,5 +1,6 @@
 // chat/voice — record voice notes (with a live waveform) and play them back
 // with scrubbing and 1× / 1.5× / 2× speed, like WhatsApp.
+import { track } from "../app/mediadock.js";
 import { h, toast } from "../core.js";
 import { clock } from "./format.js";
 
@@ -66,6 +67,8 @@ export function voicePlayer(m, { getSrc, onPlayed, onEnded, mine }) {
   const peaks = m.meta.peaks?.length ? m.meta.peaks : Array(48).fill(30);
   const audio = new Audio();
   audio.preload = "none";
+  audio.dataset.chat = "1"; audio.dataset.title = "Voice message";
+  audio.addEventListener("play", () => track(audio));   // the media dock: loop, keep playing
   let loaded = false, speed = 0;
   const btn = h("button.vp-btn", { "aria-label": "Play voice message" }, "▶");
   const wave = waveform(peaks);
