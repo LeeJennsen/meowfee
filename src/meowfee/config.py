@@ -142,8 +142,8 @@ def _legacy_env() -> None:
 
     for prefix in ("KOPIMEW_", "VOI_"):  # newer name wins if both are set
         for k, v in list(os.environ.items()):
-            if k.startswith(prefix) and "MEOWFEE_" + k[len(prefix):] not in os.environ:
-                os.environ["MEOWFEE_" + k[len(prefix):]] = v
+            if k.startswith(prefix) and "MEOWFEE_" + k[len(prefix) :] not in os.environ:
+                os.environ["MEOWFEE_" + k[len(prefix) :]] = v
 
 
 _legacy_env()
