@@ -1,9 +1,9 @@
-"""Copy data from the first kopimew prototype (single SQLite file, pre-migrations)
+"""Copy data from the first meowfee prototype (single SQLite file, pre-migrations)
 into the current schema.
 
-    uv run python scripts/import_prototype.py data/kopimew-v0.db
+    uv run python scripts/import_prototype.py data/meowfee-v0.db
 
-Writes to KOPIMEW_DATABASE_URL (default data/kopimew.db), which must be empty. Passwords
+Writes to MEOWFEE_DATABASE_URL (default data/meowfee.db), which must be empty. Passwords
 keep working (same scrypt parameters) and existing logins stay signed in.
 """
 
@@ -20,9 +20,9 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
-from kopimew.config import get_settings
-from kopimew.core.security import hash_token
-from kopimew.db import Couple, Database, Item, LiveState, LocationPoint, Media, Message, Session, User
+from meowfee.config import get_settings
+from meowfee.core.security import hash_token
+from meowfee.db import Couple, Database, Item, LiveState, LocationPoint, Media, Message, Session, User
 
 
 def ts(x: float | None) -> datetime | None:

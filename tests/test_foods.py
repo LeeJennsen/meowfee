@@ -2,7 +2,7 @@
 
 import asyncio
 
-from kopimew.services import foods
+from meowfee.services import foods
 
 HITS = [
     {

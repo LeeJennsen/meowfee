@@ -1,0 +1,192 @@
+// life/money/import — bring in a bank or e-wallet statement (Maybank2u, Ryt,
+// Touch 'n Go, any bank): CSV, Excel or PDF. Meowfee reads it on the server,
+// shows every line with a suggested type and category, spots ones you
+// already typed in (so nothing is counted twice), skips lines imported
+// before, and checks the balance against the statement's closing balance.
+import { h, api, store, sheet, money, toast, fail, loadItems, bus, addItem, dateLabel } from "../../core.js";
+import { mine } from "../common.js";
+import { ACCOUNT_TYPES, categories, canEdit, isLiability, accountBalance, curOf, linkPrivate, loadMoney } from "./shared.js";
+
+const ROLES = [["date", "Date"], ["desc", "Description"], ["desc2", "More description"], ["amount", "Amount (+/−)"], ["debit", "Money out (debit)"], ["credit", "Money in (credit)"], ["balance", "Balance"], ["sign", "DR / CR column"]];
+const TYPES = [["expense", "💸 Spending"], ["income", "💰 Income"], ["transfer", "🔁 Transfer"]];
+const PAGE = 150;
+const accName = (a) => `${a.emoji || ACCOUNT_TYPES[a.type]?.[0] || "🏦"} ${a.name}${a.joint ? " (ours)" : mine(a) ? "" : ` (${store.partner?.display_name || "partner"}'s)`}`;
+// "GRAB*RIDE KL 1234" -> "GRAB RIDE": the words that name the merchant, for a remembered rule.
+const keyOf = (desc) => (desc || "").toUpperCase().replace(/[^A-Z&' ]+/g, " ").split(/\s+/).filter((w) => w.length > 1).slice(0, 2).join(" ");
+
+export function importSheet(m, accountId = null) {
+  const accounts = m.account.filter((a) => canEdit(a) && !a.archived);
+  if (!accounts.length) return toast("Add the account first (in Accounts), then import its statement");
+  sheet("📥 Import a statement", (close) => {
+    // No guessing the account: a statement in the wrong account would be wrong everywhere.
+    const preset = accounts.some((a) => a.id === accountId) ? accountId : accounts.length === 1 ? accounts[0].id : null;
+    const accSel = h("select", [h("option", { value: "", disabled: true, selected: preset == null }, "Which account is this statement for?"),
+      ...accounts.map((a) => h("option", { value: a.id, selected: a.id === preset }, accName(a)))]);
+    const file = h("input", { type: "file", accept: ".csv,.txt,.xlsx,.xlsm,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const box = h("div.stack");
+    let bytes = null, fname = "", mapping = null;
+    const read = async () => {
+      if (!bytes) return;
+      if (!accSel.value) { box.replaceChildren(h("p.warn-text", "Pick the account this statement is for.")); accSel.focus(); return; }
+      box.replaceChildren(h("p.muted", "Reading the statement…"));
+      try {
+        const q = new URLSearchParams({ account: accSel.value, name: fname, today: new Date().toLocaleDateString("en-CA") });
+        if (mapping) q.set("mapping", JSON.stringify(mapping));
+        const pv = await api(`/api/finance/import/preview?${q}`, { method: "POST", raw: bytes, type: "application/octet-stream" });
+        mapping = pv.mapping;
+        box.replaceChildren(review(m, pv, close, (newMap) => { mapping = newMap; read(); }));
+      } catch (e) { box.replaceChildren(h("p.warn-text", e.message), h("small.muted", "Tip: from your bank's website, download the transaction history as CSV or Excel; PDF e-statements work too unless they're scanned images.")); }
+    };
+    file.addEventListener("change", async () => {
+      const f = file.files?.[0];
+      if (!f) return;
+      if (f.size > 5 * 1024 * 1024) return toast("The file is larger than 5 MB");
+      bytes = await f.arrayBuffer(); fname = f.name; mapping = null;
+      read();
+    });
+    accSel.addEventListener("change", () => { mapping = null; read(); });
+    return h("div.stack.import",
+      h("label.field", h("span", "Into account"), accSel),
+      h("label.field", h("span", "Statement file (CSV, Excel or PDF)"), file),
+      h("details", h("summary", h("small", "Where do I get it?")),
+        h("ul.import-help",
+          h("li", "Maybank2u, CIMB Clicks, RHB, Public Bank and most banks: on the website, open the account's transaction history and download it (CSV or Excel if offered), or download the monthly e-statement PDF."),
+          h("li", "Ryt Bank and other digital banks: download the monthly statement (PDF) in the app, and send it to yourself."),
+          h("li", "Touch 'n Go eWallet: request the transaction history (statement) in the app; it arrives as a file you can save."),
+          h("li", "Password-protected PDFs: open it once and save or print a copy without the password."),
+          h("li", "Nothing is sent anywhere but your own Meowfee server."))),
+      box);
+  });
+}
+
+// The preview: what will be added, linked or skipped, each line editable.
+function review(m, pv, close, remap) {
+  const acc = m.account.find((a) => a.id === pv.account), cur = pv.currency || curOf(acc);
+  const others = m.account.filter((a) => a.id !== pv.account && !a.archived);
+  const catsFor = (t) => (t === "income" ? categories(m, "income") : categories(m, "expense")).map((c) => c.name);
+  const rows = pv.rows.map((r) => ({ ...r, keep: r.status === "new", link: r.status === "match", origCat: r.cat, origType: r.type, remember: false }));
+  let filter = "all", shown = PAGE;
+  const list = h("ul.list.import-rows"), counts = h("small.muted"), go = h("button.btn.block");
+  const needsCat = (r) => r.keep && r.type !== "transfer" && !r.cat;
+
+  const rowEl = (r) => {
+    const amt = h("b.tx-amt" + (r.amount > 0 ? ".in" : ""), `${r.amount > 0 ? "+" : "−"}${money(Math.abs(r.amount), cur)}`);
+    if (r.status === "imported") return h("li.imp-row.off", h("div.grow", h("small.muted", dateLabel(r.date)), h("br"), h("span", r.desc)), h("div.acc-r", amt, h("small.muted", "imported before")));
+    const keep = h("input", { type: "checkbox", checked: r.keep || r.link, "aria-label": "Include" });
+    keep.addEventListener("change", () => { if (r.status === "match") r.link = keep.checked; else r.keep = keep.checked; refresh(); });
+    // Money out can be spending or a transfer; money in, income or a transfer. Lines
+    // whose direction is uncertain can be any (choosing Income makes it money in).
+    const typeSel = h("select", { "aria-label": "Type" }, TYPES.filter(([k]) => r.uncertain || k === "transfer" || (k === "income") === (r.amount > 0))
+      .map(([k, l]) => h("option", { value: k, selected: r.type === k }, l)));
+    const catSel = h("select", { "aria-label": "Category" }, [h("option", { value: "" }, "Pick a category"), ...catsFor(r.type).map((c) => h("option", { value: c, selected: r.cat === c }, c))]);
+    const toSel = h("select", { "aria-label": r.amount < 0 ? "To account" : "From account" }, [h("option", { value: "" }, r.amount < 0 ? "To which account?" : "From which account?"),
+      ...others.map((a) => h("option", { value: a.id, selected: a.id === r.to_account }, accName(a)))]);
+    const remember = h("label.row.rem", (() => { const c = h("input", { type: "checkbox", checked: r.remember }); c.addEventListener("change", () => { r.remember = c.checked; }); return c; })(),
+      h("small", `Always do this for “${keyOf(r.desc)}”`));
+    const changed = () => { r.remember = r.cat !== r.origCat || r.type !== r.origType; remember.querySelector("input").checked = r.remember; remember.hidden = !keyOf(r.desc) || !r.remember; };
+    typeSel.addEventListener("change", () => {
+      r.type = typeSel.value;
+      if (r.uncertain && r.type !== "transfer") {
+        const a = Math.abs(r.amount) * (r.type === "income" ? 1 : -1);
+        if (a !== r.amount) { r.amount = a; amt.textContent = `${a > 0 ? "+" : "−"}${money(Math.abs(a), cur)}`; amt.classList.toggle("in", a > 0); }
+      }
+      if (!catsFor(r.type).includes(r.cat)) r.cat = null;
+      catSel.replaceChildren(h("option", { value: "" }, "Pick a category"), ...catsFor(r.type).map((c) => h("option", { value: c, selected: r.cat === c }, c)));
+      toSel.hidden = r.type !== "transfer"; catSel.hidden = r.type === "transfer"; changed(); refresh();
+    });
+    catSel.addEventListener("change", () => { r.cat = catSel.value || null; changed(); refresh(); });
+    toSel.addEventListener("change", () => { r.to_account = toSel.value ? Number(toSel.value) : null; changed(); });
+    toSel.hidden = r.type !== "transfer"; catSel.hidden = r.type === "transfer"; remember.hidden = true;
+    if (r.cat && !catsFor(r.type).includes(r.cat)) r.cat = null; // a suggested category you don't use
+    const note = r.status === "match" ? h("small.match-note", `Already in meowfee: “${r.match.title || "transaction"}” (${dateLabel(r.match.date)}). Ticked = link them, so it isn't counted twice. `,
+      h("button.linkish", { onclick: () => { r.status = "new"; r.link = false; r.keep = true; draw(); } }, "It's a different one: add it"))
+      : r.uncertain ? h("small.warn-text", "Check: couldn't tell if this was money in or out.") : r.why ? h("small.muted", r.why) : null;
+    return h("li.imp-row" + (r.status === "match" ? ".match" : ""),
+      keep,
+      h("div.grow",
+        h("div.row.between", h("small.muted", dateLabel(r.date)), amt),
+        h("div.imp-desc", r.desc),
+        r.status === "match" ? note : [h("div.imp-ctl", typeSel, catSel, toSel), remember, note]));
+  };
+  const visible = () => rows.filter((r) => filter === "all" || (filter === "new" && r.status === "new") || (filter === "match" && r.status === "match")
+    || (filter === "cat" && needsCat(r)) || (filter === "check" && r.uncertain));
+  const draw = () => {
+    const v = visible();
+    list.replaceChildren(...v.slice(0, shown).map(rowEl), v.length > shown ? h("li", h("button.btn.small.ghost", { onclick: () => { shown += PAGE; draw(); } }, `Show ${Math.min(PAGE, v.length - shown)} more`)) : null);
+    refresh();
+  };
+  const refresh = () => {
+    const add = rows.filter((r) => r.status === "new" && r.keep).length, link = rows.filter((r) => r.status === "match" && r.link).length;
+    const missing = rows.filter(needsCat).length, noTo = rows.filter((r) => r.keep && r.type === "transfer" && !r.to_account).length;
+    counts.textContent = `${pv.rows.length} lines: ${pv.counts.new} new, ${pv.counts.match} already typed in, ${pv.counts.imported} imported before${pv.skipped ? `, ${pv.skipped} other line${pv.skipped > 1 ? "s" : ""} skipped (headings, opening balance…)` : ""}.`
+      + (missing ? ` ${missing} without a category will go under Other.` : "");
+    go.textContent = add + link ? `Add ${add}${link ? ` and link ${link}` : ""}` : "Nothing to add";
+    go.disabled = !(add + link) || noTo > 0;
+    if (noTo) go.textContent = `Pick the other account for ${noTo} transfer${noTo > 1 ? "s" : ""}`;
+  };
+  go.addEventListener("click", async () => {
+    const chosen = rows.filter((r) => (r.status === "new" && r.keep) || (r.status === "match" && r.link));
+    const lines = chosen.map((r) => ({ ref: r.ref, date: r.date, desc: r.desc, amount: r.amount, type: r.type, to_account: r.type === "transfer" ? r.to_account : null,
+      cat: r.type === "transfer" ? "Savings" : r.cat || (r.amount > 0 ? "Other income" : "Other"), link: r.status === "match" ? r.match.id : null }));
+    const learn = chosen.filter((r) => r.remember && keyOf(r.desc)).map((r) => ({ match: keyOf(r.desc), cat: r.cat, type: r.type, to_account: r.to_account }));
+    go.disabled = true; go.textContent = "Adding…";
+    try {
+      const res = await api("/api/finance/import/commit", { method: "POST", body: { account: pv.account, rows: lines, learn } });
+      await Promise.all([loadItems("expense", true), loadItems("fincfg", true)]);
+      bus.emit("items", { kind: "expense" });
+      toast(`Added ${res.added}${res.linked ? `, linked ${res.linked}` : ""}${res.skipped ? `, skipped ${res.skipped} already imported` : ""}`);
+      close();
+      balanceCheck(acc, pv);
+    } catch (e) { fail(e); refresh(); }
+  });
+
+  // Column choices, in case the guess was wrong.
+  const mapBox = h("details.import-map", h("summary", h("small", "Columns read wrong? Choose them")),
+    h("div.grid2", ROLES.map(([k, l]) => {
+      const s = h("select", [h("option", { value: "" }, "—"), ...pv.header.map((c, i) => h("option", { value: i, selected: pv.mapping[k] === i }, c || `Column ${i + 1}`))]);
+      s.dataset.k = k;
+      return h("label.field", h("span", l), s);
+    })),
+    pv.sample?.length ? h("div.table-wrap", h("table.slip.report", h("tr.head", pv.header.map((c) => h("td", c))), pv.sample.slice(0, 3).map((r) => h("tr", r.map((c) => h("td", String(c))))))) : null,
+    h("button.btn.small", { onclick: (e) => {
+      const map = {};
+      e.target.closest("details").querySelectorAll("select[data-k]").forEach((s) => { map[s.dataset.k] = s.value === "" ? null : Number(s.value); });
+      remap(map);
+    } }, "Read again with these columns"));
+
+  draw();
+  return h("div.stack",
+    counts,
+    pv.signs_unknown ? h("p.warn-text", "This file doesn't say which lines are money in. They're all counted as spending: change the ones that were money in to Income or Transfer.") : null,
+    pv.signs_from_balance ? h("small.muted", "Money in and out was worked out from the running balance.") : null,
+    mapBox,
+    h("div.chips", [["all", "All"], ["new", "New"], ["cat", "Need a category"], ["match", "Already in Meowfee"], ["check", "To check"]].map(([k, l]) =>
+      h("button.chip" + (filter === k ? ".on" : ""), { onclick: (e) => { filter = k; shown = PAGE; e.target.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === e.target)); draw(); } }, l))),
+    list,
+    h("div.set-save", go));
+}
+
+// After importing: does Meowfee's balance match the statement's closing balance?
+function balanceCheck(acc, pv) {
+  const cb = pv.closing_balance;
+  if (!cb || !acc) return;
+  setTimeout(async () => {
+    const m = await loadMoney(true);
+    const a = m.account.find((x) => x.id === acc.id) || acc;
+    const ours = accountBalance(m, a, cb.date);
+    const statement = isLiability(a) ? -Math.abs(cb.balance) : cb.balance;
+    const diff = Math.round((statement - ours) * 100) / 100;
+    if (Math.abs(diff) < 0.01) return toast(`✅ ${a.name} matches the statement: ${money(statement, curOf(a))} on ${dateLabel(cb.date)}`);
+    sheet("Balance check", (close) => h("div.stack",
+      h("p", `On ${dateLabel(cb.date)} the statement says ${a.name} had `, h("b", money(statement, curOf(a))), `, but Meowfee works out `, h("b", money(ours, curOf(a))), ` (a difference of ${money(Math.abs(diff), curOf(a))}).`),
+      h("p.muted", "Usually it's transactions from before this statement that aren't in Meowfee, or a different opening balance."),
+      h("button.btn.block", { onclick: async () => {
+        try {
+          await addItem("expense", { type: diff > 0 ? "income" : "expense", amount: Math.abs(diff), currency: curOf(a), account: a.id, title: "Balance adjustment (statement)",
+            cat: diff > 0 ? "Other income" : "Other", split: "mine", private: linkPrivate(m, [a.id]), date: cb.date, tags: ["adjustment"] });
+          toast("Balance now matches the statement"); close();
+        } catch (e) { fail(e); }
+      } }, `Add a ${money(Math.abs(diff), curOf(a))} adjustment on ${dateLabel(cb.date)}`),
+      h("button.btn.ghost.block", { onclick: close }, "Leave it")));
+  }, 400);
+}

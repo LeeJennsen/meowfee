@@ -2,8 +2,8 @@
 
 from datetime import date, datetime
 
-from kopimew.services import cycle
-from kopimew.services import reminders as r
+from meowfee.services import cycle
+from meowfee.services import reminders as r
 
 from .conftest import H
 
@@ -54,7 +54,7 @@ def test_period_due_reminder(client, pair):
     for x in _days(["2026-09-01", "2026-09-29", "2026-10-27"], 4):
         a.post("/api/items/cycle", json=x, headers=H)
     st = client.app.state
-    from kopimew.services.context import Ctx
+    from meowfee.services.context import Ctx
 
     async def run(now):
         async with st.db.session() as s:

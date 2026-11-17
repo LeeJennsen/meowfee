@@ -1,0 +1,153 @@
+"""All runtime configuration, read from environment variables (prefix `MEOWFEE_`) or `.env`."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="MEOWFEE_", env_file=".env", extra="ignore")
+
+    env: Literal["dev", "test", "prod"] = "dev"
+
+    # Storage
+    database_url: str = "sqlite+aiosqlite:///./data/meowfee.db"
+    media_dir: Path = Path("data/media")
+    redis_url: str | None = Field(
+        default=None, description="Enables multi-instance realtime, presence and rate limits"
+    )
+    auto_migrate: bool = Field(default=True, description="Run Alembic migrations at startup")
+
+    # Limits
+    max_upload_mb: int = 8
+    max_file_mb: int = Field(default=25, description="Largest chat attachment (voice, video, document)")
+    gif_provider: Literal["klipy", "giphy"] = Field(default="klipy", description="GIF search provider")
+    gif_key: str | None = Field(
+        default=None, description="API key for GIF search (KLIPY or GIPHY); unset = off"
+    )
+    push_contact: str = Field(
+        default="mailto:admin@localhost", description="Contact sent to push services (VAPID subject)"
+    )
+    session_days: int = 90
+    max_item_bytes: int = 64_000
+    fx_url: str | None = Field(
+        default="https://api.frankfurter.dev/v1/latest",
+        description="Exchange-rate API (ECB rates via Frankfurter). Empty = off; enter rates by hand.",
+    )
+    market_url: str | None = Field(
+        default="https://query1.finance.yahoo.com",
+        description="Live prices for shares, indices, currencies, gold and crypto (Yahoo Finance). Empty = off.",
+    )
+    tz_offset_hours: float = Field(
+        default=8,
+        description="Hours ahead of UTC for scheduled things like the Sunday money check-in (Malaysia/Singapore = 8)",
+    )
+    rules_feed_url: str | None = Field(
+        default=None,
+        description="Where meowfee checks for updated tax rules (a JSON file, e.g. in your GitHub repo). Unset = the copy bundled with the app.",
+    )
+    rules_feed_token: str | None = Field(
+        default=None,
+        description="Read-only token for a private rules file (sent as a Bearer token). Keep it in .env.",
+    )
+
+    # Sign-up and the Android app
+    registration: Literal["open", "code", "closed"] = Field(
+        default="open",
+        description="Who may sign up: open (anyone who reaches meowfee), code (MEOWFEE_REGISTRATION_CODE) or closed",
+    )
+    registration_code: str | None = Field(
+        default=None, description="Invite code needed to sign up when registration=code. Keep it in .env."
+    )
+    admins: str = Field(
+        default="",
+        description="Comma-separated usernames who get the admin role (user list, suspend accounts)",
+    )
+    joins_per_hour: int = Field(
+        default=30, description="Partner-code attempts allowed per IP address per hour"
+    )
+    logins_per_10min: int = Field(
+        default=60, description="Sign-in attempts allowed per IP address per 10 minutes (all accounts)"
+    )
+    api_per_minute: int = Field(
+        default=600, description="API requests allowed per IP address per minute (everything)"
+    )
+    uploads_per_10min: int = Field(
+        default=60, description="Uploads (photos, files, voice) per IP address per 10 minutes"
+    )
+    fetches_per_minute: int = Field(
+        default=60,
+        description="Requests that make the server fetch the internet (GIFs, link previews, food, weather) per IP per minute",
+    )
+    signups_per_hour: int = Field(default=5, description="New accounts allowed per IP address per hour")
+    max_body_kb: int = Field(
+        default=1024, description="Largest JSON request body in KB (uploads have their own limits)"
+    )
+    smtp_host: str | None = Field(
+        default=None, description="SMTP server for email (verification, password reset)"
+    )
+    smtp_port: int = Field(default=587, description="SMTP port: 587 (STARTTLS) or 465 (SSL)")
+    smtp_user: str | None = Field(default=None, description="SMTP username")
+    smtp_password: str | None = Field(
+        default=None, description="SMTP password (e.g. a Gmail app password). Keep it in .env."
+    )
+    smtp_from: str | None = Field(default=None, description='From address, e.g. "Meowfee <you@gmail.com>"')
+    public_url: str | None = Field(
+        default=None,
+        description="meowfee's public address (e.g. https://meowfee.example.net), for Google/Microsoft sign-in",
+    )
+    google_client_id: str | None = Field(default=None, description="Google sign-in OAuth client id")
+    google_client_secret: str | None = Field(
+        default=None, description="Google sign-in OAuth client secret. Keep it in .env."
+    )
+    microsoft_client_id: str | None = Field(
+        default=None, description="Microsoft sign-in (Entra app) client id"
+    )
+    microsoft_client_secret: str | None = Field(
+        default=None, description="Microsoft sign-in client secret. Keep it in .env."
+    )
+    android_package: str | None = Field(
+        default=None, description="Android app id (e.g. com.example.meowfee) for /.well-known/assetlinks.json"
+    )
+    android_cert_sha256: str | None = Field(
+        default=None, description="Comma-separated SHA-256 fingerprints of the Android signing certificate(s)"
+    )
+
+    # HTTP
+    host: str = "0.0.0.0"
+    port: int = 8000
+    cert: Path | None = None
+    key: Path | None = None
+    cookie_secure: bool | None = Field(default=None, description="None = follow request scheme")
+    forwarded_allow_ips: str = "*"
+
+    # Logging
+    log_level: str = "INFO"
+    log_json: bool = False
+
+    @property
+    def is_sqlite(self) -> bool:
+        return self.database_url.startswith("sqlite")
+
+
+@lru_cache
+def _legacy_env() -> None:
+    """Settings named before the renames (VOI_*, then KOPIMEW_*) still apply: copied to MEOWFEE_*."""
+    import os
+
+    for prefix in ("KOPIMEW_", "VOI_"):  # newer name wins if both are set
+        for k, v in list(os.environ.items()):
+            if k.startswith(prefix) and "MEOWFEE_" + k[len(prefix):] not in os.environ:
+                os.environ["MEOWFEE_" + k[len(prefix):]] = v
+
+
+_legacy_env()
+
+
+def get_settings() -> Settings:
+    return Settings()

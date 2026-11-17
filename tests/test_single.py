@@ -1,4 +1,4 @@
-"""Using kopimew on your own: a solo space, linking a partner later, and uncoupling."""
+"""Using meowfee on your own: a solo space, linking a partner later, and uncoupling."""
 
 from .conftest import H, user
 

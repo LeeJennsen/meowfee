@@ -10,13 +10,13 @@ install:  ## install dependencies (incl. dev tools) and the git hook
 	uv run pre-commit install || true
 
 dev:  ## run locally with auto-reload (SQLite, http://localhost:8000)
-	uv run kopimew serve --reload --port 8000
+	uv run meowfee serve --reload --port 8000
 
 test:  ## run the test suite (SQLite)
 	uv run pytest
 
-test-pg:  ## run the test suite against PostgreSQL (needs KOPIMEW_TEST_DATABASE_URL)
-	@test -n "$$KOPIMEW_TEST_DATABASE_URL" || (echo "set KOPIMEW_TEST_DATABASE_URL=postgresql+asyncpg://..." && exit 1)
+test-pg:  ## run the test suite against PostgreSQL (needs MEOWFEE_TEST_DATABASE_URL)
+	@test -n "$$MEOWFEE_TEST_DATABASE_URL" || (echo "set MEOWFEE_TEST_DATABASE_URL=postgresql+asyncpg://..." && exit 1)
 	uv run pytest
 
 lint:  ## lint and check formatting
@@ -32,8 +32,8 @@ check: lint test  ## everything CI runs
 migration:  ## create a migration from model changes: make migration m="add x"
 	uv run alembic revision --autogenerate -m "$(m)"
 
-migrate:  ## apply migrations to KOPIMEW_DATABASE_URL
-	uv run kopimew migrate
+migrate:  ## apply migrations to MEOWFEE_DATABASE_URL
+	uv run meowfee migrate
 
 up:  ## start the full stack in Docker (app + Postgres + Redis + Caddy)
 	@test -f .env || (cp .env.example .env && echo "Created .env — set POSTGRES_PASSWORD, then run make up again" && exit 1)

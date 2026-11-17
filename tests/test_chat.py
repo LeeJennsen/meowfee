@@ -5,9 +5,9 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import update
 
-from kopimew.core.time import utcnow
-from kopimew.db import Message, ScheduledMessage
-from kopimew.services import messages as svc
+from meowfee.core.time import utcnow
+from meowfee.db import Message, ScheduledMessage
+from meowfee.services import messages as svc
 
 from .conftest import H
 
@@ -29,7 +29,7 @@ def run(client, fn):
     st = client.app.state
 
     async def go():
-        from kopimew.services.context import Ctx
+        from meowfee.services.context import Ctx
 
         async with st.db.session() as s:
             return await fn(
@@ -209,7 +209,7 @@ def test_export_and_link_preview_guard(pair):
     send(a, body="exported line")
     r = a.get("/api/chat/export")
     assert "exported line" in r.text and "attachment" in r.headers["content-disposition"]
-    from kopimew.services import preview
+    from meowfee.services import preview
 
     for bad in ("localhost", "127.0.0.1", "10.0.0.5", "169.254.169.254"):
         with pytest.raises(preview.PreviewError):
@@ -387,7 +387,7 @@ def test_gif_search_is_off_without_a_key(pair):
 
 
 def test_safe_get_refuses_other_hosts_and_private_ips():
-    from kopimew.services.preview import PreviewError, safe_get
+    from meowfee.services.preview import PreviewError, safe_get
 
     with pytest.raises(PreviewError):
         safe_get("https://example.com/x.gif", allow_host=lambda h: h.endswith("klipy.com"))

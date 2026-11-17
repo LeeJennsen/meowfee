@@ -2,7 +2,7 @@
 
 from datetime import date, datetime, timedelta
 
-from kopimew.services import checkin
+from meowfee.services import checkin
 
 from .conftest import H
 
@@ -56,7 +56,7 @@ def test_checkin_finds_what_needs_a_look(client, pair):
 
 def test_weekly_send_once_on_sunday_evening(client, pair):
     st = client.app.state
-    from kopimew.services.context import Ctx
+    from meowfee.services.context import Ctx
 
     async def go(now):
         async with st.db.session() as s:

@@ -6,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from kopimew.services import statements as st
+from meowfee.services import statements as st
 
 from .conftest import H
 

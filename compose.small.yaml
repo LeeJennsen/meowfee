@@ -1,0 +1,65 @@
+# Meowfee on a small server (1 GB RAM): one app instance plus Caddy for automatic
+# HTTPS. No Redis (only needed to run several app instances) and no database
+# container: SQLite by default, or a managed PostgreSQL via MEOWFEE_DATABASE_URL.
+#   cp .env.example .env   # set MEOWFEE_DOMAIN and CADDY_TLS (POSTGRES_PASSWORD is not used here)
+#   docker compose -f compose.small.yaml up -d --build
+# Every MEOWFEE_* setting in .env reaches the app (registration, email, sign-in, Android).
+name: meowfee
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  caddy:
+    <<: *restart
+    image: caddy:2.10-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      MEOWFEE_DOMAIN: ${MEOWFEE_DOMAIN:-localhost}
+      CADDY_TLS: ${CADDY_TLS:-internal}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    deploy:
+      resources:
+        limits:
+          memory: 96M
+
+  app:
+    <<: *restart
+    build:
+      context: .
+      args:
+        VERSION: ${MEOWFEE_VERSION:-dev}
+    image: meowfee:${MEOWFEE_VERSION:-latest}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Database: SQLite in the "data" volume by default. To use a managed PostgreSQL
+      # (e.g. Azure Database for PostgreSQL), set MEOWFEE_DATABASE_URL in .env to
+      # postgresql+asyncpg://USER:PASSWORD@HOST:5432/meowfee?ssl=require
+      MEOWFEE_DATABASE_URL: ${MEOWFEE_DATABASE_URL:-sqlite+aiosqlite:////data/meowfee.db}
+      MEOWFEE_MEDIA_DIR: /data/media
+      MEOWFEE_COOKIE_SECURE: "true"
+      MEOWFEE_TZ_OFFSET_HOURS: ${MEOWFEE_TZ_OFFSET_HOURS:-8}
+    volumes:
+      - data:/data
+    expose:
+      - "8000"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,140 @@
+"""Health checks and the web app itself."""
+
+from pathlib import Path
+
+from fastapi import APIRouter, Request
+from fastapi.responses import FileResponse, JSONResponse
+
+from meowfee.api.deps import CtxDep, UserDep, has_app_header
+from meowfee.services import foods, live, weather
+from meowfee.services import holidays as hol
+
+router = APIRouter(tags=["system"])
+STATIC = Path(__file__).resolve().parents[2] / "static"
+
+
+@router.get("/healthz", include_in_schema=False)
+async def healthz():
+    """Liveness: the process is up."""
+    return {"ok": True}
+
+
+@router.get("/readyz", include_in_schema=False)
+async def readyz(request: Request):
+    """Readiness: the database (and Redis, if used) answer."""
+    st = request.app.state
+    checks = {}
+    try:
+        await st.db.ping()
+        checks["database"] = "ok"
+    except Exception as e:
+        checks["database"] = f"error: {type(e).__name__}"
+    if st.redis is not None:
+        try:
+            await st.redis.ping()
+            checks["redis"] = "ok"
+        except Exception as e:
+            checks["redis"] = f"error: {type(e).__name__}"
+    ok = all(v == "ok" for v in checks.values())
+    return JSONResponse({"ok": ok, **checks}, status_code=200 if ok else 503)
+
+
+@router.get("/", include_in_schema=False)
+async def index():
+    return FileResponse(STATIC / "index.html")
+
+
+@router.get("/privacy", include_in_schema=False)
+async def privacy():
+    return FileResponse(STATIC / "legal" / "privacy.html")
+
+
+@router.get("/terms", include_in_schema=False)
+async def terms():
+    return FileResponse(STATIC / "legal" / "terms.html")
+
+
+@router.get("/sw.js", include_in_schema=False)
+async def service_worker():
+    return FileResponse(STATIC / "sw.js", media_type="text/javascript")
+
+
+@router.get("/.well-known/assetlinks.json", include_in_schema=False)
+async def assetlinks(request: Request):
+    """Digital Asset Links: lets the Android app (a Trusted Web Activity) open meowfee full screen."""
+    st = request.app.state.settings
+    fingerprints = [f.strip().upper() for f in (st.android_cert_sha256 or "").split(",") if f.strip()]
+    if not st.android_package or not fingerprints:
+        return JSONResponse([])
+    return JSONResponse([{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": st.android_package,
+            "sha256_cert_fingerprints": fingerprints,
+        },
+    }])  # fmt: skip
+
+
+@router.get("/api/holidays")
+async def get_holidays(user: UserDep, country: str = "MY", year: int | None = None):
+    """Public holidays and observances for a country (cached Google holiday calendars)."""
+    return await hol.holidays(country, year)
+
+
+@router.get("/api/holidays/countries")
+async def holiday_countries(user: UserDep):
+    return hol.countries()
+
+
+@router.get("/api/food/search")
+async def food_search(user: UserDep, q: str = ""):
+    """Packaged foods from Open Food Facts (cached; Malaysian products first)."""
+    return await foods.search(q)
+
+
+@router.get("/api/weather")
+async def get_weather(user: UserDep, lat: float, lng: float):
+    """Forecast for a place (your own position, sent by your phone)."""
+    return await weather.forecast(lat, lng)
+
+
+@router.get("/api/weather/partner")
+async def partner_weather(user: UserDep, ctx: CtxDep):
+    """Your partner's weather, from the location they share (only if they share it)."""
+    from meowfee.services.people import partner_of
+
+    p = await partner_of(ctx, user)
+    seen = await live.visible(ctx, p) if p else {}  # respects their sharing switches
+    loc = seen.get("location")
+    if not loc:
+        return {"shared": False}
+    return {"shared": True, "place": seen.get("place"), **await weather.forecast(loc["lat"], loc["lng"])}
+
+
+@router.post("/api/alarms/{item_id}/snooze")
+async def snooze_alarm(item_id: int, request: Request, user: UserDep, ctx: CtxDep, minutes: int = 0):
+    """'Snooze' on a ringing alarm notification."""
+    from meowfee.core.errors import Forbidden, NotFound
+    from meowfee.core.time import utcnow
+    from meowfee.db import Item
+
+    if not has_app_header(request):
+        raise Forbidden("Missing request header")
+    row = await ctx.db.get(Item, item_id)
+    if not row or row.kind != "alarm" or row.user_id != user.id:
+        raise NotFound("Not found")
+    from meowfee.core.errors import Conflict
+
+    a = dict(row.data or {})
+    if a.get("snoozes", 0) >= a.get("max_snooze", 3):
+        raise Conflict("No snoozes left: time to get up!")
+    mins = minutes or a.get("snooze_min") or 10
+    row.data = {
+        **a,
+        "snooze": utcnow().timestamp() + max(1, min(mins, 60)) * 60,
+        "snoozes": a.get("snoozes", 0) + 1,
+    }
+    row.updated_at = utcnow()
+    await ctx.db.commit()
+    return {"ok": True}

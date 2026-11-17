@@ -2,7 +2,7 @@
 
 import re
 
-from kopimew.services import mail
+from meowfee.services import mail
 
 from .conftest import H, user
 

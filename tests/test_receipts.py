@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from kopimew.services import receipts
+from meowfee.services import receipts
 
 AEON = """AEON CO. (M) BHD
 AEON MALL SHAH ALAM
@@ -64,5 +64,5 @@ def test_nothing_readable():
 def test_endpoint_explains_when_ocr_is_missing(pair, monkeypatch):
     a, _ = pair
     monkeypatch.setattr(receipts, "available", lambda: False)
-    r = a.post("/api/finance/receipt", content=b"\\x89PNG fake", headers={"x-kopimew": "1"})
+    r = a.post("/api/finance/receipt", content=b"\\x89PNG fake", headers={"x-meowfee": "1"})
     assert r.status_code == 400 and "isn't installed" in r.json()["detail"]

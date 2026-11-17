@@ -1,8 +1,8 @@
-# kopimew with PostgreSQL, Redis and Caddy (automatic HTTPS).
-#   cp .env.example .env   # set POSTGRES_PASSWORD (and KOPIMEW_DOMAIN for a public site)
+# meowfee with PostgreSQL, Redis and Caddy (automatic HTTPS).
+#   cp .env.example .env   # set POSTGRES_PASSWORD (and MEOWFEE_DOMAIN for a public site)
 #   docker compose up -d --build
 #   docker compose up -d --scale app=3   # more app instances behind Caddy
-name: kopimew
+name: meowfee
 
 x-restart: &restart
   restart: unless-stopped
@@ -19,7 +19,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      KOPIMEW_DOMAIN: ${KOPIMEW_DOMAIN:-localhost}
+      MEOWFEE_DOMAIN: ${MEOWFEE_DOMAIN:-localhost}
       CADDY_TLS: ${CADDY_TLS:-internal}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -31,28 +31,28 @@ services:
     build:
       context: .
       args:
-        VERSION: ${KOPIMEW_VERSION:-dev}
-    image: kopimew:${KOPIMEW_VERSION:-latest}
+        VERSION: ${MEOWFEE_VERSION:-dev}
+    image: meowfee:${MEOWFEE_VERSION:-latest}
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
-      KOPIMEW_DATABASE_URL: postgresql+asyncpg://kopimew:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/kopimew
-      KOPIMEW_REDIS_URL: redis://redis:6379/0
-      KOPIMEW_COOKIE_SECURE: "true"
-      KOPIMEW_LOG_LEVEL: ${KOPIMEW_LOG_LEVEL:-INFO}
-      KOPIMEW_MAX_UPLOAD_MB: ${KOPIMEW_MAX_UPLOAD_MB:-8}
-      KOPIMEW_MAX_FILE_MB: ${KOPIMEW_MAX_FILE_MB:-25}
-      KOPIMEW_PUSH_CONTACT: ${KOPIMEW_PUSH_CONTACT:-mailto:admin@localhost}
-      KOPIMEW_GIF_PROVIDER: ${KOPIMEW_GIF_PROVIDER:-klipy}
-      KOPIMEW_GIF_KEY: ${KOPIMEW_GIF_KEY:-}
+      MEOWFEE_DATABASE_URL: postgresql+asyncpg://meowfee:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/meowfee
+      MEOWFEE_REDIS_URL: redis://redis:6379/0
+      MEOWFEE_COOKIE_SECURE: "true"
+      MEOWFEE_LOG_LEVEL: ${MEOWFEE_LOG_LEVEL:-INFO}
+      MEOWFEE_MAX_UPLOAD_MB: ${MEOWFEE_MAX_UPLOAD_MB:-8}
+      MEOWFEE_MAX_FILE_MB: ${MEOWFEE_MAX_FILE_MB:-25}
+      MEOWFEE_PUSH_CONTACT: ${MEOWFEE_PUSH_CONTACT:-mailto:admin@localhost}
+      MEOWFEE_GIF_PROVIDER: ${MEOWFEE_GIF_PROVIDER:-klipy}
+      MEOWFEE_GIF_KEY: ${MEOWFEE_GIF_KEY:-}
       # Live prices (set to empty to switch off) and the tax-rules file you approve updates from
-      KOPIMEW_MARKET_URL: ${KOPIMEW_MARKET_URL-https://query1.finance.yahoo.com}
-      KOPIMEW_RULES_FEED_URL: ${KOPIMEW_RULES_FEED_URL:-}
-      KOPIMEW_RULES_FEED_TOKEN: ${KOPIMEW_RULES_FEED_TOKEN:-}
-      KOPIMEW_TZ_OFFSET_HOURS: ${KOPIMEW_TZ_OFFSET_HOURS:-8}
+      MEOWFEE_MARKET_URL: ${MEOWFEE_MARKET_URL-https://query1.finance.yahoo.com}
+      MEOWFEE_RULES_FEED_URL: ${MEOWFEE_RULES_FEED_URL:-}
+      MEOWFEE_RULES_FEED_TOKEN: ${MEOWFEE_RULES_FEED_TOKEN:-}
+      MEOWFEE_TZ_OFFSET_HOURS: ${MEOWFEE_TZ_OFFSET_HOURS:-8}
     volumes:
       - media:/data/media  # shared by every app instance
     expose:
@@ -66,13 +66,13 @@ services:
     <<: *restart
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: kopimew
-      POSTGRES_USER: kopimew
+      POSTGRES_DB: meowfee
+      POSTGRES_USER: meowfee
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kopimew -d kopimew"]
+      test: ["CMD-SHELL", "pg_isready -U meowfee -d meowfee"]
       interval: 5s
       timeout: 3s
       retries: 20

@@ -1,4 +1,4 @@
-"""End-to-end tests of the kopimew API: accounts, pairing, sharing, items, chat, photos, socket."""
+"""End-to-end tests of the meowfee API: accounts, pairing, sharing, items, chat, photos, socket."""
 
 from .conftest import H, _seq, user
 
@@ -154,7 +154,7 @@ def test_export_and_delete(pair):
 
 def test_static_app_served(new_client):
     c = new_client()
-    assert "KopiMew" in c.get("/").text
+    assert "Meowfee" in c.get("/").text
     assert c.get("/healthz").json() == {"ok": True}
     assert c.get("/readyz").json()["database"] == "ok"
     assert "Content-Security-Policy" in c.get("/").headers

@@ -1,6 +1,6 @@
 """Sign-up modes (open / code / closed) and the Android asset-links file."""
 
-H = {"x-kopimew": "1"}
+H = {"x-meowfee": "1"}
 
 
 def _register(client, username, **extra):
@@ -44,9 +44,9 @@ def test_code_mode_without_a_code_is_closed(client, monkeypatch):
 def test_assetlinks(client, monkeypatch):
     s = client.app.state.settings
     assert client.get("/.well-known/assetlinks.json").json() == []
-    monkeypatch.setattr(s, "android_package", "com.example.kopimew")
+    monkeypatch.setattr(s, "android_package", "com.example.meowfee")
     monkeypatch.setattr(s, "android_cert_sha256", "aa:bb , cc:dd")
     [link] = client.get("/.well-known/assetlinks.json").json()
-    assert link["target"]["package_name"] == "com.example.kopimew"
+    assert link["target"]["package_name"] == "com.example.meowfee"
     assert link["target"]["sha256_cert_fingerprints"] == ["AA:BB", "CC:DD"]
     assert link["relation"] == ["delegate_permission/common.handle_all_urls"]

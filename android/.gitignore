@@ -5,5 +5,5 @@ local.properties
 *.p12
 *.jks
 *.keystore
-# launcher icons are rendered from src/kopimew/static/icon.svg at build time
+# launcher icons are rendered from src/meowfee/static/icon.svg at build time
 app/src/main/res/mipmap-*/

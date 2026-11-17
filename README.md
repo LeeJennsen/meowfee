@@ -1,6 +1,6 @@
-# KopiMew 🐾☕
+# Meowfee 🐾☕
 
-KopiMew is a private app you host yourself: for one person, or two people together. You can
+Meowfee is a private app you host yourself: for one person, or two people together. You can
 share where you are and how you're doing, plan your life, track health and money, chat, call,
 watch together and play games.
 Everything stays on your own server. (It was called voi before; settings named `VOI_*`, old
@@ -12,11 +12,11 @@ then works like a normal app.
 ### Option A — Docker (recommended: PostgreSQL + Redis + automatic HTTPS)
 
 ```bash
-cp .env.example .env        # set POSTGRES_PASSWORD; KOPIMEW_DOMAIN = your LAN IP or domain
+cp .env.example .env        # set POSTGRES_PASSWORD; MEOWFEE_DOMAIN = your LAN IP or domain
 make up                     # = docker compose up -d --build
 ```
 
-Open `https://<KOPIMEW_DOMAIN>` on both phones. For home use the certificate is Caddy's own, so
+Open `https://<MEOWFEE_DOMAIN>` on both phones. For home use the certificate is Caddy's own, so
 accept the one-time warning. If you set a real domain and an email in `CADDY_TLS`, you get a free
 Let's Encrypt certificate instead.
 
@@ -34,35 +34,35 @@ Let's Encrypt certificate instead.
 
 ### Android app
 
-`android/` is a Trusted Web Activity: a small Android app that opens your kopimew server in
+`android/` is a Trusted Web Activity: a small Android app that opens your meowfee server in
 Chrome, full screen, with notifications, calls, camera and location. The GitHub Action
 **Android app** builds a signed `.apk` (install directly) and `.aab` (Google Play):
 
-1. Add the repo secrets `KOPIMEW_KEYSTORE_BASE64` (base64 of a PKCS#12 keystore, alias `kopimew`) and
-   `KOPIMEW_KEYSTORE_PASSWORD`. Keep the keystore safe: updates must be signed with the same key.
+1. Add the repo secrets `MEOWFEE_KEYSTORE_BASE64` (base64 of a PKCS#12 keystore, alias `meowfee`) and
+   `MEOWFEE_KEYSTORE_PASSWORD`. Keep the keystore safe: updates must be signed with the same key.
 2. Push a tag (`git tag v1.18 && git push --tags`) or run the workflow by hand. The address
-   baked into the app defaults to the repo variable `KOPIMEW_URL`.
-3. On the server set `KOPIMEW_ANDROID_PACKAGE` and `KOPIMEW_ANDROID_CERT_SHA256` (the keystore's SHA-256
-   fingerprint) so `https://<kopimew>/.well-known/assetlinks.json` vouches for the app. kopimew must be
+   baked into the app defaults to the repo variable `MEOWFEE_URL`.
+3. On the server set `MEOWFEE_ANDROID_PACKAGE` and `MEOWFEE_ANDROID_CERT_SHA256` (the keystore's SHA-256
+   fingerprint) so `https://<meowfee>/.well-known/assetlinks.json` vouches for the app. meowfee must be
    reachable over public HTTPS for Android to verify it (otherwise Chrome shows an address bar).
 
 ### Who can sign up
 
-`KOPIMEW_REGISTRATION=open` (default), `code` (sign-up needs `KOPIMEW_REGISTRATION_CODE`) or `closed`.
-Use `code` or `closed` whenever kopimew can be reached from the internet.
+`MEOWFEE_REGISTRATION=open` (default), `code` (sign-up needs `MEOWFEE_REGISTRATION_CODE`) or `closed`.
+Use `code` or `closed` whenever meowfee can be reached from the internet.
 
 ### Sign in with Google or Microsoft (optional)
 
 People can always sign in with their email, phone number or username plus a password.
-To add "Continue with Google / Microsoft", set `KOPIMEW_PUBLIC_URL` (kopimew's public https address) and:
+To add "Continue with Google / Microsoft", set `MEOWFEE_PUBLIC_URL` (meowfee's public https address) and:
 
 - **Google:** in Google Cloud Console → APIs & Services → Credentials, create an *OAuth client ID*
-  (Web application) with the redirect URI `<KOPIMEW_PUBLIC_URL>/api/oauth/google/callback`. Set
-  `KOPIMEW_GOOGLE_CLIENT_ID` and `KOPIMEW_GOOGLE_CLIENT_SECRET`.
+  (Web application) with the redirect URI `<MEOWFEE_PUBLIC_URL>/api/oauth/google/callback`. Set
+  `MEOWFEE_GOOGLE_CLIENT_ID` and `MEOWFEE_GOOGLE_CLIENT_SECRET`.
 - **Microsoft:** in Microsoft Entra → App registrations, register an app for "any organisational
   directory and personal Microsoft accounts" with the Web redirect URI
-  `<KOPIMEW_PUBLIC_URL>/api/oauth/microsoft/callback`, then add a client secret. Set
-  `KOPIMEW_MICROSOFT_CLIENT_ID` and `KOPIMEW_MICROSOFT_CLIENT_SECRET`.
+  `<MEOWFEE_PUBLIC_URL>/api/oauth/microsoft/callback`, then add a client secret. Set
+  `MEOWFEE_MICROSOFT_CLIENT_ID` and `MEOWFEE_MICROSOFT_CLIENT_SECRET`.
 
 The buttons appear on the sign-in screen and under Settings → Sign-in & security once configured.
 Phone numbers sign in with a password; one-time SMS codes would need an SMS provider.
@@ -84,7 +84,7 @@ Phone numbers sign in with a password; one-time SMS codes would need an SMS prov
 | **Sharing (opt-in)** | Location, battery, activity, online/last seen, each with its own switch; *pause everything*; location history kept 0–90 days; turning location off deletes it |
 | **Chat & calls** | WhatsApp/Messenger/Telegram-style: ✓ sent, ✓✓ delivered, blue read ticks (read receipts can be turned off, both ways), message info; replies with jump-to-message, swipe to reply, any-emoji reactions with customisable quick reactions, edit for 15 min, delete for me / for everyone (48 h), star, up to 3 pins (24 h / 7 d / 30 d), “remind me” about a message, multi-select (star, copy, delete, save), save to Memos; *bold* _italic_ ~strike~ `code` \|\|spoiler\|\|, quotes and lists; link previews (server-side, SSRF-guarded); **stickers** (4 built-in original packs, text stickers in 8 styles, your own stickers made from photos, a shared sticker & GIF collection), **GIFs** (search via KLIPY or GIPHY through the server, or from your phone), **message effects** (confetti, hearts, fireworks, balloons, snow, kisses, stars, petals; also from words like “happy birthday”), animated big emoji; voice notes with waveform, pause/resume, review before sending, 1×/1.5×/2× speed, auto-play next and “listened”; round video notes; photo albums, HD photos, a doodle & photo editor (draw, text, stickers, crop, rotate); videos and documents (type-checked, up to 25 MB); view once; polls; **events** with RSVP and add-to-calendar (.ics); shared **checklists**; location; nudges; quick replies (type `/`); dictation; disappearing messages (24 h / 7 d / 90 d) with keep-in-chat; send later; drafts; offline outbox with safe retries; in-chat search with ▲▼, highlights, sender/type filters and go-to-date; unread divider and jump-to-latest; typing and recording indicators; media / GIF / docs / links / voice / events / lists / starred / pinned gallery; chat themes, wallpapers (or your own photo, with dimming), text size, enter-to-send; chat insights (who texts more, streaks, busiest hours, favourite emoji); export to .txt or .zip with media; push notifications when the app is closed (Web Push, optional previews); voice & video calls (WebRTC) with call history |
 | **Map** | Both of you live, today's trail, directions, saved places with arrive/leave alerts |
-| **Money** | 13 sections reached from a grid (no sideways scrolling). **Official rules as data**: every tax band, contribution rate, wage ceiling and relief limit is a dated, sourced rule set (Malaysia YA2026 law + YA2027 Budget proposal, Singapore 2026, Indonesia 2026) that you can view and override in Settings, then reset to official. **Multi-country pay & tax** for each partner separately: Malaysia (EPF incl. foreign workers, SOCSO, EIS, LINDUNG 24 Jam, PCB with or without TP1, all YA2026 LHDN reliefs with shared limits and eligibility), Singapore (CPF 2026 rates & ceilings, IRAS scale, tax set-aside), Indonesia (BPJS incl. the March 2026 JP cap, PPh 21 with PTKP), or your own country's rules; **cross-border pay**: live in one country, work for a local company or one abroad (remote), and be paid in any currency: pay is converted to the tax country's currency at today's rate or a fixed rate you set, a foreign employer takes no local contributions or tax (kopimew sets the tax aside), and the payslip shows both currencies; pay history across countries. **Multi-currency** accounts, transactions, goals and investments with live ECB rates (or your own), totals in a household base currency. **Investments** tracked the way each one works: units × price for shares, ETFs, unit trusts, gold and crypto; or just its value for fixed deposits, EPF/CPF/ASB, broker, fund-manager and robo accounts and property (money in, money out, statement value, interest/dividend rate growing it, maturity, monthly contributions, EPF/CPF taken straight from Pay & tax). Money moved in or out can come from or go to an account, so bank balances, net worth, Plan, Overview, Transactions and Reports all move with it. Gains, money-weighted return, fund fees and projections. **Goals** with templates, linked accounts/investments and projections. **Fees & taxes**: fees paid, hidden FX and fund fees, yearly fee load, per-country hidden-fee checklist. **Debts**: loans and cards from their terms (reducing balance / legacy flat-rate Rule of 78), DSR, early settlement, minimum-payment cost, payoff strategy. **12 calculators**: compound growth, savings goal, loan/mortgage, old flat-rate loan → EIR, car loan (EIR, BNM caps), home buying costs (MY/SG/ID stamp duties), car cost of ownership, retirement & FIRE, debt payoff, fee impact, inflation, currency, job offers across countries. **Things you own**: home, car, motorbike, land, jewellery, gadgets: what you paid, a valuation when you have one, and a yearly appreciation or depreciation (defaults: home +3%, land +4%, car −15%, gadgets −25%) so their value moves over time; link one to its loan to see equity and loan-to-value (with a negative-equity warning); all counted in net worth, Who has what and Reports, and shareable like everything else. **Yours, ours, theirs**: every account, debt, investment and goal is 🔒 just yours, 👀 yours but visible to your partner, or 💞 shared (joint, either of you can update it); a “Whose money” switch (Everything · Mine · Ours · partner's) drives every section, Overview compares You / Ours / partner / Together, spending counts each person's real share (50/50, paid-for-partner), and records on shared accounts are always visible to both so balances match on both phones. **Everything connected**: Accounts is one hub for cash, investments and debts; a missing exchange rate is flagged on every page instead of counting as 0; Reports shows net worth over time, saved & invested, debt paid down, investing per month, goals and spending, recalculated on every change. **Bills & income** in separate lists grouped by whose they are (yours, your partner's, shared 50/50), with who carries how much; income can be recorded for your partner into their own account. **Paydays that move**: income can be set to “ask me first”, so on payday kopimew asks whether it arrived; record it on the day and amount it really came (early or late, the schedule stays on the payday), or tap “not yet” to wait until a date you pick, for automatic income too. **Auto-transfers**: on every payday (or on a set date), move a fixed amount or a percentage of the pay to another account, such as a joint account for the children's education, the home-loan account or savings. They post together with the salary, exactly once, show in Transactions as “🔁 Auto-transfer on Salary payday” (from → to, goal), count towards a goal (each goal lists the auto-transfers feeding it, uses them in its projection and has a history), and pay a loan down when sent to it. Any transaction's repeat can be changed or stopped when editing it. **Money coach**: *safe to spend* per day until your next payday (bills, set-asides and pay that's still to come all counted), with “can I afford it?”; a 60-day *cash-flow* forecast for every account that warns before one dips below zero; *envelopes* (give every ringgit a job: ready to assign, roll-over, cover overspending, age of money); a *tax-relief tracker* that tags spending against LHDN reliefs and works out the exact tax saved; a *weekly check-in* (in the app and as a Sunday notification: spending vs last week, budgets near their limit, unusual charges, price rises, possible double charges, bills due); a monthly *money date* for the two of you; a shared *money garden* with streaks and badges; *quick add* in plain words (“grab 12.50”, “lunch 18 shared yesterday”, “reload tng 50 from maybank”); and *receipt scanning* on your own server (Tesseract, English + Malay). **Statement import**: drop in a bank or e-wallet statement (Maybank2u, Ryt, Touch 'n Go or any bank; CSV, Excel or PDF) and kopimew reads the columns (English or Malay headings, debit/credit, DR/CR, signs, or the running balance), suggests a type and category for each line (common Malaysian merchants, transfers between your own accounts, and rules it learns from you), links lines you already typed in instead of adding them twice, never imports the same line twice, and checks the account against the statement's closing balance. **Live markets**: a board of live currencies against your base (with a converter), stock indices (KLCI, STI, JCI, S&P 500, Nasdaq…), gold per gram, oil and crypto, with sparklines, open/closed status, filters and sorting; search any stock, ETF, fund or coin, watch it, open a chart (1 day to 5 years) and set price alerts that notify your phone even with the app closed. Investments with a ticker update their price live, so net worth, goals and reports move with the market; exchange rates everywhere are live market rates (ECB as fallback). **Tax rules** are checked against a rules file you control: kopimew shows what would change and applies nothing until you tap Apply. Plus budgets, plans and CSV export of transactions, bills, accounts, investments and goals |
+| **Money** | 13 sections reached from a grid (no sideways scrolling). **Official rules as data**: every tax band, contribution rate, wage ceiling and relief limit is a dated, sourced rule set (Malaysia YA2026 law + YA2027 Budget proposal, Singapore 2026, Indonesia 2026) that you can view and override in Settings, then reset to official. **Multi-country pay & tax** for each partner separately: Malaysia (EPF incl. foreign workers, SOCSO, EIS, LINDUNG 24 Jam, PCB with or without TP1, all YA2026 LHDN reliefs with shared limits and eligibility), Singapore (CPF 2026 rates & ceilings, IRAS scale, tax set-aside), Indonesia (BPJS incl. the March 2026 JP cap, PPh 21 with PTKP), or your own country's rules; **cross-border pay**: live in one country, work for a local company or one abroad (remote), and be paid in any currency: pay is converted to the tax country's currency at today's rate or a fixed rate you set, a foreign employer takes no local contributions or tax (meowfee sets the tax aside), and the payslip shows both currencies; pay history across countries. **Multi-currency** accounts, transactions, goals and investments with live ECB rates (or your own), totals in a household base currency. **Investments** tracked the way each one works: units × price for shares, ETFs, unit trusts, gold and crypto; or just its value for fixed deposits, EPF/CPF/ASB, broker, fund-manager and robo accounts and property (money in, money out, statement value, interest/dividend rate growing it, maturity, monthly contributions, EPF/CPF taken straight from Pay & tax). Money moved in or out can come from or go to an account, so bank balances, net worth, Plan, Overview, Transactions and Reports all move with it. Gains, money-weighted return, fund fees and projections. **Goals** with templates, linked accounts/investments and projections. **Fees & taxes**: fees paid, hidden FX and fund fees, yearly fee load, per-country hidden-fee checklist. **Debts**: loans and cards from their terms (reducing balance / legacy flat-rate Rule of 78), DSR, early settlement, minimum-payment cost, payoff strategy. **12 calculators**: compound growth, savings goal, loan/mortgage, old flat-rate loan → EIR, car loan (EIR, BNM caps), home buying costs (MY/SG/ID stamp duties), car cost of ownership, retirement & FIRE, debt payoff, fee impact, inflation, currency, job offers across countries. **Things you own**: home, car, motorbike, land, jewellery, gadgets: what you paid, a valuation when you have one, and a yearly appreciation or depreciation (defaults: home +3%, land +4%, car −15%, gadgets −25%) so their value moves over time; link one to its loan to see equity and loan-to-value (with a negative-equity warning); all counted in net worth, Who has what and Reports, and shareable like everything else. **Yours, ours, theirs**: every account, debt, investment and goal is 🔒 just yours, 👀 yours but visible to your partner, or 💞 shared (joint, either of you can update it); a “Whose money” switch (Everything · Mine · Ours · partner's) drives every section, Overview compares You / Ours / partner / Together, spending counts each person's real share (50/50, paid-for-partner), and records on shared accounts are always visible to both so balances match on both phones. **Everything connected**: Accounts is one hub for cash, investments and debts; a missing exchange rate is flagged on every page instead of counting as 0; Reports shows net worth over time, saved & invested, debt paid down, investing per month, goals and spending, recalculated on every change. **Bills & income** in separate lists grouped by whose they are (yours, your partner's, shared 50/50), with who carries how much; income can be recorded for your partner into their own account. **Paydays that move**: income can be set to “ask me first”, so on payday meowfee asks whether it arrived; record it on the day and amount it really came (early or late, the schedule stays on the payday), or tap “not yet” to wait until a date you pick, for automatic income too. **Auto-transfers**: on every payday (or on a set date), move a fixed amount or a percentage of the pay to another account, such as a joint account for the children's education, the home-loan account or savings. They post together with the salary, exactly once, show in Transactions as “🔁 Auto-transfer on Salary payday” (from → to, goal), count towards a goal (each goal lists the auto-transfers feeding it, uses them in its projection and has a history), and pay a loan down when sent to it. Any transaction's repeat can be changed or stopped when editing it. **Money coach**: *safe to spend* per day until your next payday (bills, set-asides and pay that's still to come all counted), with “can I afford it?”; a 60-day *cash-flow* forecast for every account that warns before one dips below zero; *envelopes* (give every ringgit a job: ready to assign, roll-over, cover overspending, age of money); a *tax-relief tracker* that tags spending against LHDN reliefs and works out the exact tax saved; a *weekly check-in* (in the app and as a Sunday notification: spending vs last week, budgets near their limit, unusual charges, price rises, possible double charges, bills due); a monthly *money date* for the two of you; a shared *money garden* with streaks and badges; *quick add* in plain words (“grab 12.50”, “lunch 18 shared yesterday”, “reload tng 50 from maybank”); and *receipt scanning* on your own server (Tesseract, English + Malay). **Statement import**: drop in a bank or e-wallet statement (Maybank2u, Ryt, Touch 'n Go or any bank; CSV, Excel or PDF) and meowfee reads the columns (English or Malay headings, debit/credit, DR/CR, signs, or the running balance), suggests a type and category for each line (common Malaysian merchants, transfers between your own accounts, and rules it learns from you), links lines you already typed in instead of adding them twice, never imports the same line twice, and checks the account against the statement's closing balance. **Live markets**: a board of live currencies against your base (with a converter), stock indices (KLCI, STI, JCI, S&P 500, Nasdaq…), gold per gram, oil and crypto, with sparklines, open/closed status, filters and sorting; search any stock, ETF, fund or coin, watch it, open a chart (1 day to 5 years) and set price alerts that notify your phone even with the app closed. Investments with a ticker update their price live, so net worth, goals and reports move with the market; exchange rates everywhere are live market rates (ECB as fallback). **Tax rules** are checked against a rules file you control: meowfee shows what would change and applies nothing until you tap Apply. Plus budgets, plans and CSV export of transactions, bills, accounts, investments and goals |
 | **Life** | Searchable tool grid with pins and a live line per tool ("1,240 kcal today"); undo after every delete. Calendar · Budget (50/50 splits, who owes who) · Food & calories · Exercise (live timer) · Sleep · Water · Weight · Diary · Memos · Lists · Photo album · Moods · Countdowns · "Open when…" letters · Habits · Wishlists |
 | **Play** | Tic-tac-toe & Connect Four live against each other, draw together, memory match, would-you-rather, talk cards |
 | **Settings** | Themes × light/dark/auto, profile & goals, currency, notifications, PIN app lock, signed-in devices (sign out one or all others; a new password signs out the rest), Home layout, export my data, unpair, delete account |
@@ -98,10 +98,10 @@ Phone (PWA) ──HTTPS/WSS──▶ Caddy ──▶ app × N (FastAPI) ──�
 ```
 
 ```
-src/kopimew/
-  config.py           settings from KOPIMEW_* environment variables / .env
+src/meowfee/
+  config.py           settings from MEOWFEE_* environment variables / .env
   app.py              app factory: wiring, middleware (request ids, security headers, CSP), errors
-  cli.py              `kopimew serve`, `kopimew migrate`
+  cli.py              `meowfee serve`, `meowfee migrate`
   db/                 SQLAlchemy 2 models + async engine; migrations/ holds Alembic versions
   schemas/            request bodies and per-tracker validation (Pydantic)
   services/           business logic — no HTTP in here, easy to test and reuse
@@ -139,20 +139,20 @@ make migration m="describe change"   # after editing db/models.py
 
 | Setting | Default | Notes |
 |---|---|---|
-| `KOPIMEW_DATABASE_URL` | `sqlite+aiosqlite:///./data/kopimew.db` | `postgresql+asyncpg://user:pass@host/db` for Postgres |
-| `KOPIMEW_REDIS_URL` | — | Required for more than one instance or worker |
-| `KOPIMEW_MEDIA_DIR` | `data/media` | |
-| `KOPIMEW_ENV` | `dev` | `prod` hides `/api/docs` |
-| `KOPIMEW_LOG_JSON` | `false` | One JSON object per line, for log collectors |
-| `KOPIMEW_SESSION_DAYS` | `90` | |
-| `KOPIMEW_MAX_UPLOAD_MB` | `8` | |
-| `KOPIMEW_FX_URL` | ECB via Frankfurter | Daily reference rates (fallback and sanity check for live rates); empty = off |
-| `KOPIMEW_MARKET_URL` | `https://query1.finance.yahoo.com` | Live prices, live exchange rates, charts and price alerts; empty = off |
-| `KOPIMEW_RULES_FEED_URL` | — | JSON file of tax-rule updates (format: `src/kopimew/finance/feed.json`); unset = the bundled copy |
-| `KOPIMEW_TZ_OFFSET_HOURS` | `8` | Hours ahead of UTC, for the Sunday-evening check-in (Malaysia / Singapore) |
-| `KOPIMEW_RULES_FEED_TOKEN` | — | Bearer token for a private rules file (e.g. a read-only GitHub token). Keep it in `.env` |
+| `MEOWFEE_DATABASE_URL` | `sqlite+aiosqlite:///./data/meowfee.db` | `postgresql+asyncpg://user:pass@host/db` for Postgres |
+| `MEOWFEE_REDIS_URL` | — | Required for more than one instance or worker |
+| `MEOWFEE_MEDIA_DIR` | `data/media` | |
+| `MEOWFEE_ENV` | `dev` | `prod` hides `/api/docs` |
+| `MEOWFEE_LOG_JSON` | `false` | One JSON object per line, for log collectors |
+| `MEOWFEE_SESSION_DAYS` | `90` | |
+| `MEOWFEE_MAX_UPLOAD_MB` | `8` | |
+| `MEOWFEE_FX_URL` | ECB via Frankfurter | Daily reference rates (fallback and sanity check for live rates); empty = off |
+| `MEOWFEE_MARKET_URL` | `https://query1.finance.yahoo.com` | Live prices, live exchange rates, charts and price alerts; empty = off |
+| `MEOWFEE_RULES_FEED_URL` | — | JSON file of tax-rule updates (format: `src/meowfee/finance/feed.json`); unset = the bundled copy |
+| `MEOWFEE_TZ_OFFSET_HOURS` | `8` | Hours ahead of UTC, for the Sunday-evening check-in (Malaysia / Singapore) |
+| `MEOWFEE_RULES_FEED_TOKEN` | — | Bearer token for a private rules file (e.g. a read-only GitHub token). Keep it in `.env` |
 
-To run the tests on PostgreSQL, set `KOPIMEW_TEST_DATABASE_URL=postgresql+asyncpg://…` and run
+To run the tests on PostgreSQL, set `MEOWFEE_TEST_DATABASE_URL=postgresql+asyncpg://…` and run
 `make test`. CI runs on both SQLite and Postgres, checks that the migrations match the models, and
 builds the Docker image and boots it.
 
@@ -161,7 +161,7 @@ Moving data from the first prototype: `uv run python scripts/import_prototype.py
 ## Honest limits
 
 - **"What they're doing on their phone"** is the in-app status. No web app can see inside other apps.
-- **Location and battery** update while kopimew is open or recently in the background. Constant
+- **Location and battery** update while meowfee is open or recently in the background. Constant
   tracking would need a native app. iPhones don't report battery level to web apps.
 - **Calls** are peer-to-peer. On some mobile networks you need a TURN relay, set in `ICE` in
   `static/js/chat.js`.

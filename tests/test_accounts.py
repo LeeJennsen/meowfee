@@ -14,7 +14,7 @@ def _reg(new_client, **body):
 def test_signup_needs_the_emailed_code_and_login_by_email(client, monkeypatch, new_client):
     import re as _re
 
-    from kopimew.services import mail
+    from meowfee.services import mail
 
     for k, v in {"smtp_host": "smtp.test", "smtp_user": "bot@test", "smtp_password": "x"}.items():
         monkeypatch.setattr(client.app.state.settings, k, v)  # "email is set up"
@@ -73,11 +73,11 @@ def test_existing_user_adds_details_later_and_partner_cannot_see_them(pair):
 
 
 def test_google_sign_in_creates_then_reuses_account(client, monkeypatch, new_client):
-    from kopimew.services import oauth
+    from meowfee.services import oauth
 
     s = client.app.state.settings
     for k, v in {
-        "public_url": "https://kopimew.test",
+        "public_url": "https://meowfee.test",
         "google_client_id": "cid",
         "google_client_secret": "sec",
     }.items():
@@ -91,8 +91,8 @@ def test_google_sign_in_creates_then_reuses_account(client, monkeypatch, new_cli
         r = client.get(f"/api/oauth/google/start?link={1 if link_token else 0}", follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"].startswith("https://accounts.google.com/")
         state = urllib.parse.parse_qs(urllib.parse.urlparse(r.headers["location"]).query)["state"][0]
-        cookie = f"kopimew_oauth={r.cookies['kopimew_oauth']}" + (
-            f"; kopimew_session={link_token}" if link_token else ""
+        cookie = f"meowfee_oauth={r.cookies['meowfee_oauth']}" + (
+            f"; meowfee_session={link_token}" if link_token else ""
         )
         client.cookies.clear()
         r = client.get(
@@ -105,14 +105,14 @@ def test_google_sign_in_creates_then_reuses_account(client, monkeypatch, new_cli
 
     r = sign_in()
     assert r.status_code == 303 and r.headers["location"] == "/", r.headers
-    tok = r.cookies["kopimew_session"]
-    me = client.get("/api/me", headers={"cookie": f"kopimew_session={tok}"}).json()
+    tok = r.cookies["meowfee_session"]
+    me = client.get("/api/me", headers={"cookie": f"meowfee_session={tok}"}).json()
     assert me["account"]["email"] == "sam@gmail.com" and me["account"]["has_password"] is False
     assert me["account"]["linked"][0]["provider"] == "google"
     client.cookies.clear()
-    r2 = sign_in()  # same Google account → same kopimew account
+    r2 = sign_in()  # same Google account → same meowfee account
     uid2 = client.get(
-        "/api/me", headers={"cookie": f"kopimew_session={r2.cookies['kopimew_session']}"}
+        "/api/me", headers={"cookie": f"meowfee_session={r2.cookies['meowfee_session']}"}
     ).json()["user"]["id"]
     client.cookies.clear()
     assert uid2 == me["user"]["id"]
@@ -132,7 +132,7 @@ def test_google_sign_in_creates_then_reuses_account(client, monkeypatch, new_cli
 
 def test_settings_follow_the_account_and_stay_private(pair):
     a, b = pair
-    prefs = {"kopimew.sound": '{"music": true, "style": "jazz"}', "kopimew.lang": "zh"}
+    prefs = {"meowfee.sound": '{"music": true, "style": "jazz"}', "meowfee.lang": "zh"}
     assert a.patch("/api/me", json={"profile": {"prefs": prefs}}, headers=H).status_code == 200
     assert a.get("/api/me").json()["account"]["prefs"] == prefs
     assert "prefs" not in a.get("/api/me").json()["user"]["profile"]

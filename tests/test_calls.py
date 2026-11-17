@@ -1,10 +1,10 @@
-"""Calls that ring while the other phone has kopimew closed."""
+"""Calls that ring while the other phone has meowfee closed."""
 
 import asyncio
 from types import SimpleNamespace
 
-from kopimew.api.routes import ws
-from kopimew.services import push
+from meowfee.api.routes import ws
+from meowfee.services import push
 
 from .conftest import H
 

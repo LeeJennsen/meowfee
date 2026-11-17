@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Meowfee">
+  <!-- Meowfee: a cat-eared kopi mug, steam rising into a heart. Full-bleed background,
+       artwork inside the maskable safe zone (radius 205 around the centre). -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#fff1f3"/>
+      <stop offset=".62" stop-color="#f9cfd8"/>
+      <stop offset="1" stop-color="#f1b0c0"/>
+    </radialGradient>
+    <linearGradient id="mug" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffdf8"/>
+      <stop offset="1" stop-color="#f6e7d6"/>
+    </linearGradient>
+    <linearGradient id="kopi" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7a4429"/>
+      <stop offset=".5" stop-color="#9a5a35"/>
+      <stop offset="1" stop-color="#7a4429"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <g transform="translate(250 262) scale(1.06) translate(-250 -262)">
+  <!-- steam rising into a little heart -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M214 176c-16-18 14-32-2-52M278 176c-16-18 14-32-2-52" stroke="#e79aae" stroke-width="17"/>
+    <path d="M214 176c-16-18 14-32-2-52M278 176c-16-18 14-32-2-52" stroke="#ffffff" stroke-width="10"/>
+  </g>
+  <path d="M246 118c-9-12-29-6-27 9 1 12 15 20 27 30 12-10 26-18 27-30 2-15-18-21-27-9z" fill="#ff8fab"/>
+
+  <!-- saucer -->
+  <ellipse cx="250" cy="392" rx="148" ry="27" fill="#fff6ee" stroke="#6b4434" stroke-width="9"/>
+  <ellipse cx="250" cy="388" rx="92" ry="13" fill="#f3dcc8"/>
+
+  <!-- handle -->
+  <path d="M342 262c46-4 58 62 4 74" fill="none" stroke="#6b4434" stroke-width="30" stroke-linecap="round"/>
+  <path d="M342 262c46-4 58 62 4 74" fill="none" stroke="#fffaf3" stroke-width="13" stroke-linecap="round"/>
+
+  <!-- cat ears on the rim -->
+  <path d="M152 236 L170 166 L218 220 Z" fill="url(#mug)" stroke="#6b4434" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M348 236 L330 166 L282 220 Z" fill="url(#mug)" stroke="#6b4434" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M168 214 L175 186 L196 210 Z" fill="#ffb3c4"/>
+  <path d="M332 214 L325 186 L304 210 Z" fill="#ffb3c4"/>
+
+  <!-- the mug -->
+  <path d="M146 226 h208 v98 c0 38-30 62-70 62 h-68 c-40 0-70-24-70-62 z" fill="url(#mug)" stroke="#6b4434" stroke-width="10" stroke-linejoin="round"/>
+  <!-- kopi with crema -->
+  <ellipse cx="250" cy="228" rx="102" ry="19" fill="url(#kopi)" stroke="#6b4434" stroke-width="8"/>
+  <path d="M196 226c18-9 44-11 64-6" fill="none" stroke="#d9a274" stroke-width="7" stroke-linecap="round" opacity=".85"/>
+
+  <!-- a sleepy, happy face -->
+  <g fill="none" stroke="#5a3628" stroke-width="9" stroke-linecap="round">
+    <path d="M196 296q14 13 28 0"/>
+    <path d="M276 296q14 13 28 0"/>
+    <path d="M236 322q7 9 14 0q7 9 14 0"/>
+  </g>
+  <circle cx="186" cy="320" r="14" fill="#ffb3c4" opacity=".75"/>
+  <circle cx="314" cy="320" r="14" fill="#ffb3c4" opacity=".75"/>
+  <!-- whiskers -->
+  <g stroke="#c9a48c" stroke-width="5" stroke-linecap="round">
+    <path d="M160 306l-20-4M160 318l-20 4"/>
+    <path d="M340 306l20-4M340 318l20 4"/>
+  </g>
+  </g>
+</svg>

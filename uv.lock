@@ -1882,7 +1882,7 @@ wheels = [
 ]
 
 [[package]]
-name = "kopimew"
+name = "meowfee"
 version = "1.16.0"
 source = { editable = "." }
 dependencies = [

@@ -1,7 +1,7 @@
 [project]
-name = "kopimew"
+name = "meowfee"
 version = "1.16.0"
-description = "kopimew — a private app for two: location, chat, calls, planning, health and games"
+description = "meowfee — a private app for two: location, chat, calls, planning, health and games"
 readme = "README.md"
 authors = [
     { name = "LeeJennsen", email = "leejennsen@gmail.com" }
@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-kopimew = "kopimew:main"
+meowfee = "meowfee:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
@@ -59,9 +59,9 @@ max-line-length = 200
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "B"]
-"src/kopimew/migrations/versions/*" = ["E501"]
+"src/meowfee/migrations/versions/*" = ["E501"]
 # Rate tables and result dicts read best one entry per line.
-"src/kopimew/finance/*" = ["E501"]
+"src/meowfee/finance/*" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

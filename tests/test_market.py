@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from kopimew.services import alerts, fx, market, rules_feed
+from meowfee.services import alerts, fx, market, rules_feed
 
 from .conftest import H
 
@@ -170,7 +170,7 @@ def test_endpoints(pair):
     a, b = pair
     assert a.get("/api/market/quotes?s=1155.KL").json() == {"quotes": {}, "on": False}  # off in tests
     assert a.get("/api/market/quotes?s=bad%20one").status_code == 400
-    assert a.get("/api/finance/rules-feed").json()["source"] == "built into KopiMew"
+    assert a.get("/api/finance/rules-feed").json()["source"] == "built into Meowfee"
     w = a.post("/api/items/watch", json={"symbols": ["1155.KL", "USDMYR=X"], "private": True,
                                           "alerts": [{"symbol": "1155.KL", "op": "above", "price": 10}]}, headers=H)  # fmt: skip
     assert w.status_code == 200, w.text
@@ -185,7 +185,7 @@ def test_alerts_fire_once(client, pair):
         {"symbol": "1155.KL", "op": "above", "price": 9.9}, {"symbol": "1155.KL", "op": "below", "price": 9.0}]}, headers=H).json()  # fmt: skip
     app = client.app
     st = app.state
-    from kopimew.services.context import Ctx
+    from meowfee.services.context import Ctx
 
     async def go():
         async with st.db.session() as s:

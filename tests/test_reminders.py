@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from kopimew.services import reminders as r
+from meowfee.services import reminders as r
 
 from .conftest import H
 
@@ -34,7 +34,7 @@ def test_reminder_fires_once_for_both(client, pair):
         headers=H,
     ).json()
     st = client.app.state
-    from kopimew.services.context import Ctx
+    from meowfee.services.context import Ctx
 
     async def go(now):
         async with st.db.session() as s:
@@ -61,7 +61,7 @@ def test_habit_reminder_only_for_who_has_not_done_it(client, pair):
         f"/api/items/habit/{hb['id']}", json={"done": {str(me): ["2026-11-20"]}}, headers=H
     )  # Jen already read today
     st = client.app.state
-    from kopimew.services.context import Ctx
+    from meowfee.services.context import Ctx
 
     async def go(now):
         async with st.db.session() as s:

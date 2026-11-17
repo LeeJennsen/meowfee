@@ -5,11 +5,11 @@ import asyncio
 import fakeredis
 import pytest
 
-from kopimew.core import security
-from kopimew.core.ratelimit import MemoryRateLimiter, RedisRateLimiter
-from kopimew.realtime.hub import build_hub
-from kopimew.schemas.items import ItemValidationError, validate_item
-from kopimew.services.live import distance_m
+from meowfee.core import security
+from meowfee.core.ratelimit import MemoryRateLimiter, RedisRateLimiter
+from meowfee.realtime.hub import build_hub
+from meowfee.schemas.items import ItemValidationError, validate_item
+from meowfee.services.live import distance_m
 
 
 def test_password_hash_roundtrip():
