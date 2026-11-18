@@ -57,6 +57,7 @@ FETCH_PATHS = (
     "/api/chat/preview",
     "/api/food/search",
     "/api/weather",
+    "/api/nav",
     "/api/holidays",
     "/api/market",
 )

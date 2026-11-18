@@ -235,3 +235,86 @@ export const PATTERNS = {
   "Plan my day: healthier picks for about {1} kcal": ["规划我的一天：约 {1} 千卡的健康选择", "Rancang hari saya: pilihan lebih sihat sekitar {1} kcal"],
   "Today is {1}!": ["今天是{1}！", "Hari ini {1}!"],
 };
+
+// ── Map directions (map/nav.js). Turn-by-turn sentences come from the server in
+// English; every template it builds is listed here, with and without a road name.
+Object.assign(TEXT, {
+  "Where to?": ["去哪里？", "Ke mana?"],
+  "Pick on map": ["在地图上选择", "Pilih di peta"],
+  "Tap the map to choose a destination": ["点按地图选择目的地", "Ketik peta untuk memilih destinasi"],
+  "Searching…": ["搜索中……", "Mencari…"],
+  "Place search isn't reachable right now. Try again in a moment.": ["暂时无法搜索地点，请稍后再试。", "Carian tempat tidak dapat dicapai sekarang. Cuba lagi sebentar nanti."],
+  "No places found. Try another name, or pick on the map.": ["没有找到地点。换个名字试试，或在地图上选择。", "Tiada tempat ditemui. Cuba nama lain, atau pilih di peta."],
+  "Dropped pin": ["标记的位置", "Pin dilepaskan"],
+  "Their location now": ["对方现在的位置", "Lokasi mereka sekarang"],
+  "No location from them yet": ["还没有对方的位置", "Belum ada lokasi daripada mereka"],
+  "No saved places yet. Use Save place first.": ["还没有保存的地点。请先使用“保存地点”。", "Belum ada tempat disimpan. Gunakan Simpan tempat dahulu."],
+  "Waiting for your location. Allow location access, then try again.": ["正在等待你的位置。请允许定位权限，然后重试。", "Menunggu lokasi anda. Benarkan akses lokasi, kemudian cuba lagi."],
+  "The routing service isn't reachable right now. Try again in a moment.": ["暂时无法获取路线，请稍后再试。", "Perkhidmatan laluan tidak dapat dicapai sekarang. Cuba lagi sebentar nanti."],
+  "No route found for this way of travelling.": ["这种出行方式找不到路线。", "Tiada laluan ditemui untuk cara perjalanan ini."],
+  "Finding the best route…": ["正在查找最佳路线……", "Mencari laluan terbaik…"],
+  "Too many directions requests. Try again in a minute.": ["路线请求太多，请一分钟后再试。", "Terlalu banyak permintaan arah. Cuba lagi dalam seminit."],
+  "Fastest": ["最快", "Terpantas"],
+  "Steps": ["步骤", "Langkah"],
+  "End": ["结束", "Tamat"],
+  "Open in": ["用以下应用打开", "Buka dalam"],
+  "Arrival": ["到达", "Ketibaan"],
+  "Time left": ["剩余时间", "Masa berbaki"],
+  "Distance": ["距离", "Jarak"],
+  "Re-centre": ["回到当前位置", "Pusatkan semula"],
+  "Rerouting…": ["正在重新规划路线……", "Menghala semula…"],
+  "Then": ["然后", "Kemudian"],
+  "Waiting for your location…": ["正在等待你的位置……", "Menunggu lokasi anda…"],
+  "Drive": ["驾车", "Memandu"],
+  "Walk": ["步行", "Berjalan"],
+  "Bike": ["骑行", "Berbasikal"],
+  "How are you travelling?": ["你怎么出行？", "Bagaimana anda bergerak?"],
+  "Voice guidance": ["语音导航", "Panduan suara"],
+  "Voice guidance on": ["语音导航已开启", "Panduan suara hidup"],
+  "Voice guidance off": ["语音导航已关闭", "Panduan suara mati"],
+  "Map direction": ["地图方向", "Arah peta"],
+  "Map turns with you": ["地图随你转向", "Peta berpusing bersama anda"],
+  "North is up": ["正北朝上", "Utara di atas"],
+  "You have arrived": ["你已到达", "Anda telah tiba"],
+  "You have arrived, your destination is on the left": ["你已到达，目的地在左侧", "Anda telah tiba, destinasi di sebelah kiri"],
+  "You have arrived, your destination is on the right": ["你已到达，目的地在右侧", "Anda telah tiba, destinasi di sebelah kanan"],
+  "Continue": ["继续前行", "Teruskan"],
+  "Continue straight": ["直行", "Teruskan lurus"],
+  "Continue straight at the fork": ["在岔路口直行", "Teruskan lurus di persimpangan"],
+  "Make a U-turn": ["掉头", "Buat pusingan U"],
+  "Merge": ["并入车道", "Bergabung"],
+  "Take the ramp": ["驶入匝道", "Ambil jalan masuk"],
+  "Enter the roundabout": ["驶入环岛", "Masuk bulatan"],
+});
+const MODS = { // modifier: [中文 turn, Melayu turn, 中文 side, Melayu side]
+  "left": ["左转", "Belok kiri", "左侧", "kiri"], "right": ["右转", "Belok kanan", "右侧", "kanan"],
+  "slight left": ["向左前方转", "Belok sedikit ke kiri", "左前方", "serong kiri"], "slight right": ["向右前方转", "Belok sedikit ke kanan", "右前方", "serong kanan"],
+  "sharp left": ["向左后方急转", "Belok tajam ke kiri", "左后方", "belok tajam kiri"], "sharp right": ["向右后方急转", "Belok tajam ke kanan", "右后方", "belok tajam kanan"],
+};
+const DIRS = { north: ["北", "utara"], northeast: ["东北", "timur laut"], east: ["东", "timur"], southeast: ["东南", "tenggara"],
+  south: ["南", "selatan"], southwest: ["西南", "barat daya"], west: ["西", "barat"], northwest: ["西北", "barat laut"] };
+for (const [d, [zh, ms]] of Object.entries(DIRS)) {
+  TEXT[`Head ${d}`] = [`向${zh}行驶`, `Menuju ke ${ms}`];
+  PATTERNS[`Head ${d} on {1}`] = [`沿{1}向${zh}行驶`, `Menuju ke ${ms} di {1}`];
+}
+Object.assign(PATTERNS, {
+  "Go to {1}": ["前往{1}", "Pergi ke {1}"], "Arrive {1}": ["{1} 到达", "Tiba {1}"], "via {1}": ["经由{1}", "melalui {1}"],
+  "Continue onto {1}": ["继续行驶，进入{1}", "Teruskan ke {1}"], "Make a U-turn onto {1}": ["掉头，进入{1}", "Buat pusingan U ke {1}"],
+  "Merge onto {1}": ["并入{1}", "Bergabung ke {1}"], "Take the ramp onto {1}": ["驶入匝道，进入{1}", "Ambil jalan masuk ke {1}"],
+  "Continue straight at the fork onto {1}": ["在岔路口直行，进入{1}", "Teruskan lurus di persimpangan ke {1}"],
+  "Enter the roundabout onto {1}": ["驶入环岛，进入{1}", "Masuk bulatan ke {1}"],
+  "At the roundabout, take exit {1}": ["在环岛驶出第 {1} 个出口", "Di bulatan, ambil simpang keluar ke-{1}"],
+  "At the roundabout, take exit {1} onto {2}": ["在环岛驶出第 {1} 个出口，进入{2}", "Di bulatan, ambil simpang keluar ke-{1} ke {2}"],
+});
+for (const [m, [tz, tm, sz, sm]] of Object.entries(MODS)) {
+  TEXT[`Turn ${m}`] = [tz, tm];
+  PATTERNS[`Turn ${m} onto {1}`] = [`${tz}，进入{1}`, `${tm} ke {1}`];
+  TEXT[`Merge ${m}`] = [`向${sz}并入`, `Bergabung ke ${sm}`];
+  PATTERNS[`Merge ${m} onto {1}`] = [`向${sz}并入{1}`, `Bergabung ke ${sm}, ke {1}`];
+  TEXT[`Keep ${m} at the fork`] = [`在岔路口靠${sz}行驶`, `Kekal ${sm} di persimpangan`];
+  PATTERNS[`Keep ${m} at the fork onto {1}`] = [`在岔路口靠${sz}行驶，进入{1}`, `Kekal ${sm} di persimpangan ke {1}`];
+  TEXT[`Take the ramp on the ${m}`] = [`驶入${sz}匝道`, `Ambil jalan masuk di ${sm}`];
+  PATTERNS[`Take the ramp on the ${m} onto {1}`] = [`驶入${sz}匝道，进入{1}`, `Ambil jalan masuk di ${sm} ke {1}`];
+  TEXT[`At the end of the road, turn ${m}`] = [`在路的尽头${tz}`, `Di hujung jalan, ${tm.toLowerCase()}`];
+  PATTERNS[`At the end of the road, turn ${m} onto {1}`] = [`在路的尽头${tz}，进入{1}`, `Di hujung jalan, ${tm.toLowerCase()} ke {1}`];
+}

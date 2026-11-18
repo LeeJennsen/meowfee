@@ -157,6 +157,21 @@ const PATHS = {
   scale: '<path d="M12 4v16.5M7.5 20.5h9M5 7h14"/><path class="f" d="M2.8 14 5 8l2.2 6a2.2 2.2 0 0 1-4.4 0zM16.8 14 19 8l2.2 6a2.2 2.2 0 0 1-4.4 0z"/>',
   creditcard: '<rect class="f" x="3" y="5.5" width="18" height="13" rx="2.2"/><path d="M3 10h18M6.5 14.5h3.5"/>',
   wallet: '<path class="f" d="M4.5 7.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-12a2 2 0 0 1-2-2z"/><path d="M4.5 7.5V7a2 2 0 0 1 2-2h9.5a1 1 0 0 1 1 1v1.5M20 11.2h-3a1.8 1.8 0 0 0 0 3.6h3"/>',
+
+  // ── navigation (Map) ──
+  route: '<circle cx="6" cy="18" r="2.2"/><circle class="f" cx="18" cy="4.5" r="2.2"/><path d="M8.2 18h6.3a3.5 3.5 0 0 0 0-7h-5a3.5 3.5 0 0 1 0-6.5h6.3"/>',
+  car: '<path class="f" d="M4.5 16.5v-3.2l1.8-4.6a2 2 0 0 1 1.9-1.2h7.6a2 2 0 0 1 1.9 1.2l1.8 4.6v3.2z"/><path d="M4.5 13.5h15M5.5 16.5V19h2.5v-2.5M16 16.5V19h2.5v-2.5M7.8 15h.01M16.2 15h.01" stroke-width="2.2"/>',
+  walk: '<circle class="f" cx="13" cy="4.5" r="1.8"/><path d="M12.5 8.5 10 12l3 3v5.5M10 12l-2.5 1.5M12.5 8.5l3 2.5 2.5.5M13 15l2.5 5.5"/>',
+  bike: '<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l3.5-7h5l3.5 7M9.5 9 12 16M14.5 9h2.5M9 6.5h2.5"/>',
+  navigate: '<path class="f" d="M12 3 5.5 20 12 16.5 18.5 20z"/>',
+  straight: '<path d="M12 20V5M6.5 10.5 12 5l5.5 5.5"/>',
+  "turn-left": '<path d="M17 20v-8a3 3 0 0 0-3-3H6M10 5 6 9l4 4"/>',
+  "turn-right": '<path d="M7 20v-8a3 3 0 0 1 3-3h8M14 5l4 4-4 4"/>',
+  uturn: '<path d="M8 20V9a4 4 0 0 1 8 0v8M12.5 13.5 16 17l3.5-3.5"/>',
+  roundabout: '<circle cx="12" cy="14" r="3.8"/><path d="M12 10.2V3M9.5 5.5 12 3l2.5 2.5M12 17.8V21"/>',
+  flag: '<path class="f" d="M5.5 4.5h12l-2.5 4 2.5 4h-12z"/><path d="M5.5 4v17"/>',
+  voice: '<path class="f" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  mute: '<path class="f" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
 };
 
 // The emoji each icon stands for in the "Classic emoji" style (when the caller gives none).
@@ -168,6 +183,8 @@ export const ICON_EMOJI = {
   overview: "🏠", receipt: "🧾", bank: "🏦", chain: "⛓️", compass: "🧭", forecast: "🔮", envelope: "✉️", target: "🎯", calculator: "🧮",
   fees: "🔍", live: "📡", trending: "📈", briefcase: "💼", report: "📊", sprout: "🌱", back: "‹", bills: "📆", "money-date": "💞", coins: "🪙",
   scale: "⚖️", creditcard: "💳", wallet: "👛",
+  route: "🗺️", car: "🚗", walk: "🚶", bike: "🚲", navigate: "🧭", straight: "⬆️", "turn-left": "⬅️", "turn-right": "➡️", uturn: "↩️",
+  roundabout: "🔄", flag: "🏁", voice: "🔊", mute: "🔇",
   sun: "☀️", thermo: "🌡️", flag: "🎌", slideshow: "▶️", "chevron-up": "ˆ",
 };
 
