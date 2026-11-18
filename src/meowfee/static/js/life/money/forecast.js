@@ -152,7 +152,7 @@ export function safeCard(m, ctx, scope = view.scope) {
   const s = safeToSpend(m, scope);
   if (!s.accounts.length) return null;
   const tone = s.free < 0 ? "bad" : s.leftToday < 0 ? "warn" : "good";
-  const who = { all: "you two", me: "you", ours: "the shared accounts", partner: store.partner?.display_name || "your partner" }[scope];
+  const who = { all: store.partner ? "you two" : "you", me: "you", ours: "the shared accounts", partner: store.partner?.display_name || "your partner" }[scope];
   return h("section.card.safe-card." + tone,
     h("div.row.between",
       h("div", h("small.muted", `Safe to spend · ${who}`),
