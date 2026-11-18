@@ -8,6 +8,7 @@ import { currentRoute } from "./app.js";
 import { burstAt } from "./fx/particles.js";
 import { mediaPlaying } from "./fx/sound.js";
 import { startCall } from "./chat/calls.js";
+import { single } from "./app/solo.js";
 
 const RECENT_KEY = "meowfee.watch.recent";
 const recent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch { return []; } };
@@ -106,7 +107,7 @@ export const makePlayer = (src) => (src.kind === "youtube" ? youtubePlayer(src) 
 
 // ── shared session (one per couple, lives while Meowfee is open) ────────────────
 const S = { src: null, player: null, quietUntil: 0, partnerHere: false, lastSent: 0 };
-const wsend = (m) => send({ t: "watch", ...m });
+const wsend = (m) => { if (!single()) send({ t: "watch", ...m }); };   // on your own it just plays here
 const quiet = (ms = 1200) => (S.quietUntil = Date.now() + ms);   // don't echo changes we were told to make
 
 function broadcastState() {
@@ -176,31 +177,32 @@ export function watchTogether(view) {
   };
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
   function draw() {
-    status.replaceChildren(
+    if (single()) status.hidden = true;
+    else status.replaceChildren(
       h("span.dot" + (S.partnerHere ? ".on" : "")),
       S.partnerHere ? `${store.partner?.display_name || "Your partner"} is here, in sync` : `Waiting for ${store.partner?.display_name || "your partner"} to open Watch together`);
     if (S.player) {
       if (S.player.el.parentElement !== stage) stage.replaceChildren(S.player.el);
     } else {
-      stage.replaceChildren(h("div.watch-empty", h("div.big", "🎬"), h("b", "Watch & listen together"), h("small.muted", "Paste a link below. It plays for both of you, in sync.")));
+      stage.replaceChildren(h("div.watch-empty", h("div.big", "🎬"), h("b", "Watch & listen together"), h("small.muted", single() ? "Paste a link below to play it here." : "Paste a link below. It plays for both of you, in sync.")));
     }
     list.replaceChildren(...recent().map((r) => h("li", { onclick: () => { load(r); draw(); }, style: { cursor: "pointer" } },
       h("span", r.kind === "youtube" ? "▶️" : r.kind === "spotify" ? "🎧" : "🎞️"), h("div.grow", h("small", r.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60))))));
   }
   const list = h("ul.list");
   view.append(
-    status, stage, reacts,
+    status, stage, single() ? null : reacts,
     // talk while you watch: a small voice panel with mic, deafen, camera, screen and volume
-    h("div.watch-voice",
+    single() ? null : h("div.watch-voice",
       h("button.btn.small", { onclick: () => startCall(false, { compact: true }) }, "🎙️ Join voice"),
       h("button.btn.small.ghost", { onclick: () => startCall(true, { compact: true }) }, "📹 Join with camera"),
       h("small.muted", { style: { alignSelf: "center" } }, "Mute, deafen, camera and screen share are in the voice panel.")),
-    h("div.watch-bar", input, h("button.btn", { onclick: go }, "Play for both")),
+    h("div.watch-bar", input, h("button.btn", { onclick: go }, single() ? "Play" : "Play for both")),
     h("div.chips", { style: { marginTop: "8px" } },
       h("a.chip", { href: "https://www.youtube.com/results?search_query=", target: "_blank", rel: "noopener" }, "🔎 Find on YouTube"),
       h("a.chip", { href: "https://music.youtube.com/", target: "_blank", rel: "noopener" }, "🎵 YouTube Music"),
       h("a.chip", { href: "https://open.spotify.com/search", target: "_blank", rel: "noopener" }, "🎧 Find on Spotify"),
-      h("button.chip", { onclick: () => { S.partnerHere = false; wsend({ type: "hello" }); toast("Syncing…"); } }, "🔄 Sync now")),
+      single() ? null : h("button.chip", { onclick: () => { S.partnerHere = false; wsend({ type: "hello" }); toast("Syncing…"); } }, "🔄 Sync now")),
     h("p.muted", h("small", "Copy a link from YouTube or Spotify (Share → Copy link) and paste it here. Spotify plays full songs when you're signed in to Spotify in this browser, otherwise 30-second previews.")),
     h("h3", "Recent"), list);
   if (S.pendingSrc) { load(S.pendingSrc, { tell: false }); S.pendingSrc = null; }

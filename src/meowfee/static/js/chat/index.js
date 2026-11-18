@@ -24,7 +24,7 @@ import { expressionPanel, renderSticker, saveToLibrary } from "./panel.js";
 import { EFFECTS, playEffect, effectFor, bigEmojiAnim } from "./effects.js";
 import { openEditor } from "./editor.js";
 import { eventSheet, eventBlock, checklistSheet, checklistBlock, remindSheet, recordVideoNote, quickReplies } from "./extras.js";
-import { play } from "../fx/sound.js";
+import { play, setInCall } from "../fx/sound.js";
 import { single } from "../app/solo.js";
 
 const DEFAULT_QUICK = ["❤️", "😂", "😮", "😢", "🙏", "👍"];
@@ -768,7 +768,7 @@ async function renderChat(view) {
         item("✨", "Effects", sendOptions),
         single() ? null : item("💌", "Nudges", nudgeSheet),
         single() ? null : item("🖥️", "Share my screen", () => startCall("screen")),
-        single() ? null : item("🎬", "Watch together", () => (location.hash = "#/play/watch")),
+        item("🎬", single() ? "Watch & listen" : "Watch together", () => (location.hash = "#/play/watch")),
         dictation ? item("🗣️", "Dictate", dictate) : null);
     });
   }
@@ -821,6 +821,7 @@ async function renderChat(view) {
     let rec;
     const time = h("b.rec-time", "0:00"), live = h("div.rec-wave");
     let typingT = 0;
+    setInCall(true);   // music and sounds off while recording, so they aren't in the note
     try {
       rec = await startRecording((secs, levels) => {
         time.textContent = clock(secs);
@@ -828,7 +829,7 @@ async function renderChat(view) {
         if (Date.now() - typingT > 2500) { typingT = Date.now(); send({ t: "typing", what: "recording" }); }
         if (secs > 15 * 60) done(true);
       });
-    } catch (e) { return fail(e.name === "NotAllowedError" ? new Error("Allow the microphone to record voice messages") : e); }
+    } catch (e) { setInCall(false); return fail(e.name === "NotAllowedError" ? new Error("Allow the microphone to record voice messages") : e); }
     const pauseBtn = h("button.icon-btn", { "aria-label": "Pause recording", onclick: () => {
       if (rec.paused) { rec.resume(); pauseBtn.textContent = "⏸"; pauseBtn.setAttribute("aria-label", "Pause recording"); dot.classList.remove("paused"); }
       else { rec.pause(); pauseBtn.textContent = "⏺"; pauseBtn.setAttribute("aria-label", "Resume recording"); dot.classList.add("paused"); }
@@ -840,6 +841,7 @@ async function renderChat(view) {
     composer.replaceWith(bar);
     async function review() {
       const { blob, duration, peaks } = await rec.stop();
+      setInCall(false);
       if (duration < 0.7) { bar.replaceWith(composer); return toast("Hold on a little longer to record"); }
       const url = URL.createObjectURL(blob);
       const player = voicePlayer({ id: 0, meta: { duration, peaks } }, { mine: true, getSrc: async () => url });
@@ -849,8 +851,9 @@ async function renderChat(view) {
     }
     async function done(sendIt) {
       bar.replaceWith(composer);
-      if (!sendIt) { rec.cancel(); return; }
+      if (!sendIt) { rec.cancel(); setInCall(false); return; }
       const { blob, duration, peaks } = await rec.stop();
+      setInCall(false);
       if (duration < 0.7) return toast("Hold on a little longer to record");
       sendVoice(blob, duration, peaks);
     }

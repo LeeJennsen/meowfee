@@ -30,8 +30,14 @@ function audio() {
   if (!ctx) {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
-    ctx = new C();
-    master = ctx.createGain(); master.gain.value = soundPrefs().volume; master.connect(ctx.destination);
+    // Phones crackle when the audio buffer runs dry: give them a bigger one.
+    const phone = matchMedia?.("(pointer: coarse)").matches;
+    try { ctx = new C(phone ? { latencyHint: "playback" } : undefined); } catch { ctx = new C(); }
+    // A limiter at the end: many notes at once can't clip into static.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -6; limiter.knee.value = 6; limiter.ratio.value = 12; limiter.attack.value = 0.003; limiter.release.value = 0.25;
+    limiter.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = soundPrefs().volume; master.connect(limiter);
     // one channel each, so effects, pet sounds and music have their own volume
     fxBus = ctx.createGain(); fxBus.connect(master);
     petBus = ctx.createGain(); petBus.connect(master);
@@ -502,13 +508,14 @@ export function startMusic() {
   nextT = a.currentTime + 0.1; stepN = 0;
   const tick = () => {
     if (current !== st) return;
-    while (nextT < a.currentTime + 0.25) {
+    if (nextT < a.currentTime) nextT = a.currentTime + 0.05;   // the timer slept (phone busy): skip, don't cram
+    while (nextT < a.currentTime + 0.5) {
       const s = stepN % st.steps, bar = Math.floor(stepN / st.steps), ch = st.prog[bar % st.prog.length];
       const swing = st.swing && s % 2 === 1 ? stepDur * st.swing : 0;
       if (document.visibilityState === "visible") { try { st.p(s, bar, ch, nextT + swing, stepDur); } catch {} }
       nextT += stepDur; stepN++;
     }
-    seqTimer = setTimeout(tick, 60);
+    seqTimer = setTimeout(tick, 100);
   };
   tick();
 }

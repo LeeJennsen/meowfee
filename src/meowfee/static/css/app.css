@@ -2079,3 +2079,7 @@ details.suggest .chips { padding-top: 6px; }
 @media (max-width: 380px) { .nav-sum b { font-size: .98rem; } .nav-big { font-size: 1.2rem; } .nav-label { margin-left: 4px; } }
 @media (prefers-reduced-motion: reduce) { .nav-compass { transition: none; } }
 :root[data-motion="reduce"] .nav-compass { transition: none; }
+/* recording bar: the buttons keep their size; the live waveform gives way on narrow phones */
+.recording .icon-btn { width: 40px; height: 40px; flex: none; }
+.recording .rec-wave { overflow: hidden; }
+.recording .rec-wave .wave { justify-content: flex-end; }
