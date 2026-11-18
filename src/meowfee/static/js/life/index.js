@@ -1,5 +1,6 @@
 // life/index
 import { h, clear, bus, store, loadItems, dayKey, fromKey, daysBetween, money } from "../core.js";
+import { toolIcon } from "../app/icons.js";
 import { calendar, startsOn } from "./calendar.js";
 import { budget } from "./budget.js";
 import { food } from "./food.js";
@@ -24,7 +25,7 @@ import { weather } from "./daily.js";
 import { outfit } from "./outfit.js";
 import { alarms } from "./alarms.js";
 import { health } from "./health.js";
-import { period } from "./period.js";
+import { period, periodMode } from "./period.js";
 import { us, single, simpleMode } from "../app/solo.js";
 
 export const TOOLS = [
@@ -106,7 +107,9 @@ const SOLO_GROUPS = [
   ["Every day", ["weather", "outfit", "alarms"]],
 ];
 export const toolGroups = () => (single() ? SOLO_GROUPS : TOOL_GROUPS);
-export const toolsIn = (keys) => keys.map((k) => TOOLS.find((t) => t.key === k)).filter(Boolean);
+// The Period tool shows when you track a cycle or your partner shares theirs (see periodMode()).
+const shown = (t) => t.key !== "period" || periodMode() !== "none";
+export const toolsIn = (keys) => keys.map((k) => TOOLS.find((t) => t.key === k)).filter(Boolean).filter(shown);
 
 // Pinned tools live on this device, so each of you can pin your own.
 const PIN_KEY = "meowfee.pins";
@@ -195,7 +198,7 @@ export function hub(view, _params, { filter = "", all = false } = {}) {
     SUMMARIES[t.key]?.().then((txt) => { if (txt) { line.textContent = txt; line.classList.add("live"); } }).catch(() => {});
     const on = pinned.includes(t.key);
     return h("div.tool-tile",
-      h("a", { href: `#/life/${t.key}` }, h("span.ti", t.icon), h("b", t.name), line),
+      h("a", { href: `#/life/${t.key}` }, h("span.ti", toolIcon(t.key, t.icon)), h("b", t.name), line),
       h("button.pin" + (on ? ".on" : ""), {
         "aria-label": on ? `Unpin ${t.name}` : `Pin ${t.name}`, "aria-pressed": String(on), title: on ? "Unpin" : "Pin to the top",
         onclick: () => { togglePin(t.key); again(); },

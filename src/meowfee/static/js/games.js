@@ -1,5 +1,6 @@
 // Play: live 2-player games over the socket, plus solo games with a shared leaderboard.
 import { h, clear, store, bus, send, toast, fail, sheet, post, loadItems, addItem, burst } from "./core.js";
+import { toolIcon } from "./app/icons.js";
 import { MEMORY_EMOJI, WOULD_YOU_RATHER, DAILY_QUESTIONS } from "./data.js";
 import { uploadPhoto } from "./chat.js";
 import { currentRoute } from "./app.js";
@@ -27,7 +28,7 @@ export const playRoutes = {
 // marked "for two" (tap one to see how to invite someone), never greyed out.
 function hub(view) {
   const card = (g, tag) => h("a.card.game-card", { href: `#/play/${g.key}` },
-    h("div.game-i", g.icon), h("b", g.name), h("small", g.desc), tag ? h("span.mpill", tag) : null);
+    h("div.game-i", toolIcon(g.key, g.icon)), h("b", g.name), h("small", g.desc), tag ? h("span.mpill", tag) : null);
   if (single()) {
     view.append(
       h("h2.section-title", "Play now"),

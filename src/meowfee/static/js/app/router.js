@@ -6,7 +6,7 @@ import { lifeRoutes, toolGroups, toolsIn } from "../life.js";
 import { playRoutes, GAMES } from "../games.js";
 import { app } from "./session.js";
 import { startDevice } from "./device.js";
-import { icon } from "./icons.js";
+import { icon, toolIcon } from "./icons.js";
 import { enter, startCats } from "../fx/index.js";
 import { renderHome } from "./home.js";
 import { renderSettings, sharingSheet, settingsRoutes, linkPartnerBox, syncMyMusic } from "./settings.js";
@@ -51,12 +51,12 @@ function forTwo(view, key) {
   const g = GAMES.find((x) => `play/${x.key}` === key) || {};
   const box = h("div.invite-fold.hidden", linkPartnerBox());
   view.append(h("div.for-two",
-    h("div.big", g.icon || "🎮"), h("h2", g.name || "Live game"),
+    h("div.big", toolIcon(g.key || "play", g.icon || "🎮")), h("h2", g.name || "Live game"),
     h("p.muted", "This one is played live with someone you link with. Invite them whenever you like."),
     h("button.btn.ghost", { onclick: (e) => { box.classList.remove("hidden"); e.currentTarget.remove(); } }, "Invite someone"),
     box,
     h("h3", "Play now, on your own"),
-    h("div.tool-grid", GAMES.filter((x) => x.solo).map((x) => h("div.tool-tile", h("a", { href: `#/play/${x.key}` }, h("span.ti", x.icon), h("b", x.name), h("small.sum", x.desc)))))));
+    h("div.tool-grid", GAMES.filter((x) => x.solo).map((x) => h("div.tool-tile", h("a", { href: `#/play/${x.key}` }, h("span.ti", toolIcon(x.key, x.icon)), h("b", x.name), h("small.sum", x.desc)))))));
 }
 export let cleanup = null, started = false, current = null;
 
@@ -94,8 +94,8 @@ export function startApp() {
 // The full menu: a sidebar on wide screens, a drawer on phones. Life and Play open
 // into their tools and games (collapsible; remembered on this device).
 const SUBS = {
-  life: () => toolGroups().map(([g, keys]) => [g, toolsIn(keys).map((t) => [`life/${t.key}`, t.icon, t.name])]),
-  play: () => [[null, GAMES.map((g) => [`play/${g.key}`, g.icon, g.name])]],
+  life: () => toolGroups().map(([g, keys]) => [g, toolsIn(keys).map((t) => [`life/${t.key}`, toolIcon(t.key, t.icon), t.name])]),
+  play: () => [[null, GAMES.map((g) => [`play/${g.key}`, toolIcon(g.key, g.icon), g.name])]],
 };
 const OPEN_KEY = "meowfee.side.open";
 const openGroups = () => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || []; } catch { return []; } };

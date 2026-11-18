@@ -1,4 +1,5 @@
 // app/home — your day at a glance (and your person's, when you have one).
+import { toolIcon } from "./icons.js";
 import {
   h,
   fill,
@@ -260,7 +261,7 @@ export async function renderHome(view) {
 
       // Shortcuts to your own tools only (the full list is one tap away in Life).
       show("tools") ? [h("div.row.between", h("h2.section-title", "Your tools"), h("a.btn.small.ghost", { href: "#/life" }, "All tools")),
-        h("div.tiles", topTools(simpleMode() ? 4 : 6).map((t) => h("a.tile", { href: `#/life/${t.key}` }, h("span.i", t.icon), t.name)))] : null,
+        h("div.tiles", topTools(simpleMode() ? 4 : 6).map((t) => h("a.tile", { href: `#/life/${t.key}` }, h("span.i", toolIcon(t.key, t.icon)), t.name)))] : null,
 
       show("idea") ? h("p.idea", "An idea for your next date", h("b", DATE_IDEAS[Math.floor(Math.random() * DATE_IDEAS.length)])) : null,
     );
