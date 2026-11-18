@@ -1,0 +1,210 @@
+/* personal — Appearance choices on top of the looks and themes:
+   data-font, data-textsize, data-density, data-corners, data-motion, data-contrast, data-hub, data-icons on <html>
+   (set by themeSet() in js/app/theme.js and, before first paint, by js/theme-boot.js).
+   No attribute = the default, so nothing here changes the app until someone picks something.
+
+   Self-hosted fonts (SIL Open Font License 1.1, licences in /static/fonts/OFL-*.txt):
+   Atkinson Hyperlegible (Braille Institute), Lexend (The Lexend Project Authors), Fredoka (The Fredoka Project Authors).
+   A font file only downloads once some text on screen uses it. */
+/* Atkinson Hyperlegible, latin-ext */
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/static/fonts/atkinson-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* Atkinson Hyperlegible, latin */
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/static/fonts/atkinson-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Atkinson Hyperlegible, latin-ext */
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/static/fonts/atkinson-700-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* Atkinson Hyperlegible, latin */
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/static/fonts/atkinson-700-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Lexend, latin-ext */
+@font-face {
+  font-family: 'Lexend';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url(/static/fonts/lexend-300-700-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* Lexend, latin */
+@font-face {
+  font-family: 'Lexend';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url(/static/fonts/lexend-300-700-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Fredoka, latin-ext */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url(/static/fonts/fredoka-300-700-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* Fredoka, latin */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url(/static/fonts/fredoka-300-700-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* ── fonts ─────────────────────────────────────────────────────────────────────
+   "auto" keeps each look's own rounded faces (calm: Kiwi Maru + Zen Maru Gothic,
+   café: Mochiy Pop One + M PLUS Rounded). :root[…] outranks [data-look] in calm.css. */
+:root {
+  --font-sys: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+:root[data-font="clean"] { --display: var(--font-sys); --text: var(--font-sys); }
+:root[data-font="readable"] { --display: "Atkinson Hyperlegible", var(--font-sys); --text: "Atkinson Hyperlegible", var(--font-sys); }
+:root[data-font="easy"] { --display: "Lexend", var(--font-sys); --text: "Lexend", var(--font-sys); }
+:root[data-font="playful"] { --display: "Fredoka", "M PLUS Rounded 1c", var(--font-sys); --text: "Fredoka", "M PLUS Rounded 1c", var(--font-sys); }
+/* headings in the café look are weight 400 by design; these faces read better a touch bolder */
+:root[data-font="clean"] :is(h1, h2, .topbar .title), :root[data-font="readable"] :is(h1, h2, .topbar .title) { font-weight: 700; }
+:root[data-font="easy"] :is(h1, h2, .topbar .title), :root[data-font="playful"] :is(h1, h2, .topbar .title) { font-weight: 600; }
+:root[data-font="easy"] body { letter-spacing: 0; }
+:root[data-font="readable"] body, :root[data-font="easy"] body { line-height: 1.65; }
+
+/* ── text size: rem-based sizes follow the root, the px bases are set again here ── */
+:root { --ts: 1; }
+:root[data-textsize="s"] { --ts: .92; }
+:root[data-textsize="l"] { --ts: 1.12; }
+:root[data-textsize="xl"] { --ts: 1.26; }
+:root[data-textsize] { font-size: calc(100% * var(--ts)); }
+:root[data-textsize] body { font-size: calc(16px * var(--ts)); }
+:root[data-textsize][data-look="calm"] body { font-size: calc(15px * var(--ts)); }
+/* fields never go under 16px (phones zoom in on smaller ones) */
+:root[data-textsize] :is(input, select, textarea) { font-size: max(16px, calc(16px * var(--ts))); }
+:root[data-textsize="l"] .nav a, :root[data-textsize="xl"] .nav a { font-size: .66rem; }
+:root[data-textsize="xl"] .tool-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+
+/* ── stronger contrast: softer greys and hairlines move toward the ink ──────────
+   (set one level below <html>: a variable can't be mixed from itself on the same element) */
+:root[data-contrast="more"] body {
+  --hc-soft: color-mix(in oklab, var(--ink-soft) 45%, var(--ink));
+  --hc-rule: color-mix(in oklab, var(--rule) 70%, var(--ink));
+}
+:root[data-contrast="more"] body > * { --ink-soft: var(--hc-soft); --muted: var(--hc-soft); --rule: var(--hc-rule); --line: var(--hc-rule); }
+:root[data-contrast="more"] :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+:root[data-contrast="more"] .chip.on { border-color: var(--ink); }
+
+/* ── density ───────────────────────────────────────────────────────────────── */
+:root[data-density="compact"] .card { padding: 11px 13px 10px; margin-bottom: 9px; }
+:root[data-density="compact"] .list > li { padding-top: 7px; padding-bottom: 7px; }
+:root[data-density="compact"] .section-title { margin: 14px 2px 8px; }
+:root[data-density="compact"] .spacer { height: 6px; }
+:root[data-density="compact"] .set-row { padding-top: 9px; padding-bottom: 9px; }
+:root[data-density="compact"] .tool-grid { gap: 8px; }
+:root[data-density="compact"] .tool-tile a { min-height: 92px; padding: 10px 11px; }
+:root[data-density="compact"] .chips { gap: 6px; }
+:root[data-density="compact"] main { padding-top: 4px; }
+
+/* ── corners ───────────────────────────────────────────────────────────────── */
+:root[data-corners="soft"] { --r: 10px; --r-ctl: 8px; --r-pill: 10px; --r-tile: 12px; }
+:root[data-corners="sharp"] { --r: 4px; --r-ctl: 3px; --r-pill: 4px; --r-tile: 4px; }
+:root[data-corners] :is(.btn, .chip, .tool-search, .sharing-pill) { border-radius: var(--r-pill); }
+:root[data-corners] :is(.tool-tile, .tile, .theme-swatches button, .look-pick button, .ap-opt, .ap-preset, .nav a) { border-radius: var(--r-tile); }
+:root[data-corners] .nav { border-radius: calc(var(--r-tile) + 6px); }
+:root[data-corners] .sheet { border-radius: var(--r) var(--r) 0 0; }
+:root[data-corners] .ticon-soft { border-radius: calc(var(--r-tile) * .6); }
+
+/* ── reduce motion: the switch, plus the device setting when the switch is on "auto" ── */
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+
+/* ── tool, game and place icons (toolIcon) ─────────────────────────────────── */
+.ticon { display: inline-grid; place-items: center; width: 1em; height: 1em; line-height: 1; flex: none; vertical-align: middle; }
+.ticon svg { width: 100%; height: 100%; display: block; }
+.ticon-line { color: var(--me-strong); }
+.ticon-emoji { width: auto; height: auto; }
+/* soft colour: the line icon on a pastel tile, one pastel per group */
+.ticon[data-cat="us"] { --cat: #e99ab0; }
+.ticon[data-cat="together"] { --cat: #7fc39c; }
+.ticon[data-cat="body"] { --cat: #f2a47c; }
+.ticon[data-cat="words"] { --cat: #ae98e0; }
+.ticon[data-cat="day"] { --cat: #7fb2e5; }
+.ticon[data-cat="play"] { --cat: #e3bd4f; }
+.ticon-soft {
+  width: 1.4em; height: 1.4em; border-radius: .42em;
+  background: color-mix(in oklab, var(--cat) 26%, var(--raised));
+  color: color-mix(in oklab, var(--cat), #2b2320 52%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--cat) 30%, transparent);
+}
+.ticon-soft svg { width: 64%; height: 64%; }
+[data-mode="dark"] .ticon-soft { background: color-mix(in oklab, var(--cat) 26%, var(--raised)); color: color-mix(in oklab, var(--cat), #fff 30%); }
+/* in a Life tile: the line icon as big as the old emoji, the soft tile a little smaller overall */
+.tool-tile .ti:has(> .ticon) { display: block; line-height: 1; }
+.tool-tile .ti:has(> .ticon-soft) { font-size: 1.5rem; }
+/* outline when idle, soft-filled when active (the dock and sidebar switch by class, no re-render) */
+:is(.nav a.active, .side-link.active) .i .f { fill: currentColor; fill-opacity: .22; }
+
+/* ── Life hub as a list (Appearance → Layout) ───────────────────────────────── */
+:root[data-hub="list"] .tool-grid { grid-template-columns: 1fr; gap: 0; background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
+:root[data-hub="list"] .tool-tile { border: 0; border-radius: 0; box-shadow: none; background: none; transform: none; }
+:root[data-hub="list"] .tool-tile + .tool-tile { border-top: 1px solid var(--rule); }
+:root[data-hub="list"] .tool-tile a {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; row-gap: 0; align-items: center;
+  min-height: 0; padding: 10px 48px 10px 14px;
+}
+:root[data-hub="list"] .tool-tile .ti { grid-row: 1 / 3; margin: 0; font-size: 1.4rem; width: 1.6em; display: grid; place-items: center; }
+:root[data-hub="list"] .tool-tile .sum { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-hub="list"] .tool-tile .pin { top: 50%; transform: translateY(-50%); }
+:root[data-hub="list"] .tool-tile:hover { transform: none; box-shadow: none; background: color-mix(in srgb, var(--me) 4%, transparent); }
+
+/* ── Appearance page ───────────────────────────────────────────────────────── */
+.ap-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ap-preset, .ap-opt {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px; border-radius: 16px;
+  border: 1px solid var(--rule); background: var(--raised); color: var(--ink); cursor: pointer; font: inherit; min-height: 44px;
+}
+.ap-preset.on, .ap-opt.on { border-color: var(--me-strong); box-shadow: 0 0 0 2px var(--me-tint); }
+.ap-preset b, .ap-opt b { font-size: .95rem; line-height: 1.25; }
+.ap-preset small, .ap-opt small { color: var(--ink-soft); line-height: 1.35; font-size: .8rem; }
+.ap-preset .ap-dots { display: flex; gap: 5px; font-size: 1.3rem; margin-bottom: 2px; }
+.ap-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 40%), 1fr)); gap: 8px; }
+.ap-opts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ap-opts.three .ap-opt { padding: 10px; }
+.ap-opts.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ap-opt .ap-sample { display: flex; flex-wrap: wrap; gap: 5px; font-size: 1.1rem; align-items: center; min-height: 1.8rem; }
+.ap-opt .ap-font { font-size: 1.35rem; line-height: 1.2; }
+.ap-opts.four .ap-opt { align-items: center; text-align: center; padding: 10px 4px; }
+.ap-opt .ap-a { font-weight: 700; line-height: 1; }
+.ap-preview { border: 1px dashed var(--rule); border-radius: var(--r); padding: 12px; background: var(--paper); }
+.ap-preview .ap-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ap-preview .ap-icons { display: flex; gap: 14px; font-size: 1.5rem; margin: 10px 0; flex-wrap: wrap; }
+.ap-preview h3 { margin: 0; }
+.ap-preview p { margin: 4px 0 10px; }
+.ap-switches > li { gap: 12px; }
+
+/* calm + dark: the chosen chip's deep "on accent" text sat on a dark tint; use the ink instead */
+[data-look="calm"][data-mode="dark"] .chip.on { color: var(--ink); }

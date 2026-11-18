@@ -28,7 +28,8 @@ import { lockSupported, lockEnabled, lockAfter, setPin, setLockAfter, clearPin }
 import { HOME_SECTIONS, homeHidden, setHomeHidden } from "./home.js";
 import { THEMES } from "../data.js";
 import { authScreen, logout, refreshMe, providerButton } from "./session.js";
-import { themeGet, themeSet } from "./theme.js";
+import { themeGet, themeSet, lookGet, ensureCalmFonts } from "./theme.js";
+import { toolIcon } from "./icons.js";
 import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper } from "./layout.js";
 import { devicesCard } from "./devices.js";
 import { mediaPrefs, setMediaPrefs } from "./mediadock.js";
@@ -304,19 +305,99 @@ function partnerPage(view) {
 }
 
 // ── appearance ─────────────────────────────────────────────────────────────
+// Quick styles first (each sets several options at once), then a live preview,
+// then each option on its own. Everything is saved in meowfee.theme, so it follows
+// the account like the colours do.
+const LOOK_PRESETS = [
+  ["calm", "Calm", "Soft paper, round letters, line icons. The default.",
+    { look: "calm", icons: "line", font: "auto", size: "m", density: "comfy", corners: "round", contrast: "normal", hub: "cards" }],
+  ["clear", "Clear & simple", "Your phone's font, tidy lists, less decoration",
+    { look: "calm", icons: "line", font: "clean", size: "m", density: "compact", corners: "soft", contrast: "normal", hub: "list" }],
+  ["big", "Big & easy to read", "Larger, very clear text, stronger contrast, colour icons",
+    { look: "calm", icons: "soft", font: "readable", size: "l", density: "comfy", corners: "round", contrast: "more", hub: "list" }],
+  ["playful", "Playful", "Candy café, bubbly letters, colour icons",
+    { look: "cafe", icons: "soft", font: "playful", size: "m", density: "comfy", corners: "round", contrast: "normal", hub: "cards" }],
+];
+const LOOK_FONTS = [
+  ["auto", "Rounded", "Soft, round letters (the look's own)"],
+  ["clean", "Clean", "Your phone's own font"],
+  ["readable", "Extra clear", "Atkinson Hyperlegible: letters that are hard to mix up"],
+  ["easy", "Easy reading", "Lexend: roomy letters, often easier with dyslexia"],
+  ["playful", "Playful", "Fredoka: round and friendly"],
+];
+const fontSample = (k, look) => ({
+  auto: look === "cafe" ? `"M PLUS Rounded 1c", sans-serif` : `"Zen Maru Gothic", "M PLUS Rounded 1c", sans-serif`,
+  clean: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  readable: `"Atkinson Hyperlegible", sans-serif`, easy: `"Lexend", sans-serif`, playful: `"Fredoka", sans-serif`,
+})[k];
+const SAMPLE_ICONS = [["story", "💞"], ["budget", "💰"], ["water", "💧"], ["period", "🌸"], ["diary", "📔"], ["alarms", "⏰"]];
+
+// Reduce motion also turns the effects off, and puts them back as they were after.
+function setMotion(on) {
+  const t = themeGet();
+  if (on && t.motion !== "reduce") { themeSet({ motion: "reduce", fxBefore: fxGet().level }); fxSet({ level: "off" }); }
+  else if (!on && t.motion === "reduce") { themeSet({ motion: "auto" }); if (t.fxBefore && t.fxBefore !== "off") fxSet({ level: t.fxBefore }); }
+}
+
 function lookPage(view) {
   const t = themeGet();
+  const o = lookGet(t);
   const current = THEMES.some((x) => x[0] === t.theme) ? t.theme : THEMES[0][0];
   const again = () => lookPage(clear(view));
+  const set = (p) => { themeSet(p); again(); };
+  ensureCalmFonts();   // so the "Rounded" sample shows in its own font
   const swatch = ([k, l, a, b, paper]) => h("button" + (current === k ? ".on" : ""), {
     onclick: async () => { themeSet({ theme: k }); again(); patch("/api/me", { profile: { theme: k } }).catch(() => {}); },
   }, h("i.venn", h("b", { style: { background: a } }), h("b", { style: { background: b } })), h("i.paper", { style: { background: paper } }), l);
   const look = t.look === "cafe" ? "cafe" : "calm";
+  const presetOn = (p) => Object.entries(p).every(([k, v]) => (k === "look" ? look : o[k]) === v);
+  // a row of choices; each is a button with a title, a hint and an optional sample
+  const choice = (key, k, title, hint, sample) => h("button.ap-opt" + (o[key] === k ? ".on" : ""), { "aria-pressed": String(o[key] === k), onclick: () => set({ [key]: k }) },
+    sample || null, h("b", title), hint ? h("small", hint) : null);
+  const chipRow = (key, list) => h("div.chips", list.map(([k, l]) =>
+    h("button.chip" + (o[key] === k ? ".on" : ""), { "aria-pressed": String(o[key] === k), onclick: () => set({ [key]: k }) }, l)));
+  const toggle = (on, title, sub, change, disabled = false) => {
+    const i = h("input", { type: "checkbox", checked: on, disabled, "aria-label": title });
+    i.addEventListener("change", () => { change(i.checked); again(); });
+    return h("li", h("div.grow", h("b", title), h("br"), h("small.muted", sub)), h("label.switch", i, h("span")));
+  };
+  const systemReduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   fill(view,
-    h("div.card", h("h3", "🌐 ", h("span", "Language")),
+    h("div.card", h("h3", "Language"),
       h("div.chips.no-i18n", LANGS.map(([k, l]) => h("button.chip" + (lang() === k ? ".on" : ""), { onclick: () => lang() !== k && setLang(k) }, l))),
       h("small.muted", "Every screen, menu and button. Things people write (messages, notes, names) stay as written.")),
-    h("div.card", h("h3", "🎨 Look and colours"),
+    h("div.card", h("h3", "Quick styles"), h("p.muted", h("small", "One tap sets the look, icons, font and layout together. You can still change each one below.")),
+      h("div.ap-presets", LOOK_PRESETS.map(([k, name, desc, p]) => h("button.ap-preset" + (presetOn(p) ? ".on" : ""), {
+        "aria-pressed": String(presetOn(p)),
+        onclick: () => { themeSet(p); if (k === "calm") setMotion(false); again(); },
+      }, h("span.ap-dots", SAMPLE_ICONS.slice(0, 3).map(([ik, em]) => toolIcon(ik, em, { style: p.icons }))),
+        h("b", { style: { fontFamily: fontSample(p.font, p.look) } }, name), h("small", desc))))),
+    h("div.card", h("h3", "Preview"),
+      h("div.ap-preview",
+        h("div.ap-icons", SAMPLE_ICONS.map(([ik, em]) => toolIcon(ik, em))),
+        h("h3", "Today"),
+        h("p", "This is how text looks across Meowfee. Pick what feels easy on your eyes."),
+        h("div.ap-row", h("button.btn.small", { type: "button" }, "Button"), h("span.chip.on", "Chosen"), h("span.chip", "Not chosen")))),
+    h("div.card", h("h3", "Icons"),
+      h("div.ap-opts.three",
+        choice("icons", "line", "Line", "Simple drawings in your theme colour", h("span.ap-sample", SAMPLE_ICONS.slice(0, 3).map(([ik, em]) => toolIcon(ik, em, { style: "line" })))),
+        choice("icons", "soft", "Soft colour", "The drawings on pastel tiles", h("span.ap-sample", SAMPLE_ICONS.slice(0, 3).map(([ik, em]) => toolIcon(ik, em, { style: "soft" })))),
+        choice("icons", "emoji", "Classic emoji", "The original emoji", h("span.ap-sample", SAMPLE_ICONS.slice(0, 3).map(([ik, em]) => toolIcon(ik, em, { style: "emoji" })))))),
+    h("div.card", h("h3", "Text"),
+      h("div.theme-group", "Font"),
+      h("div.ap-opts", LOOK_FONTS.map(([k, name, hint]) => choice("font", k, name, hint, h("span.ap-font.no-i18n", { style: { fontFamily: fontSample(k, look) } }, "Aa 123")))),
+      h("div.theme-group", "Text size"),
+      h("div.ap-opts.four", [["s", "Small", .85], ["m", "Default", 1], ["l", "Large", 1.2], ["xl", "Extra large", 1.4]].map(([k, name, z]) =>
+        choice("size", k, name, null, h("span.ap-a.no-i18n", { style: { fontSize: `${z * 1.2}rem` } }, "A"))))),
+    h("div.card", h("h3", "Layout"),
+      h("div.theme-group", "Spacing"), chipRow("density", [["comfy", "Comfortable"], ["compact", "Compact"]]),
+      h("div.theme-group", "Corners"), chipRow("corners", [["round", "Round"], ["soft", "Soft"], ["sharp", "Sharp"]]),
+      h("div.theme-group", "Life tools"), chipRow("hub", [["cards", "Cards"], ["list", "List"]]),
+      h("ul.list.ap-switches",
+        toggle(o.motion === "reduce" || systemReduced, "Reduce motion",
+          systemReduced ? "Your phone asks apps to reduce motion, so Meowfee does too." : "Fewer animations and no moving effects.", (on) => setMotion(on), systemReduced),
+        toggle(o.contrast === "more", "Stronger contrast", "Darker grey text and clearer lines.", (on) => themeSet({ contrast: on ? "more" : "normal" })))),
+    h("div.card", h("h3", "Look and colours"),
       h("div.look-pick", [["calm", "Calm notebook", "Soft paper, quiet colours, a little smaller"], ["cafe", "Candy café", "Glossy buttons, gingham, big and bubbly"]]
         .map(([k, name, desc]) => h("button" + (look === k ? ".on" : ""), { onclick: () => { themeSet({ look: k }); again(); } }, h("b", name), h("small", desc)))),
       h("div.spacer"),
