@@ -475,7 +475,7 @@ function privacyPage(view) {
     h("div.card", h("h3", "Your data"),
       h("div.stack",
         h("a.btn.ghost.block", { href: "/api/export", download: "meowfee-export.json" }, "Download my data"),
-        h("div.row", { style: { justifyContent: "center", gap: "14px" } }, h("a", { href: "/privacy", target: "_blank" }, "Privacy policy"), h("a", { href: "/terms", target: "_blank" }, "Terms of use")),
+        h("div.row", { style: { justifyContent: "center", gap: "6px 14px", flexWrap: "wrap" } }, h("a", { href: "/privacy", target: "_blank" }, "Privacy policy"), h("a", { href: "/terms", target: "_blank" }, "Terms of use"), h("a", { href: "/privasi", target: "_blank", lang: "ms" }, "Dasar privasi"), h("a", { href: "/terma", target: "_blank", lang: "ms" }, "Terma penggunaan")),
         h("button.btn.danger.block", { onclick: async () => { if (await confirmBox("Delete your account and everything you've added? This can't be undone.", { ok: "Delete forever", danger: true })) { try { await api("/api/me", { method: "DELETE" }); disconnect(); stopDevice(); authScreen("register"); } catch (e) { fail(e); } } } }, "Delete account"))));
 }
 

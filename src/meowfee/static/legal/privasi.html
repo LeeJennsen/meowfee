@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="ms" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Dasar privasi · Meowfee</title>
+<meta name="description" content="Data peribadi yang disimpan oleh Meowfee, sebabnya, dan hak anda.">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="/privacy">
+<link rel="alternate" hreflang="ms" href="/privasi">
+<style>
+/* Meowfee legal pages: Calm "kinari" palette from the app, no external requests. */
+:root{
+  --paper:#f5f3ef;--paper-2:#ebe7e0;--raised:#fcfbf9;--ink:#4b4641;--ink-soft:#6f6861;--rule:#e2ddd5;
+  --me:#d4a5ae;--you:#a7bca0;--link:#8f4f5d;--link-hover:#6d3542;--tint:#f6ecec;--sage-tint:#eef3ec;
+  --warn-tint:#fbf1e3;--warn-rule:#e8c48f;--focus:#8f4f5d;--shadow:0 1px 2px rgba(75,70,65,.06),0 6px 18px rgba(75,70,65,.06);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-mode="light"]){
+  --paper:#232120;--paper-2:#2d2a28;--raised:#2b2826;--ink:#ece6e1;--ink-soft:#b9b0a8;--rule:#423d39;
+  --me:#d4a5ae;--you:#a7bca0;--link:#e6b3be;--link-hover:#f6d1d9;--tint:#352a2c;--sage-tint:#2a3229;
+  --warn-tint:#3a2f22;--warn-rule:#8a6a3c;--focus:#e6b3be;--shadow:none;color-scheme:dark}}
+:root[data-mode="dark"]{
+  --paper:#232120;--paper-2:#2d2a28;--raised:#2b2826;--ink:#ece6e1;--ink-soft:#b9b0a8;--rule:#423d39;
+  --me:#d4a5ae;--you:#a7bca0;--link:#e6b3be;--link-hover:#f6d1d9;--tint:#352a2c;--sage-tint:#2a3229;
+  --warn-tint:#3a2f22;--warn-rule:#8a6a3c;--focus:#e6b3be;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.7 ui-rounded,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-wrap:break-word}
+a{color:var(--link);text-underline-offset:.18em;text-decoration-thickness:1px}
+a:hover{color:var(--link-hover);text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
+.skip{position:absolute;left:8px;top:-60px;z-index:50;background:var(--raised);padding:8px 14px;border-radius:10px;box-shadow:var(--shadow)}
+.skip:focus{top:8px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1160px;margin:0 auto;padding:14px 16px}
+.back{display:inline-flex;align-items:center;gap:6px;font-weight:600;text-decoration:none;padding:8px 12px;border-radius:999px;background:var(--raised);box-shadow:var(--shadow);border:1px solid var(--rule)}
+.back:hover{background:var(--tint)}
+.tools{display:flex;align-items:center;gap:8px}
+.lang{display:inline-flex;border:1px solid var(--rule);border-radius:999px;background:var(--raised);padding:3px;box-shadow:var(--shadow)}
+.lang a{display:block;padding:5px 12px;border-radius:999px;text-decoration:none;font-weight:700;font-size:.85rem;letter-spacing:.04em;color:var(--ink-soft)}
+.lang a[aria-current]{background:var(--me);color:#3a2328}
+.btn{font:inherit;font-size:.85rem;font-weight:600;color:var(--ink);background:var(--raised);border:1px solid var(--rule);border-radius:999px;padding:7px 12px;cursor:pointer;box-shadow:var(--shadow)}
+.btn:hover{background:var(--tint)}
+.js-only{display:none}
+.js .js-only{display:inline-block}
+.layout{max-width:1160px;margin:0 auto;padding:0 16px 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media (min-width:960px){.layout{grid-template-columns:270px minmax(0,1fr)}}
+main{min-width:0;max-width:760px}
+.eyebrow{margin:18px 0 0;font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);line-height:1.15;margin:4px 0 10px;letter-spacing:-.01em}
+h2{font-size:1.3rem;line-height:1.3;margin:0 0 10px;display:flex;gap:10px;align-items:baseline}
+h2 .n{flex:none;display:inline-grid;place-items:center;min-width:1.9em;height:1.9em;border-radius:999px;background:var(--tint);color:var(--link);font-size:.8em;font-weight:800}
+h3{font-size:1.05rem;margin:22px 0 6px}
+p,ul,ol,dl{margin:0 0 14px}
+ul,ol{padding-left:1.3em}
+li{margin:6px 0}
+li::marker{color:var(--me)}
+strong,b{font-weight:700}
+.meta{color:var(--ink-soft);font-size:.92rem;margin:0 0 6px}
+.meta span{white-space:nowrap}
+.also{font-size:.95rem;margin:0 0 22px}
+section{scroll-margin-top:72px}
+@media (min-width:960px){section{scroll-margin-top:20px}}
+main>section{padding:26px 0;border-top:1px solid var(--rule)}
+.card{background:var(--raised);border:1px solid var(--rule);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow);margin:0 0 18px}
+.summary{background:var(--sage-tint);border-color:color-mix(in srgb,var(--you) 55%,var(--rule))}
+.summary h2{margin-bottom:12px}
+.summary ul{padding-left:0;list-style:none;margin:0}
+.summary li{display:grid;grid-template-columns:1.6em 1fr;gap:6px;margin:9px 0}
+.summary .note{margin:12px 0 0;font-size:.92rem;color:var(--ink-soft)}
+.note-box{border-left:4px solid var(--me);background:var(--tint);border-radius:0 14px 14px 0;padding:12px 16px;margin:0 0 14px}
+.warn{border-left-color:var(--warn-rule);background:var(--warn-tint)}
+.caps{text-transform:none;font-weight:600}
+.table-wrap{overflow-x:auto;margin:0 0 16px;border:1px solid var(--rule);border-radius:14px;background:var(--raised)}
+table{border-collapse:collapse;width:100%;font-size:.93rem;line-height:1.55}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--rule)}
+tr:last-child td{border-bottom:0}
+th{background:var(--paper-2);font-weight:700}
+@media (max-width:620px){
+  .stack table,.stack thead,.stack tbody,.stack tr,.stack th,.stack td{display:block}
+  .stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .stack tr{border-bottom:1px solid var(--rule);padding:8px 0}
+  .stack tr:last-child{border-bottom:0}
+  .stack td{border:0;padding:4px 14px}
+  .stack td:first-child{padding-top:8px;font-size:1rem}
+  .stack td:first-child::before{display:none}
+  .stack td::before{content:attr(data-label);display:block;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+}
+dl dt{font-weight:700;margin-top:10px}
+dl dd{margin:2px 0 0}
+/* table of contents */
+.toc-wrap{position:sticky;top:0;z-index:20;margin:0 -16px;background:color-mix(in srgb,var(--paper) 92%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.toc summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 16px;font-weight:700}
+.toc summary::-webkit-details-marker{display:none}
+.toc summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-3px);transition:transform .2s}
+.toc[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
+.toc .now{font-weight:500;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.toc ol{list-style:none;margin:0;padding:0 8px 12px;max-height:min(70vh,560px);overflow:auto;counter-reset:none}
+.toc li{margin:1px 0}
+.toc a{display:flex;gap:8px;padding:7px 10px;border-radius:10px;text-decoration:none;color:var(--ink);font-size:.93rem;line-height:1.35}
+.toc a .n{color:var(--ink-soft);min-width:1.6em;font-variant-numeric:tabular-nums}
+.toc a:hover{background:var(--tint)}
+.toc a[aria-current="true"]{background:var(--tint);color:var(--link);font-weight:700;box-shadow:inset 3px 0 0 var(--me)}
+@media (min-width:960px){
+  .toc-wrap{margin:0;top:16px;align-self:start;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;max-height:calc(100vh - 32px);display:flex}
+  .toc{background:var(--raised);border:1px solid var(--rule);border-radius:18px;box-shadow:var(--shadow);width:100%;display:flex;flex-direction:column;min-height:0}
+  .toc ol{max-height:none;overflow:auto;flex:1}
+  .toc .now,.toc summary::after{display:none}
+  .toc summary{cursor:default;pointer-events:none}
+}
+.totop{position:fixed;right:16px;bottom:16px;z-index:30;display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;background:var(--raised);border:1px solid var(--rule);box-shadow:0 4px 16px rgba(0,0,0,.12);font-weight:700;text-decoration:none;font-size:.9rem;
+  opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s}
+.totop.show,.no-js .totop{opacity:1;transform:none;pointer-events:auto}
+footer{max-width:1160px;margin:0 auto;padding:22px 16px 80px;color:var(--ink-soft);font-size:.9rem;border-top:1px solid var(--rule)}
+footer nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:8px}
+.back{white-space:nowrap}
+@media (max-width:420px){body{font-size:16px}.bar{padding:12px}.back{padding:7px 11px}.card{padding:16px}.tools .btn{display:none}}
+@media print{
+  :root{--paper:#fff;--raised:#fff;--ink:#000;--ink-soft:#333;--rule:#bbb;--tint:#fff;--sage-tint:#fff;--warn-tint:#fff;--link:#000;--shadow:none;color-scheme:light}
+  body{font-size:11pt;line-height:1.5}
+  .bar,.toc-wrap,.totop,.skip,footer nav,.js-only{display:none!important}
+  .layout{display:block;padding:0}
+  main{max-width:none}
+  main>section{break-inside:auto;padding:12pt 0}
+  h2,h3{break-after:avoid}
+  .card,.note-box,tr{break-inside:avoid}
+  a{text-decoration:none}
+  main a[href^="http"]::after,main a[href^="mailto"]::after{content:" (" attr(href) ")";font-size:.85em}
+}
+</style>
+<script src="/static/legal/legal.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#content">Langkau ke kandungan</a>
+<header class="bar">
+<a class="back" href="/"><span aria-hidden="true">←</span> Kembali ke Meowfee</a>
+<div class="tools">
+<button type="button" class="btn js-only" data-print title="Cetak atau simpan sebagai PDF">Cetak</button>
+<nav class="lang" aria-label="Bahasa"><a href="/privacy" lang="en" hreflang="en">EN</a><a href="/privasi" lang="ms" hreflang="ms" aria-current="true">BM</a></nav>
+</div>
+</header>
+<div class="layout">
+<aside class="toc-wrap" aria-label="Isi kandungan">
+<details class="toc">
+<summary><span>Kandungan</span><span class="now" aria-hidden="true"></span></summary>
+<ol>
+<li><a href="#who"><span class="n">1.</span><span>Siapa yang bertanggungjawab atas data anda</span></a></li>
+<li><a href="#law"><span class="n">2.</span><span>Notis ini dan undang-undang</span></a></li>
+<li><a href="#collect"><span class="n">3.</span><span>Data peribadi yang disimpan oleh Meowfee</span></a></li>
+<li><a href="#sensitive"><span class="n">4.</span><span>Data sensitif dan persetujuan nyata anda</span></a></li>
+<li><a href="#why"><span class="n">5.</span><span>Mengapa data anda digunakan</span></a></li>
+<li><a href="#required"><span class="n">6.</span><span>Apa yang wajib dan apa yang pilihan</span></a></li>
+<li><a href="#sources"><span class="n">7.</span><span>Dari mana data diperoleh</span></a></li>
+<li><a href="#sharing"><span class="n">8.</span><span>Siapa yang boleh melihat data anda</span></a></li>
+<li><a href="#others"><span class="n">9.</span><span>Pembekal perkhidmatan dan perkhidmatan luar</span></a></li>
+<li><a href="#legal"><span class="n">10.</span><span>Permintaan daripada polis, mahkamah dan pihak berkuasa</span></a></li>
+<li><a href="#transfers"><span class="n">11.</span><span>Data di luar Malaysia</span></a></li>
+<li><a href="#retention"><span class="n">12.</span><span>Berapa lama data disimpan</span></a></li>
+<li><a href="#security"><span class="n">13.</span><span>Cara data anda dilindungi</span></a></li>
+<li><a href="#breach"><span class="n">14.</span><span>Jika berlaku pelanggaran data</span></a></li>
+<li><a href="#rights"><span class="n">15.</span><span>Hak anda dan cara menggunakannya</span></a></li>
+<li><a href="#choices"><span class="n">16.</span><span>Kawalan anda dalam aplikasi</span></a></li>
+<li><a href="#people"><span class="n">17.</span><span>Maklumat tentang orang lain</span></a></li>
+<li><a href="#children"><span class="n">18.</span><span>Kanak-kanak</span></a></li>
+<li><a href="#cookies"><span class="n">19.</span><span>Kuki dan storan pada peranti anda</span></a></li>
+<li><a href="#automated"><span class="n">20.</span><span>Ramalan dan ciri automatik</span></a></li>
+<li><a href="#changes"><span class="n">21.</span><span>Perubahan kepada dasar ini</span></a></li>
+<li><a href="#language"><span class="n">22.</span><span>Bahasa</span></a></li>
+<li><a href="#contact"><span class="n">23.</span><span>Hubungi</span></a></li>
+</ol>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Meowfee · Undang-undang</p>
+<h1>Dasar privasi</h1>
+<p class="meta"><span>Kemas kini terakhir: 18 November 2026</span> · <span>Versi 2026-11-18</span> · <span>Berkuat kuasa mulai 18 November 2026</span></p>
+<p class="also">Baca juga <a href="/terma">Terma penggunaan</a>.</p>
+<section class="card summary" id="summary" aria-labelledby="summary-h">
+<h2 id="summary-h"><span aria-hidden="true">☕</span><span>Ringkasnya</span></h2>
+<ul>
+<li><span aria-hidden="true">🇲🇾</span><span>Meowfee dikendalikan oleh <b>Lee Jennsen</b>, seorang individu di Malaysia. Data anda disimpan di pelayan di <b>Malaysia</b> (Microsoft Azure, Malaysia West).</span></li>
+<li><span aria-hidden="true">🚫</span><span><b>Tiada penjualan, tiada iklan, tiada penjejakan, tiada latihan AI.</b> Tiada alat analitik atau pengiklanan dalam Meowfee.</span></li>
+<li><span aria-hidden="true">💞</span><span>Pasangan anda hanya melihat apa yang anda pilih untuk dikongsi. Log haid sentiasa peribadi untuk anda. Perkongsian lokasi dimatikan sehingga anda menghidupkannya.</span></li>
+<li><span aria-hidden="true">🩺</span><span>Data kesihatan, haid dan keintiman dikendalikan sebagai <b>data sensitif</b>, hanya dengan <b>persetujuan nyata</b> anda.</span></li>
+<li><span aria-hidden="true">🔐</span><span>Sambungan disulitkan dan kata laluan dicincang, tetapi Meowfee <b>tidak disulitkan hujung ke hujung</b>: sebagai orang yang menjalankan pelayan, saya secara teknikal boleh mengakses data yang disimpan. Saya tidak melihatnya kecuali seperti yang dinyatakan dalam dasar ini.</span></li>
+<li><span aria-hidden="true">📦</span><span>Anda boleh <b>melihat, membetulkan, memuat turun dan memadamkan</b> data anda di Settings pada bila-bila masa, atau meminta saya melalui e-mel.</span></li>
+<li><span aria-hidden="true">✉️</span><span>Soalan atau aduan: <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a>.</span></li>
+</ul>
+<p class="note">Kotak ini hanya panduan ringkas. Dasar penuh di bawah yang terpakai.</p>
+</section>
+
+<section id="who" aria-labelledby="who-h">
+<h2 id="who-h"><span class="n">1</span><span>Siapa yang bertanggungjawab atas data anda</span></h2>
+<p>Meowfee ialah projek peribadi yang percuma dan bukan komersial, dikendalikan oleh <b>Lee Jennsen</b>, seorang individu yang berpangkalan di Malaysia (“saya”). Saya menentukan cara data peribadi dalam Meowfee digunakan, jadi saya ialah <b>pengawal data</b> (dahulu dipanggil “pengguna data” sebelum pindaan 2024) bagi data tersebut.</p>
+<p>Dasar ini meliputi aplikasi web Meowfee di alamat ini, aplikasi yang boleh dipasang (PWA) dan aplikasi Android yang membukanya. Ia tidak meliputi laman web atau perkhidmatan lain, walaupun Meowfee memautkan kepadanya.</p>
+<p>Hubungi untuk apa-apa berkenaan data peribadi anda, termasuk permintaan akses dan pembetulan serta aduan: <b>Lee Jennsen</b>, <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a>.</p>
+</section>
+
+<section id="law" aria-labelledby="law-h">
+<h2 id="law-h"><span class="n">2</span><span>Notis ini dan undang-undang</span></h2>
+<ul>
+<li>Dasar ini ialah notis bertulis saya kepada anda di bawah seksyen 7 <b>Akta Perlindungan Data Peribadi 2010</b> (APDP) Malaysia, sebagaimana dipinda oleh Akta Perlindungan Data Peribadi (Pindaan) 2024. Ia diberikan dalam bahasa Inggeris dan Bahasa Melayu.</li>
+<li>Oleh sebab Meowfee ialah projek peribadi percuma dan bukan perniagaan, APDP mungkin tidak terpakai sepenuhnya kepadanya. Walau bagaimanapun, saya tetap mematuhi tujuh prinsipnya: Am, Notis dan Pilihan, Penzahiran, Keselamatan, Penyimpanan, Integriti Data dan Akses.</li>
+<li>Jika anda tinggal di luar Malaysia, undang-undang negara anda mungkin memberi anda hak tambahan. Hubungi saya dan saya akan cuba sedaya upaya untuk menghormatinya.</li>
+</ul>
+</section>
+
+<section id="collect" aria-labelledby="collect-h">
+<h2 id="collect-h"><span class="n">3</span><span>Data peribadi yang disimpan oleh Meowfee</span></h2>
+<p>Meowfee hanya menyimpan apa yang anda atau pasangan anda masukkan, serta sedikit data teknikal yang diperlukan untuk menjalankannya dengan selamat.</p>
+<div class="table-wrap stack"><table>
+<thead><tr><th scope="col">Jenis data</th><th scope="col">Contoh</th></tr></thead>
+<tbody>
+<tr><td data-label="Jenis data"><b>Akaun</b></td><td data-label="Contoh">Nama pengguna, nama paparan, alamat e-mel (dan sama ada ia telah disahkan), kata laluan (disimpan hanya sebagai cincangan scrypt sehala), peranan (pengguna atau pentadbir), sama ada akaun digantung, bila ia dicipta, dan versi terma yang anda terima.</td></tr>
+<tr><td data-label="Jenis data"><b>Log masuk dengan Google atau Microsoft</b></td><td data-label="Contoh">Jika anda menggunakannya: ID akaun anda daripada pembekal itu, serta e-mel dan nama yang mereka kongsi.</td></tr>
+<tr><td data-label="Jenis data"><b>Kod log masuk</b></td><td data-label="Contoh">Kod sekali guna untuk pendaftaran, semakan e-mel dan tetapan semula kata laluan (disimpan dalam bentuk cincangan, sah selama 15 minit) dan e-mel yang menerimanya.</td></tr>
+<tr><td data-label="Jenis data"><b>Profil</b> (pilihan)</td><td data-label="Contoh">Gambar profil dan latar belakang, jantina, jantina biologi, kata ganti nama, tarikh lahir atau umur, kewarganegaraan, bahasa, alamat, bio ringkas, tinggi, berat, tahap aktiviti, matlamat (kalori, air, tidur), jenis darah, alahan, keadaan kesihatan, kenalan kecemasan, dan haiwan peliharaan di skrin anda.</td></tr>
+<tr><td data-label="Jenis data"><b>Pautan pasangan</b></td><td data-label="Contoh">Dengan siapa anda dipautkan, nama pasangan anda, tarikh ulang tahun dan tetapan bersama.</td></tr>
+<tr><td data-label="Jenis data"><b>Sembang dan panggilan</b></td><td data-label="Contoh">Mesej, reaksi, balasan, suntingan, nota suara, nota video, gambar, video, fail, pelekat, GIF, undian, acara, senarai semak, mesej berjadual, masa dihantar dan dibaca, dan sejarah panggilan (siapa memanggil, bila, berapa lama). Panggilan itu sendiri berlaku terus antara peranti anda dan <b>tidak dirakam</b>.</td></tr>
+<tr><td data-label="Jenis data"><b>Lokasi</b> (hanya jika anda menghidupkannya)</td><td data-label="Contoh">Kedudukan terkini anda dan ketepatannya, sejarah lokasi yang disimpan untuk tempoh yang anda pilih (0 hingga 90 hari), dan tempat yang anda simpan dengan amaran tiba/pergi.</td></tr>
+<tr><td data-label="Jenis data"><b>Status masa nyata</b> (hanya jika anda menghidupkannya)</td><td data-label="Contoh">Tahap bateri, aktiviti atau status anda dalam aplikasi, waktu dalam talian dan terakhir dilihat.</td></tr>
+<tr><td data-label="Jenis data"><b>Kesihatan</b> (sensitif)</td><td data-label="Contoh">Ubat, dos yang diambil atau ditinggalkan, suhu dan simptom, tidur, berat badan, makanan dan kalori, air, senaman, dan butiran kesihatan dalam profil anda.</td></tr>
+<tr><td data-label="Jenis data"><b>Haid dan kitaran</b> (sensitif)</td><td data-label="Contoh">Aliran haid, simptom, emosi, lelehan, suhu badan basal, ujian ovulasi, pil perancang yang diambil, <b>aktiviti seksual (dengan atau tanpa perlindungan)</b>, nota, dan ramalan yang dibuat daripadanya.</td></tr>
+<tr><td data-label="Jenis data"><b>Perasaan dan tulisan peribadi</b></td><td data-label="Contoh">Emosi, catatan diari, memo, surat “buka apabila…”, jawapan kepada soalan harian, tabiat, senarai hajat dan idea hadiah.</td></tr>
+<tr><td data-label="Jenis data"><b>Kewangan</b></td><td data-label="Contoh">Akaun dan baki, transaksi, bajet, bil dan pendapatan, butiran gaji dan slip gaji, angka cukai dan caruman (seperti KWSP, PERKESO, SIP, PCB), pelepasan cukai, pelaburan, hutang, matlamat, harta milik anda dan nilainya, senarai pantau dan amaran harga. Penyata bank yang anda import dan gambar resit yang anda imbas dibaca untuk mencadangkan catatan, tetapi <b>fail itu sendiri tidak disimpan</b>; hanya catatan yang anda pilih untuk simpan.</td></tr>
+<tr><td data-label="Jenis data"><b>Kehidupan harian</b></td><td data-label="Contoh">Acara kalendar, senarai, kiraan detik, album gambar dan detik kenangan, pakaian, penggera, bunyi anda sendiri, markah permainan dan lukisan.</td></tr>
+<tr><td data-label="Jenis data"><b>Peranti dan keselamatan</b></td><td data-label="Contoh">Bagi setiap peranti yang log masuk: nama peranti yang ditentukan daripada pelayar anda, alamat IP-nya, bila ia log masuk dan kali terakhir digunakan. Log keselamatan bagi log masuk, log masuk yang gagal, pertukaran kata laluan dan tindakan pentadbir, berserta masa dan alamat IP.</td></tr>
+<tr><td data-label="Jenis data"><b>Pemberitahuan</b></td><td data-label="Contoh">Jika anda membenarkannya: alamat tolak dan kunci yang diberikan oleh pelayar anda untuk menghantar pemberitahuan kepada anda.</td></tr>
+<tr><td data-label="Jenis data"><b>Mesej kepada saya</b></td><td data-label="Contoh">Jika anda menghantar e-mel kepada saya, e-mel anda dan apa yang anda tulis.</td></tr>
+</tbody></table></div>
+<h3>Disimpan pada peranti anda sahaja</h3>
+<p>Sesetengah tetapan kekal dalam storan pelayar anda dan tidak sampai ke pelayan: tema dan rupa, tetapan bunyi, kunci aplikasi PIN (disimpan sebagai cincangan), draf dan mesej yang menunggu untuk dihantar semasa luar talian, dan pilihan lain yang serupa. Salinan aplikasi disimpan dalam cache pada peranti anda supaya ia boleh dibuka tanpa talian.</p>
+<h3>Apa yang tidak dikumpul oleh Meowfee</h3>
+<p>Tiada ID pengiklanan, tiada kenalan daripada telefon anda, tiada data daripada aplikasi lain, tiada cap jari peranti, dan tiada alat analitik atau penjejakan. Meowfee tidak dapat melihat apa yang anda lakukan dalam aplikasi lain.</p>
+</section>
+
+<section id="sensitive" aria-labelledby="sensitive-h">
+<h2 id="sensitive-h"><span class="n">4</span><span>Data sensitif dan persetujuan nyata anda</span></h2>
+<ul>
+<li>Di bawah APDP, maklumat tentang <b>kesihatan atau keadaan fizikal atau mental</b> anda ialah <b>data peribadi sensitif</b>. Saya juga melayan log haid dan kitaran, <b>aktiviti seksual</b>, maklumat pencegahan kehamilan dan kesuburan anda dengan cara yang sama, walaupun undang-undang mungkin tidak mewajibkannya secara ketat.</li>
+<li>Penjejak haid hanya dihidupkan apabila anda memilihnya dan memberikan <b>persetujuan nyata</b> anda. Alat kesihatan lain hanya digunakan apabila anda memilih untuk menambah sesuatu ke dalamnya. Dengan menambah maklumat kesihatan, anda memberikan persetujuan nyata supaya Meowfee menyimpan dan memprosesnya bagi tujuan dalam dasar ini.</li>
+<li>Log haid dan kitaran <b>sentiasa peribadi</b> untuk anda. Jika anda memilih, pasangan anda hanya melihat ringkasan pendek (seperti fasa semasa atau jangkaan haid seterusnya), dan tidak sekali-kali log harian.</li>
+<li>Anda boleh <b>menarik balik persetujuan</b> anda pada bila-bila masa dengan memadamkan catatan, mematikan penjejak, atau memadamkan akaun anda. Ini tidak menjejaskan apa yang telah dilakukan sebelum anda menarik baliknya.</li>
+<li>Data kesihatan tidak sekali-kali dikongsi dengan sesiapa, kecuali dengan pasangan anda jika anda memilih untuk berkongsi, atau jika dipaksa oleh undang-undang (lihat <a href="#legal">seksyen 10</a>).</li>
+</ul>
+</section>
+
+<section id="why" aria-labelledby="why-h">
+<h2 id="why-h"><span class="n">5</span><span>Mengapa data anda digunakan</span></h2>
+<p>Data anda digunakan <b>hanya untuk menjalankan Meowfee untuk anda</b>:</p>
+<ul>
+<li>untuk mencipta dan melindungi akaun anda, mengesahkan e-mel anda, membolehkan anda log masuk dan menetapkan semula kata laluan;</li>
+<li>untuk menyimpan apa yang anda tambah dan menunjukkannya kepada anda dan, mengikut pilihan anda, kepada pasangan anda;</li>
+<li>untuk menghantar mesej, panggilan, pemberitahuan, peringatan, penggera dan amaran;</li>
+<li>untuk menyediakan ciri yang anda gunakan, seperti peta, cuaca dan idea pakaian, ramalan haid, pengiraan kewangan, import penyata, bacaan resit, carian GIF dan makanan, dan harga pasaran;</li>
+<li>untuk memastikan Meowfee selamat: mencegah salah guna dan pencerobohan, menyiasat laporan salah guna, dan menyimpan log keselamatan;</li>
+<li>untuk membaiki pepijat dan memastikan perkhidmatan terus berjalan;</li>
+<li>untuk menghubungi anda tentang akaun anda, keselamatan, dan perubahan kepada dokumen ini;</li>
+<li>untuk mematuhi undang-undang dan melindungi hak dan keselamatan pengguna dan orang lain.</li>
+</ul>
+<p>Asas undang-undangnya ialah persetujuan anda (dan persetujuan nyata bagi data sensitif), apa yang perlu untuk menyediakan Perkhidmatan yang anda minta di bawah <a href="/terma">Terma penggunaan</a>, pematuhan kepada kewajipan undang-undang, dan, dalam kecemasan, perlindungan kepentingan vital seseorang.</p>
+<div class="note-box"><p><b>Apa yang saya tidak sekali-kali lakukan:</b> menjual atau menyewakan data anda; berkongsinya dengan pengiklan atau broker data; memaparkan iklan; membuat profil anda untuk pemasaran; menghantar pemasaran kepada anda; menggunakan data anda untuk melatih model kecerdasan buatan; atau membenarkan aplikasi lain menjejak anda melalui Meowfee.</p></div>
+</section>
+
+<section id="required" aria-labelledby="required-h">
+<h2 id="required-h"><span class="n">6</span><span>Apa yang wajib dan apa yang pilihan</span></h2>
+<ul>
+<li><b>Wajib:</b> nama pengguna, nama paparan, alamat e-mel dan kata laluan (atau log masuk Google/Microsoft). Tanpanya, saya tidak dapat mencipta akaun, memastikan ia milik anda, atau membantu anda masuk semula.</li>
+<li><b>Data teknikal</b> seperti alamat IP dan nama peranti anda diperlukan untuk menyampaikan Perkhidmatan dan memastikannya selamat.</li>
+<li><b>Selebihnya adalah pilihan.</b> Jika anda tidak memberikannya, hanya ciri berkaitan yang tidak akan berfungsi. Contohnya, tanpa perkongsian lokasi, peta tidak akan menunjukkan kedudukan anda.</li>
+</ul>
+</section>
+
+<section id="sources" aria-labelledby="sources-h">
+<h2 id="sources-h"><span class="n">7</span><span>Dari mana data diperoleh</span></h2>
+<ul>
+<li><b>Anda:</b> apa yang anda taip, muat naik atau hidupkan.</li>
+<li><b>Peranti anda:</b> lokasi, bateri dan butiran peranti, hanya apabila anda membenarkannya.</li>
+<li><b>Pasangan anda:</b> perkara yang ditambah oleh pasangan anda mungkin berkaitan dengan anda (contohnya gambar bersama, acara, atau wang yang direkodkannya sebagai milik anda, seperti pendapatan yang ditambahnya ke akaun anda).</li>
+<li><b>Google atau Microsoft:</b> jika anda log masuk dengan mereka.</li>
+<li><b>Secara automatik:</b> alamat IP, masa dan peristiwa keselamatan semasa anda menggunakan Meowfee.</li>
+</ul>
+</section>
+
+<section id="sharing" aria-labelledby="sharing-h">
+<h2 id="sharing-h"><span class="n">8</span><span>Siapa yang boleh melihat data anda</span></h2>
+<h3>Pasangan anda</h3>
+<ul>
+<li>Pasangan anda boleh melihat perkara yang anda tambah ke ruang bersama anda, melainkan anda menandanya sebagai <b>peribadi</b> (“just yours”). Rekod kewangan boleh ditetapkan sebagai “🔒 just yours” (anda sahaja), “👀 visible” (milik anda tetapi boleh dilihat) atau “💞 shared” (dikongsi). Sesetengah jenis sentiasa peribadi, termasuk log haid, penggera, bunyi dan idea hadiah.</li>
+<li>Pasangan anda boleh melihat profil anda, kecuali gambar latar belakang dan tetapan aplikasi anda.</li>
+<li>Lokasi, bateri, aktiviti dan status dalam talian/terakhir dilihat masing-masing <b>dimatikan sehingga anda menghidupkannya</b>. Anda boleh menjeda kesemuanya sekali gus. Anda juga boleh mematikan resit baca dan pratonton pemberitahuan.</li>
+<li>Pasangan anda mungkin boleh menyimpan, mengambil tangkapan skrin atau memajukan apa yang anda kongsi. Kongsi hanya apa yang anda selesa.</li>
+<li>Semasa panggilan suara atau video, peranti anda bersambung secara terus, jadi setiap pihak boleh melihat alamat internet (IP) pihak yang satu lagi.</li>
+</ul>
+<h3>Saya, sebagai orang yang menjalankan Meowfee</h3>
+<ul>
+<li>Skrin pentadbir menunjukkan butiran akaun yang terhad kepada saya: nama pengguna, nama paparan, e-mel, peranan, sama ada akaun dipautkan atau digantung, bila ia dicipta dan kali terakhir aktif, serta jumlah keseluruhan. Ia <b>tidak mempunyai cara untuk membaca</b> mesej, gambar, nota, data kesihatan, kewangan atau lokasi anda.</li>
+<li>Oleh sebab saya menjalankan pelayan dan pangkalan data, saya secara teknikal boleh mengakses data yang disimpan. Saya hanya akan berbuat demikian apabila perlu untuk membaiki masalah yang anda minta saya bantu (dengan kebenaran anda), untuk memastikan Perkhidmatan selamat, untuk menyiasat laporan salah guna yang serius, atau apabila dikehendaki oleh undang-undang, dan hanya setakat yang perlu.</li>
+</ul>
+<h3>Tiada orang lain</h3>
+<p>Pengguna Meowfee lain tidak dapat melihat data anda. Satu-satunya pengecualian ialah pembekal perkhidmatan yang disenaraikan di bawah dan permintaan undang-undang (<a href="#legal">seksyen 10</a>).</p>
+</section>
+
+<section id="others" aria-labelledby="others-h">
+<h2 id="others-h"><span class="n">9</span><span>Pembekal perkhidmatan dan perkhidmatan luar</span></h2>
+<p>Meowfee bergantung pada beberapa perkhidmatan luar. Sesetengahnya bertindak bagi pihak saya untuk menjalankan Meowfee (<b>pemproses</b>). Yang lain hanya dihubungi apabila anda menggunakan sesuatu ciri. Ini yang diterima oleh setiap satu:</p>
+<div class="table-wrap stack"><table>
+<thead><tr><th scope="col">Perkhidmatan</th><th scope="col">Sebab</th><th scope="col">Apa yang diterima</th></tr></thead>
+<tbody>
+<tr><td data-label="Perkhidmatan"><b>Microsoft Azure</b> (Malaysia West)</td><td data-label="Sebab">Pengehosan: pelayan, pangkalan data PostgreSQL dan sandarannya</td><td data-label="Apa yang diterima">Menyimpan semua data Meowfee, disulitkan semasa disimpan, bagi pihak saya. Microsoft bertindak sebagai pemproses saya.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Google (Gmail)</b></td><td data-label="Sebab">Menghantar e-mel</td><td data-label="Apa yang diterima">Alamat e-mel anda, nama paparan anda dan kandungan e-mel (seperti kod log masuk).</td></tr>
+<tr><td data-label="Perkhidmatan">Log masuk <b>Google, Microsoft</b></td><td data-label="Sebab">“Continue with Google / Microsoft”, hanya jika anda menggunakannya</td><td data-label="Apa yang diterima">Bahawa anda sedang log masuk ke Meowfee. Mereka menghantar ID akaun, nama dan e-mel anda kepada saya.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Perkhidmatan tolak</b> (Google, Mozilla, Apple, bergantung pada pelayar anda)</td><td data-label="Sebab">Pemberitahuan semasa aplikasi ditutup, hanya jika anda membenarkannya</td><td data-label="Apa yang diterima">Alamat tolak pelayar anda dan pemberitahuan yang disulitkan yang tidak dapat mereka baca, serta masa dan saiznya.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>OpenStreetMap, Esri (ArcGIS)</b></td><td data-label="Sebab">Gambar peta, dimuatkan oleh peranti anda</td><td data-label="Apa yang diterima">Alamat IP anda dan kawasan peta yang anda lihat, yang boleh menunjukkan secara kasar di mana anda atau pasangan anda berada.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Google Fonts</b></td><td data-label="Sebab">Fon aplikasi, dimuatkan oleh peranti anda</td><td data-label="Apa yang diterima">Alamat IP dan butiran pelayar anda. (Halaman undang-undang ini tidak menggunakannya.)</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Pelayan STUN Google</b></td><td data-label="Sebab">Menyambungkan panggilan suara dan video</td><td data-label="Apa yang diterima">Alamat IP peranti anda. Audio dan video panggilan tidak melalui mereka.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>YouTube, Spotify</b></td><td data-label="Sebab">“Watch &amp; listen together”, hanya apabila anda menggunakannya</td><td data-label="Apa yang diterima">Pemain mereka dimuatkan pada peranti anda, jadi mereka mendapat alamat IP anda, apa yang anda mainkan dan kuki mereka sendiri.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Google Maps, Google Calendar</b></td><td data-label="Sebab">Pautan “Directions” dan “Add to calendar”, hanya apabila anda mengetiknya</td><td data-label="Apa yang diterima">Tempat atau acara dalam pautan itu, serta apa sahaja yang dikumpul oleh Google apabila anda membukanya.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Open-Meteo</b></td><td data-label="Sebab">Cuaca, diminta oleh pelayan</td><td data-label="Apa yang diterima">Koordinat yang dibundarkan kepada lebih kurang 1 km. Tidak sekali-kali nama atau akaun anda.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Open Food Facts</b></td><td data-label="Sebab">Carian makanan, diminta oleh pelayan</td><td data-label="Apa yang diterima">Perkataan yang anda cari. Tidak sekali-kali identiti anda.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>KLIPY atau GIPHY</b></td><td data-label="Sebab">Carian GIF dan pelekat, diminta oleh pelayan</td><td data-label="Apa yang diterima">Perkataan yang anda cari. Tidak sekali-kali identiti anda.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Yahoo Finance</b></td><td data-label="Sebab">Harga pasaran, carta dan amaran harga, diminta oleh pelayan</td><td data-label="Apa yang diterima">Simbol saham dan mata wang yang dicari. Tidak sekali-kali pegangan atau identiti anda.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Frankfurter</b> (kadar Bank Pusat Eropah)</td><td data-label="Sebab">Kadar pertukaran, diminta oleh pelayan</td><td data-label="Apa yang diterima">Kod mata wang sahaja.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Kalendar cuti umum Google</b></td><td data-label="Sebab">Cuti umum, diminta oleh pelayan</td><td data-label="Apa yang diterima">Negara sahaja.</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Laman web yang anda pautkan dalam sembang</b></td><td data-label="Sebab">Pratonton pautan, diambil oleh pelayan</td><td data-label="Apa yang diterima">Permintaan untuk alamat web itu daripada pelayan Meowfee (bukan peranti anda).</td></tr>
+<tr><td data-label="Perkhidmatan"><b>Let's Encrypt / ZeroSSL</b></td><td data-label="Sebab">Sijil HTTPS</td><td data-label="Apa yang diterima">Alamat web pelayan sahaja. Tiada data pengguna.</td></tr>
+</tbody></table></div>
+<p>Bacaan resit (OCR) dijalankan <b>pada pelayan Meowfee sendiri</b>, dan gambarnya tidak dihantar ke mana-mana tempat lain. Apabila perkhidmatan luar dihubungi oleh pelayan, mereka melihat alamat pelayan, bukan alamat anda.</p>
+</section>
+
+<section id="legal" aria-labelledby="legal-h">
+<h2 id="legal-h"><span class="n">10</span><span>Permintaan daripada polis, mahkamah dan pihak berkuasa</span></h2>
+<ul>
+<li>Saya hanya akan mendedahkan data peribadi kepada pihak berkuasa apabila dikehendaki oleh undang-undang Malaysia, seperti perintah mahkamah yang sah atau tuntutan sah daripada pihak berkuasa yang mempunyai kuasa untuk membuatnya, atau apabila perlu untuk mencegah bahaya serius kepada seseorang.</li>
+<li>Saya akan menyemak bahawa setiap permintaan adalah sah dan hanya memberikan data minimum yang diperlukan. Saya akan membantah permintaan yang terlalu luas. Data kesihatan, haid dan keintiman akan dikendalikan dengan penjagaan paling tinggi.</li>
+<li>Melainkan undang-undang melarangnya atau keselamatan seseorang terancam, saya akan memaklumkan kepada anda tentang permintaan itu sebelum mendedahkan apa-apa, supaya anda boleh membantah.</li>
+<li>Jika Meowfee dipindahkan kepada orang lain (lihat <a href="/terma#general">Terma</a>), data anda hanya akan turut dipindahkan jika pengendali baharu bersetuju dengan dasar ini, dan saya akan memaklumkan kepada anda terlebih dahulu.</li>
+</ul>
+</section>
+
+<section id="transfers" aria-labelledby="transfers-h">
+<h2 id="transfers-h"><span class="n">11</span><span>Data di luar Malaysia</span></h2>
+<ul>
+<li>Data anda <b>disimpan di Malaysia</b>, di rantau Malaysia West Microsoft Azure, termasuk sandaran pangkalan data.</li>
+<li>Sesetengah perkhidmatan dalam <a href="#others">seksyen 9</a> berpangkalan di luar Malaysia (contohnya di Amerika Syarikat, Kesatuan Eropah atau United Kingdom). Apabila anda menggunakan ciri berkaitan, data terhad yang ditunjukkan di sana dihantar kepada mereka.</li>
+<li>Di bawah seksyen 129 APDP, pemindahan ini berlaku kerana ia perlu untuk menyediakan ciri yang anda minta, atau dengan persetujuan anda, dan saya memilih perkhidmatan yang menerbitkan perlindungan privasi mereka sendiri. Anda boleh mengelakkan kebanyakannya dengan tidak menggunakan ciri berkaitan.</li>
+</ul>
+</section>
+
+<section id="retention" aria-labelledby="retention-h">
+<h2 id="retention-h"><span class="n">12</span><span>Berapa lama data disimpan</span></h2>
+<div class="table-wrap stack"><table>
+<thead><tr><th scope="col">Data</th><th scope="col">Tempoh</th></tr></thead>
+<tbody>
+<tr><td data-label="Data">Akaun anda dan apa yang anda tambah</td><td data-label="Tempoh">Sehingga anda memadamkannya atau memadamkan akaun anda.</td></tr>
+<tr><td data-label="Data">Sejarah lokasi</td><td data-label="Tempoh">Tempoh yang anda pilih di Settings → Privacy &amp; data (tiada, atau 1 hingga 90 hari; 7 hari secara lalai). Mematikan perkongsian lokasi akan memadamkan lokasi anda.</td></tr>
+<tr><td data-label="Data">Mesej hilang sendiri</td><td data-label="Tempoh">24 jam, 7 hari atau 90 hari, seperti yang ditetapkan dalam sembang (melainkan seseorang menyimpannya).</td></tr>
+<tr><td data-label="Data">Sesi log masuk</td><td data-label="Tempoh">Tamat selepas 90 hari tidak digunakan, atau apabila anda log keluar.</td></tr>
+<tr><td data-label="Data">Kod log masuk</td><td data-label="Tempoh">Sah selama 15 minit.</td></tr>
+<tr><td data-label="Data">Log keselamatan</td><td data-label="Tempoh">Sehingga 90 hari, lebih lama hanya jika perlu untuk menyiasat insiden tertentu.</td></tr>
+<tr><td data-label="Data">Penyata yang diimport dan resit yang diimbas</td><td data-label="Tempoh">Tidak disimpan. Hanya catatan yang anda simpan dikekalkan.</td></tr>
+<tr><td data-label="Data">Sandaran pangkalan data</td><td data-label="Tempoh">Lebih kurang 7 hari, kemudian diganti secara automatik.</td></tr>
+<tr><td data-label="Data">E-mel dengan saya</td><td data-label="Tempoh">Selagi perlu untuk mengendalikan permintaan anda, kemudian dipadam, melainkan diperlukan untuk tuntutan undang-undang.</td></tr>
+</tbody></table></div>
+<h3>Apabila anda memadamkan akaun anda</h3>
+<p>Akaun, profil, sesi, langganan pemberitahuan, lokasi anda, dan semua yang anda tambah (mesej, gambar, fail, catatan dan log) dipadam serta-merta, termasuk perkara yang pernah anda kongsi dengan pasangan anda. Data yang dipadam mungkin kekal dalam sandaran pangkalan data sehingga lebih kurang 7 hari sehingga sandaran itu diganti. Sandaran hanya digunakan untuk pemulihan bencana. Jika sandaran pernah dipulihkan, saya akan memadamkan data anda sekali lagi. Perkara yang ditambah oleh pasangan anda kekal dengan pasangan anda.</p>
+<h3>Apabila anda memutuskan pautan</h3>
+<p>Barang peribadi dan penjejak peribadi anda berpindah bersama anda ke ruang anda sendiri. Mesej yang anda hantar dan perkara yang anda kongsi dalam ruang pasangan kekal dalam salinan ruang itu milik bekas pasangan anda. Anda boleh memadamkan mesej anda sendiri terlebih dahulu (“delete for everyone” berfungsi dalam tempoh 48 jam) atau memadamkan akaun anda, yang akan membuang semua yang anda tambah.</p>
+</section>
+
+<section id="security" aria-labelledby="security-h">
+<h2 id="security-h"><span class="n">13</span><span>Cara data anda dilindungi</span></h2>
+<ul>
+<li>Semua sambungan menggunakan HTTPS (penyulitan TLS).</li>
+<li>Kata laluan dicincang dengan scrypt. Token sesi dan kod log masuk hanya disimpan sebagai cincangan.</li>
+<li>Percubaan log masuk dihadkan kadarnya, dan setiap permintaan disemak supaya anda hanya boleh mencapai data anda sendiri dan apa yang dikongsi oleh pasangan anda.</li>
+<li>Meowfee menggunakan tetapan keselamatan pelayar yang ketat (seperti Content Security Policy) dan menyemak fail yang dimuat naik.</li>
+<li>Microsoft Azure menyulitkan pangkalan data, sandaran dan cakera pelayan semasa disimpan. Akses ke pelayan terhad kepada saya.</li>
+<li><b>Had:</b> Meowfee <b>tidak disulitkan hujung ke hujung</b>, jadi data boleh dibaca pada pelayan. Kunci aplikasi PIN hanya melindungi peranti tempat anda menetapkannya. Tiada sistem yang selamat sepenuhnya, dan saya tidak dapat menjamin bahawa data tidak akan sekali-kali diakses tanpa kebenaran, hilang atau diubah.</li>
+</ul>
+</section>
+
+<section id="breach" aria-labelledby="breach-h">
+<h2 id="breach-h"><span class="n">14</span><span>Jika berlaku pelanggaran data</span></h2>
+<ul>
+<li>Jika berlaku pelanggaran data peribadi, saya akan bertindak segera untuk membendungnya, menilai risikonya, dan menyimpan rekod mengenainya.</li>
+<li>Seperti yang dikehendaki oleh APDP, saya akan memaklumkan kepada Pesuruhjaya Perlindungan Data Peribadi secepat yang dapat dilaksanakan (dalam tempoh 72 jam). Jika pelanggaran itu mungkin menyebabkan kemudaratan ketara kepada anda, saya akan memaklumkan kepada anda secara terus tanpa kelewatan yang tidak perlu (dalam tempoh 7 hari selepas memaklumkan Pesuruhjaya), termasuk apa yang berlaku dan apa yang boleh anda lakukan.</li>
+</ul>
+</section>
+
+<section id="rights" aria-labelledby="rights-h">
+<h2 id="rights-h"><span class="n">15</span><span>Hak anda dan cara menggunakannya</span></h2>
+<p>Anda mempunyai hak berikut, sama ada APDP terpakai sepenuhnya atau tidak:</p>
+<dl>
+<dt>Melihat data anda (akses)</dt><dd>Lihat kebanyakannya dalam aplikasi, atau minta salinan daripada saya.</dd>
+<dt>Membetulkannya</dt><dd>Sunting dalam aplikasi, atau minta saya membetulkan apa-apa yang tidak tepat, tidak lengkap, mengelirukan atau lapuk.</dd>
+<dt>Membawanya bersama anda (kemudahalihan)</dt><dd>Settings → Privacy &amp; data → <b>Download my data</b> memberikan profil, catatan, mesej dan sejarah lokasi anda dalam fail yang boleh dibaca mesin (JSON). Sembang juga boleh dieksport bersama media, dan penjejak sebagai CSV.</dd>
+<dt>Menarik balik persetujuan</dt><dd>Matikan perkongsian, padamkan catatan, matikan penjejak haid, atau padamkan akaun anda.</dd>
+<dt>Memadamkannya</dt><dd>Padamkan catatan pada bila-bila masa, atau keseluruhan akaun anda di Settings → Privacy &amp; data → Delete account.</dd>
+<dt>Membantah atau mengehadkan pemprosesan</dt><dd>Minta saya menghentikan pemprosesan yang menyebabkan, atau mungkin menyebabkan, kerosakan atau kesusahan yang besar kepada anda.</dd>
+<dt>Tiada pemasaran langsung</dt><dd>Meowfee tidak melakukannya. Jika ini berubah, anda boleh menolaknya.</dd>
+<dt>Membuat aduan</dt><dd>E-mel saya dahulu. Anda juga boleh membuat aduan kepada Pesuruhjaya Perlindungan Data Peribadi (Jabatan Perlindungan Data Peribadi, <a href="https://www.pdp.gov.my" rel="noopener">pdp.gov.my</a>).</dd>
+</dl>
+<p>Untuk membuat permintaan, e-mel <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a> daripada e-mel akaun anda. Saya mungkin perlu mengesahkan bahawa ia memang anda. Permintaan adalah <b>percuma</b>, dan saya akan membalas dalam tempoh <b>21 hari</b>. Jika saya tidak dapat melakukan apa yang anda minta (contohnya kerana ia akan mendedahkan data orang lain), saya akan menerangkan sebabnya.</p>
+</section>
+
+<section id="choices" aria-labelledby="choices-h">
+<h2 id="choices-h"><span class="n">16</span><span>Kawalan anda dalam aplikasi</span></h2>
+<ul>
+<li><b>Apa yang anda kongsi</b> (Settings → You &amp; your partner): lokasi, bateri, aktiviti dan status dalam talian/terakhir dilihat, masing-masing secara berasingan; jeda semuanya.</li>
+<li><b>Item peribadi:</b> tandakan catatan diari, gambar, nota dan perkara lain sebagai peribadi, dan tetapkan rekod kewangan sebagai anda sahaja, boleh dilihat atau dikongsi.</li>
+<li><b>Sembang:</b> resit baca, pratonton pemberitahuan, mesej hilang sendiri, media sekali lihat, padam untuk semua.</li>
+<li><b>Privacy &amp; data:</b> tempoh sejarah lokasi, muat turun data saya, padam akaun.</li>
+<li><b>Sign-in &amp; security:</b> peranti anda (log keluar satu atau semua), kata laluan, akaun Google/Microsoft yang dipautkan, kunci aplikasi PIN.</li>
+<li><b>Tetapan peranti:</b> anda boleh menolak atau menarik balik kebenaran lokasi, kamera, mikrofon dan pemberitahuan pada bila-bila masa.</li>
+<li><b>Putuskan pautan</b> pada bila-bila masa (Settings → You &amp; your partner).</li>
+</ul>
+</section>
+
+<section id="people" aria-labelledby="people-h">
+<h2 id="people-h"><span class="n">17</span><span>Maklumat tentang orang lain</span></h2>
+<ul>
+<li>Apabila anda menambah maklumat tentang orang lain, seperti pasangan anda, kenalan kecemasan, atau orang dalam gambar, anda hanya patut menambah apa yang anda berhak kongsi, dan berlaku adil kepada mereka.</li>
+<li>Jika pasangan anda telah menambah sesuatu tentang anda yang anda mahu betulkan atau buang, minta mereka, atau hubungi saya dan saya akan membantu setakat yang boleh.</li>
+<li>Memautkan akaun dengan seseorang, atau berkongsi lokasi anda, mesti sentiasa bebas dan sukarela. Jika seseorang mendesak anda, anda boleh menghentikan perkongsian, memutuskan pautan atau memadamkan akaun anda pada bila-bila masa.</li>
+</ul>
+</section>
+
+<section id="children" aria-labelledby="children-h">
+<h2 id="children-h"><span class="n">18</span><span>Kanak-kanak</span></h2>
+<p>Meowfee hanya untuk mereka yang berumur <b>18 tahun ke atas</b>. Saya tidak sengaja mengumpul data daripada sesiapa yang lebih muda. Jika anda percaya seseorang yang berumur bawah 18 tahun mempunyai akaun, beritahu saya dan saya akan memadamkannya.</p>
+</section>
+
+<section id="cookies" aria-labelledby="cookies-h">
+<h2 id="cookies-h"><span class="n">19</span><span>Kuki dan storan pada peranti anda</span></h2>
+<ul>
+<li>Meowfee menggunakan <b>satu kuki penting</b> untuk mengekalkan log masuk anda (dan satu kuki jangka pendek semasa log masuk Google atau Microsoft). Kuki ini tidak digunakan untuk penjejakan atau pengiklanan.</li>
+<li>Pelayar anda juga menyimpan tetapan aplikasi dan salinan luar talian aplikasi (lihat <a href="#collect">seksyen 3</a>). Mengosongkan data pelayar anda akan membuangnya.</li>
+<li>YouTube, Spotify dan perkhidmatan luar lain dalam <a href="#others">seksyen 9</a> mungkin menetapkan kuki mereka sendiri apabila anda menggunakannya.</li>
+</ul>
+</section>
+
+<section id="automated" aria-labelledby="automated-h">
+<h2 id="automated-h"><span class="n">20</span><span>Ramalan dan ciri automatik</span></h2>
+<p>Meowfee membuat pengiraan seperti ramalan haid, jumlah selamat dibelanjakan, anggaran cukai, cadangan kategori dan amaran. Semua ini hanyalah cadangan untuk anda. Meowfee tidak membuat sebarang keputusan automatik yang memberi kesan undang-undang atau kesan ketara yang serupa kepada anda.</p>
+</section>
+
+<section id="changes" aria-labelledby="changes-h">
+<h2 id="changes-h"><span class="n">21</span><span>Perubahan kepada dasar ini</span></h2>
+<ul>
+<li>Apabila dasar ini berubah, tarikh dan versi di bahagian atas akan berubah.</li>
+<li>Bagi perubahan penting, terutamanya menggunakan data dengan cara baharu atau berkongsinya dengan pihak baharu, saya akan memaklumkan kepada anda dalam aplikasi atau melalui e-mel sekurang-kurangnya <b>14 hari</b> lebih awal, dan meminta persetujuan anda jika dikehendaki oleh undang-undang.</li>
+</ul>
+</section>
+
+<section id="language" aria-labelledby="language-h">
+<h2 id="language-h"><span class="n">22</span><span>Bahasa</span></h2>
+<p>Dasar ini disediakan dalam bahasa Inggeris dan Bahasa Melayu (<a href="/privacy">Privacy policy</a>), seperti yang dikehendaki oleh APDP. Jika terdapat percanggahan antara kedua-dua versi, <b>versi bahasa Inggeris diguna pakai</b>, setakat yang dibenarkan oleh undang-undang.</p>
+</section>
+
+<section id="contact" aria-labelledby="contact-h">
+<h2 id="contact-h"><span class="n">23</span><span>Hubungi</span></h2>
+<p>Lee Jennsen, Malaysia · <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a></p>
+<p>Saya ialah orang yang perlu dihubungi bagi semua soalan, permintaan dan aduan berkaitan perlindungan data untuk Meowfee.</p>
+</section>
+</main>
+</div>
+<a class="totop" href="#top"><span aria-hidden="true">↑</span> Atas</a>
+<footer>
+<nav aria-label="Meowfee"><a href="/">Kembali ke Meowfee</a><a href="/terma">Terma penggunaan</a><a href="/privacy" lang="en">English</a><a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a></nav>
+<p>Meowfee ialah projek peribadi percuma yang dikendalikan oleh Lee Jennsen di Malaysia. Versi 2026-11-18.</p>
+</footer>
+</body>
+</html>

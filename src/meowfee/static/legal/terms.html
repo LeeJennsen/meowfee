@@ -1,36 +1,455 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Terms of use · Meowfee</title>
+<meta name="description" content="The rules for using Meowfee.">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="/terms">
+<link rel="alternate" hreflang="ms" href="/terma">
 <style>
-:root{--ink:#3b3533;--soft:#7a706b;--paper:#faf7f2;--me:#c98a99}
-@media (prefers-color-scheme:dark){:root{--ink:#ece6e2;--soft:#a69d98;--paper:#1f1c1b}}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:720px;margin:0 auto;padding:32px 18px 64px}h1{font-size:1.8rem;margin:0 0 4px}h2{font-size:1.15rem;margin:28px 0 6px}
-.muted{color:var(--soft)}a{color:var(--me)}li{margin:4px 0}
-</style></head><body><main>
+/* Meowfee legal pages: Calm "kinari" palette from the app, no external requests. */
+:root{
+  --paper:#f5f3ef;--paper-2:#ebe7e0;--raised:#fcfbf9;--ink:#4b4641;--ink-soft:#6f6861;--rule:#e2ddd5;
+  --me:#d4a5ae;--you:#a7bca0;--link:#8f4f5d;--link-hover:#6d3542;--tint:#f6ecec;--sage-tint:#eef3ec;
+  --warn-tint:#fbf1e3;--warn-rule:#e8c48f;--focus:#8f4f5d;--shadow:0 1px 2px rgba(75,70,65,.06),0 6px 18px rgba(75,70,65,.06);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-mode="light"]){
+  --paper:#232120;--paper-2:#2d2a28;--raised:#2b2826;--ink:#ece6e1;--ink-soft:#b9b0a8;--rule:#423d39;
+  --me:#d4a5ae;--you:#a7bca0;--link:#e6b3be;--link-hover:#f6d1d9;--tint:#352a2c;--sage-tint:#2a3229;
+  --warn-tint:#3a2f22;--warn-rule:#8a6a3c;--focus:#e6b3be;--shadow:none;color-scheme:dark}}
+:root[data-mode="dark"]{
+  --paper:#232120;--paper-2:#2d2a28;--raised:#2b2826;--ink:#ece6e1;--ink-soft:#b9b0a8;--rule:#423d39;
+  --me:#d4a5ae;--you:#a7bca0;--link:#e6b3be;--link-hover:#f6d1d9;--tint:#352a2c;--sage-tint:#2a3229;
+  --warn-tint:#3a2f22;--warn-rule:#8a6a3c;--focus:#e6b3be;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.7 ui-rounded,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-wrap:break-word}
+a{color:var(--link);text-underline-offset:.18em;text-decoration-thickness:1px}
+a:hover{color:var(--link-hover);text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
+.skip{position:absolute;left:8px;top:-60px;z-index:50;background:var(--raised);padding:8px 14px;border-radius:10px;box-shadow:var(--shadow)}
+.skip:focus{top:8px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1160px;margin:0 auto;padding:14px 16px}
+.back{display:inline-flex;align-items:center;gap:6px;font-weight:600;text-decoration:none;padding:8px 12px;border-radius:999px;background:var(--raised);box-shadow:var(--shadow);border:1px solid var(--rule)}
+.back:hover{background:var(--tint)}
+.tools{display:flex;align-items:center;gap:8px}
+.lang{display:inline-flex;border:1px solid var(--rule);border-radius:999px;background:var(--raised);padding:3px;box-shadow:var(--shadow)}
+.lang a{display:block;padding:5px 12px;border-radius:999px;text-decoration:none;font-weight:700;font-size:.85rem;letter-spacing:.04em;color:var(--ink-soft)}
+.lang a[aria-current]{background:var(--me);color:#3a2328}
+.btn{font:inherit;font-size:.85rem;font-weight:600;color:var(--ink);background:var(--raised);border:1px solid var(--rule);border-radius:999px;padding:7px 12px;cursor:pointer;box-shadow:var(--shadow)}
+.btn:hover{background:var(--tint)}
+.js-only{display:none}
+.js .js-only{display:inline-block}
+.layout{max-width:1160px;margin:0 auto;padding:0 16px 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media (min-width:960px){.layout{grid-template-columns:270px minmax(0,1fr)}}
+main{min-width:0;max-width:760px}
+.eyebrow{margin:18px 0 0;font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);line-height:1.15;margin:4px 0 10px;letter-spacing:-.01em}
+h2{font-size:1.3rem;line-height:1.3;margin:0 0 10px;display:flex;gap:10px;align-items:baseline}
+h2 .n{flex:none;display:inline-grid;place-items:center;min-width:1.9em;height:1.9em;border-radius:999px;background:var(--tint);color:var(--link);font-size:.8em;font-weight:800}
+h3{font-size:1.05rem;margin:22px 0 6px}
+p,ul,ol,dl{margin:0 0 14px}
+ul,ol{padding-left:1.3em}
+li{margin:6px 0}
+li::marker{color:var(--me)}
+strong,b{font-weight:700}
+.meta{color:var(--ink-soft);font-size:.92rem;margin:0 0 6px}
+.meta span{white-space:nowrap}
+.also{font-size:.95rem;margin:0 0 22px}
+section{scroll-margin-top:72px}
+@media (min-width:960px){section{scroll-margin-top:20px}}
+main>section{padding:26px 0;border-top:1px solid var(--rule)}
+.card{background:var(--raised);border:1px solid var(--rule);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow);margin:0 0 18px}
+.summary{background:var(--sage-tint);border-color:color-mix(in srgb,var(--you) 55%,var(--rule))}
+.summary h2{margin-bottom:12px}
+.summary ul{padding-left:0;list-style:none;margin:0}
+.summary li{display:grid;grid-template-columns:1.6em 1fr;gap:6px;margin:9px 0}
+.summary .note{margin:12px 0 0;font-size:.92rem;color:var(--ink-soft)}
+.note-box{border-left:4px solid var(--me);background:var(--tint);border-radius:0 14px 14px 0;padding:12px 16px;margin:0 0 14px}
+.warn{border-left-color:var(--warn-rule);background:var(--warn-tint)}
+.caps{text-transform:none;font-weight:600}
+.table-wrap{overflow-x:auto;margin:0 0 16px;border:1px solid var(--rule);border-radius:14px;background:var(--raised)}
+table{border-collapse:collapse;width:100%;font-size:.93rem;line-height:1.55}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--rule)}
+tr:last-child td{border-bottom:0}
+th{background:var(--paper-2);font-weight:700}
+@media (max-width:620px){
+  .stack table,.stack thead,.stack tbody,.stack tr,.stack th,.stack td{display:block}
+  .stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .stack tr{border-bottom:1px solid var(--rule);padding:8px 0}
+  .stack tr:last-child{border-bottom:0}
+  .stack td{border:0;padding:4px 14px}
+  .stack td:first-child{padding-top:8px;font-size:1rem}
+  .stack td:first-child::before{display:none}
+  .stack td::before{content:attr(data-label);display:block;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+}
+dl dt{font-weight:700;margin-top:10px}
+dl dd{margin:2px 0 0}
+/* table of contents */
+.toc-wrap{position:sticky;top:0;z-index:20;margin:0 -16px;background:color-mix(in srgb,var(--paper) 92%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.toc summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 16px;font-weight:700}
+.toc summary::-webkit-details-marker{display:none}
+.toc summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-3px);transition:transform .2s}
+.toc[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
+.toc .now{font-weight:500;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.toc ol{list-style:none;margin:0;padding:0 8px 12px;max-height:min(70vh,560px);overflow:auto;counter-reset:none}
+.toc li{margin:1px 0}
+.toc a{display:flex;gap:8px;padding:7px 10px;border-radius:10px;text-decoration:none;color:var(--ink);font-size:.93rem;line-height:1.35}
+.toc a .n{color:var(--ink-soft);min-width:1.6em;font-variant-numeric:tabular-nums}
+.toc a:hover{background:var(--tint)}
+.toc a[aria-current="true"]{background:var(--tint);color:var(--link);font-weight:700;box-shadow:inset 3px 0 0 var(--me)}
+@media (min-width:960px){
+  .toc-wrap{margin:0;top:16px;align-self:start;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;max-height:calc(100vh - 32px);display:flex}
+  .toc{background:var(--raised);border:1px solid var(--rule);border-radius:18px;box-shadow:var(--shadow);width:100%;display:flex;flex-direction:column;min-height:0}
+  .toc ol{max-height:none;overflow:auto;flex:1}
+  .toc .now,.toc summary::after{display:none}
+  .toc summary{cursor:default;pointer-events:none}
+}
+.totop{position:fixed;right:16px;bottom:16px;z-index:30;display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;background:var(--raised);border:1px solid var(--rule);box-shadow:0 4px 16px rgba(0,0,0,.12);font-weight:700;text-decoration:none;font-size:.9rem;
+  opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s}
+.totop.show,.no-js .totop{opacity:1;transform:none;pointer-events:auto}
+footer{max-width:1160px;margin:0 auto;padding:22px 16px 80px;color:var(--ink-soft);font-size:.9rem;border-top:1px solid var(--rule)}
+footer nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:8px}
+.back{white-space:nowrap}
+@media (max-width:420px){body{font-size:16px}.bar{padding:12px}.back{padding:7px 11px}.card{padding:16px}.tools .btn{display:none}}
+@media print{
+  :root{--paper:#fff;--raised:#fff;--ink:#000;--ink-soft:#333;--rule:#bbb;--tint:#fff;--sage-tint:#fff;--warn-tint:#fff;--link:#000;--shadow:none;color-scheme:light}
+  body{font-size:11pt;line-height:1.5}
+  .bar,.toc-wrap,.totop,.skip,footer nav,.js-only{display:none!important}
+  .layout{display:block;padding:0}
+  main{max-width:none}
+  main>section{break-inside:auto;padding:12pt 0}
+  h2,h3{break-after:avoid}
+  .card,.note-box,tr{break-inside:avoid}
+  a{text-decoration:none}
+  main a[href^="http"]::after,main a[href^="mailto"]::after{content:" (" attr(href) ")";font-size:.85em}
+}
+</style>
+<script src="/static/legal/legal.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar">
+<a class="back" href="/"><span aria-hidden="true">←</span> Back to Meowfee</a>
+<div class="tools">
+<button type="button" class="btn js-only" data-print title="Print or save as PDF">Print</button>
+<nav class="lang" aria-label="Language"><a href="/terms" lang="en" hreflang="en" aria-current="true">EN</a><a href="/terma" lang="ms" hreflang="ms">BM</a></nav>
+</div>
+</header>
+<div class="layout">
+<aside class="toc-wrap" aria-label="Table of contents">
+<details class="toc">
+<summary><span>Contents</span><span class="now" aria-hidden="true"></span></summary>
+<ol>
+<li><a href="#about"><span class="n">1.</span><span>About these terms</span></a></li>
+<li><a href="#accept"><span class="n">2.</span><span>Agreeing to these terms</span></a></li>
+<li><a href="#eligibility"><span class="n">3.</span><span>Who can use Meowfee</span></a></li>
+<li><a href="#service"><span class="n">4.</span><span>What Meowfee is (and isn&#x27;t)</span></a></li>
+<li><a href="#account"><span class="n">5.</span><span>Your account and its security</span></a></li>
+<li><a href="#partner"><span class="n">6.</span><span>Linking with a partner</span></a></li>
+<li><a href="#location"><span class="n">7.</span><span>Location sharing and safety</span></a></li>
+<li><a href="#health"><span class="n">8.</span><span>Health, period and intimacy tracking</span></a></li>
+<li><a href="#money"><span class="n">9.</span><span>Money, tax and investment tools</span></a></li>
+<li><a href="#yours"><span class="n">10.</span><span>Your content</span></a></li>
+<li><a href="#rules"><span class="n">11.</span><span>Acceptable use</span></a></li>
+<li><a href="#reports"><span class="n">12.</span><span>Reporting problems and how I enforce these terms</span></a></li>
+<li><a href="#third"><span class="n">13.</span><span>Services from other providers</span></a></li>
+<li><a href="#ip"><span class="n">14.</span><span>Meowfee&#x27;s own content and open source</span></a></li>
+<li><a href="#availability"><span class="n">15.</span><span>Availability, changes and data loss</span></a></li>
+<li><a href="#ending"><span class="n">16.</span><span>Closing your account</span></a></li>
+<li><a href="#disclaimers"><span class="n">17.</span><span>Disclaimers</span></a></li>
+<li><a href="#liability"><span class="n">18.</span><span>Limits on my liability</span></a></li>
+<li><a href="#indemnity"><span class="n">19.</span><span>Your responsibility for misuse</span></a></li>
+<li><a href="#privacy"><span class="n">20.</span><span>Privacy</span></a></li>
+<li><a href="#changes"><span class="n">21.</span><span>Changes to these terms</span></a></li>
+<li><a href="#notices"><span class="n">22.</span><span>Notices and contact</span></a></li>
+<li><a href="#law"><span class="n">23.</span><span>Governing law and disputes</span></a></li>
+<li><a href="#general"><span class="n">24.</span><span>General terms</span></a></li>
+<li><a href="#language"><span class="n">25.</span><span>Language</span></a></li>
+<li><a href="#contact"><span class="n">26.</span><span>Contact</span></a></li>
+</ol>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Meowfee · Legal</p>
 <h1>Terms of use</h1>
-<p class="muted">Last updated: 16 November 2026 · Meowfee at this address is run by <b>[operator name]</b>. Contact: <b>[contact email]</b>.</p>
-<h2>Using Meowfee</h2>
+<p class="meta"><span>Last updated: 18 November 2026</span> · <span>Version 2026-11-18</span> · <span>In effect from 18 November 2026</span></p>
+<p class="also">Also read the <a href="/privacy">Privacy policy</a>.</p>
+<section class="card summary" id="summary" aria-labelledby="summary-h">
+<h2 id="summary-h"><span aria-hidden="true">☕</span><span>In plain words</span></h2>
 <ul>
-<li>You must be at least 13 (or your country's minimum age) and give true sign-up details.</li>
-<li>Keep your password to yourself. You're responsible for what happens in your account.</li>
-<li>Link only with someone who wants to link with you. Either of you can uncouple at any time.</li>
+<li><span aria-hidden="true">🐾</span><span>Meowfee is a <b>free, personal project</b> run by one person, Lee Jennsen, in Malaysia. It is not a company and there is nothing to buy.</span></li>
+<li><span aria-hidden="true">🔞</span><span>You must be <b>18 or older</b> to use it.</span></li>
+<li><span aria-hidden="true">💞</span><span>Only link with someone who really wants to link with you. Either of you can uncouple at any time. <b>Never use Meowfee to watch, track or control anyone</b>: stalking is a crime in Malaysia.</span></li>
+<li><span aria-hidden="true">📄</span><span>What you add stays <b>yours</b>. I only store it and show it to you and the people you choose, to run Meowfee. I don't sell it, advertise with it or train AI on it.</span></li>
+<li><span aria-hidden="true">🩺</span><span>Health, period, money, tax and location features are <b>tools, not professional advice</b>, and they can be wrong. Don't use the period tracker as contraception. In an emergency call <b>999</b>.</span></li>
+<li><span aria-hidden="true">🛠️</span><span>Meowfee is provided <b>as it is</b>. It may have bugs, go offline or lose data, so keep your own copies of anything important.</span></li>
+<li><span aria-hidden="true">⚖️</span><span>These terms follow <b>Malaysian law</b>. If something goes wrong, email me first and we'll try to sort it out.</span></li>
 </ul>
-<h2>Don't</h2>
+<p class="note">This box is a short guide only. The full terms below are what apply.</p>
+</section>
+
+<section id="about" aria-labelledby="about-h">
+<h2 id="about-h"><span class="n">1</span><span>About these terms</span></h2>
+<p>These Terms of use (the “Terms”) are an agreement between you and <b>Lee Jennsen</b>, an individual based in Malaysia who runs Meowfee (“I”, “me”, “my”). They apply to the Meowfee web app at this address, the installable app (PWA), the Android app that opens it, and anything else I provide as part of Meowfee (together, the “Service”).</p>
+<p>The <a href="/privacy">Privacy policy</a> explains what personal data Meowfee holds and how it is used. It forms part of these Terms. If you are asked to agree to extra rules for a particular feature, those rules apply too.</p>
+<p>Please read these Terms carefully. They include limits on my liability (<a href="#liability">section 18</a>), your promise to cover certain losses (<a href="#indemnity">section 19</a>) and how disagreements are handled (<a href="#law">section 23</a>).</p>
+</section>
+
+<section id="accept" aria-labelledby="accept-h">
+<h2 id="accept-h"><span class="n">2</span><span>Agreeing to these terms</span></h2>
 <ul>
-<li>Use Meowfee to harass, threaten, stalk or track anyone without their agreement.</li>
-<li>Share illegal content, or content you don't have the right to share.</li>
-<li>Try to break into other accounts, overload the service, or get around its security.</li>
-<li>Create accounts in bulk or with bots.</li>
+<li>You accept these Terms when you tick the box “I'm 18 or older and I agree to the Terms of use and Privacy policy” and create an account, or when you use the Service. Meowfee records which version you accepted and when.</li>
+<li>An electronic agreement like this one is valid and binding under the Electronic Commerce Act 2006 and the Contracts Act 1950, in the same way as a signed paper agreement.</li>
+<li>If you don't agree with these Terms, please don't create an account or use the Service.</li>
 </ul>
-<p>We may suspend accounts that break these rules, and will say why where we can.</p>
-<h2>Your content</h2>
-<p>What you add stays yours. You let us store and show it to you and your partner only to run meowfee. You can download or delete it at any time.</p>
-<h2>Health, money and safety features</h2>
-<p>Health, medicine, fever, money and tax features are general information to help you keep track. They aren't medical, financial or legal advice. In an emergency call 999 (or 112). Location sharing depends on your device and may be inaccurate or delayed: don't rely on it for safety.</p>
-<h2>The service</h2>
-<p>Meowfee is provided as it is. We work to keep it running and your data safe, but can't promise it will always be available or error-free. To the extent the law allows, we aren't liable for indirect losses from using it.</p>
-<h2>Changes</h2>
-<p>We may update these terms and will tell you in the app before important changes take effect. Continuing to use Meowfee means you accept them. These terms are governed by the laws of <b>[country]</b>.</p>
-<p><a href="/">← Back to Meowfee</a> · <a href="/privacy">Privacy policy</a></p>
-</main></body></html>
+</section>
+
+<section id="eligibility" aria-labelledby="eligibility-h">
+<h2 id="eligibility-h"><span class="n">3</span><span>Who can use Meowfee</span></h2>
+<ul>
+<li><b>Age:</b> you must be at least <b>18 years old</b> (the age of majority in Malaysia) and able to enter into a binding contract. Meowfee is not meant for children. If I learn that a user is under 18, I will close the account and delete its data.</li>
+<li><b>Invitation:</b> sign-up may need an invite code. Invite codes are personal. Don't publish or sell them.</li>
+<li><b>One person, one account:</b> your account is for you only. Don't create accounts for other people, share an account, or create accounts automatically or in bulk.</li>
+<li><b>True details:</b> give a real email address you control, and keep your details accurate.</li>
+<li>You may not use the Service if I have previously closed your account for breaking these Terms, or if using it would break the law where you are.</li>
+</ul>
+</section>
+
+<section id="service" aria-labelledby="service-h">
+<h2 id="service-h"><span class="n">4</span><span>What Meowfee is (and isn&#x27;t)</span></h2>
+<ul>
+<li>Meowfee is a <b>free, non-commercial, personal project</b> that I run for myself, my friends and family, and people I invite. You don't pay anything, and there are no ads, subscriptions or in-app purchases.</li>
+<li>It includes chat and calls, a live location map, a period and cycle tracker, health and medicine tools, money, tax and investment tools (including statement import and receipt reading), a diary, photos, lists, calendar, games and more. Features may change.</li>
+<li>Meowfee is run by one person in their own time. There is no support team, no guaranteed response time and no service level. I will do my reasonable best, but I can't promise more than that (see <a href="#availability">section 15</a>).</li>
+<li>Using Meowfee does not create any professional, medical, financial, employment, partnership or agency relationship between you and me.</li>
+</ul>
+</section>
+
+<section id="account" aria-labelledby="account-h">
+<h2 id="account-h"><span class="n">5</span><span>Your account and its security</span></h2>
+<ul>
+<li>Choose a strong password that you don't use anywhere else, and keep it secret. You are responsible for what happens in your account, unless it happens because of my failure to take reasonable care.</li>
+<li>If you sign in with Google or Microsoft, their own terms also apply to that sign-in, and the security of that account is your responsibility.</li>
+<li>The optional <b>PIN app lock</b> only works on the device where you set it. It is a convenience to stop casual snooping on that device, not strong protection.</li>
+<li>Lock your phone, and sign out of shared or lost devices. You can see and sign out your devices in Settings → Sign-in &amp; security. Changing your password signs out your other devices.</li>
+<li>If you think someone else has used your account, change your password, sign out other devices and tell me at <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a> as soon as possible.</li>
+<li>Don't try to sign in to anyone else's account, even your partner's, and don't share your sign-in codes with anyone.</li>
+</ul>
+</section>
+
+<section id="partner" aria-labelledby="partner-h">
+<h2 id="partner-h"><span class="n">6</span><span>Linking with a partner</span></h2>
+<ul>
+<li>You can link your account with <b>one</b> other person (your “partner”) using a one-time code. Only link with someone who freely wants to link with you. Never pressure, trick or force anyone to link, to share their location, or to give you their codes or passwords.</li>
+<li>Once linked, your partner can see what you choose to share with them: things not marked private, things in your shared space, and the live information you switch on (such as location, battery, activity and online status). The <a href="/privacy#sharing">Privacy policy</a> explains this in detail.</li>
+<li>Either of you can <b>uncouple at any time</b> in Settings, without asking the other. When you uncouple, your private things and personal trackers go with you. Messages you sent and things you shared in the couple's space <b>stay in your former partner's copy</b> of that space, as a sent letter stays with the person who received it. Before you uncouple, download anything you want to keep.</li>
+<li>If your partner deletes their account, what they added is deleted with it, including things they had shared with you.</li>
+<li>Your partner is not my agent, and I am not responsible for what your partner does with what you share with them, including screenshots, copies or forwarding outside Meowfee.</li>
+</ul>
+</section>
+
+<section id="location" aria-labelledby="location-h">
+<h2 id="location-h"><span class="n">7</span><span>Location sharing and safety</span></h2>
+<div class="note-box warn"><p><b>Never use Meowfee to track someone who hasn't freely agreed, or who has changed their mind.</b> Stalking, including repeatedly following, watching or tracking a person in a way that causes them fear or distress, is a crime under section 507A of the Penal Code. I will close accounts used this way and may report it to the police.</p></div>
+<ul>
+<li>Location sharing is <b>off until you turn it on</b>, and each kind of live sharing has its own switch. You can pause or stop sharing at any time, and either person can uncouple at any time.</li>
+<li>Locations come from your device and may be inaccurate, out of date or missing (for example when the app is closed, the battery is low or there's no signal). Arrival and leaving alerts may be late or not arrive at all.</li>
+<li><b>Meowfee is not a safety, emergency or personal-alarm service.</b> Don't rely on it to know that someone is safe or to get help. In an emergency in Malaysia call <b>999</b> (or 112 from a mobile phone).</li>
+<li>If you feel unsafe in a relationship, you can stop sharing, uncouple and delete your account at any time. In Malaysia, Talian Kasih (<b>15999</b>, or WhatsApp 019-261 5999) and the police (<b>999</b>) can help.</li>
+</ul>
+</section>
+
+<section id="health" aria-labelledby="health-h">
+<h2 id="health-h"><span class="n">8</span><span>Health, period and intimacy tracking</span></h2>
+<ul>
+<li>The period and cycle tracker, medicine reminders, fever and symptom log, body measurements, sleep, food, water, weight and exercise tools are for <b>your own record-keeping</b>. They are <b>not a medical device</b> and do not diagnose, treat or prevent any condition.</li>
+<li>Predicted periods, fertile windows and ovulation days are rough estimates from averages. <b>Don't use them as contraception or to plan or avoid a pregnancy.</b> Calorie and nutrition figures (some from Open Food Facts) may be wrong.</li>
+<li>Medicine reminders and alarms depend on your device, browser, notification settings and the server, and can fail or arrive late. Never rely on them alone for medicine that matters. Follow your doctor's or pharmacist's instructions and the label.</li>
+<li>Always ask a qualified health professional about your health. Don't ignore or delay medical advice because of something in Meowfee. In an emergency call <b>999</b>.</li>
+<li>The period tracker is only switched on if you choose it and give your explicit consent. Its day-by-day logs (including sexual activity) are <b>always private to you</b>. Your partner only sees the short summary you choose to share, if any.</li>
+</ul>
+</section>
+
+<section id="money" aria-labelledby="money-h">
+<h2 id="money-h"><span class="n">9</span><span>Money, tax and investment tools</span></h2>
+<ul>
+<li>The money section (budgets, accounts, pay and tax calculators, EPF/SOCSO/EIS and similar contributions, tax reliefs, debts, investments, markets, calculators, statement import and receipt reading) gives <b>general information and estimates only</b>.</li>
+<li>It is <b>not financial, investment, tax, legal or accounting advice</b>, and it is not a recommendation to buy, sell or hold anything. I am not licensed under the Capital Markets and Services Act 2007, the Financial Services Act 2013 or any similar law, and I'm not a tax agent.</li>
+<li>Tax rules, rates and limits are entered from public sources and may be incomplete, out of date or wrong for your situation. Budget proposals may never become law. Always check with the official source (such as LHDN, KWSP/EPF or PERKESO) or a licensed professional before acting. <b>You are responsible for your own tax returns and financial decisions.</b></li>
+<li>Market prices and exchange rates come from third parties (such as Yahoo Finance and the European Central Bank via Frankfurter). They may be delayed, inaccurate or unavailable. Price alerts may not arrive.</li>
+<li>Statement import and receipt reading are automatic guesses. Check every line before you save it.</li>
+<li>Meowfee never connects to your bank, never moves money, and never asks for your banking passwords. Don't put banking passwords, PINs, TAC/OTP codes or full card numbers into Meowfee.</li>
+</ul>
+</section>
+
+<section id="yours" aria-labelledby="yours-h">
+<h2 id="yours-h"><span class="n">10</span><span>Your content</span></h2>
+<ul>
+<li><b>It's yours.</b> Messages, photos, voice notes, videos, files, diary entries, logs and everything else you add (“your content”) remain yours. These Terms don't transfer ownership to me.</li>
+<li><b>The permission you give me.</b> So that Meowfee can work, you give me a non-exclusive, royalty-free permission to store, back up, copy, process, convert (for example, making thumbnails or reading the text on a receipt) and transmit your content, and to show it to you and to the people you choose to share it with. This permission is <b>only for running the Service for you</b>. It ends when your content is deleted, except for copies in backups until they expire (see the <a href="/privacy#retention">Privacy policy</a>) and what you have already shared with others.</li>
+<li>I will <b>not</b> sell your content, use it for advertising, publish it, or use it to train artificial-intelligence models.</li>
+<li><b>Your promises.</b> You confirm that you have the right to add your content, and that it doesn't break the law or anyone else's rights (including copyright under the Copyright Act 1987 and other people's privacy). If you add information or pictures of other people (such as an emergency contact or a photo of a friend), you are responsible for having their permission where the law requires it.</li>
+<li><b>Keep your own copies.</b> Meowfee is not a backup service. Use “Download my data” and the chat export regularly for anything you can't afford to lose.</li>
+</ul>
+</section>
+
+<section id="rules" aria-labelledby="rules-h">
+<h2 id="rules-h"><span class="n">11</span><span>Acceptable use</span></h2>
+<p>When using Meowfee you must not:</p>
+<ul>
+<li>break any law, or help anyone else to;</li>
+<li>harass, threaten, bully, stalk, intimidate, blackmail, control or abuse anyone, including your partner;</li>
+<li>track, monitor or record someone without their free and ongoing consent, or keep sharing their data after they withdraw it;</li>
+<li>share intimate or sexual images of anyone without their consent, or threaten to;</li>
+<li>share any sexual content involving anyone under 18. This is a serious crime under the Sexual Offences against Children Act 2017. I will delete it, close the account and report it to the police;</li>
+<li>send content that is obscene, indecent, false, menacing or grossly offensive with intent to annoy, abuse, threaten or harass (including under section 233 of the Communications and Multimedia Act 1998), or that promotes violence or hatred;</li>
+<li>impersonate anyone, or mislead people about who you are;</li>
+<li>share content that infringes copyright, trademarks or other rights, or other people's personal data without permission;</li>
+<li>upload viruses, malware or anything harmful; try to get into accounts or data that aren't yours; probe, scan or test the Service's security without my written permission; or get around any limit or security measure;</li>
+<li>overload or disrupt the Service, scrape it, use bots, or create accounts automatically;</li>
+<li>use the Service for spam, for any commercial purpose, or to resell or rent it out;</li>
+<li>copy, change or reverse-engineer the Service except where the law (or an open-source licence) allows it.</li>
+</ul>
+</section>
+
+<section id="reports" aria-labelledby="reports-h">
+<h2 id="reports-h"><span class="n">12</span><span>Reporting problems and how I enforce these terms</span></h2>
+<ul>
+<li>To report misuse, a security problem or content that breaks these Terms, email <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a>. If you report a security problem responsibly and in good faith, I will not take action against you for it.</li>
+<li>I don't routinely read or monitor your content, and I have no duty to. But if I receive a report, become aware of a likely breach, or am required by law, I may look into it, limited to what is necessary.</li>
+<li>If I reasonably believe these Terms or the law have been broken, I may remove content, limit features, suspend or close an account, and keep relevant records. Where I'm legally required, or where someone's safety is at risk, I may report it to the police or other authorities. Where it is lawful and safe, I'll tell you what I did and why.</li>
+</ul>
+</section>
+
+<section id="third" aria-labelledby="third-h">
+<h2 id="third-h"><span class="n">13</span><span>Services from other providers</span></h2>
+<ul>
+<li>Some features rely on other providers, such as map tiles (OpenStreetMap, Esri), weather (Open-Meteo), food data (Open Food Facts), GIF search (KLIPY or GIPHY), market prices (Yahoo Finance), exchange rates (Frankfurter / European Central Bank), public holidays (Google Calendar), sign-in (Google, Microsoft), push notifications (your browser's push service), video and music players (YouTube, Spotify) and directions (Google Maps). The <a href="/privacy#others">Privacy policy</a> lists what each one receives.</li>
+<li>Those providers have their own terms and privacy policies. I don't control them and I'm not responsible for their content, accuracy, availability or how they handle data. They may change or stop their services at any time, and the related Meowfee feature may stop working.</li>
+<li>Links to other websites are for convenience only. I don't endorse them.</li>
+</ul>
+</section>
+
+<section id="ip" aria-labelledby="ip-h">
+<h2 id="ip-h"><span class="n">14</span><span>Meowfee&#x27;s own content and open source</span></h2>
+<ul>
+<li>The Meowfee name, design, artwork, built-in sticker packs, text and software belong to me or are used under licence. You may use them only as part of using the Service as these Terms allow.</li>
+<li>Meowfee uses open-source software. Those parts are covered by their own licences, which take priority for those parts.</li>
+<li>If you send me ideas or feedback, I may use them freely without paying you or naming you, but I won't publish your personal data with them.</li>
+</ul>
+</section>
+
+<section id="availability" aria-labelledby="availability-h">
+<h2 id="availability-h"><span class="n">15</span><span>Availability, changes and data loss</span></h2>
+<ul>
+<li>The Service is hosted on a single cloud server. It may be slow, unavailable, interrupted for maintenance or updates, or stop because of faults, attacks or problems with providers. Automatic updates may introduce bugs.</li>
+<li>I may add, change, limit or remove features at any time. Where a change significantly reduces what you can do, I'll try to tell you in advance.</li>
+<li>The server keeps short-term backups for disaster recovery only. They may not be complete, and I can't restore individual items or accounts on request. <b>Data may be lost</b>: keep your own copies.</li>
+<li>If I decide to shut down Meowfee for good, I will try to give you at least <b>30 days' notice</b> in the app or by email, so you can download your data. After shutdown, all data will be deleted.</li>
+</ul>
+</section>
+
+<section id="ending" aria-labelledby="ending-h">
+<h2 id="ending-h"><span class="n">16</span><span>Closing your account</span></h2>
+<ul>
+<li><b>You</b> can stop using Meowfee and delete your account at any time in Settings → Privacy &amp; data → Delete account. The <a href="/privacy#retention">Privacy policy</a> explains what is deleted and when.</li>
+<li><b>I</b> may suspend or close your account, with or without notice, if you break these Terms, if your use creates a risk or legal problem for me, other users or third parties, if the law requires it, or if I stop running the Service. If it's not urgent and it's safe to do so, I'll warn you first and give you a chance to download your data.</li>
+<li>When your account is closed, your right to use the Service ends. Sections that by their nature should continue (including <a href="#yours">10</a>, <a href="#disclaimers">17</a>, <a href="#liability">18</a>, <a href="#indemnity">19</a>, <a href="#law">23</a> and <a href="#general">24</a>) continue to apply.</li>
+</ul>
+</section>
+
+<section id="disclaimers" aria-labelledby="disclaimers-h">
+<h2 id="disclaimers-h"><span class="n">17</span><span>Disclaimers</span></h2>
+<ul>
+<li>The Service is provided free of charge, <b>“as is” and “as available”</b>. To the fullest extent allowed by law, I make no promises or warranties, express or implied, including that the Service will be accurate, reliable, secure, error-free, uninterrupted, fit for a particular purpose, or that data will never be lost.</li>
+<li>Everything Meowfee shows you (predictions, calculations, prices, tax figures, locations, weather, reminders and suggestions) is for general information. You decide how to use it, and you are responsible for your decisions.</li>
+<li>Nothing in these Terms takes away rights that you have by law and that cannot be excluded or limited by agreement, including under the Consumer Protection Act 1999 if it applies to you.</li>
+</ul>
+</section>
+
+<section id="liability" aria-labelledby="liability-h">
+<h2 id="liability-h"><span class="n">18</span><span>Limits on my liability</span></h2>
+<ul>
+<li>To the fullest extent allowed by law, I will not be liable for any <b>indirect, incidental, special or consequential loss</b>, or for any loss of data, content, profits, income, savings, opportunity, goodwill or reputation, or for emotional distress or relationship harm, arising from or related to the Service, even if I was told it was possible.</li>
+<li>I am not liable for: what other users, including your partner, do; services from other providers; losses caused by your device, internet connection or account security; your decisions based on information in Meowfee; or events outside my reasonable control (see <a href="#general">section 24</a>).</li>
+<li>To the fullest extent allowed by law, my <b>total liability</b> to you for all claims about the Service is limited to <b>RM100</b>. This is reasonable because the Service is free and run by one person.</li>
+<li><b>What these limits don't cover.</b> Nothing in these Terms limits or excludes liability for death or personal injury caused by my negligence, for fraud or fraudulent misrepresentation, for my deliberate wrongdoing, or any other liability that cannot be limited or excluded under Malaysian law. Nothing here stops you from enforcing your rights through the courts.</li>
+</ul>
+</section>
+
+<section id="indemnity" aria-labelledby="indemnity-h">
+<h2 id="indemnity-h"><span class="n">19</span><span>Your responsibility for misuse</span></h2>
+<p>To the extent allowed by law, you agree to compensate me for reasonable losses, damages and costs (including reasonable legal fees) that I suffer because of a claim by someone else (including your partner) arising from your content, your breach of these Terms, or your breach of the law or of someone else's rights. This doesn't apply to the extent the loss was caused by my own fault. I will tell you about any such claim promptly and let you take part in responding to it.</p>
+</section>
+
+<section id="privacy" aria-labelledby="privacy-h">
+<h2 id="privacy-h"><span class="n">20</span><span>Privacy</span></h2>
+<p>Your personal data is handled as described in the <a href="/privacy">Privacy policy</a>, which follows Malaysia's Personal Data Protection Act 2010. It explains your rights, including how to see, correct, download and delete your data.</p>
+</section>
+
+<section id="changes" aria-labelledby="changes-h">
+<h2 id="changes-h"><span class="n">21</span><span>Changes to these terms</span></h2>
+<ul>
+<li>I may update these Terms, for example when Meowfee changes or the law changes. The date and version at the top will change.</li>
+<li>For important changes, I'll tell you in the app or by email at least <b>14 days</b> before they take effect, except where a change is needed sooner for legal or security reasons. I may ask you to accept the new Terms again.</li>
+<li>If you don't agree with a change, stop using Meowfee and delete your account before it takes effect. If you keep using the Service after that date, you accept the updated Terms.</li>
+</ul>
+</section>
+
+<section id="notices" aria-labelledby="notices-h">
+<h2 id="notices-h"><span class="n">22</span><span>Notices and contact</span></h2>
+<ul>
+<li>I may send you notices in the app or to the email address on your account. You can contact me at <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a>.</li>
+<li>Notices sent electronically satisfy any legal requirement for a notice to be in writing.</li>
+</ul>
+</section>
+
+<section id="law" aria-labelledby="law-h">
+<h2 id="law-h"><span class="n">23</span><span>Governing law and disputes</span></h2>
+<ul>
+<li>These Terms, and any dispute or claim about them or the Service, are governed by the <b>laws of Malaysia</b>.</li>
+<li>If you have a problem or complaint, please <b>email me first</b> and give me a fair chance to fix it. We both agree to try in good faith to settle any dispute informally for at least <b>30 days</b> before starting court proceedings, except for urgent applications (such as an injunction) or where a time limit would otherwise run out.</li>
+<li>If we can't settle it, the <b>courts of Malaysia</b> will have exclusive jurisdiction, unless the law gives you the right to bring a claim elsewhere (for example, to the Tribunal for Consumer Claims, if it applies).</li>
+</ul>
+</section>
+
+<section id="general" aria-labelledby="general-h">
+<h2 id="general-h"><span class="n">24</span><span>General terms</span></h2>
+<dl>
+<dt>Entire agreement</dt><dd>These Terms, the Privacy policy and any feature rules you agree to are the whole agreement between you and me about the Service, and replace any earlier versions.</dd>
+<dt>Severability</dt><dd>If any part of these Terms is found invalid or unenforceable, it will be applied to the greatest extent allowed, or removed, and the rest stays in effect.</dd>
+<dt>No waiver</dt><dd>If I don't enforce a right straight away, I haven't given it up.</dd>
+<dt>Transfer</dt><dd>You may not transfer your account or these Terms to anyone else. I may transfer the Service and these Terms to another person who agrees to keep to them and to the Privacy policy. I'll tell you first, and you can delete your account if you don't agree.</dd>
+<dt>Events outside my control</dt><dd>I'm not responsible for delays or failures caused by events outside my reasonable control, such as natural disasters, floods, power or internet failures, cloud provider outages, cyberattacks, epidemics, government action or the failure of other providers.</dd>
+<dt>No third-party rights</dt><dd>Only you and I can enforce these Terms.</dd>
+<dt>Relationship</dt><dd>Nothing in these Terms creates a partnership, joint venture, employment or agency between you and me.</dd>
+<dt>Interpretation</dt><dd>Headings and the summary box are for convenience only. “Including” means “including without limitation”.</dd>
+</dl>
+</section>
+
+<section id="language" aria-labelledby="language-h">
+<h2 id="language-h"><span class="n">25</span><span>Language</span></h2>
+<p>These Terms are available in English and in Bahasa Melayu (<a href="/terma">Terma penggunaan</a>). If the two versions differ, the <b>English version prevails</b>, to the extent the law allows.</p>
+</section>
+
+<section id="contact" aria-labelledby="contact-h">
+<h2 id="contact-h"><span class="n">26</span><span>Contact</span></h2>
+<p>Lee Jennsen, Malaysia · <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a></p>
+<p>Questions about these Terms, reports of misuse and security problems are all welcome at that address.</p>
+</section>
+</main>
+</div>
+<a class="totop" href="#top"><span aria-hidden="true">↑</span> Top</a>
+<footer>
+<nav aria-label="Meowfee"><a href="/">Back to Meowfee</a><a href="/privacy">Privacy policy</a><a href="/terma" lang="ms">Bahasa Melayu</a><a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a></nav>
+<p>Meowfee is a free personal project run by Lee Jennsen in Malaysia. Version 2026-11-18.</p>
+</footer>
+</body>
+</html>

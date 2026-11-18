@@ -1,58 +1,477 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Privacy policy · Meowfee</title>
+<meta name="description" content="What personal data Meowfee holds, why, and your rights.">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="/privacy">
+<link rel="alternate" hreflang="ms" href="/privasi">
 <style>
-:root{--ink:#3b3533;--soft:#7a706b;--paper:#faf7f2;--me:#c98a99}
-@media (prefers-color-scheme:dark){:root{--ink:#ece6e2;--soft:#a69d98;--paper:#1f1c1b}}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:720px;margin:0 auto;padding:32px 18px 64px}h1{font-size:1.8rem;margin:0 0 4px}h2{font-size:1.15rem;margin:28px 0 6px}
-small,.muted{color:var(--soft)}a{color:var(--me)}li{margin:4px 0}.box{border-left:4px solid var(--me);padding:8px 14px;background:rgba(201,138,153,.08);border-radius:6px}
-</style></head><body><main>
+/* Meowfee legal pages: Calm "kinari" palette from the app, no external requests. */
+:root{
+  --paper:#f5f3ef;--paper-2:#ebe7e0;--raised:#fcfbf9;--ink:#4b4641;--ink-soft:#6f6861;--rule:#e2ddd5;
+  --me:#d4a5ae;--you:#a7bca0;--link:#8f4f5d;--link-hover:#6d3542;--tint:#f6ecec;--sage-tint:#eef3ec;
+  --warn-tint:#fbf1e3;--warn-rule:#e8c48f;--focus:#8f4f5d;--shadow:0 1px 2px rgba(75,70,65,.06),0 6px 18px rgba(75,70,65,.06);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-mode="light"]){
+  --paper:#232120;--paper-2:#2d2a28;--raised:#2b2826;--ink:#ece6e1;--ink-soft:#b9b0a8;--rule:#423d39;
+  --me:#d4a5ae;--you:#a7bca0;--link:#e6b3be;--link-hover:#f6d1d9;--tint:#352a2c;--sage-tint:#2a3229;
+  --warn-tint:#3a2f22;--warn-rule:#8a6a3c;--focus:#e6b3be;--shadow:none;color-scheme:dark}}
+:root[data-mode="dark"]{
+  --paper:#232120;--paper-2:#2d2a28;--raised:#2b2826;--ink:#ece6e1;--ink-soft:#b9b0a8;--rule:#423d39;
+  --me:#d4a5ae;--you:#a7bca0;--link:#e6b3be;--link-hover:#f6d1d9;--tint:#352a2c;--sage-tint:#2a3229;
+  --warn-tint:#3a2f22;--warn-rule:#8a6a3c;--focus:#e6b3be;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.7 ui-rounded,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-wrap:break-word}
+a{color:var(--link);text-underline-offset:.18em;text-decoration-thickness:1px}
+a:hover{color:var(--link-hover);text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
+.skip{position:absolute;left:8px;top:-60px;z-index:50;background:var(--raised);padding:8px 14px;border-radius:10px;box-shadow:var(--shadow)}
+.skip:focus{top:8px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1160px;margin:0 auto;padding:14px 16px}
+.back{display:inline-flex;align-items:center;gap:6px;font-weight:600;text-decoration:none;padding:8px 12px;border-radius:999px;background:var(--raised);box-shadow:var(--shadow);border:1px solid var(--rule)}
+.back:hover{background:var(--tint)}
+.tools{display:flex;align-items:center;gap:8px}
+.lang{display:inline-flex;border:1px solid var(--rule);border-radius:999px;background:var(--raised);padding:3px;box-shadow:var(--shadow)}
+.lang a{display:block;padding:5px 12px;border-radius:999px;text-decoration:none;font-weight:700;font-size:.85rem;letter-spacing:.04em;color:var(--ink-soft)}
+.lang a[aria-current]{background:var(--me);color:#3a2328}
+.btn{font:inherit;font-size:.85rem;font-weight:600;color:var(--ink);background:var(--raised);border:1px solid var(--rule);border-radius:999px;padding:7px 12px;cursor:pointer;box-shadow:var(--shadow)}
+.btn:hover{background:var(--tint)}
+.js-only{display:none}
+.js .js-only{display:inline-block}
+.layout{max-width:1160px;margin:0 auto;padding:0 16px 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media (min-width:960px){.layout{grid-template-columns:270px minmax(0,1fr)}}
+main{min-width:0;max-width:760px}
+.eyebrow{margin:18px 0 0;font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);line-height:1.15;margin:4px 0 10px;letter-spacing:-.01em}
+h2{font-size:1.3rem;line-height:1.3;margin:0 0 10px;display:flex;gap:10px;align-items:baseline}
+h2 .n{flex:none;display:inline-grid;place-items:center;min-width:1.9em;height:1.9em;border-radius:999px;background:var(--tint);color:var(--link);font-size:.8em;font-weight:800}
+h3{font-size:1.05rem;margin:22px 0 6px}
+p,ul,ol,dl{margin:0 0 14px}
+ul,ol{padding-left:1.3em}
+li{margin:6px 0}
+li::marker{color:var(--me)}
+strong,b{font-weight:700}
+.meta{color:var(--ink-soft);font-size:.92rem;margin:0 0 6px}
+.meta span{white-space:nowrap}
+.also{font-size:.95rem;margin:0 0 22px}
+section{scroll-margin-top:72px}
+@media (min-width:960px){section{scroll-margin-top:20px}}
+main>section{padding:26px 0;border-top:1px solid var(--rule)}
+.card{background:var(--raised);border:1px solid var(--rule);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow);margin:0 0 18px}
+.summary{background:var(--sage-tint);border-color:color-mix(in srgb,var(--you) 55%,var(--rule))}
+.summary h2{margin-bottom:12px}
+.summary ul{padding-left:0;list-style:none;margin:0}
+.summary li{display:grid;grid-template-columns:1.6em 1fr;gap:6px;margin:9px 0}
+.summary .note{margin:12px 0 0;font-size:.92rem;color:var(--ink-soft)}
+.note-box{border-left:4px solid var(--me);background:var(--tint);border-radius:0 14px 14px 0;padding:12px 16px;margin:0 0 14px}
+.warn{border-left-color:var(--warn-rule);background:var(--warn-tint)}
+.caps{text-transform:none;font-weight:600}
+.table-wrap{overflow-x:auto;margin:0 0 16px;border:1px solid var(--rule);border-radius:14px;background:var(--raised)}
+table{border-collapse:collapse;width:100%;font-size:.93rem;line-height:1.55}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--rule)}
+tr:last-child td{border-bottom:0}
+th{background:var(--paper-2);font-weight:700}
+@media (max-width:620px){
+  .stack table,.stack thead,.stack tbody,.stack tr,.stack th,.stack td{display:block}
+  .stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .stack tr{border-bottom:1px solid var(--rule);padding:8px 0}
+  .stack tr:last-child{border-bottom:0}
+  .stack td{border:0;padding:4px 14px}
+  .stack td:first-child{padding-top:8px;font-size:1rem}
+  .stack td:first-child::before{display:none}
+  .stack td::before{content:attr(data-label);display:block;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+}
+dl dt{font-weight:700;margin-top:10px}
+dl dd{margin:2px 0 0}
+/* table of contents */
+.toc-wrap{position:sticky;top:0;z-index:20;margin:0 -16px;background:color-mix(in srgb,var(--paper) 92%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.toc summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 16px;font-weight:700}
+.toc summary::-webkit-details-marker{display:none}
+.toc summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-3px);transition:transform .2s}
+.toc[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
+.toc .now{font-weight:500;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.toc ol{list-style:none;margin:0;padding:0 8px 12px;max-height:min(70vh,560px);overflow:auto;counter-reset:none}
+.toc li{margin:1px 0}
+.toc a{display:flex;gap:8px;padding:7px 10px;border-radius:10px;text-decoration:none;color:var(--ink);font-size:.93rem;line-height:1.35}
+.toc a .n{color:var(--ink-soft);min-width:1.6em;font-variant-numeric:tabular-nums}
+.toc a:hover{background:var(--tint)}
+.toc a[aria-current="true"]{background:var(--tint);color:var(--link);font-weight:700;box-shadow:inset 3px 0 0 var(--me)}
+@media (min-width:960px){
+  .toc-wrap{margin:0;top:16px;align-self:start;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;max-height:calc(100vh - 32px);display:flex}
+  .toc{background:var(--raised);border:1px solid var(--rule);border-radius:18px;box-shadow:var(--shadow);width:100%;display:flex;flex-direction:column;min-height:0}
+  .toc ol{max-height:none;overflow:auto;flex:1}
+  .toc .now,.toc summary::after{display:none}
+  .toc summary{cursor:default;pointer-events:none}
+}
+.totop{position:fixed;right:16px;bottom:16px;z-index:30;display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;background:var(--raised);border:1px solid var(--rule);box-shadow:0 4px 16px rgba(0,0,0,.12);font-weight:700;text-decoration:none;font-size:.9rem;
+  opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s}
+.totop.show,.no-js .totop{opacity:1;transform:none;pointer-events:auto}
+footer{max-width:1160px;margin:0 auto;padding:22px 16px 80px;color:var(--ink-soft);font-size:.9rem;border-top:1px solid var(--rule)}
+footer nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:8px}
+.back{white-space:nowrap}
+@media (max-width:420px){body{font-size:16px}.bar{padding:12px}.back{padding:7px 11px}.card{padding:16px}.tools .btn{display:none}}
+@media print{
+  :root{--paper:#fff;--raised:#fff;--ink:#000;--ink-soft:#333;--rule:#bbb;--tint:#fff;--sage-tint:#fff;--warn-tint:#fff;--link:#000;--shadow:none;color-scheme:light}
+  body{font-size:11pt;line-height:1.5}
+  .bar,.toc-wrap,.totop,.skip,footer nav,.js-only{display:none!important}
+  .layout{display:block;padding:0}
+  main{max-width:none}
+  main>section{break-inside:auto;padding:12pt 0}
+  h2,h3{break-after:avoid}
+  .card,.note-box,tr{break-inside:avoid}
+  a{text-decoration:none}
+  main a[href^="http"]::after,main a[href^="mailto"]::after{content:" (" attr(href) ")";font-size:.85em}
+}
+</style>
+<script src="/static/legal/legal.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar">
+<a class="back" href="/"><span aria-hidden="true">←</span> Back to Meowfee</a>
+<div class="tools">
+<button type="button" class="btn js-only" data-print title="Print or save as PDF">Print</button>
+<nav class="lang" aria-label="Language"><a href="/privacy" lang="en" hreflang="en" aria-current="true">EN</a><a href="/privasi" lang="ms" hreflang="ms">BM</a></nav>
+</div>
+</header>
+<div class="layout">
+<aside class="toc-wrap" aria-label="Table of contents">
+<details class="toc">
+<summary><span>Contents</span><span class="now" aria-hidden="true"></span></summary>
+<ol>
+<li><a href="#who"><span class="n">1.</span><span>Who is responsible for your data</span></a></li>
+<li><a href="#law"><span class="n">2.</span><span>This notice and the law</span></a></li>
+<li><a href="#collect"><span class="n">3.</span><span>What personal data Meowfee holds</span></a></li>
+<li><a href="#sensitive"><span class="n">4.</span><span>Sensitive data and your explicit consent</span></a></li>
+<li><a href="#why"><span class="n">5.</span><span>Why your data is used</span></a></li>
+<li><a href="#required"><span class="n">6.</span><span>What you must give, and what is optional</span></a></li>
+<li><a href="#sources"><span class="n">7.</span><span>Where the data comes from</span></a></li>
+<li><a href="#sharing"><span class="n">8.</span><span>Who can see your data</span></a></li>
+<li><a href="#others"><span class="n">9.</span><span>Service providers and outside services</span></a></li>
+<li><a href="#legal"><span class="n">10.</span><span>Requests from police, courts and authorities</span></a></li>
+<li><a href="#transfers"><span class="n">11.</span><span>Data outside Malaysia</span></a></li>
+<li><a href="#retention"><span class="n">12.</span><span>How long data is kept</span></a></li>
+<li><a href="#security"><span class="n">13.</span><span>How your data is protected</span></a></li>
+<li><a href="#breach"><span class="n">14.</span><span>If there is a data breach</span></a></li>
+<li><a href="#rights"><span class="n">15.</span><span>Your rights and how to use them</span></a></li>
+<li><a href="#choices"><span class="n">16.</span><span>Your controls in the app</span></a></li>
+<li><a href="#people"><span class="n">17.</span><span>Information about other people</span></a></li>
+<li><a href="#children"><span class="n">18.</span><span>Children</span></a></li>
+<li><a href="#cookies"><span class="n">19.</span><span>Cookies and storage on your device</span></a></li>
+<li><a href="#automated"><span class="n">20.</span><span>Predictions and automated features</span></a></li>
+<li><a href="#changes"><span class="n">21.</span><span>Changes to this policy</span></a></li>
+<li><a href="#language"><span class="n">22.</span><span>Language</span></a></li>
+<li><a href="#contact"><span class="n">23.</span><span>Contact</span></a></li>
+</ol>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Meowfee · Legal</p>
 <h1>Privacy policy</h1>
-<p class="muted">Last updated: 16 November 2026 · Applies to Meowfee at this address, run by <b>[operator name]</b> (“we”). Contact: <b>[contact email]</b>.</p>
-
-<div class="box">In short: Meowfee is a private app for you and the one person you link with. Your things stay on this server. We don't sell data, show ads, or track you across other sites. Your partner sees only what you share with them.</div>
-
-<h2>What we keep</h2>
+<p class="meta"><span>Last updated: 18 November 2026</span> · <span>Version 2026-11-18</span> · <span>In effect from 18 November 2026</span></p>
+<p class="also">Also read the <a href="/terms">Terms of use</a>.</p>
+<section class="card summary" id="summary" aria-labelledby="summary-h">
+<h2 id="summary-h"><span aria-hidden="true">☕</span><span>In plain words</span></h2>
 <ul>
-<li><b>Your account</b>: username, name, password (stored only as a one-way scrypt hash), and the email and phone you choose to add.</li>
-<li><b>Your profile</b>: what you fill in (e.g. birthday, gender, nationality, address, health basics, pet). Your partner can see your profile except your background photo and app settings.</li>
-<li><b>What you add</b>: messages, photos, files, voice notes, diary, lists, money, health and other entries. Things marked private are visible only to you.</li>
-<li><b>Location</b>: only if you switch on location sharing. Your latest position, and a history you can limit (or switch off) in Settings → Privacy &amp; data.</li>
-<li><b>Device info</b>: for signed-in devices we keep the browser/device name and IP address, so you can see and sign out devices. Battery and online status only if you share them.</li>
-<li><b>Notifications</b>: if you allow them, a push address from your browser's push service.</li>
-<li><b>Server logs</b>: security events (sign-ins, failed sign-ins, password changes) with time and IP address, kept for up to 90 days.</li>
+<li><span aria-hidden="true">🇲🇾</span><span>Meowfee is run by <b>Lee Jennsen</b>, an individual in Malaysia. Your data is stored on a server in <b>Malaysia</b> (Microsoft Azure, Malaysia West).</span></li>
+<li><span aria-hidden="true">🚫</span><span><b>No selling, no ads, no tracking, no AI training.</b> There are no analytics or advertising tools in Meowfee.</span></li>
+<li><span aria-hidden="true">💞</span><span>Your partner sees only what you choose to share. Period logs are always private to you. Location sharing is off until you turn it on.</span></li>
+<li><span aria-hidden="true">🩺</span><span>Health, period and intimacy data is handled as <b>sensitive data</b>, only with your <b>explicit consent</b>.</span></li>
+<li><span aria-hidden="true">🔐</span><span>Connections are encrypted and passwords are hashed, but Meowfee is <b>not end-to-end encrypted</b>: as the person running the server, I could technically access stored data. I don't look at it except where this policy says.</span></li>
+<li><span aria-hidden="true">📦</span><span>You can <b>see, correct, download and delete</b> your data in Settings at any time, or ask me by email.</span></li>
+<li><span aria-hidden="true">✉️</span><span>Questions or complaints: <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a>.</span></li>
 </ul>
+<p class="note">This box is a short guide only. The full policy below is what applies.</p>
+</section>
 
-<h2>How it's used</h2>
-<p>Only to run Meowfee for you: showing your things to you and your partner, reminders and alarms, weather and outfit suggestions, keeping accounts secure, and fixing problems. No advertising, no profiling, no selling or renting data.</p>
+<section id="who" aria-labelledby="who-h">
+<h2 id="who-h"><span class="n">1</span><span>Who is responsible for your data</span></h2>
+<p>Meowfee is a free, non-commercial personal project run by <b>Lee Jennsen</b>, an individual based in Malaysia (“I”, “me”). I decide how personal data in Meowfee is used, so I am the <b>data controller</b> (called a “data user” before the 2024 amendments) for it.</p>
+<p>This policy covers the Meowfee web app at this address, the installable app (PWA) and the Android app that opens it. It doesn't cover other websites or services, even when Meowfee links to them.</p>
+<p>Contact for anything about your personal data, including access and correction requests and complaints: <b>Lee Jennsen</b>, <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a>.</p>
+</section>
 
-<h2>Who else is involved</h2>
+<section id="law" aria-labelledby="law-h">
+<h2 id="law-h"><span class="n">2</span><span>This notice and the law</span></h2>
 <ul>
-<li><b>Your partner</b>, for everything you don't mark private.</li>
-<li><b>Map tiles</b> come from OpenStreetMap and Esri: your device asks them for map pictures, so they see your IP address and the area you're viewing.</li>
-<li><b>Weather</b> (Open-Meteo) and <b>food search</b> (Open Food Facts) are asked by our server, with a rounded location or your search words, never your identity.</li>
-<li><b>Watch &amp; listen together</b> loads YouTube or Spotify players in your device when you use it; their own privacy policies apply.</li>
-<li><b>Sign in with Google or Microsoft</b>, if you use it: we receive your account ID, name and email from them.</li>
-<li><b>Push notifications</b> pass through your browser maker's push service (e.g. Google, Apple, Mozilla) without the message content being readable to them beyond what's needed to deliver it.</li>
+<li>This policy is my written notice to you under section 7 of Malaysia's <b>Personal Data Protection Act 2010</b> (PDPA), as amended by the Personal Data Protection (Amendment) Act 2024. It is given in English and in Bahasa Melayu.</li>
+<li>Because Meowfee is a free personal project and not a business, the PDPA may not strictly apply to it. I follow its seven principles anyway: General, Notice and Choice, Disclosure, Security, Retention, Data Integrity and Access.</li>
+<li>If you live outside Malaysia, the laws of your country may give you extra rights. Contact me and I'll do my best to respect them.</li>
 </ul>
+</section>
 
-<h2>Where and how long</h2>
-<p>Data is stored on our server in <b>[country]</b>. We keep it until you delete it or your account. Deleting your account removes your profile, sessions and everything you added; things you shared into your couple's space are removed with it. Backups are overwritten within <b>[30]</b> days.</p>
+<section id="collect" aria-labelledby="collect-h">
+<h2 id="collect-h"><span class="n">3</span><span>What personal data Meowfee holds</span></h2>
+<p>Meowfee only holds what you or your partner put in, plus a little technical data needed to run it securely.</p>
+<div class="table-wrap stack"><table>
+<thead><tr><th scope="col">Kind of data</th><th scope="col">Examples</th></tr></thead>
+<tbody>
+<tr><td data-label="Kind of data"><b>Account</b></td><td data-label="Examples">Username, display name, email address (and whether it is verified), password (stored only as a one-way scrypt hash), role (user or admin), whether the account is suspended, when it was created, and the version of these terms you accepted.</td></tr>
+<tr><td data-label="Kind of data"><b>Sign-in with Google or Microsoft</b></td><td data-label="Examples">If you use it: that provider's account ID for you, and the email and name they share.</td></tr>
+<tr><td data-label="Kind of data"><b>Sign-in codes</b></td><td data-label="Examples">One-time codes for sign-up, email checks and password reset (stored hashed, valid for 15 minutes) and the email they were sent to.</td></tr>
+<tr><td data-label="Kind of data"><b>Profile</b> (optional)</td><td data-label="Examples">Profile picture and background, gender, sex, pronouns, birthday or age, nationality, languages, address, a short bio, height, weight, activity level, goals (calories, water, sleep), blood type, allergies, health conditions, an emergency contact, and your on-screen pet.</td></tr>
+<tr><td data-label="Kind of data"><b>Partner link</b></td><td data-label="Examples">Who you are linked with, your couple name, anniversary and shared settings.</td></tr>
+<tr><td data-label="Kind of data"><b>Chat and calls</b></td><td data-label="Examples">Messages, reactions, replies, edits, voice notes, video notes, photos, videos, files, stickers, GIFs, polls, events, checklists, scheduled messages, delivery and read times, and call history (who called, when, how long). Calls themselves go directly between your devices and are <b>not recorded</b>.</td></tr>
+<tr><td data-label="Kind of data"><b>Location</b> (only if you turn it on)</td><td data-label="Examples">Your latest position and its accuracy, a location history kept for the time you choose (0 to 90 days), and places you save with arrive/leave alerts.</td></tr>
+<tr><td data-label="Kind of data"><b>Live status</b> (only if you turn it on)</td><td data-label="Examples">Battery level, your in-app activity or status, online and last-seen time.</td></tr>
+<tr><td data-label="Kind of data"><b>Health</b> (sensitive)</td><td data-label="Examples">Medicines, doses taken or skipped, temperature and symptoms, sleep, weight, food and calories, water, exercise, and health details in your profile.</td></tr>
+<tr><td data-label="Kind of data"><b>Period and cycle</b> (sensitive)</td><td data-label="Examples">Period flow, symptoms, moods, discharge, basal temperature, ovulation tests, contraceptive pill taken, <b>sexual activity (protected or unprotected)</b>, notes, and the predictions made from them.</td></tr>
+<tr><td data-label="Kind of data"><b>Feelings and personal writing</b></td><td data-label="Examples">Moods, diary entries, memos, “open when…” letters, answers to daily questions, habits, wishlists and gift ideas.</td></tr>
+<tr><td data-label="Kind of data"><b>Money</b></td><td data-label="Examples">Accounts and balances, transactions, budgets, bills and income, salary and payslip details, tax and contribution figures (such as EPF, SOCSO, EIS, PCB), tax reliefs, investments, debts, goals, things you own and their value, watchlists and price alerts. Bank statements you import and receipt photos you scan are read to suggest entries, but <b>the files themselves are not kept</b>; only the entries you choose to save are.</td></tr>
+<tr><td data-label="Kind of data"><b>Everyday life</b></td><td data-label="Examples">Calendar events, lists, countdowns, photo albums and moments, outfits, alarms, your own sounds, game scores and drawings.</td></tr>
+<tr><td data-label="Kind of data"><b>Devices and security</b></td><td data-label="Examples">For each signed-in device: a device name worked out from your browser, its IP address, when it signed in and was last used. Security logs of sign-ins, failed sign-ins, password changes and admin actions, with time and IP address.</td></tr>
+<tr><td data-label="Kind of data"><b>Notifications</b></td><td data-label="Examples">If you allow them: the push address and keys your browser gives for sending you notifications.</td></tr>
+<tr><td data-label="Kind of data"><b>Messages to me</b></td><td data-label="Examples">If you email me, your email and what you write.</td></tr>
+</tbody></table></div>
+<h3>Kept only on your device</h3>
+<p>Some settings stay in your browser's storage and never reach the server: theme and look, sound settings, the PIN app lock (stored as a hash), drafts and messages waiting to send while offline, and similar preferences. A copy of the app is cached on your device so it opens offline.</p>
+<h3>What Meowfee does not collect</h3>
+<p>No advertising IDs, no contacts from your phone, no data from other apps, no fingerprinting, and no analytics or tracking tools. Meowfee can't see what you do in other apps.</p>
+</section>
 
-<h2>Security</h2>
-<p>Connections are encrypted (HTTPS). Passwords are hashed with scrypt; session tokens are stored only as hashes; sign-ins are rate-limited; every request is checked so you can only reach your own and your shared data. Admins of this server can see account details (like username, email and when you were last active) and can suspend misuse, but the app gives them no way to read your messages, photos, notes or location.</p>
+<section id="sensitive" aria-labelledby="sensitive-h">
+<h2 id="sensitive-h"><span class="n">4</span><span>Sensitive data and your explicit consent</span></h2>
+<ul>
+<li>Under the PDPA, information about your <b>physical or mental health or condition</b> is <b>sensitive personal data</b>. I also treat your period and cycle logs, <b>sexual activity</b>, contraception and fertility information the same way, even where the law may not strictly require it.</li>
+<li>The period tracker is only switched on when you choose it and give your <b>explicit consent</b>. Other health tools are only used when you choose to add something to them. By adding health information you explicitly consent to Meowfee storing and processing it for the purposes in this policy.</li>
+<li>Period and cycle logs are <b>always private</b> to you. If you choose, your partner sees only a short summary (such as the current phase or the next expected period), never the day-by-day logs.</li>
+<li>You can <b>withdraw your consent</b> at any time by deleting the entries, switching the tracker off, or deleting your account. This doesn't affect what was done before you withdrew it.</li>
+<li>Health data is never shared with anyone else, except your partner where you choose to share it, or where the law compels me (see <a href="#legal">section 10</a>).</li>
+</ul>
+</section>
 
-<h2>Your rights</h2>
-<p>You can see and correct your details in Settings, download everything (Settings → Privacy &amp; data → Download my data) and delete your account at any time. Under Malaysia's Personal Data Protection Act 2010 (and similar laws elsewhere) you may also ask us for access to or correction of your data, or to stop processing it: write to <b>[contact email]</b>.</p>
+<section id="why" aria-labelledby="why-h">
+<h2 id="why-h"><span class="n">5</span><span>Why your data is used</span></h2>
+<p>Your data is used <b>only to run Meowfee for you</b>:</p>
+<ul>
+<li>to create and secure your account, verify your email, let you sign in and reset your password;</li>
+<li>to store what you add and show it to you and, as you choose, to your partner;</li>
+<li>to deliver messages, calls, notifications, reminders, alarms and alerts;</li>
+<li>to provide features you use, such as maps, weather and outfit ideas, period predictions, money calculations, statement import, receipt reading, GIF and food search, and market prices;</li>
+<li>to keep Meowfee safe: preventing abuse and break-ins, investigating misuse reports, and keeping security logs;</li>
+<li>to fix bugs and keep the service running;</li>
+<li>to contact you about your account, security, and changes to these documents;</li>
+<li>to comply with the law and protect the rights and safety of users and others.</li>
+</ul>
+<p>The legal grounds are your consent (and explicit consent for sensitive data), what is necessary to provide the Service you asked for under the <a href="/terms">Terms of use</a>, compliance with legal obligations, and, in an emergency, protecting someone's vital interests.</p>
+<div class="note-box"><p><b>What I never do:</b> sell or rent your data; share it with advertisers or data brokers; show ads; profile you for marketing; send you marketing; use your data to train artificial-intelligence models; or let other apps track you through Meowfee.</p></div>
+</section>
 
-<h2>Children</h2>
-<p>Meowfee isn't meant for children under 13 (or the minimum age in your country). If you believe a child has an account, contact us and we'll remove it.</p>
+<section id="required" aria-labelledby="required-h">
+<h2 id="required-h"><span class="n">6</span><span>What you must give, and what is optional</span></h2>
+<ul>
+<li><b>Required:</b> a username, display name, email address and password (or a Google/Microsoft sign-in). Without these I can't create an account, check that it's yours or help you get back in.</li>
+<li><b>Technical data</b> such as your IP address and device name is needed to deliver the Service and keep it secure.</li>
+<li><b>Everything else is optional.</b> If you don't give it, only the related feature won't work. For example, without location sharing the map won't show where you are.</li>
+</ul>
+</section>
 
-<h2>Health information</h2>
-<p>Medicines, symptoms and other health entries are for your own tracking. They're private unless you choose to share them. Meowfee isn't a medical service and doesn't give medical advice.</p>
+<section id="sources" aria-labelledby="sources-h">
+<h2 id="sources-h"><span class="n">7</span><span>Where the data comes from</span></h2>
+<ul>
+<li><b>You:</b> what you type, upload or switch on.</li>
+<li><b>Your device:</b> location, battery and device details, only when you allow it.</li>
+<li><b>Your partner:</b> things your partner adds may be about you (for example a shared photo, an event, or money they record as yours, such as income they add to your account).</li>
+<li><b>Google or Microsoft:</b> if you sign in with them.</li>
+<li><b>Automatically:</b> IP addresses, times and security events when you use Meowfee.</li>
+</ul>
+</section>
 
-<h2>Changes</h2>
-<p>If this policy changes in a way that matters, we'll tell you in the app before it takes effect.</p>
-<p><a href="/">← Back to Meowfee</a> · <a href="/terms">Terms of use</a></p>
-</main></body></html>
+<section id="sharing" aria-labelledby="sharing-h">
+<h2 id="sharing-h"><span class="n">8</span><span>Who can see your data</span></h2>
+<h3>Your partner</h3>
+<ul>
+<li>Your partner can see things you add to your shared space, unless you mark them <b>private</b> (“just yours”). Money records can be “🔒 just yours”, “👀 yours but visible” or “💞 shared”. Some kinds are always private, including period logs, alarms, sounds and gift ideas.</li>
+<li>Your partner can see your profile, except your background picture and app settings.</li>
+<li>Location, battery, activity and online/last seen are each <b>off until you switch them on</b>. You can pause all of them at once. You can also turn off read receipts and notification previews.</li>
+<li>Your partner may be able to save, screenshot or forward what you share. Only share what you're comfortable with.</li>
+<li>During a voice or video call, your devices connect directly, so each of you can see the other's internet (IP) address.</li>
+</ul>
+<h3>Me, as the person running Meowfee</h3>
+<ul>
+<li>The admin screen shows me limited account details: username, display name, email, role, whether the account is linked or suspended, when it was created and was last active, and overall totals. It has <b>no way to read</b> your messages, photos, notes, health data, money or location.</li>
+<li>Because I run the server and database, I could technically access stored data. I will only do so when it's necessary to fix a problem you ask me to help with (with your permission), to keep the Service secure, to investigate a serious misuse report, or when the law requires it, and only as much as needed.</li>
+</ul>
+<h3>Nobody else</h3>
+<p>Other Meowfee users can't see your data. The only exceptions are the service providers listed below and legal requests (<a href="#legal">section 10</a>).</p>
+</section>
+
+<section id="others" aria-labelledby="others-h">
+<h2 id="others-h"><span class="n">9</span><span>Service providers and outside services</span></h2>
+<p>Meowfee relies on a few outside services. Some act for me to run Meowfee (<b>processors</b>). Others are contacted only when you use a feature. Here is what each one gets:</p>
+<div class="table-wrap stack"><table>
+<thead><tr><th scope="col">Service</th><th scope="col">Why</th><th scope="col">What it receives</th></tr></thead>
+<tbody>
+<tr><td data-label="Service"><b>Microsoft Azure</b> (Malaysia West)</td><td data-label="Why">Hosting: the server, the PostgreSQL database and its backups</td><td data-label="What it receives">Stores all Meowfee data, encrypted at rest, on my behalf. Microsoft acts as my processor.</td></tr>
+<tr><td data-label="Service"><b>Google (Gmail)</b></td><td data-label="Why">Sending email</td><td data-label="What it receives">Your email address, your display name and the email content (such as a sign-in code).</td></tr>
+<tr><td data-label="Service"><b>Google, Microsoft</b> sign-in</td><td data-label="Why">“Continue with Google / Microsoft”, only if you use it</td><td data-label="What it receives">That you are signing in to Meowfee. They send me your account ID, name and email.</td></tr>
+<tr><td data-label="Service"><b>Push services</b> (Google, Mozilla, Apple, depending on your browser)</td><td data-label="Why">Notifications when the app is closed, only if you allow them</td><td data-label="What it receives">Your browser's push address and encrypted notifications they can't read, plus timing and size.</td></tr>
+<tr><td data-label="Service"><b>OpenStreetMap, Esri (ArcGIS)</b></td><td data-label="Why">Map pictures, loaded by your device</td><td data-label="What it receives">Your IP address and the map area you're looking at, which can show roughly where you or your partner are.</td></tr>
+<tr><td data-label="Service"><b>Google Fonts</b></td><td data-label="Why">The app's fonts, loaded by your device</td><td data-label="What it receives">Your IP address and browser details. (These legal pages don't use them.)</td></tr>
+<tr><td data-label="Service"><b>Google STUN servers</b></td><td data-label="Why">Connecting voice and video calls</td><td data-label="What it receives">Your device's IP address. Call audio and video don't pass through them.</td></tr>
+<tr><td data-label="Service"><b>YouTube, Spotify</b></td><td data-label="Why">“Watch &amp; listen together”, only when you use it</td><td data-label="What it receives">Their players load on your device, so they get your IP address, what you play and their own cookies.</td></tr>
+<tr><td data-label="Service"><b>Google Maps, Google Calendar</b></td><td data-label="Why">“Directions” and “Add to calendar” links, only when you tap them</td><td data-label="What it receives">The place or event in the link, plus whatever Google collects when you open it.</td></tr>
+<tr><td data-label="Service"><b>Open-Meteo</b></td><td data-label="Why">Weather, asked by the server</td><td data-label="What it receives">Coordinates rounded to about 1 km. Never your name or account.</td></tr>
+<tr><td data-label="Service"><b>Open Food Facts</b></td><td data-label="Why">Food search, asked by the server</td><td data-label="What it receives">The words you search for. Never your identity.</td></tr>
+<tr><td data-label="Service"><b>KLIPY or GIPHY</b></td><td data-label="Why">GIF and sticker search, asked by the server</td><td data-label="What it receives">The words you search for. Never your identity.</td></tr>
+<tr><td data-label="Service"><b>Yahoo Finance</b></td><td data-label="Why">Market prices, charts and price alerts, asked by the server</td><td data-label="What it receives">The ticker symbols and currencies being looked up. Never your holdings or identity.</td></tr>
+<tr><td data-label="Service"><b>Frankfurter</b> (European Central Bank rates)</td><td data-label="Why">Exchange rates, asked by the server</td><td data-label="What it receives">Currency codes only.</td></tr>
+<tr><td data-label="Service"><b>Google public holiday calendars</b></td><td data-label="Why">Public holidays, asked by the server</td><td data-label="What it receives">The country only.</td></tr>
+<tr><td data-label="Service"><b>Websites you link to in chat</b></td><td data-label="Why">Link previews, fetched by the server</td><td data-label="What it receives">A request for that web address from the Meowfee server (not your device).</td></tr>
+<tr><td data-label="Service"><b>Let's Encrypt / ZeroSSL</b></td><td data-label="Why">HTTPS certificates</td><td data-label="What it receives">Only the server's web address. No user data.</td></tr>
+</tbody></table></div>
+<p>Receipt reading (OCR) runs <b>on the Meowfee server itself</b>, and the photo isn't sent anywhere else. Where outside services are contacted by the server, they see the server's address, not yours.</p>
+</section>
+
+<section id="legal" aria-labelledby="legal-h">
+<h2 id="legal-h"><span class="n">10</span><span>Requests from police, courts and authorities</span></h2>
+<ul>
+<li>I will only disclose personal data to authorities when Malaysian law requires it, such as a valid court order or a lawful demand from an authority with the power to make it, or when it is necessary to prevent serious harm to someone.</li>
+<li>I will check that each request is lawful and give only the minimum data required. I will push back on requests that are too broad. Health, period and intimacy data will get the highest level of care.</li>
+<li>Unless the law forbids it or someone's safety is at risk, I will tell you about the request before disclosing, so you can object.</li>
+<li>If Meowfee is ever transferred to someone else (see the <a href="/terms#general">Terms</a>), your data would go with it only if the new operator agrees to this policy, and I would tell you first.</li>
+</ul>
+</section>
+
+<section id="transfers" aria-labelledby="transfers-h">
+<h2 id="transfers-h"><span class="n">11</span><span>Data outside Malaysia</span></h2>
+<ul>
+<li>Your data is <b>stored in Malaysia</b>, in Microsoft Azure's Malaysia West region, including the database backups.</li>
+<li>Some of the services in <a href="#others">section 9</a> are based outside Malaysia (for example in the United States, the European Union or the United Kingdom). When you use the related feature, the limited data shown there goes to them.</li>
+<li>Under section 129 of the PDPA, these transfers happen because they are necessary to provide the feature you asked for, or with your consent, and I choose services that publish their own privacy protections. You can avoid most of them by not using the related feature.</li>
+</ul>
+</section>
+
+<section id="retention" aria-labelledby="retention-h">
+<h2 id="retention-h"><span class="n">12</span><span>How long data is kept</span></h2>
+<div class="table-wrap stack"><table>
+<thead><tr><th scope="col">Data</th><th scope="col">How long</th></tr></thead>
+<tbody>
+<tr><td data-label="Data">Your account and what you add</td><td data-label="How long">Until you delete it or delete your account.</td></tr>
+<tr><td data-label="Data">Location history</td><td data-label="How long">The time you choose in Settings → Privacy &amp; data (none, or 1 to 90 days; 7 days by default). Turning location sharing off deletes your location.</td></tr>
+<tr><td data-label="Data">Disappearing messages</td><td data-label="How long">24 hours, 7 days or 90 days, as set in the chat (unless someone keeps them).</td></tr>
+<tr><td data-label="Data">Sign-in sessions</td><td data-label="How long">End after 90 days without use, or when you sign out.</td></tr>
+<tr><td data-label="Data">Sign-in codes</td><td data-label="How long">Valid for 15 minutes.</td></tr>
+<tr><td data-label="Data">Security logs</td><td data-label="How long">Up to 90 days, longer only if needed to investigate a specific incident.</td></tr>
+<tr><td data-label="Data">Imported statements and scanned receipts</td><td data-label="How long">Not kept. Only the entries you save are kept.</td></tr>
+<tr><td data-label="Data">Database backups</td><td data-label="How long">About 7 days, then automatically replaced.</td></tr>
+<tr><td data-label="Data">Emails with me</td><td data-label="How long">As long as needed to deal with your request, then deleted, unless needed for a legal claim.</td></tr>
+</tbody></table></div>
+<h3>When you delete your account</h3>
+<p>Your account, profile, sessions, notification subscriptions, location, and everything you added (messages, photos, files, entries and logs) are deleted straight away, including things you had shared with your partner. Deleted data may stay in the database backups for up to about 7 days until they are replaced. Backups are only used to recover from disasters. If one is ever restored, I will delete your data again. Things your partner added stay with your partner.</p>
+<h3>When you uncouple</h3>
+<p>Your private things and personal trackers move with you to your own space. Messages you sent and things you shared in the couple's space stay in your former partner's copy of that space. You can delete your own messages first (“delete for everyone” works for 48 hours) or delete your account, which removes everything you added.</p>
+</section>
+
+<section id="security" aria-labelledby="security-h">
+<h2 id="security-h"><span class="n">13</span><span>How your data is protected</span></h2>
+<ul>
+<li>All connections use HTTPS (TLS encryption).</li>
+<li>Passwords are hashed with scrypt. Session tokens and sign-in codes are stored only as hashes.</li>
+<li>Sign-in attempts are rate-limited, and every request is checked so you can only reach your own data and what your partner shares with you.</li>
+<li>Meowfee uses strict browser security settings (such as a Content Security Policy) and checks uploaded files.</li>
+<li>Microsoft Azure encrypts the database, backups and server disks at rest. Server access is limited to me.</li>
+<li><b>Limits:</b> Meowfee is <b>not end-to-end encrypted</b>, so data is readable on the server. The PIN app lock only protects the device where you set it. No system is perfectly secure, and I can't guarantee data will never be accessed without permission, lost or changed.</li>
+</ul>
+</section>
+
+<section id="breach" aria-labelledby="breach-h">
+<h2 id="breach-h"><span class="n">14</span><span>If there is a data breach</span></h2>
+<ul>
+<li>If a breach of personal data happens, I will act quickly to contain it, assess the risk, and keep a record of it.</li>
+<li>As required by the PDPA, I will notify the Personal Data Protection Commissioner as soon as practicable (within 72 hours). If the breach is likely to cause you significant harm, I will tell you directly without unnecessary delay (within 7 days of notifying the Commissioner), with what happened and what you can do.</li>
+</ul>
+</section>
+
+<section id="rights" aria-labelledby="rights-h">
+<h2 id="rights-h"><span class="n">15</span><span>Your rights and how to use them</span></h2>
+<p>You have these rights, whether or not the PDPA strictly applies:</p>
+<dl>
+<dt>See your data (access)</dt><dd>See most of it in the app, or ask me for a copy.</dd>
+<dt>Correct it</dt><dd>Edit it in the app, or ask me to correct anything inaccurate, incomplete, misleading or out of date.</dd>
+<dt>Take it with you (portability)</dt><dd>Settings → Privacy &amp; data → <b>Download my data</b> gives you your profile, entries, messages and location history in a machine-readable file (JSON). Chats can also be exported with media, and trackers as CSV.</dd>
+<dt>Withdraw consent</dt><dd>Switch sharing off, delete entries, turn off the period tracker, or delete your account.</dd>
+<dt>Delete it</dt><dd>Delete entries at any time, or your whole account in Settings → Privacy &amp; data → Delete account.</dd>
+<dt>Object or limit processing</dt><dd>Ask me to stop processing that is causing, or likely to cause, you substantial damage or distress.</dd>
+<dt>No direct marketing</dt><dd>Meowfee doesn't do it. If that ever changed, you could refuse it.</dd>
+<dt>Complain</dt><dd>Email me first. You can also complain to the Personal Data Protection Commissioner (Jabatan Perlindungan Data Peribadi, <a href="https://www.pdp.gov.my" rel="noopener">pdp.gov.my</a>).</dd>
+</dl>
+<p>To make a request, email <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a> from the email on your account. I may need to confirm it's you. Requests are <b>free</b>, and I will reply within <b>21 days</b>. If I can't do what you ask (for example because it would reveal another person's data), I'll explain why.</p>
+</section>
+
+<section id="choices" aria-labelledby="choices-h">
+<h2 id="choices-h"><span class="n">16</span><span>Your controls in the app</span></h2>
+<ul>
+<li><b>What you share</b> (Settings → You &amp; your partner): location, battery, activity and online/last seen, each on its own; pause everything.</li>
+<li><b>Private items:</b> mark diary entries, photos, notes and other things as private, and set money records to just yours, visible or shared.</li>
+<li><b>Chat:</b> read receipts, notification previews, disappearing messages, view-once media, delete for everyone.</li>
+<li><b>Privacy &amp; data:</b> location history length, download my data, delete account.</li>
+<li><b>Sign-in &amp; security:</b> your devices (sign out one or all), password, linked Google/Microsoft accounts, PIN app lock.</li>
+<li><b>Device settings:</b> you can deny or withdraw location, camera, microphone and notification permissions at any time.</li>
+<li><b>Uncouple</b> at any time (Settings → You &amp; your partner).</li>
+</ul>
+</section>
+
+<section id="people" aria-labelledby="people-h">
+<h2 id="people-h"><span class="n">17</span><span>Information about other people</span></h2>
+<ul>
+<li>When you add information about someone else, such as your partner, an emergency contact, or people in photos, you should only add what you have the right to share, and be fair to them.</li>
+<li>If your partner has added something about you that you want corrected or removed, ask them, or contact me and I'll help where I can.</li>
+<li>Linking with someone, or sharing your location, must always be free and voluntary. If someone is pressuring you, you can stop sharing, uncouple or delete your account at any time.</li>
+</ul>
+</section>
+
+<section id="children" aria-labelledby="children-h">
+<h2 id="children-h"><span class="n">18</span><span>Children</span></h2>
+<p>Meowfee is only for people aged <b>18 and over</b>. I don't knowingly collect data from anyone younger. If you believe someone under 18 has an account, tell me and I will delete it.</p>
+</section>
+
+<section id="cookies" aria-labelledby="cookies-h">
+<h2 id="cookies-h"><span class="n">19</span><span>Cookies and storage on your device</span></h2>
+<ul>
+<li>Meowfee uses <b>one essential cookie</b> to keep you signed in (and a short-lived one during Google or Microsoft sign-in). They are not used for tracking or advertising.</li>
+<li>Your browser also stores app settings and an offline copy of the app (see <a href="#collect">section 3</a>). Clearing your browser data removes them.</li>
+<li>YouTube, Spotify and the other outside services in <a href="#others">section 9</a> may set their own cookies when you use them.</li>
+</ul>
+</section>
+
+<section id="automated" aria-labelledby="automated-h">
+<h2 id="automated-h"><span class="n">20</span><span>Predictions and automated features</span></h2>
+<p>Meowfee makes calculations such as period predictions, safe-to-spend amounts, tax estimates, suggested categories and alerts. They are suggestions for you only. Meowfee makes no automated decisions that have legal or similarly significant effects on you.</p>
+</section>
+
+<section id="changes" aria-labelledby="changes-h">
+<h2 id="changes-h"><span class="n">21</span><span>Changes to this policy</span></h2>
+<ul>
+<li>When this policy changes, the date and version at the top change.</li>
+<li>For important changes, especially using data in a new way or sharing it with someone new, I'll tell you in the app or by email at least <b>14 days</b> in advance, and ask for your consent where the law requires it.</li>
+</ul>
+</section>
+
+<section id="language" aria-labelledby="language-h">
+<h2 id="language-h"><span class="n">22</span><span>Language</span></h2>
+<p>This policy is available in English and in Bahasa Melayu (<a href="/privasi">Dasar privasi</a>), as the PDPA requires. If the two versions differ, the <b>English version prevails</b>, to the extent the law allows.</p>
+</section>
+
+<section id="contact" aria-labelledby="contact-h">
+<h2 id="contact-h"><span class="n">23</span><span>Contact</span></h2>
+<p>Lee Jennsen, Malaysia · <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a></p>
+<p>I am the contact for all data protection questions, requests and complaints about Meowfee.</p>
+</section>
+</main>
+</div>
+<a class="totop" href="#top"><span aria-hidden="true">↑</span> Top</a>
+<footer>
+<nav aria-label="Meowfee"><a href="/">Back to Meowfee</a><a href="/terms">Terms of use</a><a href="/privasi" lang="ms">Bahasa Melayu</a><a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a></nav>
+<p>Meowfee is a free personal project run by Lee Jennsen in Malaysia. Version 2026-11-18.</p>
+</footer>
+</body>
+</html>
