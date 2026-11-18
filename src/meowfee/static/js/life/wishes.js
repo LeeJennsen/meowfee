@@ -3,13 +3,15 @@
 // got. Theirs: reserve a gift, mark it bought and given. Reservations are
 // your own private notes, so your partner never sees what's coming.
 import { h, store, fail, formSheet, loadItems, addItem, saveItem, removeItem, money, dayKey, dateLabel, toast, confirmBox, burst } from "../core.js";
-import { empty, fab, mine } from "./common.js";
+import { mine } from "./common.js";
+import { toolPage, card, list as klist, row as krow, stats, stat, empty, fab, segmented, disclosure, banner, kicon } from "../ui/kit.js";
 
+const SECTIONS = [{ key: "all", label: "Wishlist", icon: "wishes", cat: "together" }];
 const PRIORITY = { 3: ["⭐⭐⭐", "Must-have"], 2: ["⭐⭐", "Would love"], 1: ["⭐", "Nice to have"] };
 const OCCASIONS = ["Birthday", "Anniversary", "Christmas", "Hari Raya", "Chinese New Year", "Deepavali", "Valentine's", "Just because"];
 const EMOJI = ["🎁", "👗", "👟", "📚", "🎮", "💄", "🎧", "🧸", "✈️", "🍰", "⌚", "💍", "🏡", "🪴"];
 
-export async function wishes(_, state, draw) {
+export async function wishes(_params, state, draw) {
   const [all, gifts] = await Promise.all([loadItems("wish"), loadItems("gift").catch(() => [])]);
   state.person ||= "me"; state.sort ||= "priority";
   const p = store.partner?.display_name || "Partner";
@@ -25,32 +27,30 @@ export async function wishes(_, state, draw) {
   const birthday = store.partner?.profile?.birthday;
   const nextBday = birthday ? (() => { const b = new Date(birthday), n = new Date(); const d = new Date(n.getFullYear(), b.getMonth(), b.getDate()); if (d < new Date(n.toDateString())) d.setFullYear(n.getFullYear() + 1); return d; })() : null;
 
-  const row = (w) => {
+  const item = (w) => {
     const g = state.person === "partner" ? giftFor(w) : null;
     const [stars] = PRIORITY[w.priority || 2];
-    return h("li.wish", { onclick: () => (state.person === "me" ? wishForm(w) : giftSheet(w, g)), style: { cursor: "pointer" } },
-      h("span.tx-i", w.emoji || "🎁"),
-      h("div.grow", h("b", w.title), h("br"),
-        h("small.muted", [stars, w.price ? money(w.price) : null, w.occasion, w.note].filter(Boolean).join(" · ")),
-        w.link ? h("div", h("a", { href: w.link, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, "Open link ↗")) : null),
-      state.person === "partner" ? h("span.mpill" + (g ? (g.status === "reserved" ? ".warn" : ".good") : ""), g ? { reserved: "🔒 You're getting it", bought: "🛍️ Bought", given: "🎁 Given" }[g.status] : "Available") : null);
+    return krow({
+      emoji: w.emoji || "🎁", title: w.title, onclick: () => (state.person === "me" ? wishForm(w) : giftSheet(w, g)),
+      sub: [stars, w.price ? money(w.price) : null, w.occasion, w.note].filter(Boolean).join(" · "),
+      extra: w.link ? h("a", { href: w.link, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, "Open link") : null,
+      value: state.person === "partner" ? (g ? { reserved: "You're getting it", bought: "Bought", given: "Given" }[g.status] : "Available") : null,
+      tone: g ? (g.status === "reserved" ? "muted" : "in") : "muted",
+    });
   };
-
-  return h("div.life-tool.wishes",
-    h("div.chips", h("button.chip" + (state.person === "me" ? ".on" : ""), { onclick: () => { state.person = "me"; state.occ = null; draw(); } }, "My wishlist"),
-      store.partner ? h("button.chip" + (state.person === "partner" ? ".on" : ""), { onclick: () => { state.person = "partner"; state.occ = null; draw(); } }, `${p}'s`) : null),
-    state.person === "partner" ? h("section.card.tips",
-      h("p", `Tap a wish to reserve it. Only you can see what you've reserved or bought: ${p} won't.`),
-      h("div.kpis", h("div.kpi", h("small", "You're getting"), h("b", theirs.filter((w) => giftFor(w) && giftFor(w).status !== "given").length)),
-        h("div.kpi", h("small", "Gift budget so far"), h("b", money(reservedCost))),
-        nextBday ? h("div.kpi", h("small", `${p}'s birthday`), h("b", `${Math.round((nextBday - new Date(new Date().toDateString())) / 864e5)} days`), h("span", dateLabel(dayKey(nextBday)))) : null)) : null,
-    h("div.row.photo-tools",
-      occasions.length ? h("div.chips", h("button.chip" + (!state.occ ? ".on" : ""), { onclick: () => { state.occ = null; draw(); } }, "All"), occasions.map((o) => h("button.chip" + (state.occ === o ? ".on" : ""), { onclick: () => { state.occ = o; draw(); } }, o))) : h("span.grow"),
-      h("select", { "aria-label": "Sort", onchange: (e) => { state.sort = e.target.value; draw(); } }, [["priority", "Most wanted"], ["price", "Cheapest"], ["new", "Newest"]].map(([v, l]) => h("option", { value: v, selected: state.sort === v }, l)))),
-    shown.length ? h("section.card", h("ul.list", shown.map(row)), total ? h("small.muted", `Total ${money(total)}`) : null)
-      : empty("🎁", state.person === "me" ? "Add things you'd love: it makes gifts easy for them." : `${p} hasn't added any wishes yet.`),
-    got.length ? h("details.card", h("summary", `🎉 Got it (${got.length})`), h("ul.list", got.map((w) => h("li", h("span.tx-i", w.emoji || "🎁"), h("div.grow", h("b", w.title), h("br"), h("small.muted", `received ${dateLabel(w.received)}`)))))) : null,
-    state.person === "me" ? fab(() => wishForm()) : null);
+  const add = () => wishForm();
+  return toolPage({ tool: "wishes", sections: SECTIONS, current: "all", cls: "life-tool wishes", action: state.person === "me" ? fab({ label: "Add a wish", onclick: add }) : null },
+    store.partner ? segmented([["me", "My wishlist"], ["partner", `${p}'s`]], state.person, (v) => { state.person = v; state.occ = null; draw(); }, { label: "Wishlist" }) : null,
+    state.person === "partner" ? card({ title: "Gift plans", icon: "wishes" },
+      h("p.muted", `Tap a wish to reserve it. Only you can see what you've reserved or bought: ${p} won't.`),
+      stats([stat("You're getting", theirs.filter((w) => giftFor(w) && giftFor(w).status !== "given").length), stat("Gift budget so far", money(reservedCost)),
+        ...(nextBday ? [stat(`${p}'s birthday`, `${Math.round((nextBday - new Date(new Date().toDateString())) / 864e5)} days`, { sub: dateLabel(dayKey(nextBday)) })] : [])])) : null,
+    occasions.length ? segmented([["", "All"], ...occasions.map((o) => [o, o])], state.occ || "", (v) => { state.occ = v || null; draw(); }, { label: "Occasion", small: true }) : null,
+    list.length ? h("div.row", { style: { justifyContent: "flex-end" } }, h("select", { "aria-label": "Sort", onchange: (e) => { state.sort = e.target.value; draw(); } }, [["priority", "Most wanted"], ["price", "Cheapest"], ["new", "Newest"]].map(([v, l]) => h("option", { value: v, selected: state.sort === v }, l)))) : null,
+    shown.length ? card({ title: state.person === "me" ? "My wishes" : `${p}'s wishes`, note: total ? `Total ${money(total)}` : null }, klist(shown.map(item)))
+      : empty({ icon: "wishes", title: "No wishes yet", text: state.person === "me" ? "Add things you'd love: it makes gifts easy for them." : `${p} hasn't added any wishes yet.`,
+        action: state.person === "me" ? { label: "Add a wish", onclick: add } : null }),
+    got.length ? card({ title: "Got it", icon: "check", note: String(got.length) }, klist(got.map((w) => krow({ emoji: w.emoji || "🎁", title: w.title, sub: `received ${dateLabel(w.received)}` })))) : null);
 }
 
 function wishForm(w = {}) {
@@ -66,7 +66,7 @@ function wishForm(w = {}) {
     const out = { ...d, priority: Number(d.priority) || 2, price: d.price || null, link: d.link || null };
     w.id ? await saveItem("wish", w.id, out) : await addItem("wish", out);
   }, { submit: w.id ? "Save" : "Add", extra: w.id ? (_, close) => h("div",
-    h("button.btn.ghost.block", { type: "button", style: { marginBottom: "8px" }, onclick: async () => { await saveItem("wish", w.id, { received: dayKey() }).catch(fail); burst("🎉", 14); close(); } }, "🎉 I got it"),
+    h("button.btn.ghost.block", { type: "button", style: { marginBottom: "8px" }, onclick: async () => { await saveItem("wish", w.id, { received: dayKey() }).catch(fail); burst("🎉", 14); close(); } }, "I got it"),
     h("button.btn.line.block", { type: "button", style: { marginBottom: "10px" }, onclick: async () => { if (await confirmBox("Remove this wish?", { danger: true, ok: "Remove" })) { await removeItem("wish", w.id).catch(fail); close(); } } }, "Remove")) : null });
 }
 
@@ -74,12 +74,12 @@ function wishForm(w = {}) {
 function giftSheet(w, g) {
   formSheet(`${w.emoji || "🎁"} ${w.title}`, [
     { type: "section", label: [w.price ? `about ${money(w.price)}` : null, w.occasion, w.note].filter(Boolean).join(" · ") || "Gift idea" },
-    { name: "status", label: "Your plan", type: "chips", value: g?.status || "reserved", options: [["reserved", "🔒 I'll get it"], ["bought", "🛍️ Bought"], ["given", "🎁 Given"]] },
+    { name: "status", label: "Your plan", type: "chips", value: g?.status || "reserved", options: [["reserved", "I'll get it"], ["bought", "Bought"], ["given", "Given"]] },
     { name: "paid", label: "What you paid (optional)", type: "number", step: "0.01", value: g?.paid ?? "" },
     { name: "note", label: "Private note", value: g?.note || "", placeholder: "Where it's hidden, wrap it in blue…" },
   ], async (d) => {
     const out = { wish: w.id, status: d.status, paid: d.paid || null, note: d.note || "", private: true };
     g ? await saveItem("gift", g.id, out) : await addItem("gift", out);
-    toast(d.status === "reserved" ? "Reserved: only you can see this" : d.status === "bought" ? "Marked bought 🛍️" : "Given 🎁");
+    toast(d.status === "reserved" ? "Reserved: only you can see this" : d.status === "bought" ? "Marked bought" : "Given");
   }, { submit: g ? "Save" : "I'll get it", extra: g ? (_, close) => h("button.btn.line.block", { type: "button", style: { marginBottom: "10px" }, onclick: async () => { await removeItem("gift", g.id).catch(fail); close(); } }, "Un-reserve") : null });
 }

@@ -5,6 +5,14 @@ import { daysBack, avg, round, correlation } from "./kit.js";
 import { waterGoal, mlOf } from "./water.js";
 import { MOODS } from "../data.js";
 import { single } from "../app/solo.js";
+import { toolPage, sectionKey, keep, card, list, row, stats, stat, segmented, disclosure } from "../ui/kit.js";
+
+// Overview (wellbeing, you and your partner) · Trends (moods, messages) · Data (all time, export). See ui/kit.js.
+const SECTIONS = [
+  { key: "overview", label: "Overview", icon: "insights", cat: "us" },
+  { key: "trends", label: "Trends", icon: "report", cat: "us" },
+  { key: "data", label: "Data", icon: "download", cat: "us" },
+];
 
 const RANGES = [[7, "Week"], [30, "Month"], [90, "3 months"], [365, "Year"]];
 const MOOD_COLOR = ["", "#9aa7c7", "#b8b0d8", "#f5c6d6", "#f39ab9", "#f0679a"];
@@ -25,7 +33,8 @@ const ROWS = [
   ["entries", "Diary & letters", (v) => v ?? 0],
 ];
 
-export async function insights(_, state, draw) {
+export async function insights(params, state, draw) {
+  keep("insights", state, ["days"]);
   state.days ||= 30;
   const data = await api(`/api/insights?days=${state.days}`);
   const me = data.people[String(store.me.id)] || {};
@@ -34,67 +43,47 @@ export async function insights(_, state, draw) {
   const t = data.totals;
   const msgs = data.series.reduce((s, x) => s + x.messages, 0);
   const period = RANGES.find((r) => r[0] === state.days)[1].toLowerCase();
-  const ranges = h("div.chips.range", RANGES.map(([d, l]) => h("button.chip" + (state.days === d ? ".on" : ""), { onclick: () => { state.days = d; draw(); } }, l)));
+  const ranges = segmented(RANGES.map(([d, l]) => [d, l]), state.days, (d) => { state.days = d; draw(); }, { label: "Period", small: true });
+  const key = sectionKey(params, SECTIONS);
+  const solo = single();
+  const kv = (rows) => list(rows.map(([k, label, fmt]) => row({ title: label, value: fmt(me[k]) })));
+  const totals = solo ? [[t.photos, "Photos", "photos"], [t.moments, "Moments", "story"], [t.events, "Plans", "calendar"], [t.diary, "Diary entries", "diary"]]
+    : [[t.messages, "Messages", "chat"], [t.photos, "Photos", "photos"], [t.moments, "Moments", "story"], [t.events, "Plans", "calendar"], [t.letters, "Letters", "letters"], [t.diary, "Diary entries", "diary"]];
 
-  if (single()) {
-    // Fewer, clearer numbers: wellbeing first, then your period at a glance; the rest folded away.
-    const mine = ROWS.filter(([k]) => !["messages", "nudges"].includes(k));
-    return h("div", ranges,
+  const overview = async () => {
+    if (solo) {
+      // Fewer, clearer numbers: wellbeing first, then your period at a glance; the rest folded away.
+      const mine = ROWS.filter(([k]) => !["messages", "nudges"].includes(k));
+      return [ranges, await wellbeing(state.days),
+        card({ title: `Your ${period}`, icon: "report" }, kv(mine.slice(0, 6))),
+        disclosure("More numbers", { icon: "more" }, kv(mine.slice(6)))];
+    }
+    return [ranges,
+      stats([stat("Check-in streak", `${data.together_streak} days`, { icon: "heart", sub: "both of you checked in" }), stat("Messages", msgs.toLocaleString(), { icon: "chat", sub: `this ${period}` })]),
       await wellbeing(state.days),
-      h("h2.section-title", `Your ${period}`),
-      h("div.card", h("ul.list.kv-list", mine.slice(0, 6).map(([key, label, fmt]) => h("li", h("span.grow", label), h("b", fmt(me[key])))))),
-      h("details.more-card", h("summary", "More numbers"),
-        h("div.card", h("ul.list.kv-list", mine.slice(6).map(([key, label, fmt]) => h("li", h("span.grow", label), h("b", fmt(me[key])))))),
-        h("h2.section-title", "Moods"), h("div.card", moodGrid(data)),
-        h("h2.section-title", "All time"),
-        h("div.totals", [[t.photos, "photos", "📸"], [t.moments, "moments", "🌱"], [t.events, "plans", "📅"], [t.diary, "diary entries", "📔"]]
-          .map(([n, l, e]) => h("div", h("span", e), h("b", (n || 0).toLocaleString()), h("small", l))))),
-      exportCard());
-  }
-
-  return h("div",
-    ranges,
-
-    h("section.card.insight-hero",
-      h("div", h("b", data.together_streak), h("small", data.together_streak === 1 ? "day you've both checked in" : "days in a row you've both checked in")),
-      h("div", h("b", msgs.toLocaleString()), h("small", `messages this ${period}`))),
-
-    await wellbeing(state.days),
-    h("h2.section-title", "You and " + name),
-    h("div.card.compare",
-      h("div.compare-head", h("span.avatar.sm", store.me.profile?.emoji || initial(store.me)), h("span.grow"), h("span.avatar.sm.you", store.partner?.profile?.emoji || initial(store.partner))),
-      ROWS.map(([key, label, fmt, cap]) => {
-        const a = me[key] ?? 0, b = them[key] ?? 0;
-        const top = cap || Math.max(1, a, b);
-        return h("div.compare-row",
-          h("b.a", fmt(me[key])),
-          h("div.mid", h("small", label),
-            h("div.duo", h("i.a", { style: { width: `${Math.min(100, (100 * a) / top)}%` } }), h("i.b", { style: { width: `${Math.min(100, (100 * b) / top)}%` } }))),
-          h("b.b", fmt(them[key])));
-      }),
-      h("small.muted", `Only what ${name} shares is counted for them.`)),
-
-    h("h2.section-title", "Moods"),
-    h("div.card", moodGrid(data)),
-
-    h("h2.section-title", "Messages"),
-    h("div.card", bars(bucket(data.series, state.days), { fmt: (v) => v })),
-
-    h("h2.section-title", "All time"),
-    h("div.totals",
-      [[t.messages, "messages", "💬"], [t.photos, "photos", "📸"], [t.moments, "moments", "💞"], [t.events, "plans", "📅"], [t.letters, "letters", "💌"], [t.diary, "diary entries", "📔"]]
-        .map(([n, l, e]) => h("div", h("span", e), h("b", (n || 0).toLocaleString()), h("small", l)))),
-
-    exportCard());
-}
-
-function exportCard() {
-  return [h("h2.section-title", "Take your data with you"),
-    h("div.card",
-      h("p.muted", "Download any tracker as a spreadsheet (CSV). Opens in Excel, Numbers or Google Sheets."),
-      h("div.chips", { style: { flexWrap: "wrap" } },
-        [["expense", "💰 Budget"], ["food", "🍱 Food"], ["exercise", "🏃 Exercise"], ["sleep", "😴 Sleep"], ["weight", "⚖️ Weight"], ["mood", "🌈 Moods"], ["event", "📅 Calendar"], ["moment", "💞 Story"]]
-          .map(([k, l]) => h("a.chip", { href: `/api/export/${k}.csv`, download: `meowfee-${k}.csv` }, l))))];
+      card({ title: "You and " + name, icon: "users", cls: "compare" },
+        h("div.compare-head", h("span.avatar.sm", store.me.profile?.emoji || initial(store.me)), h("span.grow"), h("span.avatar.sm.you", store.partner?.profile?.emoji || initial(store.partner))),
+        ROWS.map(([k, label, fmt, cap]) => {
+          const a = me[k] ?? 0, b = them[k] ?? 0;
+          const top = cap || Math.max(1, a, b);
+          return h("div.compare-row",
+            h("b.a", fmt(me[k])),
+            h("div.mid", h("small", label),
+              h("div.duo", h("i.a", { style: { width: `${Math.min(100, (100 * a) / top)}%` } }), h("i.b", { style: { width: `${Math.min(100, (100 * b) / top)}%` } }))),
+            h("b.b", fmt(them[k])));
+        }),
+        h("small.muted", `Only what ${name} shares is counted for them.`))];
+  };
+  const trends = () => [ranges,
+    card({ title: "Moods", icon: "moods" }, moodGrid(data)),
+    solo ? null : card({ title: "Messages", icon: "chat" }, bars(bucket(data.series, state.days), { fmt: (v) => v }))];
+  const dataPage = () => [
+    card({ title: "All time", icon: "sparkle" }, stats(totals.map(([n, l, ic]) => stat(l, (n || 0).toLocaleString(), { icon: ic })))),
+    card({ title: "Take your data with you", icon: "download" }, h("p.muted", "Download any tracker as a spreadsheet (CSV). Opens in Excel, Numbers or Google Sheets."),
+      list([["expense", "Budget", "budget"], ["food", "Food", "food"], ["exercise", "Exercise", "exercise"], ["sleep", "Sleep", "sleep"], ["weight", "Weight", "weight"], ["mood", "Moods", "moods"], ["event", "Calendar", "calendar"], ["moment", "Story", "story"]]
+        .map(([k, l, ic]) => row({ icon: ic, title: l, sub: `meowfee-${k}.csv`, chevron: true, onclick: () => { const a = h("a", { href: `/api/export/${k}.csv`, download: `meowfee-${k}.csv` }); document.body.append(a); a.click(); a.remove(); } })))),
+  ];
+  return toolPage({ tool: "insights", sections: SECTIONS, current: key, cls: "life-tool insights" }, await { overview, trends, data: dataPage }[key]());
 }
 
 // One square per day per person, coloured by mood score.
@@ -149,11 +138,10 @@ async function wellbeing(days) {
   const r = correlation(moods.filter((x) => x.user_id === store.me.id && range.includes(x.day)).map((x) => [sleepBy[x.day] ?? null, x.score || 3]));
   say(r != null && r > 0.35, "On nights you sleep longer, your mood the next day tends to be better.");
   const together = workouts.filter((x) => x.together && range.includes(x.day)).length;
-  say(together > 0, `You worked out together ${together} time${together > 1 ? "s" : ""}. 💞`);
+  say(together > 0, `You worked out together ${together} time${together > 1 ? "s" : ""}.`);
   const tile = (n, w) => h("div.wb", h("small", n), h("b", w.score != null ? `${w.score}` : "—"), h("div.progress.thin.good", h("i", { style: { width: `${w.score || 0}%` } })),
-    h("small.muted", [w.sleep != null ? `😴 ${round(w.sleep, 1)}h` : null, w.water != null ? `💧 ${round(w.water / 1000, 1)}L` : null, `🏃 ${Math.round(w.ex * 7)} min/wk`, w.mood != null ? `🙂 ${round(w.mood, 1)}` : null].filter(Boolean).join(" · ")));
-  return h("section.card",
-    h("h3", "🌿 Wellbeing"),
+    h("small.muted", [w.sleep != null ? `sleep ${round(w.sleep, 1)}h` : null, w.water != null ? `water ${round(w.water / 1000, 1)}L` : null, `active ${Math.round(w.ex * 7)} min/wk`, w.mood != null ? `mood ${round(w.mood, 1)}` : null].filter(Boolean).join(" · ")));
+  return card({ title: "Wellbeing", icon: "sparkle" },
     h("div.wb-row", tile("You", me), them ? tile((store.partner?.display_name ?? "your partner"), them) : null),
     h("small.muted", "Out of 100: sleep, water and activity against your own goals, plus mood. Needs at least two of them logged."),
     notes.length ? h("ul.wb-notes", notes.map((t) => h("li", t))) : h("p.muted", "Keep logging and Meowfee will point out what's changing."));

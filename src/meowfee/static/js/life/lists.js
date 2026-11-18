@@ -5,7 +5,9 @@
 // filter, and who ticked what.
 import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem, toast, money, dayKey, dateLabel, burst } from "../core.js";
 import { DATE_IDEAS } from "../data.js";
-import { empty, fab } from "./common.js";
+import { toolPage, card, list as klist, row, empty, fab, segmented, disclosure, button, glyph, go } from "../ui/kit.js";
+
+const SECTIONS = [{ key: "all", label: "Lists", icon: "lists", cat: "together" }];
 
 const LIST_KINDS = {
   shopping: ["🛒", "Shopping", "Milk, eggs, rice…"], todo: ["✅", "To-do", "Book the dentist…"], bucket: ["🌍", "Bucket list", "See the northern lights…"],
@@ -24,25 +26,24 @@ const nameOf = (uid) => (uid === store.me.id ? "you" : store.partner?.display_na
 
 export async function lists(params, state, draw) {
   const all = await loadItems("list");
-  const open = all.find((l) => String(l.id) === state.open);
+  const open = all.find((l) => String(l.id) === params?.[0]);
   if (open) return listView(open, state, draw);
   const live = all.filter((l) => !l.archived), archived = all.filter((l) => l.archived);
-  return h("div.life-tool.lists",
-    live.length ? h("div.stack", live.map((l) => {
+  return toolPage({ tool: "lists", sections: SECTIONS, current: "all", cls: "life-tool lists", action: fab({ label: "New list", onclick: () => listForm() }) },
+    live.length ? card({}, klist(live.map((l) => {
       const items = l.items || [], n = items.length, d = items.filter((x) => x.done).length, k = kindOf(l);
       const due = items.filter((x) => !x.done && x.due && x.due <= dayKey()).length;
       const mineToDo = items.filter((x) => !x.done && x.who === store.me.id).length;
-      return h("div.card.row.list-card", { onclick: () => { state.open = String(l.id); draw(); } },
-        h("span", { style: { fontSize: "1.6rem" } }, l.emoji || LIST_KINDS[k][0]),
-        h("div.grow", h("b", l.title), h("small.muted", ` · ${LIST_KINDS[k][1]}${l.private ? " · 🔒" : ""}`),
-          h("div.progress.thin", { style: { marginTop: "6px" } }, h("i", { style: { width: n ? `${(100 * d) / n}%` : 0 } })),
-          h("small.muted", [`${d}/${n} done`, due ? `⏰ ${due} due` : null, mineToDo ? `${mineToDo} for you` : null, k === "shopping" && estimate(l) ? `≈ ${money(estimate(l))}` : null].filter(Boolean).join(" · "))));
-    })) : empty("✅", "Shopping, to-dos, your bucket list, packing, places to eat…"),
-    h("div.card.flat", h("h3", "Start from a template"), h("div.chips", Object.entries(TEMPLATES).map(([t, [k, items]]) =>
-      h("button.chip", { onclick: () => addItem("list", { title: t, kind: k, emoji: LIST_KINDS[k][0], items: items.map((text) => ({ text, done: false, by: store.me.id })) }).then(() => toast(`“${t}” added`)).catch(fail) }, `${LIST_KINDS[k][0]} ${t}`)))),
-    archived.length ? h("details.card", h("summary", `Archived (${archived.length})`), h("ul.list", archived.map((l) => h("li", h("div.grow", `${l.emoji || "📝"} ${l.title}`),
-      h("button.btn.small.ghost", { onclick: () => saveItem("list", l.id, { archived: false }).catch(fail) }, "Restore"))))) : null,
-    fab(() => listForm()));
+      return row({ cls: "list-card", emoji: l.emoji || LIST_KINDS[k][0], title: l.title, badge: l.private ? glyph("lock") : null, chevron: true, onclick: () => go("lists", String(l.id)),
+        sub: [LIST_KINDS[k][1], `${d}/${n} done`, due ? `${due} due` : null, mineToDo ? `${mineToDo} for you` : null, k === "shopping" && estimate(l) ? `≈ ${money(estimate(l))}` : null].filter(Boolean).join(" · "),
+        extra: h("div.progress.thin", h("i", { style: { width: n ? `${(100 * d) / n}%` : 0 } })) });
+    })))
+      : empty({ icon: "lists", title: "No lists yet", text: "Shopping, to-dos, your bucket list, packing, places to eat…", action: { label: "New list", onclick: () => listForm() } }),
+    disclosure("Start from a template", { icon: "sparkle", sub: "Groceries, packing, date ideas…" },
+      h("div.chips", Object.entries(TEMPLATES).map(([t, [k, items]]) =>
+        h("button.chip", { onclick: () => addItem("list", { title: t, kind: k, emoji: LIST_KINDS[k][0], items: items.map((text) => ({ text, done: false, by: store.me.id })) }).then(() => toast(`“${t}” added`)).catch(fail) }, `${LIST_KINDS[k][0]} ${t}`)))),
+    archived.length ? disclosure(`Archived (${archived.length})`, { icon: "doc" }, klist(archived.map((l) => row({ emoji: l.emoji || "📝", title: l.title,
+      trailing: button("Restore", () => saveItem("list", l.id, { archived: false }).catch(fail), { icon: "undo" }) })))) : null);
 }
 
 const estimate = (l) => (l.items || []).filter((x) => !x.done || x.bought).reduce((t, x) => t + (x.price || 0) * (x.qty || 1), 0);
@@ -72,31 +73,30 @@ function listView(open, state, draw) {
   if (k === "todo") visible.sort(([a], [b]) => (a.done - b.done) || ((b.prio || 0) - (a.prio || 0)) || (a.due || "9").localeCompare(b.due || "9"));
   else visible.sort(([a], [b]) => a.done - b.done);
   const total = estimate(open);
-  return h("div.life-tool.lists",
-    h("button.btn.small.ghost", { onclick: () => { state.open = null; draw(); } }, "‹ All lists"),
-    h("section.card",
-      h("div.row.between", h("h2", `${open.emoji || LIST_KINDS[k][0]} ${open.title}`), h("button.btn.small.ghost", { onclick: () => listForm(open) }, "Edit")),
-      h("div.row", input, h("button.btn", { onclick: addOne }, "Add")),
-      h("div.chips", [["all", "All"], ["open", "To do"], ...(k === "todo" ? [["mine", "Mine"]] : []), ["done", "Done"]].map(([f, l]) => h("button.chip" + (state.lf === f ? ".on" : ""), { onclick: () => { state.lf = f; draw(); } }, l))),
-      visible.length ? h("ul.list.list-items", visible.map(([x, i]) => {
+  const back = () => history.back();
+  return toolPage({ tool: "lists", sections: SECTIONS, current: "all", cls: "life-tool lists" },
+    card({ title: open.title, emoji: open.emoji || LIST_KINDS[k][0], action: { label: "Edit", icon: "edit", onclick: () => listForm(open) } },
+      h("div.row", input, button("Add", addOne, { icon: "add", kind: "" })),
+      segmented([["all", "All"], ["open", "To do"], ...(k === "todo" ? [["mine", "Mine"]] : []), ["done", "Done"]], state.lf, (f) => { state.lf = f; draw(); }, { label: "Show", small: true }),
+      visible.length ? klist(visible.map(([x, i]) => {
         const overdue = !x.done && x.due && x.due < dayKey();
-        return h("li" + (x.done ? ".done" : ""),
-          h("input", { type: "checkbox", checked: x.done, onchange: () => toggle(i), "aria-label": x.text }),
-          h("div.grow", { onclick: () => itemSheet(open, i), style: { cursor: "pointer" } },
-            h("span.li-text", `${x.qty > 1 ? `${x.qty} × ` : ""}${x.text}`), x.prio === 2 ? h("span.mpill.bad", "urgent") : x.prio === 1 ? h("span.mpill.warn", "soon") : null, h("br"),
-            h("small.muted" + (overdue ? ".down" : ""), [x.who ? `👤 ${nameOf(x.who)}` : null, x.due ? `${overdue ? "⏰ overdue · " : "📅 "}${dateLabel(x.due)}` : null, x.price ? money((x.price || 0) * (x.qty || 1)) : null, x.note,
-              x.done && x.done_by ? `✓ ${nameOf(x.done_by)}${x.done_at ? `, ${dateLabel(x.done_at)}` : ""}` : null].filter(Boolean).join(" · "))),
-          h("div.li-move", h("button.icon-btn.small", { onclick: () => move(i, -1), "aria-label": "Move up" }, "↑"), h("button.icon-btn.small", { onclick: () => move(i, 1), "aria-label": "Move down" }, "↓")));
+        return row({ cls: "list-item" + (x.done ? " done" : ""), lead: h("input", { type: "checkbox", checked: x.done, onchange: () => toggle(i), "aria-label": x.text }),
+          title: `${x.qty > 1 ? `${x.qty} × ` : ""}${x.text}`, badge: x.prio === 2 ? h("span.mpill.bad", "urgent") : x.prio === 1 ? h("span.mpill.warn", "soon") : null,
+          sub: [x.who ? nameOf(x.who) : null, x.due ? `${overdue ? "overdue · " : ""}${dateLabel(x.due)}` : null, x.price ? money((x.price || 0) * (x.qty || 1)) : null, x.note,
+            x.done && x.done_by ? `done by ${nameOf(x.done_by)}${x.done_at ? `, ${dateLabel(x.done_at)}` : ""}` : null].filter(Boolean).join(" · "),
+          trailing: [h("button.icon-btn.small", { onclick: () => itemSheet(open, i), "aria-label": "Edit item" }, glyph("edit")),
+            h("button.icon-btn.small", { onclick: () => move(i, -1), "aria-label": "Move up" }, glyph("chevron-up")), h("button.icon-btn.small", { onclick: () => move(i, 1), "aria-label": "Move down" }, glyph("chevron-down"))] });
       })) : h("p.muted", "Nothing here."),
       h("div.row", { style: { gap: "6px", flexWrap: "wrap", marginTop: "8px" } },
-        items.some((x) => x.done) ? h("button.btn.small.line", { onclick: () => save(items.filter((x) => !x.done)) }, "Clear done") : null,
-        items.some((x) => x.done) ? h("button.btn.small.ghost", { onclick: () => save(items.map((x) => ({ ...x, done: false, done_by: null, done_at: null }))) }, "Untick all") : null,
-        k === "shopping" && items.some((x) => x.done && x.price) ? h("button.btn.small", { onclick: () => toMoney(open) }, `💸 Add ${money(items.filter((x) => x.done).reduce((t, x) => t + (x.price || 0) * (x.qty || 1), 0))} to Money`) : null)),
-    k === "shopping" && total ? h("p.muted.center", `Estimated total: ${money(total)}`) : null,
-    h("div.row", { style: { gap: "6px" } },
-      h("button.btn.line.grow", { onclick: async () => { await addItem("list", { ...open, id: undefined, title: `${open.title} (copy)`, items: items.map((x) => ({ ...x, done: false, done_by: null, done_at: null })) }).catch(fail); toast("Copied"); } }, "Duplicate"),
-      h("button.btn.line.grow", { onclick: async () => { await saveItem("list", open.id, { archived: true }).catch(fail); state.open = null; draw(); } }, "Archive"),
-      h("button.btn.line.grow", { onclick: async () => { if (await confirmBox(`Delete “${open.title}”?`, { danger: true, ok: "Delete" })) { await removeItem("list", open.id).catch(fail); state.open = null; } } }, "Delete")));
+        items.some((x) => x.done) ? button("Clear done", () => save(items.filter((x) => !x.done)), { icon: "delete", kind: "line" }) : null,
+        items.some((x) => x.done) ? button("Untick all", () => save(items.map((x) => ({ ...x, done: false, done_by: null, done_at: null }))), { icon: "undo" }) : null,
+        k === "shopping" && items.some((x) => x.done && x.price) ? button(`Add ${money(items.filter((x) => x.done).reduce((t, x) => t + (x.price || 0) * (x.qty || 1), 0))} to Money`, () => toMoney(open), { icon: "budget", kind: "" }) : null),
+      k === "shopping" && total ? h("p.muted.center", `Estimated total: ${money(total)}`) : null),
+    disclosure("More for this list", { icon: "more" },
+      h("div.row", { style: { gap: "6px" } },
+        h("button.btn.line.grow", { onclick: async () => { await addItem("list", { ...open, id: undefined, title: `${open.title} (copy)`, items: items.map((x) => ({ ...x, done: false, done_by: null, done_at: null })) }).catch(fail); toast("Copied"); } }, "Duplicate"),
+        h("button.btn.line.grow", { onclick: async () => { await saveItem("list", open.id, { archived: true }).catch(fail); back(); } }, "Archive"),
+        h("button.btn.line.grow", { onclick: async () => { if (await confirmBox(`Delete “${open.title}”?`, { danger: true, ok: "Delete" })) { await removeItem("list", open.id).catch(fail); back(); } } }, "Delete"))));
 }
 
 function itemSheet(list, i) {

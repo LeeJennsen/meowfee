@@ -1,6 +1,9 @@
 // life/daily — live weather (Open-Meteo via the server). Outfit and alarms live in
 // life/outfit.js and life/alarms.js.
 import { h, store, api, fromKey, dateLabel } from "../core.js";
+import { toolPage, card, list, row, stats, stat, banner } from "../ui/kit.js";
+
+const SECTIONS = [{ key: "all", label: "Weather", icon: "weather", cat: "day" }];
 
 // ── weather ────────────────────────────────────────────────────────────────
 let posCache = null;
@@ -19,30 +22,29 @@ export const partnerWeather = () => api("/api/weather/partner");
 function tip(w) {
   const d = w.days?.[0] || {}, n = w.now || {};
   const t = [];
-  if ((d.rain ?? 0) >= 60 || (w.hours || []).slice(0, 8).some((x) => x.rain >= 60)) t.push("☂️ Rain likely: take an umbrella");
-  if ((d.uv ?? 0) >= 8) t.push("🧴 Very high UV: sunscreen, sunglasses, a cap");
-  if ((n.feels ?? 0) >= 35) t.push("🥵 Feels very hot: drink extra water, light clothes");
-  if ((n.temp ?? 30) <= 15) t.push("🧥 Chilly: bring a jacket");
-  if (!t.length) t.push("👌 Nice out: nothing special to bring");
+  if ((d.rain ?? 0) >= 60 || (w.hours || []).slice(0, 8).some((x) => x.rain >= 60)) t.push("Rain likely: take an umbrella");
+  if ((d.uv ?? 0) >= 8) t.push("Very high UV: sunscreen, sunglasses, a cap");
+  if ((n.feels ?? 0) >= 35) t.push("Feels very hot: drink extra water, light clothes");
+  if ((n.temp ?? 30) <= 15) t.push("Chilly: bring a jacket");
+  if (!t.length) t.push("Nice out: nothing special to bring");
   return t;
 }
 function weatherCard(w, title) {
-  if (w.unavailable) return h("section.card", h("h3", title), h("p.muted", "Weather is unavailable right now."));
+  if (w.unavailable) return card({ title, icon: "weather" }, h("p.muted", "Weather is unavailable right now."));
   const n = w.now, d = w.days?.[0] || {};
-  return h("section.card.weather",
-    h("div.row.between", h("h3", title), w.place ? h("small.muted", w.place) : null),
+  return card({ cls: "weather", title, icon: "weather", note: w.place || null },
     h("div.wx-now", h("span.wx-e", n.emoji), h("div", h("b.wx-t", `${Math.round(n.temp)}°`), h("small", `${n.words} · feels ${Math.round(n.feels)}°`))),
-    h("div.wx-facts",
-      h("span", `↑${Math.round(d.max)}° ↓${Math.round(d.min)}°`), h("span", `💧 ${n.humidity}%`), h("span", `💨 ${Math.round(n.wind)} km/h`),
-      h("span", `☔ ${d.rain ?? 0}%`), h("span", `UV ${Math.round(d.uv ?? 0)}`), h("span", `🌅 ${d.sunrise} · 🌇 ${d.sunset}`)),
+    stats([stat("High / low", `${Math.round(d.max)}° / ${Math.round(d.min)}°`), stat("Rain", `${d.rain ?? 0}%`), stat("UV", String(Math.round(d.uv ?? 0))),
+      stat("Humidity", `${n.humidity}%`), stat("Wind", `${Math.round(n.wind)} km/h`), stat("Sun", `${d.sunrise} / ${d.sunset}`, { sub: "rise / set" })]),
     h("ul.wx-tips", tip(w).map((x) => h("li", x))),
     h("div.wx-hours", (w.hours || []).filter((_, i) => i % 2 === 0).slice(0, 12).map((x) => h("div", h("small", x.time), h("span", x.emoji), h("b", `${Math.round(x.temp)}°`), x.rain >= 30 ? h("small.wx-rain", `${x.rain}%`) : null))),
-    h("ul.list.wx-days", (w.days || []).map((x, i) => h("li", h("b.grow", i === 0 ? "Today" : dateLabel(fromKey(x.date))), h("span", x.emoji), h("small", `${x.rain}% ☔`), h("b", `${Math.round(x.min)}° – ${Math.round(x.max)}°`)))));
+    list((w.days || []).map((x, i) => row({ emoji: x.emoji, title: i === 0 ? "Today" : dateLabel(fromKey(x.date)), sub: `${x.rain}% rain`, value: `${Math.round(x.min)}° – ${Math.round(x.max)}°` }))));
 }
 export async function weather() {
   const [mine, theirs] = await Promise.all([myWeather().catch((e) => ({ error: e.message })), store.partner ? partnerWeather().catch(() => ({ shared: false })) : null]);
-  return h("div.life-tool",
-    mine.error ? h("section.card", h("h3", "Your weather"), h("p.muted", mine.error)) : weatherCard(mine, "Your weather"),
-    theirs ? (theirs.shared ? weatherCard(theirs, `${(store.partner?.display_name ?? "your partner")}'s weather`) : h("section.card", h("h3", `${(store.partner?.display_name ?? "your partner")}'s weather`), h("p.muted", "Shows when they share their location."))) : null,
+  const pn = store.partner?.display_name ?? "your partner";
+  return toolPage({ tool: "weather", sections: SECTIONS, current: "all", cls: "life-tool weather-tool" },
+    mine.error ? card({ title: "Your weather", icon: "weather" }, h("p.muted", mine.error)) : weatherCard(mine, "Your weather"),
+    theirs ? (theirs.shared ? weatherCard(theirs, `${pn}'s weather`) : card({ title: `${pn}'s weather`, icon: "weather" }, h("p.muted", "Shows when they share their location."))) : null,
     h("p.center.muted", h("small", "Weather by Open-Meteo.com, fetched by your Meowfee server.")));
 }

@@ -3,10 +3,16 @@
 // schedule, best streak, 30-day completion, a month heatmap you can tap to
 // fix a missed day, a daily reminder, and pause.
 import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, fromKey, burst, toast } from "../core.js";
-import { empty, fab, mine } from "./common.js";
-import { addDays, daysBack, heatmap, monthNav, tile } from "./kit.js";
+import { mine } from "./common.js";
+import { addDays, daysBack, heatmap, monthOf } from "./kit.js";
+import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, monthSwitch, disclosure, button, glyph, go } from "../ui/kit.js";
 import { GOOD_HABITS, BAD_HABITS } from "./suggest.js";
 
+// Today (tick off, week at a glance) · Ideas (one tap to start one). A habit opens at #/life/habits/<id>.
+const SECTIONS = [
+  { key: "today", label: "Today", icon: "habits", cat: "together" },
+  { key: "ideas", label: "Ideas", icon: "bulb", cat: "together" },
+];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const wd = (k) => (fromKey(k).getDay() + 6) % 7; // 0 = Monday
 const monday = (k) => addDays(k, -wd(k));
@@ -52,7 +58,9 @@ function completion(hb, done) {
 }
 const plan = (hb) => (hb.schedule === "days" ? (hb.days || []).map((d) => WEEKDAYS[d]).join(", ") : hb.schedule === "weekly" ? `${hb.times || 3}× a week` : "every day");
 
-export async function habits(_, state, draw) {
+export async function habits(params, state, draw) {
+  keep("habits", state, ["hbMonth"]);
+  state.hbMonth ||= monthOf();
   const all = await loadItems("habit");
   const today = dayKey(), p = store.partner?.display_name || "Partner";
   const live = all.filter((x) => !x.paused), paused = all.filter((x) => x.paused);
@@ -65,31 +73,33 @@ export async function habits(_, state, draw) {
   };
   const dueToday = live.filter((hb) => due(hb, today) && (hb.together !== false || mine(hb)));
   const doneToday = dueToday.filter((hb) => doneOf(hb, store.me.id).includes(today)).length;
-  const open = all.find((x) => String(x.id) === state.openHabit);
+  const open = all.find((x) => String(x.id) === params?.[0]);
   if (open) return detail(open, state, draw, toggle, doneOf);
+  const key = sectionKey(params, SECTIONS);
 
-  return h("div.life-tool.habits",
-    live.length ? h("div.kpis",
-      tile("Today", `${doneToday} / ${dueToday.length}`, doneToday === dueToday.length && dueToday.length ? "all done 🎉" : "habits due"),
-      tile("Best current streak", `🔥 ${Math.max(0, ...live.map((hb) => habitStreak(hb, doneOf(hb, store.me.id)).n))}`),
-      tile("30-day completion", `${Math.round(100 * (live.reduce((t, hb) => t + completion(hb, doneOf(hb, store.me.id)), 0) / live.length))}%`, "on scheduled days")) : null,
+  const todayPage = () => [
+    live.length ? stats([
+      stat("Today", `${doneToday} / ${dueToday.length}`, { sub: doneToday === dueToday.length && dueToday.length ? "all done" : "habits due" }),
+      stat("Best current streak", `${Math.max(0, ...live.map((hb) => habitStreak(hb, doneOf(hb, store.me.id)).n))}`, { icon: "habits" }),
+      stat("30-day completion", `${Math.round(100 * (live.reduce((t, hb) => t + completion(hb, doneOf(hb, store.me.id)), 0) / live.length))}%`, { sub: "on scheduled days" })]) : null,
     live.length ? live.map((hb) => {
       const shared = hb.together !== false, mineDone = doneOf(hb, store.me.id), theirs = doneOf(hb, store.partner?.id);
       const s1 = habitStreak(hb, mineDone), s2 = habitStreak(hb, theirs), isDue = due(hb, today), doneNow = mineDone.includes(today);
       const thisWeek = hb.schedule === "weekly" ? daysBack(7, addDays(monday(today), 6)).filter((k) => mineDone.includes(k)).length : null;
-      return h("section.card.habit",
-        h("div.row", h("span.habit-e", hb.emoji || "🔥"),
-          h("div.grow", { onclick: () => { state.openHabit = String(hb.id); draw(); }, style: { cursor: "pointer" } },
-            h("b", hb.name), h("br"),
-            h("small.muted", [plan(hb), `you ${s1.n}🔥`, shared && store.partner ? `${p} ${s2.n}🔥` : null, thisWeek != null ? `${thisWeek}/${hb.times || 3} this week` : null, hb.remind ? `🔔 ${hb.remind}` : null].filter(Boolean).join(" · "))),
-          isDue ? h("button.btn.small" + (doneNow ? "" : ".ghost"), { onclick: () => toggle(hb) }, doneNow ? "Done ✓" : "Mark done") : h("small.muted", "rest day")),
+      return card({ cls: "habit", title: hb.name, emoji: hb.emoji || "🔥",
+        action: isDue ? { label: doneNow ? "Done" : "Mark done", icon: "check", onclick: () => toggle(hb) } : null,
+        note: isDue ? null : "rest day" },
+        h("div", { onclick: () => go("habits", String(hb.id)), style: { cursor: "pointer" } },
+          h("small.muted", [plan(hb), `you ${s1.n} streak`, shared && store.partner ? `${p} ${s2.n} streak` : null, thisWeek != null ? `${thisWeek}/${hb.times || 3} this week` : null, hb.remind ? `reminder ${hb.remind}` : null].filter(Boolean).join(" · "))),
         h("div.habit-week", h("span"), daysBack(7).map((k) => h("small", fromKey(k).toLocaleDateString([], { weekday: "narrow" }))),
           h("small", "You"), daysBack(7).map((k) => h("button.hb-dot" + (mineDone.includes(k) ? ".on" : due(hb, k) ? "" : ".rest"), { onclick: () => toggle(hb, k), "aria-label": `${k} ${mineDone.includes(k) ? "done" : "not done"}` })),
           shared && store.partner ? [h("small", p.slice(0, 6)), daysBack(7).map((k) => h("span.hb-dot.them" + (theirs.includes(k) ? ".on" : due(hb, k) ? "" : ".rest")))] : null));
-    }) : empty("🔥", store.partner ? "Build a habit together: read, walk, drink water, no phones at dinner…" : "Build a habit: read, walk, drink water, sleep earlier…"),
-    paused.length ? h("details.card", h("summary", `Paused (${paused.length})`), h("ul.list", paused.map((hb) => h("li", h("div.grow", `${hb.emoji || "🔥"} ${hb.name}`), h("button.btn.small.ghost", { onclick: () => saveItem("habit", hb.id, { paused: false }).catch(fail) }, "Resume"))))) : null,
-    habitIdeas(all),
-    fab(() => habitForm()));
+    }) : empty({ icon: "habits", title: "No habits yet", text: store.partner ? "Build a habit together: read, walk, drink water, no phones at dinner…" : "Build a habit: read, walk, drink water, sleep earlier…", action: { label: "New habit", onclick: () => habitForm() } }),
+    paused.length ? disclosure(`Paused (${paused.length})`, { icon: "clock" }, list(paused.map((hb) => row({ emoji: hb.emoji || "🔥", title: hb.name,
+      trailing: button("Resume", () => saveItem("habit", hb.id, { paused: false }).catch(fail), { icon: "undo" }) })))) : null,
+  ];
+  return toolPage({ tool: "habits", sections: SECTIONS, current: key, cls: "life-tool habits", action: fab({ label: "New habit", onclick: () => habitForm() }) },
+    key === "today" ? todayPage() : habitIdeas(all));
 }
 
 // One tap to start a suggested habit (good ones to build, bad ones to break).
@@ -97,30 +107,31 @@ function habitIdeas(all) {
   const have = new Set(all.map((x) => x.name.toLowerCase()));
   const add = (emoji, name) => addItem("habit", { name, emoji, schedule: "daily", together: false }).then(() => toast(`Started: ${name}`)).catch(fail);
   const chips = (list) => h("div.chips", list.filter(([, n]) => !have.has(n.toLowerCase())).map(([e, n]) => h("button.chip", { onclick: () => add(e, n) }, `+ ${e} ${n}`)));
-  return h("details.card.suggest", h("summary", h("b", "💡 Habit ideas")),
-    h("small.muted", "Good habits to build:"), chips(GOOD_HABITS),
-    h("small.muted", "Bad habits to break (tick the days you managed it):"), chips(BAD_HABITS));
+  return [
+    card({ title: "Good habits to build", icon: "sparkle" }, chips(GOOD_HABITS)),
+    card({ title: "Bad habits to break", icon: "target" }, h("small.muted", "Tick the days you managed it."), chips(BAD_HABITS)),
+  ];
 }
 
 function detail(hb, state, draw, toggle, doneOf) {
   const mineDone = doneOf(hb, store.me.id), theirs = doneOf(hb, store.partner?.id), set = new Set(mineDone);
   const s = habitStreak(hb, mineDone);
-  return h("div.life-tool.habits",
-    h("button.btn.small.ghost", { onclick: () => { state.openHabit = null; draw(); } }, "‹ All habits"),
-    h("section.card.center", h("div", { style: { fontSize: "2.4rem" } }, hb.emoji || "🔥"), h("h2", hb.name), h("small.muted", `${plan(hb)}${hb.together !== false ? " · together" : " · just you"}${hb.remind ? ` · 🔔 ${hb.remind}` : ""}`), hb.note ? h("p", hb.note) : null),
-    h("div.kpis",
-      tile("Streak", `🔥 ${s.n} ${s.unit}${s.n === 1 ? "" : "s"}`),
-      tile("Best", `${bestRun(hb, mineDone)} ${s.unit}s`),
-      tile("Last 30 days", `${Math.round(completion(hb, mineDone) * 100)}%`, "on scheduled days"),
-      tile("All time", `${mineDone.length}`, "times done")),
-    h("section.card", monthNav(state, "hbMonth", draw),
+  return toolPage({ tool: "habits", sections: SECTIONS, current: "today", cls: "life-tool habits", action: fab({ label: due(hb, dayKey()) ? (set.has(dayKey()) ? "Undo today" : "Mark done") : "Edit habit", icon: due(hb, dayKey()) ? "check" : "edit", onclick: () => (due(hb, dayKey()) ? toggle(hb) : habitForm(hb)) }) },
+    card({ cls: "center", title: hb.name, emoji: hb.emoji || "🔥", action: { label: "Edit", icon: "edit", onclick: () => habitForm(hb) } },
+      h("small.muted", `${plan(hb)}${hb.together !== false ? " · together" : " · just you"}${hb.remind ? ` · reminder ${hb.remind}` : ""}`), hb.note ? h("p", hb.note) : null),
+    stats([
+      stat("Streak", `${s.n} ${s.unit}${s.n === 1 ? "" : "s"}`, { icon: "habits" }),
+      stat("Best", `${bestRun(hb, mineDone)} ${s.unit}s`),
+      stat("Last 30 days", `${Math.round(completion(hb, mineDone) * 100)}%`, { sub: "on scheduled days" }),
+      stat("All time", `${mineDone.length}`, { sub: "times done" })]),
+    card({ title: "Month", icon: "calendar" }, monthSwitch(state.hbMonth, (k) => { state.hbMonth = k; draw(); }),
       heatmap(state.hbMonth, (k) => (set.has(k) ? 4 : due(hb, k) && k < dayKey() ? 0 : null), { onPick: (k) => k <= dayKey() && toggle(hb, k), title: (k) => (set.has(k) ? "done" : "") }),
       h("small.muted", "Tap a day to mark it done or undo it (for days you forgot to tick).")),
     hb.together !== false && store.partner ? h("p.muted.center", `${(store.partner?.display_name ?? "your partner")}: ${habitStreak(hb, theirs).n} ${habitStreak(hb, theirs).unit}s · ${Math.round(completion(hb, theirs) * 100)}% in 30 days`) : null,
-    h("div.row", { style: { gap: "6px" } },
-      h("button.btn.ghost.grow", { onclick: () => habitForm(hb) }, "Edit"),
-      h("button.btn.ghost.grow", { onclick: async () => { await saveItem("habit", hb.id, { paused: true }).catch(fail); state.openHabit = null; toast("Paused"); } }, "Pause"),
-      h("button.btn.line.grow", { onclick: async () => { if (await confirmBox(`Delete “${hb.name}” and its history?`, { danger: true, ok: "Delete" })) { await removeItem("habit", hb.id).catch(fail); state.openHabit = null; } } }, "Delete")));
+    disclosure("More for this habit", { icon: "more" },
+      h("div.row", { style: { gap: "6px" } },
+        h("button.btn.ghost.grow", { onclick: async () => { await saveItem("habit", hb.id, { paused: true }).catch(fail); toast("Paused"); history.back(); } }, "Pause"),
+        h("button.btn.line.grow", { onclick: async () => { if (await confirmBox(`Delete “${hb.name}” and its history?`, { danger: true, ok: "Delete" })) { await removeItem("habit", hb.id).catch(fail); history.back(); } } }, "Delete"))));
 }
 
 function habitForm(hb = {}) {

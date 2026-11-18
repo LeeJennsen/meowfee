@@ -3,12 +3,15 @@
 // alarm with your chosen tone (getting louder), vibration, Snooze and Stop, and an
 // optional wake-up challenge so you don't switch it off half asleep.
 import { h, store, post, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, fromKey, dateLabel, bus } from "../core.js";
-import { fab } from "./common.js";
+import { toolPage, card, list as klist, row, empty, fab, banner, disclosure, button, kicon } from "../ui/kit.js";
+
+const SECTIONS = [{ key: "all", label: "Alarms", icon: "alarms", cat: "day" }];
 import { anyRingTone as ringTone, ALARM_TONES } from "../fx/sound.js";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const REPEATS = [["once", "Once", []], ["daily", "Every day", [0, 1, 2, 3, 4, 5, 6]], ["weekdays", "Weekdays", [0, 1, 2, 3, 4]], ["weekends", "Weekends", [5, 6]], ["custom", "Pick days", null]];
-const CHALLENGES = [["none", "None: just Stop"], ["math", "🧮 Solve a sum"], ["hold", "✋ Hold the button 3 s"]];
+const CHALLENGES = [["none", "None: just Stop"], ["math", "Solve a sum"], ["hold", "Hold the button 3 s"]];
+const plain = (l) => String(l).replace(/^[^A-Za-z0-9]+\s*/, "");
 const mine = (x) => x.user_id === store.me.id;
 
 // ── when does it ring next? ────────────────────────────────────────────────
@@ -53,15 +56,15 @@ function alarmSheet(a) {
       const hint = h("small.muted.alarm-hint", ringsIn());
       body.replaceChildren(
         time, hint, label,
-        h("div.field", h("span", "Repeat"), chips([...REPEATS.map((r) => [r[0], r[1]]), ["date", "📅 On a date"]], () => rep, (k) => {
+        h("div.field", h("span", "Repeat"), chips([...REPEATS.map((r) => [r[0], r[1]]), ["date", "On a date"]], () => rep, (k) => {
           if (k === "date") { st.date ||= dayKey(new Date(Date.now() + 864e5)); st.days = []; }
           else { st.date = ""; if (k !== "custom") st.days = [...REPEATS.find((r) => r[0] === k)[2]]; else if (!st.days.length) st.days = [0, 1, 2, 3, 4]; }
         })),
         rep === "custom" ? h("div.chips.day-pick", DAYS.map((d, i) => h("button.chip" + (st.days.includes(i) ? ".on" : ""), { type: "button", onclick: () => { st.days = st.days.includes(i) ? st.days.filter((x) => x !== i) : [...st.days, i].sort(); draw(); } }, d))) : null,
         rep === "date" ? date : null,
-        h("div.field", h("span", "Sound"), h("div.chips", [...ALARM_TONES, ...(store.items.sound || []).filter((x) => x.user_id === store.me.id).map((x) => [`custom:${x.file}`, `🎵 ${x.name}`])].map(([k, l]) => h("button.chip" + (st.sound === k ? ".on" : ""), { type: "button", onclick: () => {
+        h("div.field", h("span", "Sound"), h("div.chips", [...ALARM_TONES, ...(store.items.sound || []).filter((x) => x.user_id === store.me.id).map((x) => [`custom:${x.file}`, x.name])].map(([k, l]) => h("button.chip" + (st.sound === k ? ".on" : ""), { type: "button", onclick: () => {
           st.sound = k; preview?.(); preview = ringTone(k, { ramp: false }); setTimeout(() => { preview?.(); preview = null; }, 2600); draw();
-        } }, l)))),
+        } }, plain(l))))),
         h("ul.list",
           sw("ramp", "Start soft, get louder", "Fades up over about 45 seconds"),
           sw("vibrate", "Vibrate", null)),
@@ -84,7 +87,7 @@ function alarmSheet(a) {
     async function save() {
       if (!st.time) return toast("Pick a time");
       const data = { ...st, date: st.date || null, days: st.date ? [] : st.days, on: true, fired: null, snooze: null, snoozes: 0, pre_sent: null };
-      try { isNew ? await addItem("alarm", data) : await saveItem("alarm", a.id, data); close(); toast(`⏰ Rings in ${inText(nextRing(data))}`); }
+      try { isNew ? await addItem("alarm", data) : await saveItem("alarm", a.id, data); close(); toast(`Rings in ${inText(nextRing(data))}`); }
       catch (e) { fail(e); }
     }
     draw();
@@ -107,11 +110,11 @@ function ringScreen(a, key) {
   const end = () => { stop(); clearInterval(vib); clearInterval(tick); navigator.vibrate?.(0); el.remove(); ringing = null; markRung(key); };
   const left = (a.max_snooze ?? 3) - (a.snoozes || 0);
   const snoozeBtn = left > 0 ? h("button.btn.ghost.block", { onclick: async () => {
-    try { await post(`/api/alarms/${a.id}/snooze`); toast(`😴 Snoozed ${a.snooze_min || 10} min`); } catch (e) { fail(e); }
+    try { await post(`/api/alarms/${a.id}/snooze`); toast(`Snoozed ${a.snooze_min || 10} min`); } catch (e) { fail(e); }
     end(); loadItems("alarm", true).catch(() => {});
-  } }, `😴 Snooze ${a.snooze_min || 10} min (${left} left)`) : h("p.muted.center", h("small", "No snoozes left: time to get up!"));
+  } }, `Snooze ${a.snooze_min || 10} min (${left} left)`) : h("p.muted.center", h("small", "No snoozes left: time to get up!"));
   const stopArea = h("div.stack");
-  const doStop = () => { end(); toast("☀️ Good morning!"); };
+  const doStop = () => { end(); toast("Good morning!"); };
   if (a.challenge === "math") {
     const x = 12 + Math.floor(Math.random() * 40), y = 7 + Math.floor(Math.random() * 40);
     const inp = h("input.center", { type: "number", inputmode: "numeric", placeholder: "Answer" });
@@ -124,7 +127,7 @@ function ringScreen(a, key) {
     btn.addEventListener("pointerdown", down); for (const e of ["pointerup", "pointerleave", "pointercancel"]) btn.addEventListener(e, up);
     stopArea.append(btn);
   } else stopArea.append(h("button.btn.block", { onclick: doStop }, "Stop alarm"));
-  const el = h("div.ring-screen", h("div.ring-glow"), h("div.ring-bell", "⏰"), clock, h("h2", a.label || "Alarm"), a.note ? h("p.ring-note", a.note) : null, stopArea, snoozeBtn);
+  const el = h("div.ring-screen", h("div.ring-glow"), h("div.ring-bell", kicon("alarms")), clock, h("h2", a.label || "Alarm"), a.note ? h("p.ring-note", a.note) : null, stopArea, snoozeBtn);
   document.body.append(el);
   ringing = el;
 }
@@ -152,7 +155,7 @@ export function watchAlarms() {
 }
 
 // ── the screen ─────────────────────────────────────────────────────────────
-export async function alarms(_, state, draw) {
+export async function alarms(_params, state, draw) {
   await loadItems("sound").catch(() => []);   // your own sounds can be alarm tones
   const list = (await loadItems("alarm")).filter(mine).sort((a, b) => a.time.localeCompare(b.time));
   const notif = "Notification" in window ? Notification.permission : "unsupported";
@@ -163,30 +166,26 @@ export async function alarms(_, state, draw) {
   const ifNow = nd ? (nd - Date.now()) / 36e5 : 0;
   const nap = async (min) => {
     const t = new Date(Date.now() + min * 60000);
-    try { await addItem("alarm", { time: t.toTimeString().slice(0, 5), date: dayKey(t), days: [], label: `${min}-minute nap`, sound: "sunrise", ramp: true, max_snooze: 1, snooze_min: 5 }); toast(`💤 Wake-up set for ${t.toTimeString().slice(0, 5)}`); }
+    try { await addItem("alarm", { time: t.toTimeString().slice(0, 5), date: dayKey(t), days: [], label: `${min}-minute nap`, sound: "sunrise", ramp: true, max_snooze: 1, snooze_min: 5 }); toast(`Wake-up set for ${t.toTimeString().slice(0, 5)}`); }
     catch (e) { fail(e); }
   };
-  return h("div.life-tool",
-    notif !== "granted" ? h("section.card", h("p", "⏰ Turn on notifications so alarms ring even when Meowfee is closed."), h("small.muted", "Settings → Sound & notifications. While Meowfee is open, alarms ring right here.")) : null,
-    nd ? h("section.card.next-alarm",
-      h("small.muted", "Next alarm"),
+  return toolPage({ tool: "alarms", sections: SECTIONS, current: "all", cls: "life-tool alarms", action: fab({ label: "New alarm", onclick: () => alarmSheet(null) }),
+    banners: notif !== "granted" ? banner({ icon: "bell", tone: "warn", text: "Turn on notifications so alarms ring even when Meowfee is closed. Settings, Sound & notifications. While Meowfee is open, alarms ring right here." }) : null },
+    nd ? card({ cls: "next-alarm", title: "Next alarm", icon: "alarms" },
       h("div.row.between", h("b.alarm-big", na.time), h("div.right", h("b", `in ${inText(nd)}`), h("br"), h("small", nd.toLocaleDateString([], { weekday: "long" })))),
       h("small", `${na.label || "Alarm"}${na.note ? ` · ${na.note}` : ""}`),
       h("div.alarm-sleep",
         h("div", h("b", bedtime.toTimeString().slice(0, 5)), h("small", `bedtime for ${sleepGoal} h of sleep`)),
         h("div", h("b", `${ifNow.toFixed(1)} h`), h("small", "of sleep if you sleep now")))) : null,
-    h("div.chips", { style: { margin: "4px 0 10px" } },
-      h("small.muted", { style: { alignSelf: "center" } }, "Quick nap:"), [10, 20, 30, 45, 90].map((m) => h("button.chip", { onclick: () => nap(m) }, `💤 ${m} min`))),
-    list.length ? h("ul.list.card", list.map((a) => {
+    list.length ? card({ title: "Your alarms", icon: "clock" }, klist(list.map((a) => {
       const sw = h("input", { type: "checkbox", checked: a.on !== false, "aria-label": `Alarm ${a.time}` });
       sw.addEventListener("change", () => saveItem("alarm", a.id, { on: sw.checked, fired: null, snoozes: 0 }).catch(fail));
       const n = nextRing(a);
-      return h("li.alarm-row" + (a.on === false ? ".off" : ""),
-        h("div.grow", { onclick: () => alarmSheet(a), style: { cursor: "pointer" } },
-          h("b.alarm-t", a.time), h("span.alarm-lbl", a.label ? ` ${a.label}` : ""), h("br"),
-          h("small", [repeatText(a), (ALARM_TONES.find((t) => t[0] === (a.sound || "chimes"))?.[1] || (String(a.sound).startsWith("custom:") ? "🎵 your sound" : "")), a.challenge && a.challenge !== "none" ? (a.challenge === "math" ? "🧮" : "✋") : null,
-            a.skip ? `skipping ${dateLabel(fromKey(a.skip))}` : null, n && a.on !== false ? `in ${inText(n)}` : null].filter(Boolean).join(" · "))),
-        h("label.switch", sw, h("span")));
-    })) : h("section.card.center", h("p", "No alarms yet."), h("small.muted", "Tap + to add one: pick days, a sound, snooze rules and a wake-up challenge.")),
-    fab(() => alarmSheet(null)));
+      return row({ cls: "alarm-row" + (a.on === false ? " off" : ""), icon: "alarms", cat: "day", title: `${a.time}${a.label ? ` ${a.label}` : ""}`, onclick: () => alarmSheet(a),
+        sub: [repeatText(a), (plain(ALARM_TONES.find((t) => t[0] === (a.sound || "chimes"))?.[1] || "") || (String(a.sound).startsWith("custom:") ? "your sound" : "")), a.challenge && a.challenge !== "none" ? (a.challenge === "math" ? "sum to stop" : "hold to stop") : null,
+          a.skip ? `skipping ${dateLabel(fromKey(a.skip))}` : null, n && a.on !== false ? `in ${inText(n)}` : null].filter(Boolean).join(" · "),
+        trailing: h("label.switch", sw, h("span")) });
+    })))
+      : empty({ icon: "alarms", title: "No alarms yet", text: "Pick days, a sound, snooze rules and a wake-up challenge.", action: { label: "New alarm", onclick: () => alarmSheet(null) } }),
+    disclosure("Quick nap", { icon: "sleep", sub: "A one-time wake-up in 10 to 90 minutes" }, h("div.chips", [10, 20, 30, 45, 90].map((m) => h("button.chip", { onclick: () => nap(m) }, `${m} min`)))));
 }

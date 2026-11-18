@@ -1,6 +1,6 @@
 // life/index
 import { h, clear, bus, store, loadItems, dayKey, fromKey, daysBetween, money } from "../core.js";
-import { toolIcon } from "../app/icons.js";
+import { toolIcon, icon } from "../app/icons.js";
 import { calendar, startsOn } from "./calendar.js";
 import { budget } from "./budget.js";
 import { food } from "./food.js";
@@ -202,7 +202,7 @@ export function hub(view, _params, { filter = "", all = false } = {}) {
       h("button.pin" + (on ? ".on" : ""), {
         "aria-label": on ? `Unpin ${t.name}` : `Pin ${t.name}`, "aria-pressed": String(on), title: on ? "Unpin" : "Pin to the top",
         onclick: () => { togglePin(t.key); again(); },
-      }, on ? "★" : "☆"));
+      }, icon("star", { filled: on })));
   };
   const groups = toolGroups().map(([title, keys]) => [title, toolsIn(keys).filter(match)]).filter(([, ts]) => ts.length);
   // Groups use compact rows (icon, name, one line) so the whole list fits in a few screens.
@@ -215,7 +215,7 @@ export function hub(view, _params, { filter = "", all = false } = {}) {
       h("summary", h("b", "All tools"), h("small.muted", ` ${TOOLS.length}`)), grouped);
     view.append(search,
       h("section", h("h2.section-title", "Your tools"), h("div.tool-grid", top.map(tile)),
-        h("small.muted.tip", "Tap ☆ on any tool to keep it here.")),
+        h("small.muted.tip", "Tap the star on any tool to keep it here.")),
       more);
     return;
   }

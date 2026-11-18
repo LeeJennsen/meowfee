@@ -1,6 +1,7 @@
 // Play: live 2-player games over the socket, plus solo games with a shared leaderboard.
 import { h, clear, store, bus, send, toast, fail, sheet, post, loadItems, addItem, burst } from "./core.js";
 import { toolIcon } from "./app/icons.js";
+import { glyph, empty as kEmpty } from "./ui/kit.js";
 import { MEMORY_EMOJI, WOULD_YOU_RATHER, DAILY_QUESTIONS } from "./data.js";
 import { uploadPhoto } from "./chat.js";
 import { currentRoute } from "./app.js";
@@ -35,7 +36,7 @@ function hub(view) {
       h("div.grid2", GAMES.filter((g) => g.solo).map((g) => card(g))),
       h("h2.section-title", "For two"),
       h("p.muted", h("small", "Live games, played with someone on their own phone.")),
-      h("div.grid2", GAMES.filter((g) => !g.solo).map((g) => card(g, "👥 For two"))));
+      h("div.grid2", GAMES.filter((g) => !g.solo).map((g) => card(g, [glyph("users"), "For two"]))));
     return;
   }
   view.append(
@@ -49,11 +50,11 @@ bus.on("ws:game", (m) => {
   const g = GAMES.find((x) => x.key === m.g);
   if (!g || currentRoute() === `play/${g.key}`) return;
   navigator.vibrate?.(80);
-  sheet(`${(store.partner?.display_name ?? "your partner")} wants to play ${g.name} ${g.icon}`, (close) => h("div.grid2",
+  sheet(`${(store.partner?.display_name ?? "your partner")} wants to play ${g.name}`, (close) => h("div.grid2",
     h("button.btn.ghost", { onclick: close }, "Not now"),
     h("button.btn", { onclick: () => { close(); location.hash = `#/play/${g.key}`; } }, "Join")));
 });
-const invite = (g) => { send({ t: "game", g, type: "invite" }); toast("Invite sent 💌"); };
+const invite = (g) => { send({ t: "game", g, type: "invite" }); toast("Invite sent"); };
 
 // ── shared live-board helper ───────────────────────────────────────────────
 // Both screens hold the same state; whoever changes it sends the whole thing.
@@ -65,7 +66,7 @@ function liveBoard(view, g, fresh, renderBoard) {
   const draw = () => { clear(boardBox).append(renderBoard(state, (s) => apply(s, true), status)); };
   view.append(
     h("div.row", { style: { justifyContent: "center", marginBottom: "12px" } },
-      h("button.btn.small.ghost", { onclick: () => invite(g) }, "📨 Invite"),
+      h("button.btn.small.ghost", { onclick: () => invite(g) }, glyph("share"), "Invite"),
       h("button.btn.small", { onclick: () => apply(fresh(state), true) }, "New game")),
     status, boardBox);
   apply(fresh(null), false);
@@ -165,12 +166,12 @@ function drawTogether(view) {
   const end = () => { if (drawing) { drawing = false; flush(); pts = []; } };
   canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
   const palette = h("div.chips", colors.map((c) => h("button.chip", { style: { background: c, width: "34px", height: "34px", padding: 0, border: "2px solid var(--line)" }, onclick: () => { color = c; } })),
-    h("button.chip", { onclick: () => { size = size === 8 ? 20 : size === 20 ? 3 : 8; toast(`Brush ${size}`); } }, "🖌️ size"));
+    h("button.chip", { onclick: () => { size = size === 8 ? 20 : size === 20 ? 3 : 8; toast(`Brush ${size}`); } }, glyph("edit"), "Brush size"));
   view.append(
     h("div.row", { style: { justifyContent: "center", marginBottom: "10px" } },
-      h("button.btn.small.ghost", { onclick: () => invite("draw") }, "📨 Invite"),
-      h("button.btn.small.ghost", { onclick: () => { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 900, 900); send({ t: "draw", clear: true }); } }, "🧽 Clear"),
-      h("button.btn.small", { onclick: () => canvas.toBlob(async (b) => { try { await uploadPhoto(new File([b], "drawing.jpg", { type: "image/jpeg" }), { caption: "Our drawing 🎨", album: "Drawings", toChat: true }); toast("Saved to photos & chat"); } catch (e) { fail(e); } }, "image/jpeg", .9) }, "💾 Save")),
+      h("button.btn.small.ghost", { onclick: () => invite("draw") }, glyph("share"), "Invite"),
+      h("button.btn.small.ghost", { onclick: () => { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 900, 900); send({ t: "draw", clear: true }); } }, glyph("delete"), "Clear"),
+      h("button.btn.small", { onclick: () => canvas.toBlob(async (b) => { try { await uploadPhoto(new File([b], "drawing.jpg", { type: "image/jpeg" }), { caption: "Our drawing 🎨", album: "Drawings", toChat: true }); toast("Saved to photos & chat"); } catch (e) { fail(e); } }, "image/jpeg", .9) }, glyph("download"), "Save")),
     palette, h("div.spacer"), canvas,
     h("p.center.muted", h("small", "Whatever you draw shows up on their screen live.")));
   const off = bus.on("ws:draw", (m) => { if (m.clear) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 900, 900); } else if (m.pts?.length) stroke(m.pts, m.color, m.size); });
@@ -238,7 +239,7 @@ async function wouldYouRather(view) {
     clear(view).append(
       h("div.grid2", store.partner ? h("div.stat", h("b", both.length ? `${Math.round((100 * same) / both.length)}%` : "—"), h("small", "you agree")) : null, h("div.stat", h("b", `${mineA.size}/${WOULD_YOU_RATHER.length}`), h("small", "answered"))),
       h("div.spacer"),
-      i < 0 ? h("div.empty", h("span.big", "🎉"), "You've answered them all!") : (() => {
+      i < 0 ? kEmpty({ icon: "check", title: "You've answered them all!" }) : (() => {
         const [a, b] = WOULD_YOU_RATHER[i];
         const t = theirs.get(i);
         return h("div.card", h("h2.center", "Would you rather…"),

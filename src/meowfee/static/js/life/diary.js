@@ -1,12 +1,19 @@
 // life/diary — a journal for each of you: private unless you share an entry.
 // A daily writing prompt, mood, tags and a photo; the day it's about; your
-// partner can react 💞 to what you share; a writing streak and month
+// partner can react to what you share; a writing streak and month
 // heatmap; "on this day"; search and filters by tag and mood; word counts.
 import { h, store, fail, sheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, dateLabel, toast } from "../core.js";
 import { MOODS } from "../data.js";
 import { uploadPhoto, viewPhoto } from "../chat.js";
-import { empty, fab, forPerson, itemDay, mine, personChips, who } from "./common.js";
-import { streak, bestStreak, heatmap, monthNav, tile, multiChips } from "./kit.js";
+import { forPerson, itemDay, mine, who } from "./common.js";
+import { streak, bestStreak, heatmap, multiChips, monthOf } from "./kit.js";
+import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, segmented, monthSwitch, disclosure, button, glyph } from "../ui/kit.js";
+
+// Entries (write, search) · Streak (your writing streak, month, on this day). See ui/kit.js.
+const SECTIONS = [
+  { key: "entries", label: "Entries", icon: "diary", cat: "words" },
+  { key: "streak", label: "Streak", icon: "habits", cat: "words" },
+];
 
 const PROMPTS = ["Three things you're grateful for today", "What made you smile today?", "Something you learned this week", "What's been on your mind lately?",
   "A moment with your partner you want to remember", "What would make tomorrow great?", "Something you're proud of", "What drained you today, and what filled you up?",
@@ -17,38 +24,46 @@ const REACTIONS = ["💞", "🤗", "😂", "🥹", "💪"];
 const words = (t) => (t || "").trim().split(/\s+/).filter(Boolean).length;
 export const todaysPrompt = () => PROMPTS[Math.floor(Date.parse(dayKey()) / 864e5) % PROMPTS.length];
 
-export async function diary(_, state, draw) {
+export async function diary(params, state, draw) {
+  keep("diary", state, ["person", "diaryMonth"]);
+  state.diaryMonth ||= monthOf();
   const all = (await loadItems("diary")).map((x) => ({ ...x, day: itemDay(x) }));
   state.person ||= "both";
   const term = (state.q || "").toLowerCase();
   const shown = all.filter(forPerson(state)).filter((x) => (!term || `${x.title} ${x.text} ${(x.tags || []).join(" ")}`.toLowerCase().includes(term))
     && (!state.tag || (x.tags || []).includes(state.tag)) && (!state.mood || x.mood === state.mood)).sort((a, b) => b.day.localeCompare(a.day) || b.created_at - a.created_at);
-  const search = h("input.tool-search", { type: "search", placeholder: "Search your diary…", value: state.q || "" });
-  search.addEventListener("change", () => { state.q = search.value; draw(); });
   const myDays = new Set(all.filter(mine).map((x) => x.day));
   const onThisDay = all.filter((x) => mine(x) && x.day.slice(5) === dayKey().slice(5) && x.day.slice(0, 4) < dayKey().slice(0, 4));
+  const usedMoods = [...new Set(all.map((x) => x.mood).filter(Boolean))];
   const usedTags = [...new Set(all.flatMap((x) => x.tags || []))];
   const monthWords = all.filter((x) => mine(x) && x.day.startsWith(dayKey().slice(0, 7))).reduce((t, x) => t + words(x.text), 0);
-  return h("div.life-tool.diary",
-    h("section.card.diary-prompt", h("small.muted", "Today's prompt"), h("p", h("b", todaysPrompt())), h("button.btn.small", { onclick: () => diaryForm({ prompt: todaysPrompt() }) }, "Write about it")),
-    h("div.kpis", tile("Writing streak", `🔥 ${streak((k) => myDays.has(k))}`, `best ${bestStreak([...myDays])} days`), tile("This month", `${monthWords.toLocaleString()} words`),
-      tile("Entries", all.filter(mine).length, `${all.filter((x) => mine(x) && !x.private).length} shared`)),
-    onThisDay.length ? h("section.card", h("h3", "📆 On this day"), h("ul.list", onThisDay.map((x) => h("li", { onclick: () => diaryView(x), style: { cursor: "pointer" } },
-      h("div.grow", h("b", `${x.mood || ""} ${x.title || x.text.slice(0, 60)}`), h("br"), h("small.muted", `${Number(dayKey().slice(0, 4)) - Number(x.day.slice(0, 4))} year(s) ago`)))))) : null,
-    personChips(state, draw), search,
-    usedTags.length || all.some((x) => x.mood) ? h("div.chips", h("button.chip" + (!state.tag && !state.mood ? ".on" : ""), { onclick: () => { state.tag = null; state.mood = null; draw(); } }, "All"),
-      usedTags.map((t) => h("button.chip" + (state.tag === t ? ".on" : ""), { onclick: () => { state.tag = state.tag === t ? null : t; draw(); } }, `#${t}`)),
-      [...new Set(all.map((x) => x.mood).filter(Boolean))].map((m) => h("button.chip" + (state.mood === m ? ".on" : ""), { onclick: () => { state.mood = state.mood === m ? null : m; draw(); } }, m))) : null,
-    shown.length ? shown.map((x) => h("section.card.diary-entry", { onclick: () => (mine(x) ? diaryForm(x) : diaryView(x)), style: { cursor: "pointer" } },
-      h("div.row.between", h("h3", `${x.mood || ""} ${x.title || dateLabel(x.day)}`), h("span.tag", x.private ? "🔒 Private" : "💞 Shared")),
-      h("small.muted", [who(x), dateLabel(x.day), `${words(x.text)} words`, ...(x.tags || []).map((t) => `#${t}`)].join(" · ")),
-      x.prompt ? h("small.muted", h("br"), h("i", x.prompt)) : null,
-      h("p", { style: { whiteSpace: "pre-wrap" } }, (x.text || "").length > 260 ? x.text.slice(0, 260) + "…" : x.text),
-      x.file ? h("img.thumb", { src: `/media/${x.file}`, alt: "", loading: "lazy" }) : null,
-      Object.keys(x.reactions || {}).length ? h("div.reactions", Object.values(x.reactions).join(" ")) : null))
-      : empty("📔", "Write about your day. Entries are private unless you share them."),
-    h("section.card", monthNav(state, "diaryMonth", draw), heatmap(state.diaryMonth, (k) => (myDays.has(k) ? 3 : null), { onPick: (k) => { const e = all.find((x) => mine(x) && x.day === k); e ? diaryForm(e) : diaryForm({ day: k }); } })),
-    fab(() => diaryForm()));
+  const key = sectionKey(params, SECTIONS);
+  const entries = () => [
+    card({ title: "Today's prompt", icon: "bulb", action: { label: "Write about it", icon: "edit", onclick: () => diaryForm({ prompt: todaysPrompt() }) } }, h("p", h("b", todaysPrompt()))),
+    store.partner ? segmented([["me", "You"], ["partner", store.partner.display_name], ["both", "Both"]], state.person, (v) => { state.person = v; draw(); }, { label: "Whose entries" }) : null,
+    h("input.tool-search", { type: "search", placeholder: "Search your diary", value: state.q || "", "aria-label": "Search your diary", onchange: (e) => { state.q = e.target.value; draw(); } }),
+    usedTags.length || usedMoods.length ? h("div.row", { style: { gap: "8px" } },
+      usedTags.length ? h("select.grow", { "aria-label": "Tag", onchange: (e) => { state.tag = e.target.value || null; draw(); } }, [["", "Any tag"], ...usedTags.map((t) => [t, `#${t}`])].map(([v, l]) => h("option", { value: v, selected: (state.tag || "") === v }, l))) : null,
+      usedMoods.length ? h("select.grow", { "aria-label": "Mood", onchange: (e) => { state.mood = e.target.value || null; draw(); } }, [["", "Any mood"], ...usedMoods.map((m) => [m, m])].map(([v, l]) => h("option", { value: v, selected: (state.mood || "") === v }, l))) : null) : null,
+    shown.length ? shown.map((x) => card({ cls: "diary-entry", title: `${x.mood || ""} ${x.title || dateLabel(x.day)}`.trim(), icon: x.private ? "lock" : "heart", note: x.private ? "Private" : "Shared" },
+      h("div", { onclick: () => (mine(x) ? diaryForm(x) : diaryView(x)), style: { cursor: "pointer" } },
+        h("small.muted", [who(x), dateLabel(x.day), `${words(x.text)} words`, ...(x.tags || []).map((t) => `#${t}`)].join(" · ")),
+        x.prompt ? h("small.muted", h("br"), h("i", x.prompt)) : null,
+        h("p", { style: { whiteSpace: "pre-wrap" } }, (x.text || "").length > 260 ? x.text.slice(0, 260) + "…" : x.text),
+        x.file ? h("img.thumb", { src: `/media/${x.file}`, alt: "", loading: "lazy" }) : null,
+        Object.keys(x.reactions || {}).length ? h("div.reactions", Object.values(x.reactions).join(" ")) : null)))
+      : empty({ icon: "diary", title: "No entries yet", text: "Write about your day. Entries are private unless you share them.", action: { label: "Write an entry", onclick: () => diaryForm() } }),
+  ];
+  const streakPage = () => [
+    stats([stat("Writing streak", `${streak((k) => myDays.has(k))} days`, { icon: "habits", sub: `best ${bestStreak([...myDays])} days` }), stat("This month", `${monthWords.toLocaleString()} words`),
+      stat("Entries", all.filter(mine).length, { sub: `${all.filter((x) => mine(x) && !x.private).length} shared` })]),
+    onThisDay.length ? card({ title: "On this day", icon: "calendar" }, list(onThisDay.map((x) => row({ title: `${x.mood || ""} ${x.title || x.text.slice(0, 60)}`.trim(),
+      sub: `${Number(dayKey().slice(0, 4)) - Number(x.day.slice(0, 4))} year(s) ago`, chevron: true, onclick: () => diaryView(x) })))) : null,
+    card({ title: "Days you wrote", icon: "calendar" }, monthSwitch(state.diaryMonth, (k) => { state.diaryMonth = k; draw(); }),
+      heatmap(state.diaryMonth, (k) => (myDays.has(k) ? 3 : null), { onPick: (k) => { const e = all.find((x) => mine(x) && x.day === k); e ? diaryForm(e) : diaryForm({ day: k }); } })),
+  ];
+  return toolPage({ tool: "diary", sections: SECTIONS, current: key, cls: "life-tool diary", action: fab({ label: "Write an entry", icon: "edit", onclick: () => diaryForm() }) },
+    { entries, streak: streakPage }[key]());
 }
 
 export function diaryView(x) {
@@ -75,13 +90,13 @@ export function diaryForm(x = {}) {
     const mood = multiChips(MOODS.slice(0, 10).map(([e]) => [e, e]), x.mood ? [x.mood] : []);
     const tags = multiChips(TAGS, x.tags || []);
     const share = h("input", { type: "checkbox", checked: x.id ? !x.private : false });
-    const pic = h("div.moment-photo", file ? h("img", { src: `/media/${file}`, alt: "" }) : h("span", "📷 Add a photo"));
+    const pic = h("div.moment-photo", file ? h("img", { src: `/media/${file}`, alt: "" }) : h("span", "Add a photo"));
     const fileIn = h("input", { type: "file", accept: "image/*", class: "hidden" });
     pic.addEventListener("click", () => fileIn.click());
     fileIn.addEventListener("change", async () => {
       const f = fileIn.files[0]; if (!f) return;
       pic.replaceChildren(h("span", "Uploading…"));
-      try { const ph = await uploadPhoto(f, { caption: "", album: "Diary", priv: true }); file = ph.file; pic.replaceChildren(h("img", { src: `/media/${file}`, alt: "" })); } catch (e) { fail(e); pic.replaceChildren(h("span", "📷 Add a photo")); }
+      try { const ph = await uploadPhoto(f, { caption: "", album: "Diary", priv: true }); file = ph.file; pic.replaceChildren(h("img", { src: `/media/${file}`, alt: "" })); } catch (e) { fail(e); pic.replaceChildren(h("span", "Add a photo")); }
     });
     return h("div.stack",
       x.prompt ? h("p.muted", h("i", x.prompt)) : null,

@@ -5,8 +5,16 @@
 import { h, store, toast, fail, formSheet, loadItems, addItem, saveItem, removeItem, dayKey, dateLabel, burst, pad, confirmBox, donut, PALETTE, patch } from "../core.js";
 import { EXERCISES } from "../data.js";
 import { setAutoActivity } from "../app.js";
-import { empty, fab, forPerson, itemDay, mine, personChips, who } from "./common.js";
-import { daysBack, streak, bestStreak, tile, heatmap, monthNav, round, addDays } from "./kit.js";
+import { forPerson, itemDay, mine, who } from "./common.js";
+import { daysBack, streak, bestStreak, heatmap, round, addDays, monthOf } from "./kit.js";
+import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, segmented, monthSwitch, disclosure, button, glyph } from "../ui/kit.js";
+
+// Workout (start or log, this week) · Progress (streak, mix, records, month) · History. See ui/kit.js.
+const SECTIONS = [
+  { key: "workout", label: "Workout", icon: "exercise", cat: "body" },
+  { key: "progress", label: "Progress", icon: "report", cat: "body" },
+  { key: "history", label: "History", icon: "calendar", cat: "body" },
+];
 import { burnIdeas, WEEKLY_ACTIVE_MIN } from "./suggest.js";
 
 export const kcalFor = (met, minutes, kg) => Math.round((met * 3.5 * (kg || 65) * minutes) / 200);
@@ -17,7 +25,9 @@ const paceText = (p) => (p ? `${Math.floor(p)}:${pad(Math.round((p % 1) * 60))} 
 // Monday of this week.
 const weekStart = (k = dayKey()) => { const d = new Date(k); const off = (d.getDay() + 6) % 7; return addDays(k, -off); };
 
-export async function exercise(_, state, draw) {
+export async function exercise(params, state, draw) {
+  keep("exercise", state, ["exMonth", "person"]);
+  state.exMonth ||= monthOf();
   const all = (await loadItems("exercise")).map((x) => ({ ...x, day: itemDay(x) }));
   const wo = workoutState();
   const goal = Number(store.me.profile?.ex_goal || 150), pgoal = Number(store.partner?.profile?.ex_goal || 150);
@@ -49,43 +59,46 @@ export async function exercise(_, state, draw) {
   const shown = all.filter(forPerson(state)).sort((a, b) => b.day.localeCompare(a.day) || (b.created_at || 0) - (a.created_at || 0)).slice(0, 40);
 
   const kg = Number(store.me.profile?.weight) || 65;
-  return h("div.life-tool.exercise",
-    h("details.card.suggest", h("summary", h("b", "💡 Ideas: burn about 300 kcal today")),
-      h("ul.list", burnIdeas(kg, 300).map((x) => h("li", h("span.sg-e", x.icon), h("div.grow", x.name), h("b", `${x.minutes} min`)))),
-      h("small.muted", `Worked out for ${kg} kg${store.me.profile?.weight ? "" : " (add your weight in your profile)"}. WHO suggests ${WEEKLY_ACTIVE_MIN}+ minutes of moderate activity a week, plus strength training twice.`)),
-    h("section.card", wo
-      ? h("div.stack.center", h("h3", `${wo.emoji} ${wo.type} in progress`), timer,
-        h("button.btn.block", { onclick: () => finish(wo, draw) }, "Finish & save"),
-        h("button.btn.line.block", { onclick: () => { localStorage.removeItem("meowfee.workout"); setAutoActivity(null); draw(); } }, "Cancel"))
-      : h("div", h("h3", "Start a workout"), h("small.muted", `${store.partner?.display_name || "Your partner"} sees you're working out (if you share activity).`),
+  const key = sectionKey(params, SECTIONS);
+  const workoutPage = () => [
+    wo ? card({ cls: "center", title: `${wo.type} in progress`, emoji: wo.emoji }, timer,
+      h("button.btn.line.block", { onclick: () => { localStorage.removeItem("meowfee.workout"); setAutoActivity(null); draw(); } }, "Cancel"))
+      : card({ title: "Start a workout", icon: "exercise" }, h("small.muted", `${store.partner?.display_name || "Your partner"} sees you're working out (if you share activity).`),
         h("div.chips", { style: { flexWrap: "wrap", marginTop: "8px" } }, EXERCISES.map(([e, t]) => h("button.chip", { onclick: () => {
           try { localStorage.setItem("meowfee.workout", JSON.stringify({ type: t, emoji: e, start: Date.now() / 1000 })); } catch {}
           setAutoActivity({ emoji: e, text: t }); draw();
-        } }, `${e} ${t}`))))),
-    h("section.card",
-      h("div.row.between", h("h3", "This week"), h("button.btn.small.ghost", { onclick: () => goalSheet(goal) }, `Goal ${goal} min`)),
+        } }, `${e} ${t}`)))),
+    card({ title: "This week", icon: "target", action: { label: `Goal ${goal} min`, icon: "edit", onclick: () => goalSheet(goal) } },
       h("div.ex-week", [["You", myWeek, goal, "var(--me)"], ...(store.partner ? [[(store.partner?.display_name ?? "your partner"), theirWeek, pgoal, "var(--you)"]] : [])].map(([n, v, g, c]) =>
-        h("div", h("div.row.between", h("b", n), h("small.muted", `${Math.round(v)} / ${g} min${v >= g ? " ✅" : ""}`)), h("div.progress", h("i", { style: { width: `${Math.min(100, (100 * v) / g)}%`, background: c } }))))),
+        h("div", h("div.row.between", h("b", n), h("small.muted", `${Math.round(v)} / ${g} min${v >= g ? " · goal reached" : ""}`)), h("div.progress", h("i", { style: { width: `${Math.min(100, (100 * v) / g)}%`, background: c } }))))),
       h("small.muted", "WHO recommends at least 150 minutes of moderate activity a week (or 75 vigorous), plus strength work twice a week.")),
-    h("div.kpis",
-      tile("Streak", `🔥 ${streak((k) => myDays.has(k))}`, `best ${bestStreak([...myDays])} days`),
-      tile("Last 30 days", `${Math.round(all.filter((x) => mine(x) && x.day >= addDays(dayKey(), -29)).reduce((t, x) => t + x.minutes, 0))} min`, `${daysBack(30).filter((k) => myDays.has(k)).length} active days`),
-      tile("Together", `💞 ${together.length}`, "workouts in 30 days"),
-      tile("Burned (30 days)", `${Math.round(all.filter((x) => mine(x) && x.day >= addDays(dayKey(), -29)).reduce((t, x) => t + (x.kcal || 0), 0)).toLocaleString()} kcal`, "estimate")),
-    mixList.length ? h("section.card", h("h3", "Your mix (30 days)"),
+    disclosure("Ideas: burn about 300 kcal today", { icon: "bulb" },
+      list(burnIdeas(kg, 300).map((x) => row({ emoji: x.icon, title: x.name, value: `${x.minutes} min` }))),
+      h("small.muted", `Worked out for ${kg} kg${store.me.profile?.weight ? "" : " (add your weight in your profile)"}. WHO suggests ${WEEKLY_ACTIVE_MIN}+ minutes of moderate activity a week, plus strength training twice.`)),
+  ];
+  const progressPage = () => [
+    stats([
+      stat("Streak", `${streak((k) => myDays.has(k))} days`, { icon: "habits", sub: `best ${bestStreak([...myDays])} days` }),
+      stat("Last 30 days", `${Math.round(all.filter((x) => mine(x) && x.day >= addDays(dayKey(), -29)).reduce((t, x) => t + x.minutes, 0))} min`, { sub: `${daysBack(30).filter((k) => myDays.has(k)).length} active days` }),
+      ...(store.partner ? [stat("Together", `${together.length}`, { icon: "heart", sub: "workouts in 30 days" })] : []),
+      stat("Burned (30 days)", `${Math.round(all.filter((x) => mine(x) && x.day >= addDays(dayKey(), -29)).reduce((t, x) => t + (x.kcal || 0), 0)).toLocaleString()} kcal`, { sub: "estimate" })]),
+    mixList.length ? card({ title: "Your mix (30 days)", icon: "report" },
       h("div.cat-chart", donut(mixList.map(([, v], i) => ({ value: v, color: PALETTE[i % PALETTE.length] })), `${mixList.length}`),
-        h("ul.legend-list", mixList.slice(0, 8).map(([t, v], i) => h("li", h("i", { style: { background: PALETTE[i % PALETTE.length] } }), h("span.lg-name", `${EXERCISES.find((e) => e[1] === t)?.[0] || "🤾"} ${t}`), h("b", `${Math.round(v)} min`)))))) : null,
-    records.length ? h("section.card", h("h3", "🏆 Personal records"),
-      h("ul.list", records.map((r) => h("li", h("span.tx-i", r.e), h("div.grow", h("b", r.t), h("small.muted", ` · ${r.n} workouts`), h("br"),
-        h("small.muted", [`longest ${Math.round(r.longest.minutes)} min`, r.far ? `farthest ${r.far.distance} km` : null, r.fast ? `fastest ${paceText(paceOf(r.fast))}` : null].filter(Boolean).join(" · ")))))) ) : null,
-    h("section.card", monthNav(state, "exMonth", draw),
+        h("ul.legend-list", mixList.slice(0, 8).map(([t, v], i) => h("li", h("i", { style: { background: PALETTE[i % PALETTE.length] } }), h("span.lg-name", `${EXERCISES.find((e) => e[1] === t)?.[0] || ""} ${t}`.trim()), h("b", `${Math.round(v)} min`)))))) : null,
+    records.length ? card({ title: "Personal records", icon: "star" },
+      list(records.map((r) => row({ emoji: r.e, title: r.t, sub: [`${r.n} workouts`, `longest ${Math.round(r.longest.minutes)} min`, r.far ? `farthest ${r.far.distance} km` : null, r.fast ? `fastest ${paceText(paceOf(r.fast))}` : null].filter(Boolean).join(" · ") })))) : null,
+    card({ title: "Month", icon: "calendar" }, monthSwitch(state.exMonth, (k) => { state.exMonth = k; draw(); }),
       heatmap(state.exMonth, (k) => { const v = minsIn(mine, [k]); return v ? Math.min(4, Math.floor(v / 15)) : null; }, { title: (k) => { const v = minsIn(mine, [k]); return v ? `${Math.round(v)} min` : ""; } })),
-    h("section.card", h("div.row.between", h("h3", "Workouts"), personChips(state, draw)),
-      shown.length ? h("ul.list", shown.map((x) => h("li", { onclick: () => mine(x) && logSheet(x), style: { cursor: mine(x) ? "pointer" : "default" } },
-        h("span", { style: { fontSize: "1.4rem" } }, x.emoji || "🏃"),
-        h("div.grow", h("b", `${x.type} · ${Math.round(x.minutes)} min`), x.together ? h("small", " 💞") : null, h("br"),
-          h("small.muted", [who(x), dateLabel(x.day), x.distance ? `${x.distance} km` : null, paceOf(x) ? paceText(paceOf(x)) : null, x.effort ? `effort ${x.effort}/10` : null, x.kcal ? `${x.kcal} kcal` : null, x.note].filter(Boolean).join(" · ")))))) : empty("🏃", "No workouts yet.")),
-    fab(() => logSheet()));
+  ];
+  const historyPage = () => [
+    store.partner ? segmented([["me", "You"], ["partner", store.partner.display_name], ["both", "Both"]], state.person, (v) => { state.person = v; draw(); }, { label: "Whose workouts" }) : null,
+    shown.length ? card({ title: "Workouts", icon: "exercise" }, list(shown.map((x) => row({ emoji: x.emoji || "🏃", title: `${x.type} · ${Math.round(x.minutes)} min`, badge: x.together ? glyph("heart") : null,
+      onclick: mine(x) ? () => logSheet(x) : null,
+      sub: [who(x), dateLabel(x.day), x.distance ? `${x.distance} km` : null, paceOf(x) ? paceText(paceOf(x)) : null, x.effort ? `effort ${x.effort}/10` : null, x.kcal ? `${x.kcal} kcal` : null, x.note].filter(Boolean).join(" · ") }))))
+      : empty({ icon: "exercise", title: "No workouts yet", text: "Start a timer or log one you did.", action: { label: "Log a workout", onclick: () => logSheet() } }),
+  ];
+  const action = key === "workout" && wo ? fab({ label: "Finish & save", icon: "check", onclick: () => finish(wo, draw) }) : fab({ label: "Log a workout", onclick: () => logSheet() });
+  return toolPage({ tool: "exercise", sections: SECTIONS, current: key, cls: "life-tool exercise", action }, { workout: workoutPage, progress: progressPage, history: historyPage }[key]());
 }
 
 async function finish(wo, draw) {

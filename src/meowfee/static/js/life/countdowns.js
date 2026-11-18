@@ -4,8 +4,9 @@
 // and minutes; a bar shows how far you've come since you started counting;
 // pin the important ones to Home; past ones become "days since".
 import { h, fail, formSheet, loadItems, addItem, saveItem, removeItem, fromKey, dayKey, dateLabel, pad, confirmBox, store } from "../core.js";
-import { empty, fab } from "./common.js";
+import { toolPage, card, list, row, empty, fab, glyph } from "../ui/kit.js";
 
+const SECTIONS = [{ key: "all", label: "Countdowns", icon: "countdowns", cat: "us" }];
 const EMOJI = ["⏳", "✈️", "💕", "🎂", "🎄", "🏖️", "🎓", "💍", "🏠", "🎉", "👶", "🕌", "🧧", "🪔", "🎟️"];
 // The next date it happens on (yearly ones move to next year once passed).
 export function nextCountdownDate(c, today = dayKey()) {
@@ -29,28 +30,28 @@ export async function countdowns(_, state, draw) {
   state.cdTimer = setInterval(() => { if (!document.querySelector(".countdowns")) return clearInterval(state.cdTimer); for (const [el, c] of ticks) el.textContent = clock(c); }, 1000);
   state.cleanup = () => clearInterval(state.cdTimer);
 
-  const card = (c) => {
+  const item = (c) => {
     const k = nextCountdownDate(c), t = target(c), ms = t - Date.now(), days = Math.ceil((fromKey(k) - fromKey(today)) / 864e5);
     const start = new Date((c.created_at || Date.now() / 1000) * 1000);
     const yearlyStart = c.yearly ? (() => { const s = new Date(t); s.setFullYear(s.getFullYear() - 1); return s; })() : start;
     const from = c.yearly ? yearlyStart : start, p = Math.max(0, Math.min(1, (Date.now() - from) / (t - from || 1)));
     const live = ms > 0 && ms < 2 * 864e5 && c.time;
-    const big = h("b.cd-big", live ? clock(c) : days === 0 ? "Today 🎉" : String(days));
+    const big = h("span", live ? clock(c) : days === 0 ? "Today" : String(days));
     if (live) ticks.push([big, c]);
-    return h("section.card.cd" + (c.pinned ? ".pinned" : "") + (days === 0 ? ".today" : ""), { onclick: () => countdownForm(c), style: { cursor: "pointer" } },
-      h("div.row", h("span.cd-e", c.emoji || "⏳"),
-        h("div.grow", h("b", c.title), c.pinned ? h("small", " 📌") : null, h("br"),
-          h("small.muted", [fromKey(k).toLocaleDateString([], { weekday: "short", day: "numeric", month: "long", year: "numeric" }), c.time, c.yearly ? "every year" : null].filter(Boolean).join(" · ")),
-          c.note ? h("small.muted", h("br"), c.note) : null),
-        h("div.center", big, h("br"), h("small", live ? "to go" : days === 0 ? "" : days === 1 ? "day to go" : "days to go"))),
-      h("div.progress.thin", { title: `${Math.round(p * 100)}% of the wait` }, h("i", { style: { width: `${p * 100}%` } })));
+    return row({
+      cls: "cd" + (c.pinned ? " pinned" : "") + (days === 0 ? " today" : ""), emoji: c.emoji || "⏳", title: c.title,
+      badge: c.pinned ? glyph("pin") : null, onclick: () => countdownForm(c),
+      sub: [fromKey(k).toLocaleDateString([], { weekday: "short", day: "numeric", month: "long", year: "numeric" }), c.time, c.yearly ? "every year" : null, c.note].filter(Boolean).join(" · "),
+      extra: h("div.progress.thin", { title: `${Math.round(p * 100)}% of the wait` }, h("i", { style: { width: `${p * 100}%` } })),
+      value: big, valueSub: live ? "to go" : days === 0 ? "" : days === 1 ? "day to go" : "days to go",
+    });
   };
-  return h("div.life-tool.countdowns",
-    upcoming.length ? upcoming.map(card) : empty("⏳", store.partner ? "Count down to trips, dates, birthdays, or seeing each other again." : "Count down to trips, birthdays, holidays and big days."),
-    past.length ? h("details.card", h("summary", `Days since (${past.length})`), h("ul.list", past.map((c) => h("li", { onclick: () => countdownForm(c), style: { cursor: "pointer" } },
-      h("span.tx-i", c.emoji || "⏳"), h("div.grow", h("b", c.title), h("br"), h("small.muted", dateLabel(c.date))),
-      h("b", `${Math.floor((fromKey(today) - fromKey(c.date)) / 864e5)} days ago`))))) : null,
-    fab(() => countdownForm()));
+  const add = () => countdownForm();
+  return toolPage({ tool: "countdowns", sections: SECTIONS, current: "all", cls: "life-tool countdowns", action: fab({ label: "New countdown", onclick: add }) },
+    upcoming.length ? card({}, list(upcoming.map(item)))
+      : empty({ icon: "countdowns", title: "Nothing to count down to", text: store.partner ? "Count down to trips, dates, birthdays, or seeing each other again." : "Count down to trips, birthdays, holidays and big days.", action: { label: "New countdown", onclick: add } }),
+    past.length ? card({ title: "Days since", icon: "clock", note: String(past.length) }, list(past.map((c) => row({
+      emoji: c.emoji || "⏳", title: c.title, sub: dateLabel(c.date), value: `${Math.floor((fromKey(today) - fromKey(c.date)) / 864e5)} days ago`, onclick: () => countdownForm(c) })))) : null);
 }
 
 function clock(c) {

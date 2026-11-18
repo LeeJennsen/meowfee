@@ -4,8 +4,16 @@
 // it needs (and a warning if that's too fast), body fat and waist if you
 // track them, and kg or lb.
 import { h, store, fail, formSheet, loadItems, addItem, saveItem, removeItem, dayKey, dateLabel, patch, toast, confirmBox } from "../core.js";
-import { empty, fab, mine, itemDay } from "./common.js";
-import { avg, round, tile, lineChart, daysBack, addDays, trend } from "./kit.js";
+import { mine, itemDay } from "./common.js";
+import { avg, round, lineChart, daysBack, addDays, trend } from "./kit.js";
+import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, segmented, disclosure } from "../ui/kit.js";
+
+// Overview (now, BMI, trend) · History (weigh-ins) · Goal (target, pace, units). See ui/kit.js.
+const SECTIONS = [
+  { key: "overview", label: "Overview", icon: "weight", cat: "body" },
+  { key: "history", label: "History", icon: "report", cat: "body" },
+  { key: "goal", label: "Goal", icon: "target", cat: "body" },
+];
 import { weightTips } from "./suggest.js";
 
 const LB = 2.20462;
@@ -23,7 +31,8 @@ function smooth(list, day) {
   return xs.length ? avg(xs) : null;
 }
 
-export async function weight(_, state, draw) {
+export async function weight(params, state, draw) {
+  keep("weight", state, ["wSpan"]);
   const all = (await loadItems("weight")).filter(mine).map((x) => ({ ...x, day: itemDay(x) })).sort((a, b) => b.day.localeCompare(a.day));
   const p = store.me.profile || {};
   const height = Number(p.height) || null;
@@ -46,34 +55,40 @@ export async function weight(_, state, draw) {
   const series = days.map((k) => [k, all.some((x) => x.day <= k) && all.some((x) => x.day >= addDays(k, -6) && x.day <= k) ? round((unit() === "lb" ? LB : 1) * smooth(all, k), 2) : null]);
   const raw = days.map((k) => [k, (() => { const e = all.find((x) => x.day === k); return e ? round((unit() === "lb" ? LB : 1) * e.kg, 2) : null; })()]);
 
-  return h("div.life-tool.weight",
-    h("details.card.suggest", h("summary", h("b", "💡 What helps")),
+  const key = sectionKey(params, SECTIONS);
+  const overview = () => [
+    stats([
+      stat("Now (7-day avg)", show(now7), { sub: last ? `last weigh-in ${show(last.kg)} · ${dateLabel(last.day)}` : "log your first weigh-in" }),
+      stat("BMI", bmi ? `${round(bmi, 1)}` : "—", { sub: height ? band : "add your height in your profile" }),
+      stat("Last 4 weeks", perWeek != null ? `${perWeek > 0 ? "+" : ""}${show(perWeek, 2)}/wk` : "—", { sub: fourAgo != null ? "from the 7-day averages" : "needs 4 weeks of data" }),
+      stat("Since start", last && first && last !== first ? `${last.kg - first.kg > 0 ? "+" : ""}${show(last.kg - first.kg)}` : "—", { sub: first ? `since ${dateLabel(first.day)}` : "" })]),
+    card({ title: "Trend", icon: "report", action: null },
+      segmented([[30, "1M"], [90, "3M"], [365, "1Y"]], span, (n) => { state.wSpan = n; draw(); }, { label: "Time span", small: true }),
+      lineChart([series, raw], { goal: goal ? round(goal * (unit() === "lb" ? LB : 1), 1) : null, fmt: (v) => `${round(v, 1)}`, labels: ["7-day average", "Weigh-ins"], colors: ["var(--me)", "color-mix(in srgb, var(--muted) 60%, transparent)"] }),
+      h("small.muted", "Weight moves up and down by a kilo or so day to day with water and food. Watch the 7-day line.")),
+    disclosure("What helps", { icon: "bulb" },
       h("ul.sg-tips", weightTips(bmi).map((t) => h("li", t))),
       healthy ? h("small.muted", `Healthy weight for your height: ${round(healthy[0], 1)}–${round(healthy[1], 1)} kg (BMI 18.5–22.9, Asian cut-offs). General guidance, not medical advice.`) : null),
-    h("div.kpis",
-      tile("Now (7-day avg)", show(now7), last ? `last weigh-in ${show(last.kg)} · ${dateLabel(last.day)}` : "log your first weigh-in"),
-      tile("BMI", bmi ? `${round(bmi, 1)}` : "—", height ? h("span.mpill." + tone, band) : "add your height in your profile"),
-      tile("Last 4 weeks", perWeek != null ? `${perWeek > 0 ? "+" : ""}${show(perWeek, 2)}/wk` : "—", fourAgo != null ? "from the 7-day averages" : "needs 4 weeks of data"),
-      tile("Since start", last && first && last !== first ? `${last.kg - first.kg > 0 ? "+" : ""}${show(last.kg - first.kg)}` : "—", first ? `since ${dateLabel(first.day)}` : "")),
-    h("section.card",
-      h("div.row.between", h("h3", "🎯 Goal"), h("button.btn.small.ghost", { onclick: () => goalSheet(goal, goalDate, healthy) }, goal ? "Change" : "Set a goal")),
+  ];
+  const historyPage = () => [
+    all.length ? card({ title: "Weigh-ins", icon: "weight" }, list(all.slice(0, 60).map((x, i) => row({
+      icon: "weight", cat: "body", title: show(x.kg), badge: trend(x.kg, all[i + 1]?.kg, { upGood: (goal || x.kg) > x.kg, unit: "" }), onclick: () => entrySheet(x),
+      sub: [dateLabel(x.day), x.fat ? `${x.fat}% body fat` : null, x.waist ? `waist ${x.waist} cm` : null, x.note].filter(Boolean).join(" · ") }))))
+      : empty({ icon: "weight", title: "No weigh-ins yet", text: "Your weigh-ins are private to you. Weigh at the same time of day, ideally in the morning.", action: { label: "Log weight", onclick: () => entrySheet({ kg: last?.kg }) } }),
+  ];
+  const goalPage = () => [
+    card({ title: "Goal", icon: "target", action: { label: goal ? "Change" : "Set a goal", onclick: () => goalSheet(goal, goalDate, healthy) } },
       goal ? [
-        h("p", `${show(goal)}${goalDate ? ` by ${dateLabel(goalDate)}` : ""}: ${toGo != null ? (Math.abs(toGo) < 0.2 ? "you're there 🎉" : `${show(Math.abs(toGo))} to ${toGo < 0 ? "lose" : "gain"}`) : ""}.`),
+        h("p", `${show(goal)}${goalDate ? ` by ${dateLabel(goalDate)}` : ""}: ${toGo != null ? (Math.abs(toGo) < 0.2 ? "you're there" : `${show(Math.abs(toGo))} to ${toGo < 0 ? "lose" : "gain"}`) : ""}.`),
         needed != null && Math.abs(toGo) >= 0.2 ? h("p.muted", `That needs about ${show(Math.abs(needed), 2)} a week.${tooFast ? "" : " A steady, realistic pace."}`) : null,
         tooFast ? h("p.warn-text", `That's faster than about 1% of your weight a week (${show(now7 * 0.01, 2)}), which is hard to keep up and can cost muscle. A later date would be gentler.`) : null,
         eta ? h("p.muted", `At your current pace you'd reach it in about ${eta} week${eta > 1 ? "s" : ""}${goalDate ? ` (${new Date(Date.now() + eta * 7 * 864e5) <= new Date(goalDate) ? "before" : "after"} your date)` : ""}.`) : null,
       ] : h("p.muted", healthy ? `A healthy range for your height is about ${show(healthy[0])} to ${show(healthy[1])} (BMI 18.5–22.9).` : "Set a goal weight (and a date if you like) to see the pace it needs.")),
-    h("section.card",
-      h("div.row.between", h("h3", "Trend"), h("div.chips", [[30, "1M"], [90, "3M"], [365, "1Y"]].map(([n, l]) => h("button.chip" + (span === n ? ".on" : ""), { onclick: () => { state.wSpan = n; draw(); } }, l)))),
-      lineChart([series, raw], { goal: goal ? round(goal * (unit() === "lb" ? LB : 1), 1) : null, fmt: (v) => `${round(v, 1)}`, labels: ["7-day average", "Weigh-ins"], colors: ["var(--me)", "color-mix(in srgb, var(--muted) 60%, transparent)"] }),
-      h("small.muted", "Weight moves up and down by a kilo or so day to day with water and food. Watch the 7-day line.")),
-    h("section.card", h("h3", "History"),
-      all.length ? h("ul.list", all.slice(0, 60).map((x, i) => h("li", { onclick: () => entrySheet(x), style: { cursor: "pointer" } },
-        h("div.grow", h("b", show(x.kg)), " ", trend(x.kg, all[i + 1]?.kg, { upGood: (goal || x.kg) > x.kg, unit: "" }), h("br"),
-          h("small.muted", [dateLabel(x.day), x.fat ? `${x.fat}% body fat` : null, x.waist ? `waist ${x.waist} cm` : null, x.note].filter(Boolean).join(" · "))))))
-        : empty("⚖️", "Your weigh-ins are private to you. Weigh at the same time of day, ideally in the morning.")),
-    h("button.btn.small.ghost.block", { onclick: async () => { const u = unit() === "kg" ? "lb" : "kg"; await patch("/api/me", { profile: { weight_unit: u } }).catch(fail); store.me.profile = { ...p, weight_unit: u }; draw(); } }, `Show in ${unit() === "kg" ? "pounds" : "kilograms"}`),
-    fab(() => entrySheet({ kg: last?.kg })));
+    card({ title: "Units", icon: "scale" },
+      segmented([["kg", "Kilograms"], ["lb", "Pounds"]], unit(), async (u) => { await patch("/api/me", { profile: { weight_unit: u } }).catch(fail); store.me.profile = { ...p, weight_unit: u }; draw(); }, { label: "Units" })),
+  ];
+  return toolPage({ tool: "weight", sections: SECTIONS, current: key, cls: "life-tool weight", action: fab({ label: "Log weight", onclick: () => entrySheet({ kg: last?.kg }) }) },
+    { overview, history: historyPage, goal: goalPage }[key]());
 }
 
 function entrySheet(x = {}) {

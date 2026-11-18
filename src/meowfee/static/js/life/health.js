@@ -2,8 +2,16 @@
 // and a plain-language self-care guide. General information only: it never
 // replaces a doctor or pharmacist, and the screen says so.
 import { h, store, post, toast, fail, sheet, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem, upsertItem, bus, dayKey, fromKey, dateLabel } from "../core.js";
-import { fab } from "./common.js";
 import { lineChart } from "./kit.js";
+import { toolPage, sectionKey, card, list as klist, row, stats, stat, empty, fab, banner, button, glyph, kicon } from "../ui/kit.js";
+
+// Today (doses due) · Medicines (your list, common ones) · Fever (temperature and symptoms) · Guide (self-care). See ui/kit.js.
+const SECTIONS = [
+  { key: "today", label: "Today", icon: "clock", cat: "body" },
+  { key: "meds", label: "Medicines", icon: "health", cat: "body" },
+  { key: "fever", label: "Fever", icon: "thermo", cat: "body" },
+  { key: "guide", label: "Guide", icon: "doc", cat: "body" },
+];
 
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FORMS = [["tablet", "💊 Tablet"], ["capsule", "💊 Capsule"], ["syrup", "🥄 Syrup"], ["drops", "💧 Drops"], ["inhaler", "🌬️ Inhaler"], ["cream", "🧴 Cream"], ["injection", "💉 Injection"], ["other", "Other"]];
@@ -77,24 +85,21 @@ async function logDose(m, slot, status = "taken") {
     const r = await post(`/api/medicines/${m.id}/dose`, { slot, status, day: today() });
     upsertItem("medicine", r.medicine); upsertItem("dose", r.dose);
     bus.emit("items", { kind: "dose" });
-    toast(status === "taken" ? `✅ ${m.name} taken` : `${m.name} skipped`);
+    toast(status === "taken" ? `${m.name} taken` : `${m.name} skipped`);
     const left = r.medicine.stock;
     if (status === "taken" && left != null && r.medicine.refill_at != null && left <= r.medicine.refill_at) toast(`Only ${left} left of ${m.name}: time to refill`);
   } catch (e) { fail(e); }
 }
 
 // ── the screen ──────────────────────────────────────────────────────────────
-export async function health(_, state, draw) {
-  state.tab ||= "today";
+export async function health(params, state, draw) {
+  const key = sectionKey(params, SECTIONS);
   const [meds, doses, symptoms] = await Promise.all([loadItems("medicine"), loadItems("dose"), loadItems("symptom")]);
   const mine = { meds: meds.filter(isMine), doses: doses.filter(isMine), symptoms: symptoms.filter(isMine) };
-  const tabs = [["today", "Today"], ["meds", "Medicines"], ["fever", "Fever"], ["guide", "Guide"]];
-  const body = { today: todayTab, meds: medsTab, fever: feverTab, guide: guideTab }[state.tab](mine, state, draw);
-  return h("div.life-tool",
-    h("div.card.health-note", h("small", "⚕️ Meowfee helps you remember and keep track. It isn't medical advice and doesn't replace a doctor or pharmacist. In an emergency call ", h("b", "999"), " (or 112 from a mobile).")),
-    h("div.seg", tabs.map(([k, l]) => h("button" + (state.tab === k ? ".on" : ""), { onclick: () => { state.tab = k; draw(); } }, l))),
-    body,
-    state.tab === "meds" || state.tab === "today" ? fab(() => medSheet(null)) : state.tab === "fever" ? fab(() => symptomSheet(null)) : null);
+  const body = { today: todayTab, meds: medsTab, fever: feverTab, guide: guideTab }[key](mine, state, draw);
+  return toolPage({ tool: "health", sections: SECTIONS, current: key, cls: "life-tool health",
+    banners: banner({ icon: "info", text: "Meowfee helps you remember and keep track. It isn't medical advice and doesn't replace a doctor or pharmacist. In an emergency call 999 (or 112 from a mobile)." }),
+    action: key === "fever" ? fab({ label: "Log how you feel", onclick: () => symptomSheet(null) }) : key === "guide" ? null : fab({ label: "Add a medicine", onclick: () => medSheet(null) }) }, body);
 }
 
 function todayTab(mine, state, draw) {
@@ -114,60 +119,55 @@ function todayTab(mine, state, draw) {
   }
   const lastTemp = mine.symptoms.filter((s) => s.temp != null).sort((a, b) => (b.at || b.created_at) - (a.at || a.created_at))[0];
   const lvl = lastTemp && Date.now() / 1000 - (lastTemp.at || lastTemp.created_at) < 86400 ? feverLevel(lastTemp.temp) : null;
-  return h("div",
-    lvl ? h("div.card.fever-" + lvl[1], h("b", `🌡️ ${lastTemp.temp.toFixed(1)} °C · ${lvl[0]}`), h("br"), h("small", lvl[2])) : null,
-    low.length ? h("div.card.fever-warn", h("b", "🧾 Time to refill"), h("br"), h("small", low.map((m) => `${m.name} (${m.stock} left)`).join(", "))) : null,
-    h("h2.section-title", "Today's medicines"),
-    slots.length ? h("ul.list.card", slots.map(({ m, t }) => {
+  const when = (d) => new Date(d * 1000).toTimeString().slice(0, 5);
+  return [
+    lvl ? card({ cls: "fever-" + lvl[1], title: `${lastTemp.temp.toFixed(1)} °C · ${lvl[0]}`, icon: "thermo" }, h("small", lvl[2])) : null,
+    low.length ? card({ cls: "fever-warn", title: "Time to refill", icon: "receipt" }, h("small", low.map((m) => `${m.name} (${m.stock} left)`).join(", "))) : null,
+    slots.length ? card({ title: "Today's medicines", icon: "clock" }, klist(slots.map(({ m, t }) => {
       const d = doseFor(m, t);
       const late = !d && t < now;
-      return h("li.med-row" + (d ? ".done" : late ? ".late" : ""),
-        h("b.med-time", t),
-        h("div.grow", h("b", `${m.emoji || "💊"} ${m.name}`), h("br"),
-          h("small", [m.dose, FOOD.find((f) => f[0] === m.with_food && f[0])?.[1], m.reason && `for ${m.reason}`].filter(Boolean).join(" · "))),
-        d ? h("span.tag", d.status === "taken" ? `✅ ${new Date(d.at * 1000).toTimeString().slice(0, 5)}` : "Skipped")
-          : h("div.row", h("button.btn.small.line", { onclick: () => logDose(m, t, "skipped") }, "Skip"), h("button.btn.small", { onclick: () => logDose(m, t) }, "Taken")));
-    })) : h("div.card.center", h("p", "Nothing scheduled today."), h("small.muted", "Tap + to add a medicine or supplement with reminder times.")),
-    prn.length ? [h("h2.section-title", "When needed"), h("ul.list.card", prn.map((m) => {
+      return row({ cls: "med-row" + (d ? " done" : late ? " late" : ""), emoji: m.emoji || "💊", title: `${t} · ${m.name}`,
+        sub: [m.dose, FOOD.find((f) => f[0] === m.with_food && f[0])?.[1], m.reason && `for ${m.reason}`].filter(Boolean).join(" · "),
+        trailing: d ? h("span.k-val", h("b", d.status === "taken" ? `Taken ${when(d.at)}` : "Skipped"))
+          : [button("Skip", () => logDose(m, t, "skipped"), { kind: "line" }), button("Taken", () => logDose(m, t), { icon: "check", kind: "" })] });
+    })))
+      : empty({ icon: "health", title: "Nothing scheduled today", text: "Add a medicine or supplement with reminder times.", action: { label: "Add a medicine", onclick: () => medSheet(null) } }),
+    prn.length ? card({ title: "When needed", icon: "health" }, klist(prn.map((m) => {
       const recent = mine.doses.filter((d) => d.medicine === m.id && d.status === "taken").sort((a, b) => b.at - a.at);
       const last = recent[0];
       const todayCount = recent.filter((d) => d.day === day).length;
       const waitH = m.min_gap_h && last ? m.min_gap_h - (Date.now() / 1000 - last.at) / 3600 : 0;
       const capped = m.max_per_day && todayCount >= m.max_per_day;
-      return h("li",
-        h("div.grow", h("b", `${m.emoji || "💊"} ${m.name}`), h("br"),
-          h("small", [m.dose, m.reason && `for ${m.reason}`, last ? `last ${new Date(last.at * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : null,
-            m.max_per_day ? `${todayCount}/${m.max_per_day} today` : null].filter(Boolean).join(" · ")),
-          waitH > 0 ? h("small.warn-text", h("br"), `Wait about ${Math.ceil(waitH * 60 / 30) * 30 / 60} h more before the next dose`) : null,
-          capped ? h("small.warn-text", h("br"), "That's today's maximum.") : null),
-        h("button.btn.small", {
-          onclick: async () => {
-            if ((waitH > 0 || capped) && !(await confirmBox(capped ? `You've reached the daily maximum for ${m.name}. Take another anyway?` : `It's been less than ${m.min_gap_h} h since your last ${m.name}. Take it anyway?`, { ok: "Take anyway", danger: true }))) return;
-            logDose(m, "");
-          },
-        }, "Take now"));
-    }))] : null,
-    due ? h("p.center.muted", h("small", `Last 7 days: ${took} of ${due} doses taken (${Math.round((took / due) * 100)}%).`)) : null);
+      return row({ emoji: m.emoji || "💊", title: m.name,
+        sub: [m.dose, m.reason && `for ${m.reason}`, last ? `last ${new Date(last.at * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : null,
+          m.max_per_day ? `${todayCount}/${m.max_per_day} today` : null].filter(Boolean).join(" · "),
+        extra: waitH > 0 || capped ? h("small.warn-text", capped ? "That's today's maximum." : `Wait about ${Math.ceil(waitH * 60 / 30) * 30 / 60} h more before the next dose`) : null,
+        trailing: button("Take now", async () => {
+          if ((waitH > 0 || capped) && !(await confirmBox(capped ? `You've reached the daily maximum for ${m.name}. Take another anyway?` : `It's been less than ${m.min_gap_h} h since your last ${m.name}. Take it anyway?`, { ok: "Take anyway", danger: true }))) return;
+          logDose(m, "");
+        }, { icon: "add", kind: "" }) });
+    }))) : null,
+    due ? h("p.center.muted", h("small", `Last 7 days: ${took} of ${due} doses taken (${Math.round((took / due) * 100)}%).`)) : null,
+  ];
 }
 
 function medsTab(mine) {
-  const list = [...mine.meds].sort((a, b) => (a.on === false) - (b.on === false) || a.name.localeCompare(b.name));
-  return h("div",
-    list.length ? h("ul.list.card", list.map((m) => {
+  const meds = [...mine.meds].sort((a, b) => (a.on === false) - (b.on === false) || a.name.localeCompare(b.name));
+  return [
+    meds.length ? card({ title: "My medicines", icon: "health" }, klist(meds.map((m) => {
       const sw = h("input", { type: "checkbox", checked: m.on !== false, "aria-label": `Reminders for ${m.name}` });
       sw.addEventListener("change", () => saveItem("medicine", m.id, { on: sw.checked }).catch(fail));
       const ended = m.end && m.end < today();
-      return h("li",
-        h("div.grow", { onclick: () => medSheet(m), style: { cursor: "pointer" } },
-          h("b", `${m.emoji || "💊"} ${m.name}`), m.dose ? h("small", ` ${m.dose}`) : null, h("br"),
-          h("small", [m.reason && `For ${m.reason}`, m.prn || !m.times?.length ? "When needed" : `${m.times.join(", ")}${m.days?.length && m.days.length < 7 ? ` · ${m.days.map((d) => DAY[d]).join(" ")}` : ""}`,
-            m.end ? (ended ? "course finished" : `until ${dateLabel(m.end)}`) : null, m.stock != null ? `${m.stock} left` : null].filter(Boolean).join(" · "))),
-        h("label.switch", sw, h("span")));
-    })) : h("div.card.center", h("p", "No medicines yet."), h("small.muted", "Add what you take, what it's for and when. Meowfee reminds you on your phone, with Taken and Snooze buttons.")),
-    h("h2.section-title", "Common medicines"),
-    h("p.muted", h("small", "Usual adult doses from the pack. Children's doses differ. Always read the label or ask a pharmacist, especially if pregnant, breastfeeding, or taking other medicines.")),
-    h("ul.list.card", COMMON_MEDS.map((c) => h("li", { onclick: () => commonSheet(c), style: { cursor: "pointer" } },
-      h("div.grow", h("b", c.name), c.aka ? h("small.muted", ` ${c.aka}`) : null, h("br"), h("small", c.for)), h("span.chev", "›")))));
+      return row({ emoji: m.emoji || "💊", title: m.name, badge: m.dose ? h("small", m.dose) : null, onclick: () => medSheet(m),
+        sub: [m.reason && `For ${m.reason}`, m.prn || !m.times?.length ? "When needed" : `${m.times.join(", ")}${m.days?.length && m.days.length < 7 ? ` · ${m.days.map((d) => DAY[d]).join(" ")}` : ""}`,
+          m.end ? (ended ? "course finished" : `until ${dateLabel(m.end)}`) : null, m.stock != null ? `${m.stock} left` : null].filter(Boolean).join(" · "),
+        trailing: h("label.switch", sw, h("span")) });
+    })))
+      : empty({ icon: "health", title: "No medicines yet", text: "Add what you take, what it's for and when. Meowfee reminds you on your phone, with Taken and Snooze buttons.", action: { label: "Add a medicine", onclick: () => medSheet(null) } }),
+    card({ title: "Common medicines", icon: "info" },
+      h("p.muted", h("small", "Usual adult doses from the pack. Children's doses differ. Always read the label or ask a pharmacist, especially if pregnant, breastfeeding, or taking other medicines.")),
+      klist(COMMON_MEDS.map((c) => row({ title: c.name, sub: c.for, chevron: true, onclick: () => commonSheet(c) })))),
+  ];
 }
 
 function commonSheet(c) {
@@ -175,7 +175,7 @@ function commonSheet(c) {
     c.aka ? h("small.muted", `Also sold as: ${c.aka}`) : null,
     h("dl.kv", h("dt", "For"), h("dd", c.for), h("dt", "Usual adult dose"), h("dd", c.dose),
       c.gap ? [h("dt", "Gap between doses"), h("dd", `At least ${c.gap} h`)] : null, c.max ? [h("dt", "Maximum"), h("dd", c.max)] : null),
-    c.note ? h("p", h("small", `⚠️ ${c.note}`)) : null,
+    c.note ? h("p", h("small", c.note)) : null,
     h("button.btn.block", { onclick: () => { close(); medSheet({ name: c.name, reason: c.for.split(",")[0].toLowerCase(), prn: true, min_gap_h: c.gap || null, _new: true }); } }, "Add to my medicines")));
 }
 
@@ -214,7 +214,7 @@ function medSheet(m) {
     if (isNew) await addItem("medicine", { ...data, private: !d.share });
     else await saveItem("medicine", m.id, { ...data, private: !d.share });
     if (times.length && "Notification" in window && Notification.permission !== "granted") toast("Turn on notifications in Settings so reminders reach your phone");
-    else toast(isNew ? "Added 💊" : "Saved");
+    else toast(isNew ? "Added" : "Saved");
   }, { submit: isNew ? "Add" : "Save", extra: isNew ? null : (_, close) => h("button.btn.line.block", { type: "button", style: { marginBottom: "8px" }, onclick: async () => { if (await confirmBox(`Remove ${m.name}?`, { ok: "Remove", danger: true })) { close(); removeItem("medicine", m.id).catch(fail); } } }, "Remove") });
 }
 
@@ -227,22 +227,21 @@ function feverTab(mine, state, draw) {
     tummy: ["Nausea", "Vomiting", "Diarrhoea", "Stomach ache"], heartburn: ["Heartburn"], allergy: ["Itchy eyes", "Rash"] }[g.k] || []).some((x) => seen.has(x)));
   const red = [...seen].filter((x) => ["Short of breath", "Chest pain"].includes(x));
   const feverDays = new Set(list.filter((s) => s.temp >= 38).map((s) => s.day));
-  return h("div",
-    red.length ? h("div.card.fever-bad", h("b", `⚠️ ${red.join(" and ")}`), h("br"), h("small", "These need a doctor soon. If it's severe or sudden, call 999 now.")) : null,
-    feverDays.size >= 3 && recent.some((s) => s.temp >= 38) ? h("div.card.fever-warn", h("b", `Fever on ${feverDays.size} days`), h("br"),
+  return [
+    red.length ? card({ tone: "bad", title: red.join(" and "), icon: "alert" }, h("small", "These need a doctor soon. If it's severe or sudden, call 999 now.")) : null,
+    feverDays.size >= 3 && recent.some((s) => s.temp >= 38) ? card({ tone: "warn", title: `Fever on ${feverDays.size} days`, icon: "thermo" },
       h("small", "A fever lasting more than 3 days should be checked by a doctor. In Malaysia, ask about a dengue test.")) : null,
-    temps.length >= 2 ? h("div.card", h("h3", "Temperature, last 2 weeks"),
+    temps.length >= 2 ? card({ title: "Temperature, last 2 weeks", icon: "report" },
       lineChart([temps.map((s) => [new Date((s.at || s.created_at) * 1000).toLocaleString([], { day: "numeric", hour: "2-digit" }), s.temp])], { min: 35.5, max: 41, fmt: (v) => `${v.toFixed(1)}°`, labels: ["Temperature in °C"] })) : null,
-    tips.length ? [h("h2.section-title", "What may help"), tips.map(guideCard)] : null,
-    h("h2.section-title", "Log"),
-    list.length ? h("ul.list.card", list.slice(0, 60).map((s) => {
+    ...(tips.length ? [card({ title: "What may help", icon: "bulb" }, tips.map(guideCard))] : []),
+    list.length ? card({ title: "Log", icon: "thermo" }, klist(list.slice(0, 60).map((s) => {
       const lvl = feverLevel(s.temp);
-      return h("li", { onclick: () => symptomSheet(s), style: { cursor: "pointer" } },
-        h("div.grow",
-          h("b", [s.temp != null ? `🌡️ ${s.temp.toFixed(1)} °C` : null, s.severity != null ? `${["😀", "🙂", "😐", "😕", "🤒", "😫"][s.severity]} ${s.severity}/5` : null].filter(Boolean).join("  ") || "Note"),
-          lvl ? h("small.muted", ` ${lvl[0]}`) : null, h("br"),
-          h("small", [new Date((s.at || s.created_at) * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), s.episode, (s.symptoms || []).join(", ")].filter(Boolean).join(" · "))));
-    })) : h("div.card.center", h("p", "Feeling unwell?"), h("small.muted", "Tap + to log your temperature and symptoms. Tracking them over a few days helps you (and your doctor) see the pattern.")));
+      return row({ icon: "thermo", cat: "body", onclick: () => symptomSheet(s),
+        title: [s.temp != null ? `${s.temp.toFixed(1)} °C` : null, s.severity != null ? `${["Fine", "A bit off", "Unwell", "Quite unwell", "Very unwell", "Awful"][s.severity]} (${s.severity}/5)` : null].filter(Boolean).join(" · ") || "Note", badge: lvl ? h("small.muted", lvl[0]) : null,
+        sub: [new Date((s.at || s.created_at) * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), s.episode, (s.symptoms || []).join(", ")].filter(Boolean).join(" · ") });
+    })))
+      : empty({ icon: "thermo", title: "Feeling unwell?", text: "Log your temperature and symptoms. Tracking them over a few days helps you (and your doctor) see the pattern.", action: { label: "Log how you feel", onclick: () => symptomSheet(null) } }),
+  ];
 }
 
 function symptomSheet(s) {
@@ -288,20 +287,20 @@ function symptomSheet(s) {
   });
 }
 
-const guideCard = (g) => h("details.card.guide",
-  h("summary", h("b", `${g.icon} ${g.t}`)),
-  h("p", h("small.muted", "Usually helps")), h("ul", g.help.map((x) => h("li", x))),
-  h("p", h("small.muted", "See a doctor if")), h("ul.warn-list", g.see.map((x) => h("li", x))));
+const guideCard = (g) => h("details.k-more.guide",
+  h("summary", kicon("health", { emoji: g.icon, cat: "body" }), h("span.k-more-l", h("b", g.t)), h("span.k-more-chev", glyph("chevron-down"))),
+  h("div.k-more-body",
+    h("p", h("small.muted", "Usually helps")), h("ul", g.help.map((x) => h("li", x))),
+    h("p", h("small.muted", "See a doctor if")), h("ul.warn-list", g.see.map((x) => h("li", x)))));
 
 function guideTab() {
-  return h("div",
-    h("div.card.fever-bad", h("b", "🚑 Call 999 (or 112) for"), h("ul", EMERGENCY.map((x) => h("li", h("small", x))))),
-    h("h2.section-title", "Common illnesses"),
-    GUIDE.map(guideCard),
-    h("h2.section-title", "Staying well"),
-    h("div.card", h("ul",
+  return [
+    card({ tone: "bad", title: "Call 999 (or 112) for", icon: "alert" }, h("ul", EMERGENCY.map((x) => h("li", h("small", x))))),
+    card({ title: "Common illnesses", icon: "doc" }, GUIDE.map(guideCard)),
+    card({ title: "Staying well", icon: "sparkle" }, h("ul",
       ["Sleep 7–9 hours; it's when your body repairs.", "Wash hands before eating and after the toilet or public transport.", "Stay up to date with vaccines (flu yearly if you're at risk).",
         "In Malaysia: clear standing water at home weekly to stop Aedes mosquitoes (dengue).", "A yearly check-up after 30: blood pressure, sugar, cholesterol.",
         "Keep a small kit: thermometer, paracetamol, ORS, plasters, antiseptic, antihistamine.", "Finish antibiotics exactly as prescribed; never share them."].map((x) => h("li", h("small", x))))),
-    h("p.center.muted", h("small", "General information for adults, based on common public-health advice. It isn't a diagnosis. When in doubt, ask a pharmacist or doctor.")));
+    h("p.center.muted", h("small", "General information for adults, based on common public-health advice. It isn't a diagnosis. When in doubt, ask a pharmacist or doctor.")),
+  ];
 }

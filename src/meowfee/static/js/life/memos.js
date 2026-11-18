@@ -2,13 +2,16 @@
 // tick right on the note (with progress), a due date, search, filters
 // (pinned, checklists, yours, theirs, due), archive and duplicate.
 import { h, fail, formSheet, loadItems, addItem, saveItem, removeItem, ago, dayKey, dateLabel, confirmBox, store } from "../core.js";
-import { empty, fab, mine, who } from "./common.js";
+import { mine, who } from "./common.js";
+import { toolPage, list, row, empty, fab, banner, disclosure, button, glyph } from "../ui/kit.js";
+
+const SECTIONS = [{ key: "all", label: "Memos", icon: "memos", cat: "words" }];
 
 export const MEMO_COLORS = ["#fff4a8", "#ffd6e0", "#d7f5dd", "#d6e8ff", "#eadcff", "#ffe2c6"];
 const CHECK = /^- \[( |x)\] (.*)/;
 const progress = (m) => { const lines = (m.text || "").split("\n").map((l) => l.match(CHECK)).filter(Boolean); return lines.length ? [lines.filter((t) => t[1] === "x").length, lines.length] : null; };
 
-export async function memos(_, state, draw) {
+export async function memos(_params, state, draw) {
   const all = await loadItems("memo");
   state.mf ||= "all";
   const q = (state.q || "").toLowerCase();
@@ -19,26 +22,26 @@ export async function memos(_, state, draw) {
   const renderBody = (m) => (m.text || "").split("\n").map((line, i) => {
     const t = line.match(CHECK);
     return t ? h("div.memo-check", { onclick: async (e) => { e.stopPropagation(); const lines = m.text.split("\n"); lines[i] = `- [${t[1] === "x" ? " " : "x"}] ${t[2]}`; await saveItem("memo", m.id, { text: lines.join("\n") }).catch(fail); } },
-      t[1] === "x" ? "☑ " : "☐ ", t[1] === "x" ? h("s", t[2]) : t[2]) : h("div", line);
+      h("input", { type: "checkbox", checked: t[1] === "x", tabindex: "-1", "aria-label": t[2] }), " ", t[1] === "x" ? h("s", t[2]) : t[2]) : h("div", line);
   });
-  const search = h("input.tool-search", { type: "search", placeholder: "Search notes", value: state.q || "" });
-  search.addEventListener("change", () => { state.q = search.value; draw(); });
   const dueSoon = live.filter((m) => m.due && m.due <= dayKey());
-  return h("div.life-tool.memos-tool",
-    dueSoon.length ? h("div.rate-alert", h("span", `⏰ ${dueSoon.length} note${dueSoon.length > 1 ? "s" : ""} due: ${dueSoon.map((m) => m.title || m.text.split("\n")[0].slice(0, 20)).join(", ")}`)) : null,
-    search,
-    h("div.chips", [["all", "All"], ["pinned", "📌 Pinned"], ["lists", "☑ Checklists"], ["due", "⏰ With a date"], ...(store.partner ? [["mine", "Mine"], ["theirs", store.partner.display_name]] : [])].map(([k, l]) =>
-      h("button.chip" + (state.mf === k ? ".on" : ""), { onclick: () => { state.mf = k; draw(); } }, l))),
+  const filters = [["all", "All notes"], ["pinned", "Pinned"], ["lists", "Checklists"], ["due", "With a date"], ...(store.partner ? [["mine", "Mine"], ["theirs", `${store.partner.display_name}'s`]] : [])];
+  const add = () => memoForm();
+  return toolPage({ tool: "memos", sections: SECTIONS, current: "all", cls: "life-tool memos-tool", action: fab({ label: "New memo", onclick: add }) },
+    dueSoon.length ? banner({ icon: "bell", tone: "warn", text: `${dueSoon.length} note${dueSoon.length > 1 ? "s" : ""} due: ${dueSoon.map((m) => m.title || m.text.split("\n")[0].slice(0, 20)).join(", ")}` }) : null,
+    live.length ? h("div.row", { style: { gap: "8px" } },
+      h("input.tool-search.grow", { type: "search", placeholder: "Search notes", value: state.q || "", "aria-label": "Search notes", onchange: (e) => { state.q = e.target.value; draw(); } }),
+      h("select", { "aria-label": "Show", onchange: (e) => { state.mf = e.target.value; draw(); } }, filters.map(([v, l]) => h("option", { value: v, selected: state.mf === v }, l)))) : null,
     shown.length ? h("div.memos", shown.map((m) => {
       const pr = progress(m), overdue = m.due && m.due < dayKey();
       return h("div.memo", { style: { background: m.color || MEMO_COLORS[0] }, onclick: () => memoForm(m) },
-        m.pinned ? h("span.pin", "📌") : null, m.title ? h("h3", m.title) : null, renderBody(m),
+        m.pinned ? h("span.pin", glyph("pin")) : null, m.title ? h("h3", m.title) : null, renderBody(m),
         pr ? h("div.progress.thin", { style: { marginTop: "6px" } }, h("i", { style: { width: `${(100 * pr[0]) / pr[1]}%` } })) : null,
-        h("small", { style: { color: "#555", display: "block", marginTop: "6px" } }, [who(m), m.private ? "🔒" : null, pr ? `${pr[0]}/${pr[1]}` : null, m.due ? `${overdue ? "⏰ " : "📅 "}${dateLabel(m.due)}` : null, ago(m.updated_at)].filter(Boolean).join(" · ")));
-    })) : empty("🗒️", q || state.mf !== "all" ? "No notes match." : store.partner ? "Notes for both of you. Tip: start a line with “- [ ] ” for a checkbox." : "Quick notes. Tip: start a line with “- [ ] ” for a checkbox."),
-    archived.length ? h("details.card", h("summary", `Archived (${archived.length})`), h("ul.list", archived.map((m) => h("li", h("div.grow", m.title || (m.text || "").split("\n")[0].slice(0, 40)),
-      h("button.btn.small.ghost", { onclick: () => saveItem("memo", m.id, { archived: false }).catch(fail) }, "Restore"))))) : null,
-    fab(() => memoForm()));
+        h("small", { style: { color: "#555", display: "block", marginTop: "6px" } }, [who(m), m.private ? "private" : null, pr ? `${pr[0]}/${pr[1]}` : null, m.due ? `${overdue ? "overdue " : ""}${dateLabel(m.due)}` : null, ago(m.updated_at)].filter(Boolean).join(" · ")));
+    })) : empty({ icon: "memos", title: q || state.mf !== "all" ? "No notes match" : "No notes yet",
+      text: q || state.mf !== "all" ? "Try another search or filter." : "Quick notes. Tip: start a line with “- [ ] ” for a checkbox.", action: q || state.mf !== "all" ? null : { label: "New memo", onclick: add } }),
+    archived.length ? disclosure(`Archived (${archived.length})`, { icon: "doc" }, list(archived.map((m) => row({ title: m.title || (m.text || "").split("\n")[0].slice(0, 40),
+      trailing: button("Restore", () => saveItem("memo", m.id, { archived: false }).catch(fail), { icon: "undo" }) })))) : null);
 }
 
 export function memoForm(m = {}) {

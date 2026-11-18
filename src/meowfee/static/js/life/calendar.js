@@ -5,8 +5,15 @@
 // have; and birthdays, the anniversary, countdowns, paydays and bills.
 import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, dayKey, fromKey, dateLabel, nameOf, pad, sheet, toast, api, patch } from "../core.js";
 import { EVENT_COLORS } from "../data.js";
-import { fab, mine } from "./common.js";
+import { mine } from "./common.js";
 import { addDays } from "./kit.js";
+import { toolPage, card, list, row, empty, fab, segmented, monthSwitch, disclosure, button, glyph } from "../ui/kit.js";
+
+const SECTIONS = [{ key: "plans", label: "Calendar", icon: "calendar", cat: "us" }];
+// ‹ label › for a week (monthSwitch is for whole months).
+const weekSwitch = (label, prev, next) => h("div.k-month", { role: "group", "aria-label": "Week" },
+  h("button.k-month-b", { type: "button", onclick: prev, "aria-label": "Previous week" }, glyph("back")), h("div.k-month-l", h("b", label)),
+  h("button.k-month-b.next", { type: "button", onclick: next, "aria-label": "Next week" }, glyph("chevron")));
 
 export const CATEGORIES = [["date", "💕", "Date night", "#f0679a"], ["work", "💼", "Work", "#7c9cf0"], ["health", "🏥", "Health", "#6fb886"], ["family", "👨‍👩‍👧", "Family", "#e8a25e"],
   ["friends", "🎉", "Friends", "#b28ee0"], ["travel", "✈️", "Travel", "#4aa8ff"], ["errand", "🛒", "Errands", "#8b5e4a"], ["other", "📅", "Other", "#9aa0a6"]];
@@ -91,7 +98,7 @@ export async function builtInEvents(withMoney = false) {
 }
 const mineOrBoth = (e, f) => f === "all" || e.builtin || (f === "both" ? (e.who || "both") === "both" : f === "me" ? mine(e) : !mine(e) && (e.who || "both") !== "both");
 
-export async function calendar(_, state, draw) {
+export async function calendar(_params, state, draw) {
   const own = await loadItems("event");
   state.view ||= "month"; state.who ||= "all"; state.money ??= false;
   const events = [...own, ...(await builtInEvents(state.money))].filter((e) => mineOrBoth(e, state.who) && (!state.cats?.size || state.cats.has(e.category || "other")));
@@ -100,29 +107,30 @@ export async function calendar(_, state, draw) {
   state.month ||= today.slice(0, 7);
   state.sel ||= today;
   const on = (k) => events.filter((e) => occursOn(e, k)).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-  const filters = h("div.cal-filters",
-    h("div.chips", [["month", "Month"], ["week", "Week"], ["agenda", "Agenda"]].map(([k, l]) => h("button.chip" + (state.view === k ? ".on" : ""), { onclick: () => { state.view = k; draw(); } }, l))),
-    h("div.chips", [["all", "Everyone"], ["both", "Together"], ["me", "Mine"], ["them", store.partner?.display_name || "Theirs"]].map(([k, l]) => h("button.chip" + (state.who === k ? ".on" : ""), { onclick: () => { state.who = k; draw(); } }, l))),
-    h("div.chips", [...CATEGORIES.map(([k, e, l]) => h("button.chip" + (state.cats?.has(k) ? ".on" : ""), { onclick: () => { state.cats ||= new Set(); state.cats.has(k) ? state.cats.delete(k) : state.cats.add(k); draw(); } }, `${e} ${l}`)),
-      h("button.chip" + (state.money ? ".on" : ""), { onclick: () => { state.money = !state.money; draw(); } }, "💰 Paydays & bills"),
-      h("button.chip", { onclick: () => holidaySheet(draw), title: "Choose the country and which holidays to show" }, `🎌 Holidays: ${holidayPrefs().country}`)]));
+  const filterCount = (state.who !== "all" ? 1 : 0) + (state.cats?.size || 0) + (state.money ? 1 : 0);
+  const filters = disclosure("Filters", { icon: "filter", sub: filterCount ? `${filterCount} on` : "Who, kind, paydays, holidays", open: !!state.fOpen, onToggle: (o) => { state.fOpen = o; } },
+    store.partner ? segmented([["all", "Everyone"], ["both", "Together"], ["me", "Mine"], ["them", store.partner?.display_name || "Theirs"]], state.who, (v) => { state.who = v; draw(); }, { label: "Whose plans", small: true }) : null,
+    h("div.chips", CATEGORIES.map(([k, e, l]) => h("button.chip" + (state.cats?.has(k) ? ".on" : ""), { onclick: () => { state.cats ||= new Set(); state.cats.has(k) ? state.cats.delete(k) : state.cats.add(k); draw(); } }, `${e} ${l}`))),
+    h("div.row", { style: { gap: "6px", flexWrap: "wrap" } },
+      button("Paydays & bills", () => { state.money = !state.money; draw(); }, { icon: "budget", kind: state.money ? "" : "ghost" }),
+      button(`Holidays: ${holidayPrefs().country}`, () => holidaySheet(draw), { icon: "flag", aria: "Choose the country and which holidays to show" })));
   let body;
   if (q) {
     const hits = own.filter((e) => [e.title, e.location, e.note].some((v) => (v || "").toLowerCase().includes(q))).sort((a, b) => b.date.localeCompare(a.date));
-    body = h("section.card", h("h3", `Search: ${hits.length} found`), hits.length ? h("ul.list", hits.slice(0, 40).map((e) => eventRow(e, e.date))) : h("p.muted", "Nothing matches."));
+    body = card({ title: `Search: ${hits.length} found`, icon: "search" }, hits.length ? list(hits.slice(0, 40).map((e) => eventRow(e, e.date))) : h("p.muted", "Nothing matches."));
   } else if (state.view === "agenda") {
     const rows = [];
     for (let i = 0; i < 90 && rows.length < 60; i++) { const k = addDays(today, i); for (const e of on(k)) if (startsOn(e, k) || i === 0) rows.push([k, e]); }
     let last = null;
-    body = h("section.card", h("h3", "Next 90 days"), rows.length ? h("ul.list", rows.flatMap(([k, e]) => { const head = k !== last ? h("li.cal-day-h", dateLabel(k)) : null; last = k; return [head, eventRow(e, k)]; })) : h("p.muted", "Nothing planned."));
+    body = card({ title: "Next 90 days", icon: "calendar" }, rows.length ? list(rows.flatMap(([k, e]) => { const head = k !== last ? h("li.cal-day-h", dateLabel(k)) : null; last = k; return [head, eventRow(e, k)]; })) : h("p.muted", "Nothing planned."));
   } else if (state.view === "week") {
     const start = addDays(state.sel, -((fromKey(state.sel).getDay() + 6) % 7));
     const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-    body = h("section.card",
-      h("div.row.between", h("button.icon-btn", { onclick: () => { state.sel = addDays(state.sel, -7); draw(); } }, "‹"), h("b", `${dateLabel(days[0])} – ${dateLabel(days[6])}`), h("button.icon-btn", { onclick: () => { state.sel = addDays(state.sel, 7); draw(); } }, "›")),
+    body = card({},
+      weekSwitch(`${dateLabel(days[0])} – ${dateLabel(days[6])}`, () => { state.sel = addDays(state.sel, -7); draw(); }, () => { state.sel = addDays(state.sel, 7); draw(); }),
       h("ul.list.cal-week", days.map((k) => h("li.cal-week-day" + (k === today ? ".today" : ""), h("div.cal-week-date", h("b", fromKey(k).toLocaleDateString([], { weekday: "short" })), h("small", fromKey(k).getDate())),
-        h("div.grow", on(k).length ? on(k).map((e) => h("div.cal-chip", { style: { borderColor: colorOf(e) }, onclick: () => !e.builtin && openEvent(e, k) }, `${e.emoji || "📅"} ${e.time ? e.time + " " : ""}${e.title}`)) : h("small.muted", "free"),
-          h("button.linkish", { onclick: () => eventForm({ date: k }) }, "+ add"))))));
+        h("div.grow", on(k).length ? on(k).map((e) => h("div.cal-chip", { style: { borderColor: colorOf(e) }, onclick: () => !e.builtin && openEvent(e, k) }, `${e.emoji || ""} ${e.time ? e.time + " " : ""}${e.title}`.trim())) : h("small.muted", "free"),
+          h("button.linkish", { onclick: () => eventForm({ date: k }) }, glyph("add"), "Add"))))));
   } else {
     const [y, m] = state.month.split("-").map(Number);
     const first = new Date(y, m - 1, 1), start = new Date(first);
@@ -134,22 +142,19 @@ export async function calendar(_, state, draw) {
       cells.push(h("button.d" + (d.getMonth() !== m - 1 ? ".other" : "") + (k === today ? ".today" : "") + (k === state.sel ? ".sel" : ""), { onclick: () => { state.sel = k; draw(); } }, d.getDate(),
         evs.length ? h("span.dots", evs.slice(0, 3).map((e) => h("i", { style: { background: colorOf(e) } }))) : null));
     }
-    const shift = (n) => { const d = new Date(y, m - 1 + n, 1); state.month = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; draw(); };
     const dayEvents = on(state.sel);
-    body = [h("section.card",
-      h("div.row.between", h("button.icon-btn", { onclick: () => shift(-1) }, "‹"), h("h2", first.toLocaleDateString([], { month: "long", year: "numeric" })), h("button.icon-btn", { onclick: () => shift(1) }, "›")),
-      h("div.cal", ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => h("div.dow", d)), cells),
-      h("button.btn.small.ghost", { style: { marginTop: "8px" }, onclick: () => { state.month = today.slice(0, 7); state.sel = today; draw(); } }, "Today")),
-    h("section.card", h("h3", dateLabel(state.sel)),
-      dayEvents.length ? h("ul.list", dayEvents.map((e) => eventRow(e, state.sel))) : h("p.muted", "Nothing planned."),
-      h("button.btn.small", { onclick: () => eventForm({ date: state.sel }) }, "+ Add on this day"))];
+    body = [card({},
+      monthSwitch(state.month, (mk) => { state.month = mk; draw(); }),
+      h("div.cal", ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => h("div.dow", d)), cells)),
+    card({ title: dateLabel(state.sel), icon: "calendar", action: { label: "Add on this day", icon: "add", onclick: () => eventForm({ date: state.sel }) } },
+      dayEvents.length ? list(dayEvents.map((e) => eventRow(e, state.sel))) : h("p.muted", "Nothing planned."))];
   }
-  const search = h("input.tool-search", { type: "search", placeholder: "Search plans", value: state.q || "" });
+  const search = h("input.tool-search", { type: "search", placeholder: "Search plans", value: state.q || "", "aria-label": "Search plans" });
   search.addEventListener("change", () => { state.q = search.value; draw(); });
-  return h("div.life-tool.cal-tool",
+  return toolPage({ tool: "calendar", sections: SECTIONS, current: "plans", cls: "life-tool cal-tool", action: fab({ label: "New plan", onclick: () => eventForm({ date: state.sel }) }) },
+    segmented([["month", "Month", "calendar"], ["week", "Week", "report"], ["agenda", "Agenda", "lists"]], state.view, (v) => { state.view = v; draw(); }, { label: "Calendar view" }),
     search, filters, body,
-    store.partner && !q ? freeTime(own) : null,
-    fab(() => eventForm({ date: state.sel })));
+    store.partner && !q ? freeTime(own) : null);
 }
 
 // Evenings (after 6 pm) and weekend days in the next 14 days with nothing planned by either of you.
@@ -161,18 +166,17 @@ function freeTime(own) {
     const eveningBusy = busy.some((e) => !e.time || (e.end || e.time) >= "18:00");
     if (weekend ? !busy.length : !eveningBusy) slots.push([k, weekend ? "all day" : "evening"]);
   }
-  return slots.length ? h("section.card", h("h3", "💕 Free together"),
+  return slots.length ? card({ title: "Free together", icon: "heart" },
     h("p.muted", "Neither of you has plans then. Book a date?"),
     h("div.chips", slots.map(([k, part]) => h("button.chip", { onclick: () => eventForm({ date: k, category: "date", emoji: "💕", time: part === "evening" ? "19:30" : "" }) }, `${dateLabel(k)} · ${part}`)))) : null;
 }
 
 export function eventRow(e, k) {
   const c = catOf(e);
-  return h("li", { onclick: () => (e.builtin ? null : openEvent(e, k)), style: { cursor: e.builtin ? "default" : "pointer" } },
-    h("span", { style: { fontSize: "1.4rem" } }, e.emoji || c?.[1] || "📅"),
-    h("div.grow", h("b", e.title), h("br"), h("small.muted", [k && k !== e.date && e.end_date ? `day ${Math.round((fromKey(k) - fromKey(e.date)) / 864e5) + 1}` : null, e.time ? `${e.time}${e.end ? `–${e.end}` : ""}` : "all day",
-      e.end_date && e.end_date !== e.date ? `until ${dateLabel(e.end_date)}` : null, e.builtin ? null : (e.who || "both") === "both" ? "both of us" : nameOf(e.user_id), e.location, e.repeat ? `repeats${e.every > 1 ? ` every ${e.every}` : ""} ${e.repeat}` : null, e.remind != null ? "🔔" : null].filter(Boolean).join(" · "))),
-    h("i", { style: { width: "10px", height: "10px", borderRadius: "50%", background: colorOf(e), flex: "none" } }));
+  return row({ emoji: e.emoji || c?.[1] || "📅", title: e.title, onclick: e.builtin ? null : () => openEvent(e, k),
+    sub: [k && k !== e.date && e.end_date ? `day ${Math.round((fromKey(k) - fromKey(e.date)) / 864e5) + 1}` : null, e.time ? `${e.time}${e.end ? `–${e.end}` : ""}` : "all day",
+      e.end_date && e.end_date !== e.date ? `until ${dateLabel(e.end_date)}` : null, e.builtin ? null : (e.who || "both") === "both" ? "both of us" : nameOf(e.user_id), e.location, e.repeat ? `repeats${e.every > 1 ? ` every ${e.every}` : ""} ${e.repeat}` : null, e.remind != null ? "reminder" : null].filter(Boolean).join(" · "),
+    trailing: h("i", { style: { width: "10px", height: "10px", borderRadius: "50%", background: colorOf(e), flex: "none" } }) });
 }
 
 function openEvent(e, k) {

@@ -4,15 +4,23 @@
 // fabric advice, and your own wardrobe so it suggests what you actually own.
 import { h, store, toast, fail, sheet, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, fromKey, dateLabel } from "../core.js";
 import { myWeather } from "./daily.js";
+import { toolPage, sectionKey, keep, card, list, row, empty, fab, button, glyph, kicon } from "../ui/kit.js";
+
+// Today (the suggestion) · Wardrobe (what you own) · History (what you wore). See ui/kit.js.
+const SECTIONS = [
+  { key: "today", label: "Today", icon: "outfit", cat: "day" },
+  { key: "wardrobe", label: "Wardrobe", icon: "grid", cat: "day" },
+  { key: "history", label: "History", icon: "calendar", cat: "day" },
+];
 
 export const OCCASIONS = [
-  ["casual", "😎 Casual"], ["work", "💼 Work"], ["date", "💕 Date"], ["workout", "🏃 Workout"], ["formal", "🎩 Formal"], ["home", "🏠 Home"],
-  ["travel", "✈️ Travel"], ["outdoor", "🥾 Outdoors"], ["beach", "🏖️ Beach"], ["kenduri", "🎉 Wedding / kenduri"], ["prayer", "🕌 Prayer / temple"],
-  ["interview", "🤝 Interview"], ["party", "🪩 Party"],
+  ["casual", "Casual"], ["work", "Work"], ["date", "Date"], ["workout", "Workout"], ["formal", "Formal"], ["home", "Home"],
+  ["travel", "Travel"], ["outdoor", "Outdoors"], ["beach", "Beach"], ["kenduri", "Wedding / kenduri"], ["prayer", "Prayer / temple"],
+  ["interview", "Interview"], ["party", "Party"],
 ];
 const VIBES = [["minimal", "Minimal"], ["smart", "Smart casual"], ["street", "Streetwear"], ["sporty", "Sporty"], ["cute", "Cute / pastel"], ["classic", "Classic"]];
 const FITS = [["men", "Menswear"], ["women", "Womenswear"], ["any", "Either / mix"]];
-const CATS = [["top", "👕 Top"], ["bottom", "👖 Bottom"], ["dress", "👗 Dress"], ["layer", "🧥 Layer"], ["shoes", "👟 Shoes"], ["accessory", "🧢 Accessory"]];
+const CATS = [["top", "Top"], ["bottom", "Bottom"], ["dress", "Dress"], ["layer", "Layer"], ["shoes", "Shoes"], ["accessory", "Accessory"]];
 const SLOT_ICON = { top: "👕", bottom: "👖", dress: "👗", layer: "🧥", shoes: "👟", accessory: "🧢", extra: "🎒" };
 
 // Palettes per vibe: name + 4 colours that go together.
@@ -86,7 +94,7 @@ function suggest(w, occasion, wardrobe, worn) {
     const ok = wardrobe.filter((g) => g.cat === cat && warmth.includes(g.warmth || "medium") && (!g.occasions?.length || g.occasions.includes(occasion)) && !recently.has(g.name));
     const fav = ok.filter((g) => g.fav);
     const g = pick(fav.length && Math.random() < 0.6 ? fav : ok.length ? ok : [null]);
-    return g ? { name: g.color ? `${g.name} (${g.color})` : g.name, why: "From your wardrobe" + (g.fav ? " ⭐" : ""), mine: true } : null;
+    return g ? { name: g.color ? `${g.name} (${g.color})` : g.name, why: "From your wardrobe" + (g.fav ? " (favourite)" : ""), mine: true } : null;
   };
   const occ = OCC[occasion] || {};
   const from = (cat) => {
@@ -143,11 +151,11 @@ function garmentSheet(g, after) {
     { name: "name", label: "What is it?", value: g?.name || "", required: true, placeholder: "e.g. Blue linen shirt, White sneakers" },
     { name: "cat", label: "Type", type: "chips", value: g?.cat || "top", options: CATS },
     { name: "color", label: "Colour", value: g?.color || "", placeholder: "e.g. navy, cream" },
-    { name: "warmth", label: "Warmth", type: "chips", value: g?.warmth || "medium", options: [["light", "☀️ Light"], ["medium", "🌤️ Medium"], ["warm", "❄️ Warm"]] },
-    { name: "occ", label: "Good for (blank = anything)", value: (g?.occasions || []).map((k) => OCCASIONS.find((o) => o[0] === k)?.[1].replace(/^\S+\s/, "") || k).join(", "), placeholder: "e.g. work, date" },
-    { name: "fav", label: "⭐ Favourite: suggest it more", type: "checkbox", value: !!g?.fav },
+    { name: "warmth", label: "Warmth", type: "chips", value: g?.warmth || "medium", options: [["light", "Light"], ["medium", "Medium"], ["warm", "Warm"]] },
+    { name: "occ", label: "Good for (blank = anything)", value: (g?.occasions || []).map((k) => OCCASIONS.find((o) => o[0] === k)?.[1] || k).join(", "), placeholder: "e.g. work, date" },
+    { name: "fav", label: "Favourite: suggest it more", type: "checkbox", value: !!g?.fav },
   ], async (d) => {
-    const occasions = OCCASIONS.filter(([k, l]) => new RegExp(`\\b(${k}|${l.replace(/^\S+\s/, "").split(" / ")[0]})\\b`, "i").test(d.occ)).map(([k]) => k);
+    const occasions = OCCASIONS.filter(([k, l]) => new RegExp(`\\b(${k}|${l.split(" / ")[0]})\\b`, "i").test(d.occ)).map(([k]) => k);
     const data = { name: d.name, cat: d.cat, color: d.color, warmth: d.warmth, occasions, fav: d.fav, private: true };
     g ? await saveItem("garment", g.id, data) : await addItem("garment", data);
     after();
@@ -155,70 +163,71 @@ function garmentSheet(g, after) {
 }
 
 // ── the screen ──────────────────────────────────────────────────────────────
-export async function outfit(_, state, draw) {
+export async function outfit(params, state, draw) {
+  keep("outfit", state, ["occasion", "pick"]);
   const [w, worn0, wardrobe0] = await Promise.all([myWeather().catch(() => null), loadItems("outfit"), loadItems("garment")]);
   const worn = worn0.filter((x) => x.user_id === store.me.id).sort((a, b) => b.day.localeCompare(a.day));
   const wardrobe = wardrobe0.filter((x) => x.user_id === store.me.id);
   const today = dayKey();
-  state.tab ||= "today";
+  const key = sectionKey(params, SECTIONS);
   state.occasion ||= "casual";
   state.pick ||= suggest(w, state.occasion, wardrobe, worn);
   const todays = worn.find((x) => x.day === today);
   const theirs = store.partner ? worn0.find((x) => x.user_id !== store.me.id && x.day === today) : null;
   const sp = stylePrefs();
-  const tabs = [["today", "Today"], ["wardrobe", `Wardrobe (${wardrobe.length})`], ["history", "History"]];
-  const head = h("div.seg", tabs.map(([k, l]) => h("button" + (state.tab === k ? ".on" : ""), { onclick: () => { state.tab = k; draw(); } }, l)));
+  const page = (action, ...content) => toolPage({ tool: "outfit", sections: SECTIONS, current: key, cls: "life-tool outfit", action }, ...content);
 
-  if (state.tab === "wardrobe") {
-    return h("div.life-tool", head,
+  if (key === "wardrobe") {
+    return page(fab({ label: "Add an item", onclick: () => garmentSheet(null, draw) }),
       h("p.muted", h("small", "Add what you own and Meowfee builds outfits from it, matched to the weather and occasion, and avoids what you wore in the last 3 days.")),
-      h("button.btn.block", { onclick: () => garmentSheet(null, draw) }, "➕ Add an item"),
-      CATS.map(([k, l]) => { const list = wardrobe.filter((g) => g.cat === k); return list.length ? h("section.card", h("h3", `${l} (${list.length})`),
-        h("ul.list", list.map((g) => h("li", { onclick: () => garmentSheet(g, draw), style: { cursor: "pointer" } },
-          h("div.grow", h("b", `${g.fav ? "⭐ " : ""}${g.name}`), h("br"), h("small.muted", [g.color, { light: "☀️ light", medium: "🌤️ medium", warm: "❄️ warm" }[g.warmth || "medium"], (g.occasions || []).join(", ")].filter(Boolean).join(" · "))))))) : null; }));
+      wardrobe.length ? CATS.map(([k, l]) => { const items = wardrobe.filter((g) => g.cat === k); return items.length ? card({ title: l, icon: "outfit", note: String(items.length) },
+        list(items.map((g) => row({ icon: "outfit", emoji: SLOT_ICON[k], title: g.name, badge: g.fav ? glyph("star") : null, onclick: () => garmentSheet(g, draw),
+          sub: [g.color, { light: "light", medium: "medium", warm: "warm" }[g.warmth || "medium"], (g.occasions || []).join(", ")].filter(Boolean).join(" · ") })))) : null; })
+        : empty({ icon: "grid", title: "Your wardrobe is empty", text: "Add a few pieces and suggestions will use them.", action: { label: "Add an item", onclick: () => garmentSheet(null, draw) } }));
   }
-  if (state.tab === "history") {
+  if (key === "history") {
     const count = {};
     for (const o of worn) for (const it of o.items || []) count[it] = (count[it] || 0) + 1;
     const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 6);
-    return h("div.life-tool", head,
-      top.length ? h("section.card", h("h3", "Most worn"), h("ul.list", top.map(([n, c]) => h("li", h("span.grow", n), h("b", `${c}×`))))) : null,
-      worn.length ? h("section.card", h("h3", "Outfits"), h("ul.list", worn.slice(0, 60).map((x) => h("li",
-        h("div.grow", h("b", x.day === today ? "Today" : dateLabel(fromKey(x.day))), h("small.muted", ` · ${OCCASIONS.find((o) => o[0] === x.occasion)?.[1] || x.occasion || ""} · ${x.weather || ""}`), h("br"),
-          h("small", (x.items || []).join(" · ")), x.palette?.length ? h("div.swatches.sm", x.palette.map((c) => h("i", { style: { background: c } }))) : null),
-        x.rating ? h("span", "★".repeat(x.rating)) : null)))) : h("section.card.center", h("p", "No outfits saved yet."), h("small.muted", "Tap “Wear this” on Today to keep a record.")));
+    return page(null,
+      top.length ? card({ title: "Most worn", icon: "star" }, list(top.map(([n, c]) => row({ title: n, value: `${c}×` })))) : null,
+      worn.length ? card({ title: "Outfits", icon: "calendar" }, list(worn.slice(0, 60).map((x) => row({
+        icon: "outfit", cat: "day", title: x.day === today ? "Today" : dateLabel(fromKey(x.day)),
+        sub: [OCCASIONS.find((o) => o[0] === x.occasion)?.[1] || x.occasion || "", x.weather || ""].filter(Boolean).join(" · "),
+        extra: [h("small", (x.items || []).join(" · ")), x.palette?.length ? h("div.swatches.sm", x.palette.map((c) => h("i", { style: { background: c } }))) : null],
+        value: x.rating ? "★".repeat(x.rating) : null }))))
+        : empty({ icon: "outfit", title: "No outfits saved yet", text: "Tap “Wear this” on Today to keep a record." }));
   }
 
   // today
   const p = state.pick, n = w?.now, d0 = w?.days?.[0] || {};
   const parts = w?.hours ? [["Morning", /^(08|09|10):/], ["Afternoon", /^(13|14|15):/], ["Evening", /^(19|20|21):/]].map(([l, re]) => [l, w.hours.find((x) => re.test(x.time))]).filter(([, x]) => x) : [];
   const items = [...Object.entries(p.slots).map(([k, v]) => [k, v]), ...p.extras.map((v) => ["extra", v])];
-  return h("div.life-tool", head,
-    h("section.card.outfit-wx",
+  const wear = async () => {
+    const data = { day: today, items: items.map(([, v]) => v.name).slice(0, 16), slots: Object.fromEntries(Object.entries(p.slots).map(([k, v]) => [k, v.name.slice(0, 80)])),
+      palette: p.palette[1], occasion: state.occasion, weather: n ? `${n.emoji} ${Math.round(n.temp)}°` : "" };
+    try { todays ? await saveItem("outfit", todays.id, data) : await addItem("outfit", data); toast("Today's outfit saved"); draw(); } catch (e) { fail(e); }
+  };
+  return page(fab({ label: todays ? "Wear this instead" : "Wear this", icon: "check", onclick: wear }),
+    card({ cls: "outfit-wx", title: "Weather", icon: "weather", note: w?.place || null },
       w && !w.unavailable ? [
-        h("div.row.between", h("div", h("b.wx-t", `${n.emoji} ${Math.round(n.temp)}°`), h("small.muted", ` feels ${Math.round(n.feels)}° · ${n.words}`)), h("small.muted", w.place || "")),
-        h("div.wx-facts", h("span", `↑${Math.round(d0.max)}° ↓${Math.round(d0.min)}°`), h("span", `☔ ${d0.rain ?? 0}%`), h("span", `UV ${Math.round(d0.uv ?? 0)}`), h("span", `💧 ${n.humidity}%`), h("span", `💨 ${Math.round(n.wind)} km/h`)),
-        parts.length ? h("div.outfit-parts", parts.map(([l, x]) => h("div", h("small", l), h("b", `${x.emoji} ${Math.round(x.temp)}°`), x.rain >= 30 ? h("small.wx-rain", `☔ ${x.rain}%`) : null))) : null,
+        h("div.row.between", h("div", h("b.wx-t", `${n.emoji} ${Math.round(n.temp)}°`), h("small.muted", ` feels ${Math.round(n.feels)}° · ${n.words}`))),
+        h("div.wx-facts", h("span", `↑${Math.round(d0.max)}° ↓${Math.round(d0.min)}°`), h("span", `Rain ${d0.rain ?? 0}%`), h("span", `UV ${Math.round(d0.uv ?? 0)}`), h("span", `Humidity ${n.humidity}%`), h("span", `Wind ${Math.round(n.wind)} km/h`)),
+        parts.length ? h("div.outfit-parts", parts.map(([l, x]) => h("div", h("small", l), h("b", `${x.emoji} ${Math.round(x.temp)}°`), x.rain >= 30 ? h("small.wx-rain", `${x.rain}% rain`) : null))) : null,
       ] : h("small.muted", "Allow location for weather-aware outfits.")),
-    h("div.row.between", { style: { margin: "6px 0" } }, h("small.muted", `${FITS.find((f) => f[0] === sp.fit)?.[1]} · ${VIBES.find((v) => v[0] === sp.vibe)?.[1]}${sp.modest ? " · modest" : ""}`),
-      h("button.btn.small.ghost", { onclick: () => styleSheet(() => { state.pick = null; draw(); }) }, "🎨 My style")),
-    h("div.chips.occasions", OCCASIONS.map(([k, l]) => h("button.chip" + (state.occasion === k ? ".on" : ""), { onclick: () => { state.occasion = k; state.pick = suggest(w, k, wardrobe, worn); draw(); } }, l))),
-    h("section.card.outfit-card",
-      h("h3", "👗 Your outfit"),
-      h("ul.outfit-slots", items.map(([k, v]) => h("li" + (v.mine ? ".mine" : ""), h("span.ic", SLOT_ICON[k] || "•"), h("div.grow", h("b", v.name), h("br"), h("small.muted", v.why))))),
+    h("div.row", { style: { gap: "8px" } },
+      h("select.grow", { "aria-label": "Occasion", onchange: (e) => { state.occasion = e.target.value; state.pick = suggest(w, e.target.value, wardrobe, worn); draw(); } },
+        OCCASIONS.map(([k, l]) => h("option", { value: k, selected: state.occasion === k }, l))),
+      button("My style", () => styleSheet(() => { state.pick = null; draw(); }), { icon: "settings" })),
+    h("small.muted", `${FITS.find((f) => f[0] === sp.fit)?.[1]} · ${VIBES.find((v) => v[0] === sp.vibe)?.[1]}${sp.modest ? " · modest" : ""}`),
+    card({ cls: "outfit-card", title: "Your outfit", icon: "outfit", action: { label: "Shuffle", icon: "repeat", onclick: () => { state.pick = suggest(w, state.occasion, wardrobe, worn); draw(); } } },
+      h("ul.outfit-slots", items.map(([k, v]) => h("li" + (v.mine ? ".mine" : ""), h("span.ic", kicon("outfit", { emoji: SLOT_ICON[k] || "•", cat: "day" })), h("div.grow", h("b", v.name), h("br"), h("small.muted", v.why))))),
       h("div.outfit-palette", h("small.muted", `Colours: ${p.palette[0]}`), h("div.swatches", p.palette[1].map((c) => h("i", { style: { background: c }, title: c })))),
-      theirs ? h("p.muted", h("small", `💞 ${store.partner.display_name} is wearing: ${(theirs.items || []).slice(0, 3).join(", ")}${theirs.palette?.length ? ". Their colours:" : ""}`),
+      theirs ? h("p.muted", h("small", `${store.partner.display_name} is wearing: ${(theirs.items || []).slice(0, 3).join(", ")}${theirs.palette?.length ? ". Their colours:" : ""}`),
         theirs.palette?.length ? h("span.swatches.sm.inline", theirs.palette.map((c) => h("i", { style: { background: c } }))) : null,
-        theirs.palette?.length ? h("button.linkish", { onclick: () => { state.pick = { ...p, palette: ["Matching " + store.partner.display_name, theirs.palette] }; draw(); } }, " Match them") : null) : null,
-      h("div.row", { style: { justifyContent: "center", marginTop: "10px" } },
-        h("button.btn.ghost", { onclick: () => { state.pick = suggest(w, state.occasion, wardrobe, worn); draw(); } }, "🔀 Shuffle"),
-        h("button.btn", { onclick: async () => {
-          const data = { day: today, items: items.map(([, v]) => v.name).slice(0, 16), slots: Object.fromEntries(Object.entries(p.slots).map(([k, v]) => [k, v.name.slice(0, 80)])),
-            palette: p.palette[1], occasion: state.occasion, weather: n ? `${n.emoji} ${Math.round(n.temp)}°` : "" };
-          try { todays ? await saveItem("outfit", todays.id, data) : await addItem("outfit", data); toast("Today's outfit saved 👗"); draw(); } catch (e) { fail(e); }
-        } }, todays ? "Wear this instead" : "👍 Wear this"))),
-    h("section.card", h("h3", "🧵 Fabrics today"), h("ul.wx-tips", p.fabrics.map((x) => h("li", x)))),
-    todays ? h("section.card", h("h3", "How did today's outfit feel?"),
+        theirs.palette?.length ? h("button.linkish", { onclick: () => { state.pick = { ...p, palette: ["Matching " + store.partner.display_name, theirs.palette] }; draw(); } }, " Match them") : null) : null),
+    card({ title: "Fabrics today", icon: "info" }, h("ul.wx-tips", p.fabrics.map((x) => h("li", x)))),
+    todays ? card({ title: "How did today's outfit feel?", icon: "star" },
       h("div.chips", [1, 2, 3, 4, 5].map((r) => h("button.chip" + (todays.rating === r ? ".on" : ""), { onclick: () => saveItem("outfit", todays.id, { rating: r }).then(draw).catch(fail) }, "★".repeat(r)))),
       h("small.muted", "Ratings help you spot what works.")) : null,
     !wardrobe.length ? h("p.center.muted", h("small", "Tip: add your own clothes under Wardrobe and Meowfee suggests from them.")) : null);

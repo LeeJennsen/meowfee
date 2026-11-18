@@ -108,6 +108,7 @@ const PATHS = {
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   chevron: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
   "chevron-down": '<path d="m5.5 9.5 6.5 6.5 6.5-6.5"/>',
+  "chevron-up": '<path d="m5.5 14.5 6.5-6.5 6.5 6.5"/>',
   undo: '<path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H15a5 5 0 0 1 0 10h-3"/>',
   repeat: '<path d="M4 12v-1.5A3.5 3.5 0 0 1 7.5 7H19l-3-3M20 12v1.5a3.5 3.5 0 0 1-3.5 3.5H5l3 3"/>',
   swap: '<path d="M4 8.5h15l-3.5-3.5M20 15.5H5l3.5 3.5"/>',
@@ -127,6 +128,12 @@ const PATHS = {
   doc: '<path class="f" d="M6.5 3.5h8l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M14.5 3.5V8H19M8.5 12.5h7M8.5 16h5"/>',
   cup: '<path class="f" d="M5 8.5h11V14a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14z"/><path d="M16 10.5h1.2a2.5 2.5 0 0 1 0 5H16M8.2 3.5v2.5M12 3.5v2.5M4 21h13"/>',
   glass: '<path class="f" d="M6 4h12l-1.6 15.1a1.6 1.6 0 0 1-1.6 1.4H9.2a1.6 1.6 0 0 1-1.6-1.4z"/><path d="M6.6 9.5h10.8"/>',
+
+  // ── Life extras ──
+  sun: '<circle class="f" cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
+  thermo: '<path class="f" d="M10 14.2V5a2 2 0 0 1 4 0v9.2a4 4 0 1 1-4 0z"/><path d="M12 9.5V16"/>',
+  flag: '<path d="M5.5 21V4"/><path class="f" d="M5.5 4.5h12l-2.2 4 2.2 4h-12z"/>',
+  slideshow: '<rect class="f" x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M10 9v6l5-3z"/>',
 
   // ── money ──
   overview: '<rect class="f" x="3.5" y="3.5" width="7.5" height="9" rx="1.8"/><rect x="13" y="3.5" width="7.5" height="5.5" rx="1.8"/><rect x="3.5" y="14.5" width="7.5" height="6" rx="1.8"/><rect class="f" x="13" y="11" width="7.5" height="9.5" rx="1.8"/>',
@@ -161,6 +168,7 @@ export const ICON_EMOJI = {
   overview: "🏠", receipt: "🧾", bank: "🏦", chain: "⛓️", compass: "🧭", forecast: "🔮", envelope: "✉️", target: "🎯", calculator: "🧮",
   fees: "🔍", live: "📡", trending: "📈", briefcase: "💼", report: "📊", sprout: "🌱", back: "‹", bills: "📆", "money-date": "💞", coins: "🪙",
   scale: "⚖️", creditcard: "💳", wallet: "👛",
+  sun: "☀️", thermo: "🌡️", flag: "🎌", slideshow: "▶️", "chevron-up": "ˆ",
 };
 
 export const ICON_NAMES = Object.keys(PATHS);

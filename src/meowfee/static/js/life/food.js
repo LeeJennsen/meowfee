@@ -19,9 +19,18 @@ import {
   lastNDays,
 } from "../core.js";
 import { FOODS } from "../data.js";
-import { dayNav, itemDay, mine, personChips } from "./common.js";
-import { daysBack, streak, bestStreak, avg, tile, lineChart, addDays } from "./kit.js";
+import { dayNav, itemDay, mine } from "./common.js";
+import { daysBack, streak, bestStreak, avg, lineChart, addDays } from "./kit.js";
+import { toolPage, sectionKey, keep, card, list as klist, row, stats, stat, empty, fab, segmented, disclosure, button, glyph } from "../ui/kit.js";
 import { planDay } from "./suggest.js";
+
+// Today (the day's meals) · Plan (healthier picks) · Trends (week, streak, 14 days). See ui/kit.js.
+const SECTIONS = [
+  { key: "today", label: "Today", icon: "food", cat: "body" },
+  { key: "plan", label: "Plan", icon: "bulb", cat: "body" },
+  { key: "trends", label: "Trends", icon: "report", cat: "body" },
+];
+const mealNow = () => { const hr = new Date().getHours(); return hr < 11 ? "Breakfast" : hr < 15 ? "Lunch" : hr < 18 ? "Snack" : "Dinner"; };
 
 // ── food & calories ────────────────────────────────────────────────────────
 export function calorieGoal(user = store.me) {
@@ -54,7 +63,8 @@ export async function todayCalories(day = dayKey(), uid = store.me.id) {
     p: f.reduce((s, x) => s + (x.protein || 0), 0), c: f.reduce((s, x) => s + (x.carbs || 0), 0), fat: f.reduce((s, x) => s + (x.fat || 0), 0),
   };
 }
-export async function food(_, state, draw) {
+export async function food(params, state, draw) {
+  keep("food", state, ["person", "day"]);
   state.person ||= "me";
   const uid = state.person === "me" ? store.me.id : store.partner?.id;
   const user = state.person === "me" ? store.me : store.partner;
@@ -69,46 +79,53 @@ export async function food(_, state, draw) {
   const week7 = daysBack(7).map((k) => ({ k, v: allFood.filter((x) => x.user_id === uid && itemDay(x) === k).reduce((s, x) => s + (x.kcal || 0), 0) }));
   const yesterday = addDays(state.day || dayKey(), -1);
   if (state.person === "me" && !state.plan) state.plan = planDay(goal);
-  const planCard = state.person === "me" ? h("details.card.suggest", { open: !!state.planOpen, ontoggle: (e) => { state.planOpen = e.target.open; } },
-    h("summary", h("b", `🥗 Plan my day: healthier picks for about ${goal} kcal`)),
-    state.plan.map((m) => h("div.sg-meal", h("div.row.between", h("b", m.meal), h("small", `${m.kcal} kcal`)), h("small.muted", m.items.map((x) => x[0]).join(" · ")))),
-    h("small.muted", "Half your plate vegetables, a quarter protein, a quarter rice (suku-suku-separuh)."),
-    h("div.row", { style: { marginTop: "8px" } },
-      h("button.btn.small.ghost", { onclick: () => { state.plan = planDay(goal); state.planOpen = true; draw(); } }, "🔀 Shuffle"),
-      h("button.btn.small", { onclick: async () => {
-        const day = state.day || dayKey();
+  const key = sectionKey(params, SECTIONS);
+  const day = state.day || dayKey();
+  const who = () => (store.partner ? segmented([["me", "You"], ["partner", store.partner.display_name]], state.person, (v) => { state.person = v; draw(); }, { label: "Whose food" }) : null);
+  const todayPage = () => [
+    who(), dayNav(state, draw),
+    card({},
+      h("div.row",
+        donut([{ value: Math.min(d.eaten, goal + d.burned), color: left < 0 ? "var(--bad)" : "var(--me)" }, { value: Math.max(0, left), color: "transparent" }], `${Math.round(Math.abs(left))}`),
+        h("div.grow.stack",
+          h("div", h("b", left >= 0 ? `${Math.round(left)} kcal left` : `${Math.round(-left)} kcal over`)),
+          h("small", `Goal ${goal} − eaten ${Math.round(d.eaten)} + exercise ${Math.round(d.burned)}`),
+          h("div.macros", [["Protein", d.p, mt.protein, "#3b82f6"], ["Carbs", d.c, mt.carbs, "#f59e0b"], ["Fat", d.fat, mt.fat, "#ec4899"]].map(([n, v, t, c]) =>
+            h("div", h("div.row.between", h("small", n), h("small.muted", `${Math.round(v)} / ${t} g`)), h("div.progress.thin", h("i", { style: { width: `${Math.min(100, (100 * v) / (t || 1))}%`, background: c } }))))))),
+    ),
+    meals.map((meal) => {
+      const es = d.entries.filter((x) => (x.meal || "Snack") === meal);
+      const y = allFood.filter((x) => x.user_id === uid && itemDay(x) === yesterday && (x.meal || "Snack") === meal);
+      return card({ title: meal, icon: "food", note: `${Math.round(es.reduce((s, x) => s + (x.kcal || 0), 0))} kcal`, action: state.person === "me" ? { label: "Add food", icon: "add", onclick: () => addFood(meal, day) } : null },
+        es.length ? klist(es.map((x) => row({ title: x.name, sub: `${x.servings || 1} × ${x.serving || "serving"}${x.protein ? ` · P ${Math.round(x.protein)}g` : ""}`, value: `${Math.round(x.kcal)} kcal`,
+          onclick: state.person === "me" ? () => editFood(x) : null }))) : h("small.muted", "Nothing yet."),
+        state.person === "me" && y.length && !es.length
+          ? button("Copy yesterday's", async () => { for (const x of y) await addItem("food", { name: x.name, serving: x.serving, servings: x.servings, meal, day, kcal: x.kcal, protein: x.protein, carbs: x.carbs, fat: x.fat }).catch(fail); toast("Copied from yesterday"); draw(); }, { icon: "repeat" }) : null);
+    }),
+    h("p.center", h("small", "Goals use your profile (Settings → Edit). Calories are estimates; Malaysian dishes vary a lot by stall and portion.")),
+  ];
+  const planPage = () => state.person === "me" ? [
+    card({ title: `Plan my day: healthier picks for about ${goal} kcal`, icon: "bulb", action: { label: "Shuffle", icon: "repeat", onclick: () => { state.plan = planDay(goal); draw(); } } },
+      state.plan.map((m) => h("div.sg-meal", h("div.row.between", h("b", m.meal), h("small", `${m.kcal} kcal`)), h("small.muted", m.items.map((x) => x[0]).join(" · ")))),
+      h("small.muted", "Half your plate vegetables, a quarter protein, a quarter rice (suku-suku-separuh)."),
+      h("div.row", { style: { marginTop: "8px" } }, button("Add all to this day", async () => {
         try {
           for (const m of state.plan) for (const x of m.items) await addItem("food", { name: x[0], serving: x[1], servings: 1, meal: m.meal, day, kcal: x[2], protein: x[3], carbs: x[4], fat: x[5] });
           toast("Added your plan to the day"); draw();
         } catch (e) { fail(e); }
-      } }, "Add all to this day"))) : null;
-  return h("div",
-    personChips(state, draw, { both: false }), h("div.spacer"), dayNav(state, draw), planCard,
-    h("div.card", h("div.row",
-      donut([{ value: Math.min(d.eaten, goal + d.burned), color: left < 0 ? "var(--bad)" : "var(--me)" }, { value: Math.max(0, left), color: "transparent" }], `${Math.round(Math.abs(left))}`),
-      h("div.grow.stack",
-        h("div", h("b", left >= 0 ? `${Math.round(left)} kcal left` : `${Math.round(-left)} kcal over`)),
-        h("small", `Goal ${goal} − eaten ${Math.round(d.eaten)} + exercise ${Math.round(d.burned)}`),
-        h("div.macros", [["Protein", d.p, mt.protein, "#3b82f6"], ["Carbs", d.c, mt.carbs, "#f59e0b"], ["Fat", d.fat, mt.fat, "#ec4899"]].map(([n, v, t, c]) =>
-          h("div", h("div.row.between", h("small", n), h("small.muted", `${Math.round(v)} / ${t} g`)), h("div.progress.thin", h("i", { style: { width: `${Math.min(100, (100 * v) / (t || 1))}%`, background: c } })))))))),
-    h("div.kpis",
-      tile("This week", `${Math.round(avg(week7.filter((x) => x.v > 0).map((x) => x.v)) || 0).toLocaleString()} kcal`, "a day, on days you logged"),
-      tile("Logging streak", `🔥 ${streak((k) => loggedDays.has(k))}`, `best ${bestStreak([...loggedDays])} days`),
-      tile("Goal", `${goal.toLocaleString()} kcal`, user.profile?.kcal ? "you set it" : user.profile?.weight ? "from your profile" : "2,000 until you add your profile")),
-    meals.map((meal) => {
-      const es = d.entries.filter((x) => (x.meal || "Snack") === meal);
-      return h("div.card",
-        h("div.row.between", h("h3", `${{ Breakfast: "🍳", Lunch: "🥗", Dinner: "🍝", Snack: "🍪" }[meal]} ${meal}`), h("small", `${Math.round(es.reduce((s, x) => s + (x.kcal || 0), 0))} kcal`)),
-        es.length ? h("ul.list", es.map((x) => h("li", { onclick: () => state.person === "me" && editFood(x), style: { cursor: state.person === "me" ? "pointer" : "default" } },
-          h("div.grow", h("b", x.name), h("br"), h("small", `${x.servings || 1} × ${x.serving || "serving"}${x.protein ? ` · P ${Math.round(x.protein)}g` : ""}`)), h("b", Math.round(x.kcal))))) : null,
-        state.person === "me" ? h("div.row", { style: { gap: "6px", flexWrap: "wrap" } },
-          h("button.btn.small.ghost", { onclick: () => addFood(meal, state.day || dayKey()) }, "+ Add food"),
-          (() => { const y = allFood.filter((x) => x.user_id === uid && itemDay(x) === yesterday && (x.meal || "Snack") === meal); return y.length && !es.length
-            ? h("button.btn.small.ghost", { onclick: async () => { for (const x of y) await addItem("food", { name: x.name, serving: x.serving, servings: x.servings, meal, day: state.day || dayKey(), kcal: x.kcal, protein: x.protein, carbs: x.carbs, fat: x.fat }).catch(fail); toast(`Copied yesterday's ${meal.toLowerCase()}`); } }, `Same as yesterday (${Math.round(y.reduce((s, x) => s + x.kcal, 0))} kcal)`) : null; })()) : null);
-    }),
-    h("div.card", h("h3", "Last 14 days"), lineChart([daysBack(14).map((k) => [k, allFood.filter((x) => x.user_id === uid && itemDay(x) === k).reduce((s, x) => s + (x.kcal || 0), 0) || null])],
+      }, { icon: "add", kind: "" }))),
+  ] : [who(), empty({ icon: "bulb", title: "Plans are for your own day", text: "Switch back to you to plan meals." })];
+  const trendsPage = () => [
+    who(),
+    stats([
+      stat("This week", `${Math.round(avg(week7.filter((x) => x.v > 0).map((x) => x.v)) || 0).toLocaleString()} kcal`, { sub: "a day, on days you logged" }),
+      stat("Logging streak", `${streak((k) => loggedDays.has(k))} days`, { icon: "habits", sub: `best ${bestStreak([...loggedDays])} days` }),
+      stat("Goal", `${goal.toLocaleString()} kcal`, { sub: user.profile?.kcal ? "you set it" : user.profile?.weight ? "from your profile" : "2,000 until you add your profile" })]),
+    card({ title: "Last 14 days", icon: "report" }, lineChart([daysBack(14).map((k) => [k, allFood.filter((x) => x.user_id === uid && itemDay(x) === k).reduce((s, x) => s + (x.kcal || 0), 0) || null])],
       { goal, fmt: (v) => Math.round(v).toLocaleString(), min: 0 })),
-    h("p.center", h("small", "Goals use your profile (Settings → Edit). Calories are estimates; Malaysian dishes vary a lot by stall and portion.")));
+  ];
+  return toolPage({ tool: "food", sections: SECTIONS, current: key, cls: "life-tool food",
+    action: state.person === "me" ? fab({ label: "Add food", onclick: () => addFood(mealNow(), day) }) : null }, { today: todayPage, plan: planPage, trends: trendsPage }[key]());
 }
 export function addFood(meal, day) {
   sheet(`Add to ${meal}`, (close) => {
@@ -156,7 +173,7 @@ export function addFood(meal, day) {
             const k = perServing && x.kcal100 ? x.kcal_serving / x.kcal100 : 1;   // scale macros from per-100 g
             const name = x.brand && !x.name.toLowerCase().includes(x.brand.toLowerCase()) ? `${x.name} (${x.brand})` : x.name;
             return h("li", { onclick: () => pick(name, serving, kcal, x.protein100 * k, x.carbs100 * k, x.fat100 * k), style: { cursor: "pointer" } },
-              h("div.grow", h("b", `${x.my ? "🇲🇾 " : ""}${name}`), h("br"), h("small", serving)), h("small", `${kcal} kcal`));
+              h("div.grow", h("b", name), h("br"), h("small", x.my ? `${serving} · Malaysia` : serving)), h("small", `${kcal} kcal`));
           })));
       }, 450);
     }
@@ -165,7 +182,7 @@ export function addFood(meal, day) {
     return h("div", q, out, live, h("div.spacer"), h("button.btn.ghost.block", { onclick: () => formSheet("Custom food", [
       { name: "name", label: "Name", required: true, value: q.value }, { name: "kcal", label: "Calories (kcal)", type: "number", required: true },
       { name: "protein", label: "Protein (g)", type: "number" }, { name: "carbs", label: "Carbs (g)", type: "number" }, { name: "fat", label: "Fat (g)", type: "number" },
-    ], async (d) => { await addItem("food", { ...d, serving: "serving", servings: 1, meal, day }); close(); }) }, "✏️ Custom food"));
+    ], async (d) => { await addItem("food", { ...d, serving: "serving", servings: 1, meal, day }); close(); }) }, glyph("edit"), "Custom food"));
   });
 }
 
