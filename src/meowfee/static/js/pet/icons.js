@@ -25,9 +25,16 @@ function iconStyle() {
   try { return JSON.parse(localStorage.getItem("meowfee.theme") || "{}").icons || "line"; } catch { return "line"; }
 }
 /** An icon for the pet area: the line drawing, or `emoji` in the emoji icon style. */
-export function petIcon(name, emoji = "") {
-  if (iconStyle() === "emoji" && emoji) return h("span.pi.pi-emoji", { "aria-hidden": "true" }, emoji);
-  const el = h("span.pi", { "aria-hidden": "true" });
+// Emoji for the "Classic emoji" style, so every pet icon has one even when a caller passes none.
+const EMOJI = { feed: "🍚", play: "🧶", bathe: "🫧", cuddle: "💗", sleep: "🌙", wake: "☀️", shop: "🛍️", style: "🎀", visit: "🏡",
+  games: "🎮", room: "🛋️", decorate: "🖌️", gift: "🎁", laser: "🔴", bulb: "💡", coin: "🪙" };
+/** An icon for the pet area in the chosen style: line, soft colour (`tile` slots only:
+ *  tabs, menu and big action buttons; small inline icons stay as lines) or classic emoji. */
+export function petIcon(name, emoji = "", { tile = false } = {}) {
+  const style = iconStyle(), e = emoji || EMOJI[name] || "";
+  if (style === "emoji" && e) return h("span.pi.pi-emoji", { "aria-hidden": "true" }, e);
+  const soft = style === "soft" && tile;
+  const el = h(soft ? "span.pi.ticon.ticon-soft" : "span.pi", { "aria-hidden": "true", "data-cat": soft ? "play" : null });
   el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">${(P[name] || "").replaceAll(' class="f"', ' class="f" fill="currentColor" fill-opacity=".18"')}</svg>`;
   return el;
 }

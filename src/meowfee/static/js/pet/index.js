@@ -41,7 +41,7 @@ function head(s) {
 function tabs(active) {
   const list = [["", "room", "Room"], ["shop", "shop", "Shop"], ["style", "style", "Style"], ["visit", "visit", "Visit"], ["games", "games", "Games"]]
     .filter(([k]) => k !== "visit" || !single());
-  return h("nav.pet-tabs", { "aria-label": "Pet" }, list.map(([k, ic, l]) => h("a" + (active === k ? ".on" : ""), { href: k ? `#/pet/${k}` : "#/pet", "aria-current": active === k ? "page" : null }, petIcon(ic), h("span", l))));
+  return h("nav.pet-tabs", { "aria-label": "Pet" }, list.map(([k, ic, l]) => h("a" + (active === k ? ".on" : ""), { href: k ? `#/pet/${k}` : "#/pet", "aria-current": active === k ? "page" : null }, petIcon(ic, "", { tile: true }), h("span", l))));
 }
 function meters(s) {
   const n = needsNow(s);
@@ -81,7 +81,7 @@ async function renderRoom(view) {
     headBox.replaceChildren(head(s));
     meterBox.replaceChildren(meters(s));
     const asleep = asleepNow(s);
-    const btn = (ic, e, l, fn, cls = "") => h("button.pet-act" + cls, { type: "button", onclick: fn }, petIcon(ic, e), h("span", l));
+    const btn = (ic, e, l, fn, cls = "") => h("button.pet-act" + cls, { type: "button", onclick: fn }, petIcon(ic, e, { tile: true }), h("span", l));
     actions.replaceChildren(
       btn("feed", "🍚", "Feed", feedSheet), btn("play", "🧶", "Play", playSheet), btn("bathe", "🫧", "Bathe", doBathe),
       btn("cuddle", "💗", "Cuddle", doCuddle), asleep ? btn("wake", "☀️", "Wake up", () => doSleep(false), ".on") : btn("sleep", "🌙", "Sleep", () => doSleep(true)));

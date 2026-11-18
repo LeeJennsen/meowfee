@@ -240,7 +240,7 @@ export function toolPage({ tool, sections, current, tabs = MAX_TABS, banners = n
     const tryScroll = () => { if (document.documentElement.scrollHeight - innerHeight >= y - 2 || ++n > 40) scrollTo(0, y); else requestAnimationFrame(tryScroll); };
     requestAnimationFrame(tryScroll);
   }
-  return h("div.k-page" + (cls ? "." + cls : ""),
+  const page = h("div.k-page" + (cls ? "." + cls : ""),
     all.length > 1 ? tabBar(tool, items, sel, all[0].key) : null,
     h("div.k-panel", { id: "k-panel", role: all.length > 1 ? "tabpanel" : null, "aria-labelledby": all.length > 1 ? `k-tab-${tool}-${sel}` : null },
       inMore && sec ? h("header.k-head",
@@ -248,8 +248,13 @@ export function toolPage({ tool, sections, current, tabs = MAX_TABS, banners = n
           glyph("back", { cat: sec.cat }), "More"),
         h("h2.k-title", kicon(sec.icon, { emoji: sec.emoji, cat: sec.cat }), sec.label),
         sec.desc ? h("p.k-sub", sec.desc) : null) : null,
-      banners, current === "more" ? moreList(tool, rest) : content),
-    action);
+      banners, current === "more" ? moreList(tool, rest) : content));
+  // One primary action per page: when an empty state already offers the same
+  // button ("Add a medicine"), don't show it a second time at the bottom.
+  const label = action?.getAttribute?.("aria-label");
+  const dup = label && [...page.querySelectorAll(".k-empty > .btn")].some((b) => b.textContent.trim() === label);
+  if (action && !dup) page.append(action);
+  return page;
 }
 
 // ── page pieces ───────────────────────────────────────────────────────────────

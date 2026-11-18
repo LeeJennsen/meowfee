@@ -32,7 +32,9 @@ export function themeGet() { try { return JSON.parse(localStorage.getItem("meowf
 /** The appearance options with defaults filled in. */
 export function lookGet(t = themeGet()) { return Object.fromEntries(Object.keys(LOOK_OPTIONS).map((k) => [k, pick(t, k)])); }
 export function themeSet(t) {
+  const before = themeGet().icons;
   const cur = { ...themeGet(), ...t };
+  if (cur.icons !== before) queueMicrotask(() => dispatchEvent(new CustomEvent("meowfee:look")));
   try { localStorage.setItem("meowfee.theme", JSON.stringify(cur)); } catch {}
   // Not chosen yet: the light pastel (Kinari) look. "auto" follows the device.
   const mode = cur.mode === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : cur.mode === "dark" ? "dark" : "light";

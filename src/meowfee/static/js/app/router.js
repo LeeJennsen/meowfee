@@ -5,6 +5,7 @@ import { mapRoutes } from "../map.js";
 import { lifeRoutes, toolGroups, toolsIn } from "../life.js";
 import { playRoutes, GAMES } from "../games.js";
 import { petRoutes, PET_PAGES } from "../pet/index.js";
+import { petIcon } from "../pet/icons.js";
 import { app } from "./session.js";
 import { startDevice } from "./device.js";
 import { icon, toolIcon } from "./icons.js";
@@ -99,7 +100,7 @@ export function startApp() {
 const SUBS = {
   life: () => toolGroups().map(([g, keys]) => [g, toolsIn(keys).map((t) => [`life/${t.key}`, toolIcon(t.key, t.icon), t.name])]),
   play: () => [[null, GAMES.map((g) => [`play/${g.key}`, toolIcon(g.key, g.icon), g.name])]],
-  pet: () => [[null, PET_PAGES.filter((x) => !x[4] || store.partner).map(([href, , e, name]) => [href, toolIcon(href.replace("/", "_"), e), name])]],
+  pet: () => [[null, PET_PAGES.filter((x) => !x[4] || store.partner).map(([href, ic, e, name]) => [href, petIcon(ic, e, { tile: true }), name])]],
 };
 const OPEN_KEY = "meowfee.side.open";
 const openGroups = () => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || []; } catch { return []; } };
@@ -144,6 +145,8 @@ function moreIcon() {
   return el;
 }
 
+// The icon style changed (Settings → Appearance): redraw the menu so its icons follow.
+addEventListener("meowfee:look", () => { const old = document.querySelector("aside.sidebar"); if (old) old.replaceWith(sidebar()); });
 export function shell() {
   applySimple();
   clear(app).append(
