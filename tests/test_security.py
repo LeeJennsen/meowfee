@@ -93,9 +93,17 @@ def test_private_places_are_never_announced(pair):
 
 def test_weak_passwords_are_refused(new_client):
     c = new_client()
-    r = c.post("/api/register", json={"username": "weakpw1", "password": "password123"}, headers=H)
+    r = c.post(
+        "/api/register",
+        json={"username": "weakpw1", "password": "password123", "accept_terms": True},
+        headers=H,
+    )
     assert r.status_code == 400 and "guess" in r.text
-    r = c.post("/api/register", json={"username": "samepw1", "password": "samepw1-is-me"}, headers=H)
+    r = c.post(
+        "/api/register",
+        json={"username": "samepw1", "password": "samepw1-is-me", "accept_terms": True},
+        headers=H,
+    )
     assert r.status_code == 400
 
 
@@ -113,7 +121,12 @@ def test_google_never_takes_over_an_account_by_email(client, monkeypatch, new_cl
     attacker = new_client()
     attacker.post(
         "/api/register",
-        json={"username": "squatter1", "email": victim_email, "password": "tulip-garden-42"},
+        json={
+            "username": "squatter1",
+            "email": victim_email,
+            "password": "tulip-garden-42",
+            "accept_terms": True,
+        },
         headers=H,
     )
     monkeypatch.setattr(

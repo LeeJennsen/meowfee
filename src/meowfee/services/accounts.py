@@ -25,6 +25,9 @@ from .sharing import DEFAULT_SHARING, sharing_of
 audit = logging.getLogger("meowfee.audit")  # security events: sign-ins, password changes, admin actions
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# The Terms of use + Privacy policy people agree to (and that they're 18 or older).
+# Change it when those pages change: everyone is asked to agree again, once.
+TERMS_VERSION = "2026-11-18"
 
 
 def norm_email(v: str) -> str | None:
@@ -32,7 +35,7 @@ def norm_email(v: str) -> str | None:
     if not v:
         return None
     if not EMAIL_RE.match(v):
-        raise BadRequest("That email doesn't look right")
+        raise BadRequest("That email doesn't look right. Check it and try again.", field="email")
     return v
 
 
@@ -63,11 +66,51 @@ async def register(
     device: tuple[str, str] = ("", ""),
     email: str = "",
     email_verified: bool = False,
+    accept_terms: bool = False,
 ) -> str:
+    if not accept_terms:
+        raise BadRequest(TERMS_NEEDED, field="accept_terms")
     user = await create_user(
         ctx, username, password, display_name, email=email, email_verified=email_verified
     )
+    accept_terms_now(user)
     return await _new_session(ctx, user, device)
+
+
+TERMS_NEEDED = "Please confirm you're 18 or older and agree to the Terms of use and Privacy policy"
+
+
+def accept_terms_now(user: User) -> None:
+    """Record that this person agreed to today's terms (and confirmed they're 18+)."""
+    user.terms_accepted_at = utcnow()
+    user.terms_version = TERMS_VERSION
+
+
+async def accept_terms(ctx: Ctx, user: User) -> dict[str, Any]:
+    accept_terms_now(user)
+    await ctx.db.commit()
+    audit.info("terms %s accepted user=%s", TERMS_VERSION, user.id)
+    return await me(ctx, user)
+
+
+async def check_signup(
+    ctx: Ctx, email: str, username: str = "", password: str = "", accept_terms: bool | None = None
+) -> str:
+    """Before emailing a sign-up code: catch what would fail at the last step (taken
+    username, weak password, terms not ticked) while the form is still on screen."""
+    em = norm_email(email)
+    if not em:
+        raise BadRequest("Enter your email", field="email")
+    if accept_terms is False:
+        raise BadRequest(TERMS_NEEDED, field="accept_terms")
+    if username and await _taken(ctx, User.username, username.lower()):
+        raise Conflict(USERNAME_TAKEN, field="username")
+    if password:
+        security.check_password_strength(password, username, em)
+    return em
+
+
+USERNAME_TAKEN = "That username is taken. Try adding a number or a dot."
 
 
 async def create_user(
@@ -81,11 +124,11 @@ async def create_user(
     em = norm_email(email)
     username = (username or "").lower()
     if not (username or em):
-        raise BadRequest("Choose a username and enter your email")
+        raise BadRequest("Choose a username and enter your email", field="username")
     if username and await _taken(ctx, User.username, username):
-        raise Conflict("That username is taken")
+        raise Conflict(USERNAME_TAKEN, field="username")
     if em and await _taken(ctx, User.email, em):
-        raise Conflict("That email already has an account. Sign in instead.")
+        raise Conflict(EMAIL_TAKEN, field="email")
     if not username:
         username = await free_username(ctx, em.split("@")[0] if em else (display_name or "Meowfee"))
     user = User(
@@ -105,6 +148,9 @@ async def create_user(
     ctx.db.add(user)
     await ctx.db.flush()
     return user
+
+
+EMAIL_TAKEN = "That email already has an account. Sign in instead."
 
 
 async def _strong_hash(password: str, username: str, email: str) -> str:
@@ -140,7 +186,11 @@ async def login(ctx: Ctx, username: str, password: str, client: str, user_agent:
     )
     if not ok:
         audit.info("login failed %s from %s", key[:60], client)
-        raise Unauthorized("Wrong sign-in details or password")
+        # Never say which one was wrong: that would tell a stranger the account exists.
+        raise Unauthorized(
+            "That email or username and password don't match. Check both and try again.",
+            field="password",
+        )
     if user.disabled:
         audit.info("login refused (suspended) user=%s from %s", user.id, client)
         raise Forbidden("This account is suspended. Contact whoever runs this meowfee.")
@@ -312,6 +362,9 @@ async def me(ctx: Ctx, user: User) -> dict[str, Any]:
             "linked": [{"provider": i.provider, "email": i.email or ""} for i in links],
             "prefs": (user.profile or {}).get("prefs"),  # None until first saved
             "role": user.role or "user",
+            # which terms they agreed to; the app asks again when it isn't terms_current
+            "terms_version": user.terms_version,
+            "terms_current": TERMS_VERSION,
         },
         "sharing": sharing_of(user),
         "couple": couple_out(couple) if couple else None,

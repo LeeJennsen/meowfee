@@ -101,9 +101,11 @@ def check_password_strength(password: str, username: str = "", email: str = "") 
 
     low = password.lower()
     if len(password) < 8:
-        raise BadRequest("Use at least 8 characters")
+        raise BadRequest("Use at least 8 characters", field="password")
     if low in COMMON or len(set(low)) < 4:
-        raise BadRequest("That password is too easy to guess. Try a short phrase you'll remember.")
+        raise BadRequest(
+            "That password is too easy to guess. Try a short phrase you'll remember.", field="password"
+        )
     for bad in (username.lower(), email.lower().split("@")[0]):
         if bad and len(bad) >= 3 and bad in low:
-            raise BadRequest("Don't use your username or email in your password")
+            raise BadRequest("Don't use your username or email in your password", field="password")

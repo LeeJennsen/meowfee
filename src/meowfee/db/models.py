@@ -63,6 +63,10 @@ class User(Base):
     couple_id: Mapped[int | None] = mapped_column(ForeignKey("couples.id", ondelete="SET NULL"), index=True)
     profile: Mapped[dict[str, Any]] = mapped_column(default=dict)
     sharing: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    # When they confirmed they're 18+ and agreed to the Terms of use and Privacy
+    # policy, and which version (accounts.TERMS_VERSION). None: not yet.
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(TS)
+    terms_version: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 

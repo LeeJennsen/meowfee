@@ -51,6 +51,7 @@ async def signup_mode(request: Request):
         "mode": _signup_mode(settings),
         "providers": oauth.enabled(settings),
         "email": mail.configured(settings),
+        "terms_version": accounts.TERMS_VERSION,
     }
 
 
@@ -130,18 +131,17 @@ async def register(body: RegisterIn, request: Request, ctx: CtxDep):
     ):
         raise TooMany("Too many new accounts from here. Try again later.")
     if mode == "code":
-        if not await ctx.limiter.hit(f"signup:{client_ip(request)}", limit=10, window_s=600):
-            raise TooMany("Too many attempts — wait a few minutes.")
-        if not hmac.compare_digest(body.invite_code.encode(), settings.registration_code.encode()):
-            raise Forbidden("That invite code isn't right")
+        await _check_invite(request, ctx, body.invite_code)
+    if not body.accept_terms:
+        raise BadRequest(accounts.TERMS_NEEDED, field="accept_terms")
     device = (request.headers.get("user-agent", ""), client_ip(request))
     # The email must be theirs: a code sent to it (when this server can send email).
     verified = False
     if mail.configured(settings) or (settings.env == "test" and body.email_code):
         if not body.email:
-            raise BadRequest("Enter your email")
+            raise BadRequest("Enter your email", field="email")
         if not body.email_code:
-            raise BadRequest("Enter the code we emailed you")
+            raise BadRequest("Enter the code we emailed you", field="email_code")
         await mail.check_signup_code(ctx, accounts.norm_email(body.email) or "", body.email_code)
         verified = True
     token = await accounts.register(
@@ -152,8 +152,21 @@ async def register(body: RegisterIn, request: Request, ctx: CtxDep):
         device,
         email=body.email,
         email_verified=verified,
+        accept_terms=body.accept_terms,
     )
     return _with_cookie(request, token)
+
+
+async def _check_invite(request: Request, ctx, code: str) -> None:
+    settings = request.app.state.settings
+    if not await ctx.limiter.hit(f"signup:{client_ip(request)}", limit=10, window_s=600):
+        raise TooMany("Too many attempts — wait a few minutes.")
+    if not code:
+        raise Forbidden("Enter the invite code", field="invite_code")
+    if not hmac.compare_digest(code.encode(), settings.registration_code.encode()):
+        raise Forbidden(
+            "That invite code isn't right. Check it with whoever invited you.", field="invite_code"
+        )
 
 
 @router.post("/login")
@@ -177,6 +190,20 @@ async def logout(request: Request, user: UserDep, ctx: CtxDep):
 @router.get("/me")
 async def me(user: UserDep, ctx: CtxDep):
     return await accounts.me(ctx, user)
+
+
+class TermsIn(BaseModel):
+    accept: bool = False
+
+
+@router.post("/me/terms")
+async def accept_terms(body: TermsIn, request: Request, user: UserDep, ctx: CtxDep):
+    """The one-time "I'm 18+ and agree" step for accounts that haven't agreed yet
+    (Google/Microsoft sign-ups, accounts from before the terms, new terms)."""
+    _csrf(request)
+    if not body.accept:
+        raise BadRequest(accounts.TERMS_NEEDED, field="accept")
+    return await accounts.accept_terms(ctx, user)
 
 
 @router.patch("/me")
@@ -233,6 +260,12 @@ class ResetIn(BaseModel):
 
 class SignupCodeIn(BaseModel):
     email: str = Field(min_length=3, max_length=254)
+    # Optional: the rest of the sign-up form, checked before the email goes out so a
+    # taken username or a weak password shows on the form, not after the code.
+    username: str = Field(default="", max_length=32)
+    password: str = Field(default="", max_length=256)
+    invite_code: str = Field(default="", max_length=128)
+    accept_terms: bool | None = None
 
 
 @router.post("/me/email/send-code")
@@ -249,8 +282,12 @@ async def email_verify(body: CodeIn, user: UserDep, ctx: CtxDep):
 async def signup_code(body: SignupCodeIn, request: Request, ctx: CtxDep):
     """Step 1 of signing up: email a code that proves the address is theirs."""
     _csrf(request)
-    if _signup_mode(request.app.state.settings) == "closed":
+    mode = _signup_mode(request.app.state.settings)
+    if mode == "closed":
         raise Forbidden("Sign-up is closed")
+    if mode == "code":
+        await _check_invite(request, ctx, body.invite_code)
+    await accounts.check_signup(ctx, body.email, body.username, body.password, body.accept_terms)
     return await mail.send_signup_code(ctx, body.email, client_ip(request))
 
 
