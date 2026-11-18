@@ -56,6 +56,21 @@ class Settings(BaseSettings):
         description="Read-only token for a private rules file (sent as a Bearer token). Keep it in .env.",
     )
 
+    # Media tool (download from a link, convert files): temporary files, one job at a time
+    media_tool: bool = Field(default=True, description="Turn the Media tool (download and convert) on or off")
+    media_max_mb: int = Field(
+        default=300, description="Largest download, upload and result of a media job (MB)"
+    )
+    media_max_video_min: int = Field(default=60, description="Longest video the Media tool accepts (minutes)")
+    media_max_audio_min: int = Field(
+        default=180, description="Longest audio the Media tool accepts (minutes)"
+    )
+    media_timeout_min: int = Field(default=15, description="A media job is stopped after this many minutes")
+    media_ttl_min: int = Field(
+        default=60, description="Finished media jobs and their files are deleted after this long"
+    )
+    media_jobs_per_hour: int = Field(default=10, description="Media jobs each person may start per hour")
+
     # Sign-up and the Android app
     registration: Literal["open", "code", "closed"] = Field(
         default="open",

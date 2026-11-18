@@ -20,8 +20,9 @@ LABEL org.opencontainers.image.title="meowfee" \
       org.opencontainers.image.description="A private app for two" \
       org.opencontainers.image.version="${VERSION}"
 # Tesseract reads receipt photos on the server (English + Malay), offline.
+# ffmpeg (audio/video) and poppler-utils (PDF to images) power the Media tool.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-msa \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-msa ffmpeg poppler-utils \
  && rm -rf /var/lib/apt/lists/* \
  && python -m pip uninstall -y pip setuptools wheel 2>/dev/null || true   # not needed at runtime: less to attack
 RUN groupadd --system --gid 10001 meowfee \

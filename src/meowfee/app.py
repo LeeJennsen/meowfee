@@ -27,6 +27,7 @@ from meowfee.api.routes import (
     live,
     market,
     media,
+    mediatool,
     messages,
     overview,
     pets,
@@ -50,6 +51,7 @@ UPLOAD_PATHS = (
     "/api/chat/files",
     "/api/finance/import",
     "/api/finance/receipt",
+    "/api/media/convert",
 )
 FETCH_PATHS = (
     "/api/chat/gifs",
@@ -95,6 +97,7 @@ async def _background_jobs(app: FastAPI, every: float = 15) -> None:
                 ctx = Ctx(db=s, hub=st.hub, settings=st.settings, storage=st.storage, limiter=st.limiter)
                 await messages.send_due(ctx)
                 await messages.purge_expired(ctx)
+                st.media_jobs.purge()  # finished media jobs and their files, after an hour
                 await reminders.check_alarms(ctx)  # every tick (~15 s), so alarms ring on time
                 await reminders.check_medicines(ctx)
                 await reminders.check_cycles(ctx)
@@ -137,6 +140,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.hub = hub
         app.state.storage = LocalStorage(settings.media_dir)
         app.state.limiter = RedisRateLimiter(redis) if redis else MemoryRateLimiter()
+        from meowfee.services.mediajobs import MediaJobs
+
+        app.state.media_jobs = MediaJobs(settings)
         from meowfee.services import push
 
         push.DB = db
@@ -203,6 +209,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "/api/finance/import",
                 "/api/finance/receipt",
                 "/api/finance/statement",
+                "/api/media/convert",
             )
         ):
             size = request.headers.get("content-length")
@@ -287,6 +294,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         messages,
         chat,
         media,
+        mediatool,
         overview,
         finance,
         health,
