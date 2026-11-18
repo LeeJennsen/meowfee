@@ -3,7 +3,7 @@
 // roll over by themselves; with a time, the last two days count down in hours
 // and minutes; a bar shows how far you've come since you started counting;
 // pin the important ones to Home; past ones become "days since".
-import { h, fail, formSheet, loadItems, addItem, saveItem, removeItem, fromKey, dayKey, dateLabel, pad, confirmBox } from "../core.js";
+import { h, fail, formSheet, loadItems, addItem, saveItem, removeItem, fromKey, dayKey, dateLabel, pad, confirmBox, store } from "../core.js";
 import { empty, fab } from "./common.js";
 
 const EMOJI = ["⏳", "✈️", "💕", "🎂", "🎄", "🏖️", "🎓", "💍", "🏠", "🎉", "👶", "🕌", "🧧", "🪔", "🎟️"];
@@ -46,7 +46,7 @@ export async function countdowns(_, state, draw) {
       h("div.progress.thin", { title: `${Math.round(p * 100)}% of the wait` }, h("i", { style: { width: `${p * 100}%` } })));
   };
   return h("div.life-tool.countdowns",
-    upcoming.length ? upcoming.map(card) : empty("⏳", "Count down to trips, dates, birthdays, or seeing each other again."),
+    upcoming.length ? upcoming.map(card) : empty("⏳", store.partner ? "Count down to trips, dates, birthdays, or seeing each other again." : "Count down to trips, birthdays, holidays and big days."),
     past.length ? h("details.card", h("summary", `Days since (${past.length})`), h("ul.list", past.map((c) => h("li", { onclick: () => countdownForm(c), style: { cursor: "pointer" } },
       h("span.tx-i", c.emoji || "⏳"), h("div.grow", h("b", c.title), h("br"), h("small.muted", dateLabel(c.date))),
       h("b", `${Math.floor((fromKey(today) - fromKey(c.date)) / 864e5)} days ago`))))) : null,

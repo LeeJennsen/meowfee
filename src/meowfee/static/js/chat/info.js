@@ -58,7 +58,7 @@ export function chatInfo(ctx) {
     wallIn.addEventListener("change", async () => {
       const f = wallIn.files[0]; wallIn.value = "";
       if (!f) return;
-      try { toast("Uploading wallpaper…"); const blob = await compressImage(f, 1600, 0.85); const up = await uploadChatFile(blob, "wallpaper.jpg"); await patch("/api/chat/settings", { wallpaper: `img:${up.file}` }); toast("Wallpaper set for both of you"); }
+      try { toast("Uploading wallpaper…"); const blob = await compressImage(f, 1600, 0.85); const up = await uploadChatFile(blob, "wallpaper.jpg"); await patch("/api/chat/settings", { wallpaper: `img:${up.file}` }); toast(store.partner ? "Wallpaper set for both of you" : "Wallpaper set"); }
       catch (e) { fail(e); }
     });
     const wallChips = h("div.wall-row", WALLPAPERS.map(([k, l, cls]) => h("button.wall" + (s.wallpaper === k ? ".on" : ""), { class: cls, "aria-label": `Wallpaper: ${l}`, onclick: async (e) => {
@@ -93,12 +93,13 @@ export function chatInfo(ctx) {
     }).catch(() => {});
 
     const box = h("div.chat-info",
-      h("div.center", h("div.avatar.lg.you", { style: { margin: "0 auto" } }, avatarFill(p)), h("h2", p.display_name), h("small.muted", `@${p.username}`)),
+      p ? h("div.center", h("div.avatar.lg.you", { style: { margin: "0 auto" } }, avatarFill(p)), h("h2", p.display_name), h("small.muted", `@${p.username}`))
+        : h("div.center", h("div.avatar.lg", { style: { margin: "0 auto" } }, "🔖"), h("h2", "Notes to self"), h("small.muted", "Only you can see these")),
       tabs, body,
-      h("h3", "⏱ Disappearing messages"), h("small.muted", "New messages vanish for both of you after this time. Tap 🔖 Keep in chat on any message to save it."), timerChips,
+      h("h3", "⏱ Disappearing messages"), h("small.muted", p ? "New messages vanish for both of you after this time. Tap 🔖 Keep in chat on any message to save it." : "New notes vanish after this time. Tap 🔖 Keep in chat on any note to save it."), timerChips,
       h("h3", "📊 Insights"),
       h("button.btn.ghost.block", { onclick: () => insightsSheet() }, "See your chat stats, streaks and favourite emoji"),
-      h("h3", "🎨 Theme"), h("small.muted", "Bubble colours for both of you."), themeRow,
+      h("h3", "🎨 Theme"), p ? h("small.muted", "Bubble colours for both of you.") : null, themeRow,
       h("h3", "🖼️ Wallpaper"), wallChips,
       h("label.field", h("span", "Dim wallpaper"), dim),
       h("h3", "💬 Chat preferences"),
@@ -112,8 +113,8 @@ export function chatInfo(ctx) {
           toggle(!!prof.hd_photos, (i) => saveProfile({ hd_photos: i.checked }).catch(fail)))),
       h("label.field", h("span", "Quick reactions (double-tap uses the first)"), reactRow),
       h("button.btn.ghost.block", { onclick: () => quickRepliesEditor() }, "⚡ Quick replies (type / to use)"),
-      h("h3", "🔒 Privacy"),
-      h("ul.list",
+      p ? h("h3", "🔒 Privacy") : null,
+      !p ? null : h("ul.list",
         h("li", h("div.grow", h("b", "Read receipts"), h("br"), h("small.muted", "If off, neither of you sees when messages are read; delivered ticks still show.")),
           toggle(prof.read_receipts !== false, (i) => saveProfile({ read_receipts: i.checked }).then(() => toast("Saved")).catch(fail)))),
       h("h3", "🔔 Notifications"),
@@ -123,7 +124,7 @@ export function chatInfo(ctx) {
         h("li", h("div.grow", h("b", "Show message text"), h("br"), h("small.muted", "Off shows just “New message” on your lock screen.")),
           toggle(prof.push_preview !== false, (i) => saveProfile({ push_preview: i.checked }).then(() => toast("Saved")).catch(fail)))),
       h("h3", "🕓 Scheduled messages & reminders"), schedBox,
-      h("h3", "📞 Calls"), callsBox,
+      p ? [h("h3", "📞 Calls"), callsBox] : null,
       h("h3", "📤 Export"),
       h("a.btn.ghost.block", { href: "/api/chat/export", download: "meowfee-chat.txt" }, "Download the whole chat (.txt)"),
       h("a.btn.ghost.block", { href: "/api/chat/export.zip", download: "meowfee-chat.zip", style: { marginTop: "8px" } }, "Download chat with photos & files (.zip)"),

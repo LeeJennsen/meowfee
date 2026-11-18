@@ -60,7 +60,7 @@ export async function photos(_, state, draw) {
         h("span.album-cover", { style: { backgroundImage: `url(/media/${a.list.sort((x, y) => (y.likes || []).length - (x.likes || []).length || y.created_at - x.created_at)[0].file})` } }), h("b", a.name), h("small", a.list.length)))) : null,
     search,
     h("div.row.photo-tools",
-      h("div.chips", [["all", "All"], ["fav", "♥ Favourites"], ["mine", "Mine"], ["theirs", store.partner?.display_name || "Theirs"]].map(([k, l]) => h("button.chip" + (state.filter === k ? ".on" : ""), { onclick: () => { state.filter = k; draw(); } }, l))),
+      h("div.chips", [["all", "All"], ["fav", "♥ Favourites"], ...(store.partner ? [["mine", "Mine"], ["theirs", store.partner.display_name]] : [])].map(([k, l]) => h("button.chip" + (state.filter === k ? ".on" : ""), { onclick: () => { state.filter = k; draw(); } }, l))),
       h("select", { "aria-label": "Sort", onchange: (e) => { state.sort = e.target.value; draw(); } }, [["new", "Newest"], ["old", "Oldest"], ["love", "Most loved"]].map(([v, l]) => h("option", { value: v, selected: state.sort === v }, l)))),
     h("div.row.photo-tools",
       shown.length > 1 ? h("button.btn.small.ghost", { onclick: () => slideshow(shown) }, "▶ Slideshow") : null,
@@ -72,7 +72,7 @@ export async function photos(_, state, draw) {
         if (await confirmBox(`Delete ${mineIds.length} photo${mineIds.length > 1 ? "s" : ""}?`, { danger: true, ok: "Delete" })) { for (const id of mineIds) await removeItem("photo", id, { undo: false }).catch(fail); state.picked = new Set(); state.selecting = false; draw(); }
       } }, "Delete") : null),
     shown.length ? groups.map(([k, list]) => h("section.photo-month", k !== "all" ? h("h3.section-title", monthTitle(k)) : null, h("div.gallery", list.map(tileFor))))
-      : empty("📸", q || state.filter !== "all" ? "No photos match." : "Share your first photo together."),
+      : empty("📸", q || state.filter !== "all" ? "No photos match." : store.partner ? "Share your first photo together." : "Add your first photo."),
     fileIn, fab(() => fileIn.click(), "📷"));
 }
 

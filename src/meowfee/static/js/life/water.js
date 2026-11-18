@@ -90,22 +90,26 @@ export async function water(_, state, draw) {
         h("button.btn.ghost", { onclick: undo, disabled: !rec?.drinks?.length }, "↩ Undo"),
         h("button.btn", { onclick: () => log(state.cup) }, `+ ${state.cup} ml`)),
       rec?.drinks?.length ? h("small.muted", rec.drinks.slice(-6).map((d) => `${KINDS.find((x) => x[0] === d.kind)?.[1] || "💧"} ${d.ml} ml ${new Date(d.t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`).join(" · ")) : null),
-    goalsCard(rec, state, (amount, kind) => log(amount, kind), draw),
+    // Today first; drink goals only once you've set some (setting them is under "More").
+    drinkGoals(store.me).length ? goalsCard(rec, state, (amount, kind) => log(amount, kind), draw) : null,
     h("div.kpis",
       tile("Streak", `🔥 ${streak(met(myDays))}`, `best ${bestStreak(goalDays)} days`),
-      tile("7-day average", L(weekAvg || 0), trend(weekAvg, prevAvg, { unit: " ml", d: 0 })),
-      tile("Goal", L(goal), store.me.profile?.water_ml ? "you set it" : store.me.profile?.weight ? "35 ml × your weight" : "set it in your profile"),
-      tile("Goal days (30)", `${daysBack(30).filter(met(myDays)).length} / 30`)),
+      tile("7-day average", L(weekAvg || 0), trend(weekAvg, prevAvg, { unit: " ml", d: 0 }))),
     store.partner ? h("section.card",
       h("div.row.between", h("h3", `💧 ${(store.partner?.display_name ?? "your partner")} today`), h("small.muted", `${L(tml)} of ${L(pgoal)}`)),
       h("div.progress", h("i", { style: { width: `${Math.min(100, (100 * tml) / pgoal)}%` } })),
       h("button.btn.small.ghost", { style: { marginTop: "8px" }, onclick: () => sendNudge("💧", "Drink some water!") }, "Remind them 💧")) : null,
+    h("details.more-card", { open: !!state.more, ontoggle: (e) => { state.more = e.target.open; } }, h("summary", "History & goals"),
+    h("div.kpis",
+      tile("Goal", L(goal), store.me.profile?.water_ml ? "you set it" : store.me.profile?.weight ? "35 ml × your weight" : "set it in your profile"),
+      tile("Goal days (30)", `${daysBack(30).filter(met(myDays)).length} / 30`)),
     h("section.card", h("h3", "Last 14 days"),
       lineChart([daysBack(14).map((k) => [k, mlOf(myDays[k]) || 0]), ...(store.partner ? [daysBack(14).map((k) => [k, mlOf(theirDays[k]) || 0])] : [])],
         { goal, fmt: (v) => L(v), labels: ["You", store.partner?.display_name].filter(Boolean), min: 0 })),
     h("section.card", monthNav(state, "waterMonth", draw),
       heatmap(state.waterMonth, (k) => { const v = mlOf(myDays[k]); return myDays[k] ? Math.min(4, Math.floor((v / goal) * 4)) : null; }, { title: (k) => (myDays[k] ? L(mlOf(myDays[k])) : "") })),
-    h("button.btn.small.ghost.block", { onclick: () => goalSheet(goal) }, "Change my daily goal"));
+    drinkGoals(store.me).length ? null : goalsCard(rec, state, (amount, kind) => log(amount, kind), draw),
+    h("button.btn.small.ghost.block", { onclick: () => goalSheet(goal) }, "Change my daily goal")));
 }
 
 function goalsCard(rec, state, log, draw) {

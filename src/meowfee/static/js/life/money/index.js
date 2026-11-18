@@ -51,17 +51,25 @@ export const SECTIONS = [
   ]],
 ];
 const FLAT = SECTIONS.flatMap(([, list]) => list).filter((s) => s[4]);
+const shown = ([k]) => k !== "date" || !!store.partner;
 const find = (k) => FLAT.find((s) => s[0] === k) || FLAT[0];
 
 export function sectionGrid(current, go, { compact = false } = {}) {
   // Compact (on Overview): one even grid of icons, no group headings.
-  if (compact) return h("div.money-grid.compact", h("div.mg-row", SECTIONS.flatMap(([, list]) => list).filter(([k]) => k !== "settings").map(([k, icon, label]) =>
+  if (compact) return h("div.money-grid.compact", h("div.mg-row", SECTIONS.flatMap(([, list]) => list).filter(([k]) => k !== "settings").filter(shown).map(([k, icon, label]) =>
     h("button.mg" + (k === current ? ".on" : ""), { onclick: () => go(k), "aria-current": k === current ? "page" : null }, h("span.mg-i", icon), h("b", label)))));
   return h("div.money-grid", SECTIONS.map(([title, list]) => h("section",
     h("h3", title),
-    h("div.mg-row", list.map(([k, icon, label, desc]) => h("button.mg" + (k === current ? ".on" : ""), {
+    h("div.mg-row", list.filter(shown).map(([k, icon, label, desc]) => h("button.mg" + (k === current ? ".on" : ""), {
       onclick: () => go(k), "aria-current": k === current ? "page" : null,
     }, h("span.mg-i", icon), h("b", label), compact ? null : h("small", desc)))))));
+}
+
+function quickSections(go, openGrid) {
+  const keys = ["tx", "bills", "plan", "accounts"];
+  return h("div.money-grid.compact", h("div.mg-row",
+    keys.map((k) => FLAT.find((s) => s[0] === k)).map(([k, icon, label]) => h("button.mg", { onclick: () => go(k) }, h("span.mg-i", icon), h("b", label))),
+    h("button.mg", { onclick: openGrid, "aria-haspopup": "dialog" }, h("span.mg-i", "▦"), h("b", "All sections"))));
 }
 
 let recurringRan = 0, recurringBusy = null;
@@ -166,8 +174,8 @@ export async function money(params, state, draw) {
   try { ctx.partnerPay = theirs ? await payroll(theirs) : null; } catch { ctx.partnerPay = null; }
   ctx.paysFor = (scope = view.scope) => (scope === "me" ? [ctx.pay] : scope === "partner" ? [ctx.partnerPay] : [ctx.pay, ctx.partnerPay]).filter(Boolean);
   const [key, icon, label, , render] = find(state.tab);
-  const i = FLAT.findIndex((s) => s[0] === key);
-  const prev = FLAT[(i - 1 + FLAT.length) % FLAT.length], next = FLAT[(i + 1) % FLAT.length];
+  const NAVL = FLAT.filter(shown), i = Math.max(0, NAVL.findIndex((s) => s[0] === key));
+  const prev = NAVL[(i - 1 + NAVL.length) % NAVL.length], next = NAVL[(i + 1) % NAVL.length];
   const openGrid = () => sheet("Money", (close) => sectionGrid(key, (k) => { close(); ctx.go(k); }));
   // Live prices for investments before anything adds them up.
   const syms = tickers(m);
@@ -187,7 +195,8 @@ export async function money(params, state, draw) {
       h("button.btn.small", { onclick: () => { state.liveTab = "rules"; ctx.go("live"); } }, "Review")) : null,
     key === "overview" && moneyDateDue(m) ? h("div.rate-alert.date-alert", h("span", `💞 Time for your ${monthLabel(moneyDateDue(m))} money date with ${store.partner?.display_name}.`),
       h("button.btn.small", { onclick: () => { state.dateMonth = moneyDateDue(m); ctx.go("date"); } }, "Start")) : null,
-    sectionGrid(key, ctx.go, { compact: true }),   // every section, one tap away, on every Money page
+    // Overview gets the everyday shortcuts; every section is behind the title (▾) on every page.
+    key === "overview" ? quickSections(ctx.go, openGrid) : null,
     SCOPED.has(key) && store.partner ? viewSwitch(state, draw) : null,
     body,
     ["overview", "tx"].includes(key) ? h("button.fab", { onclick: () => quickAdd(m), "aria-label": "Add money in or out" }, "+") : null);

@@ -4,15 +4,16 @@ import { MEMORY_EMOJI, WOULD_YOU_RATHER, DAILY_QUESTIONS } from "./data.js";
 import { uploadPhoto } from "./chat.js";
 import { currentRoute } from "./app.js";
 import { watchTogether } from "./watch.js";
+import { single, us, forMe } from "./app/solo.js";
 
 export const GAMES = [
   { key: "watch", icon: "🎬", name: "Watch & listen together", desc: "YouTube, Spotify and videos, in sync", render: watchTogether },
   { key: "ttt", icon: "⭕", name: "Tic-tac-toe", desc: "Live, against each other", render: tictactoe },
   { key: "c4", icon: "🟡", name: "Connect Four", desc: "Live, four in a row wins", render: connect4 },
   { key: "draw", icon: "🎨", name: "Draw together", desc: "One canvas, both of you", render: drawTogether },
-  { key: "memory", solo: true, icon: "🃏", name: "Memory match", desc: "Beat each other's best", render: memory },
-  { key: "wyr", solo: true, icon: "🤔", name: "Would you rather", desc: "See how alike you are", render: wouldYouRather },
-  { key: "cards", solo: true, icon: "💬", name: "Talk cards", desc: "Questions for date night", render: talkCards },
+  { key: "memory", solo: true, icon: "🃏", name: "Memory match", get desc() { return us("Beat each other's best", "Find the pairs, beat your best"); }, render: memory },
+  { key: "wyr", solo: true, icon: "🤔", name: "Would you rather", get desc() { return us("See how alike you are", "Quick, fun dilemmas"); }, render: wouldYouRather },
+  { key: "cards", solo: true, icon: "💬", name: "Talk cards", get desc() { return us("Questions for date night", "Questions to think about"); }, render: talkCards },
   { key: "rps", icon: "✊", name: "Rock paper scissors", desc: "Live: pick in secret, reveal together", render: rockPaperScissors },
   { key: "word", icon: "🔤", name: "Guess my word", desc: "Live: one sets a word, the other guesses", render: guessMyWord },
 ];
@@ -22,11 +23,23 @@ export const playRoutes = {
   ...Object.fromEntries(GAMES.map((g) => [`play/${g.key}`, { title: () => g.name, back: "#/play", render: g.render }])),
 };
 
+// On your own, the games you can play now come first; the live ones follow,
+// marked "for two" (tap one to see how to invite someone), never greyed out.
 function hub(view) {
+  const card = (g, tag) => h("a.card.game-card", { href: `#/play/${g.key}` },
+    h("div.game-i", g.icon), h("b", g.name), h("small", g.desc), tag ? h("span.mpill", tag) : null);
+  if (single()) {
+    view.append(
+      h("h2.section-title", "Play now"),
+      h("div.grid2", GAMES.filter((g) => g.solo).map((g) => card(g))),
+      h("h2.section-title", "For two"),
+      h("p.muted", h("small", "Live games, played with someone on their own phone.")),
+      h("div.grid2", GAMES.filter((g) => !g.solo).map((g) => card(g, "👥 For two"))));
+    return;
+  }
   view.append(
-    h("div.grid2", GAMES.map((g) => h("a.card" + (!store.partner && !g.solo ? ".locked" : ""), { href: `#/play/${g.key}`, style: { textDecoration: "none", color: "inherit", textAlign: "center", marginBottom: 0 } },
-      h("div", { style: { fontSize: "2.4rem" } }, g.icon), h("b", g.name), h("br"), h("small", g.desc)))),
-    h("p.center.muted", { style: { marginTop: "16px" } }, h("small", store.partner ? "Live games work when you both have the game open — send an invite and they'll get a tap-to-join." : "Memory match, Would you rather and Talk cards work on your own. Link a partner in Settings for the live games.")));
+    h("div.grid2", GAMES.map((g) => card(g))),
+    h("p.center.muted", { style: { marginTop: "16px" } }, h("small", "Live games work when you both have the game open — send an invite and they'll get a tap-to-join.")));
 }
 
 // Invites from the partner, wherever you are in the app.
@@ -171,7 +184,8 @@ async function memory(view) {
   const board = h("div.memory");
   const top = h("div.grid2",
     h("div.stat", h("b", best((s) => s.user_id === store.me.id)?.moves ?? "—"), h("small", "your best (moves)")),
-    h("div.stat", h("b", best((s) => s.user_id !== store.me.id)?.moves ?? "—"), h("small", `${(store.partner?.display_name ?? "your partner")}'s best`)));
+    store.partner ? h("div.stat", h("b", best((s) => s.user_id !== store.me.id)?.moves ?? "—"), h("small", `${store.partner.display_name}'s best`))
+      : h("div.stat", h("b", scores.filter((s) => s.game === "memory" && s.user_id === store.me.id).length), h("small", "games finished")));
   let timer;
   const start = () => {
     clearInterval(timer);
@@ -196,7 +210,7 @@ async function memory(view) {
             const secs = Math.floor((Date.now() - t0) / 1000);
             burst("🌟", 12);
             status.textContent = `Done in ${moves} moves, ${secs}s!`;
-            try { await addItem("score", { game: "memory", moves, secs }); post("/api/messages", { kind: "text", body: `🃏 I finished Memory match in ${moves} moves (${secs}s). Beat that!` }).catch(() => {}); } catch (e) { fail(e); }
+            try { await addItem("score", { game: "memory", moves, secs }); if (store.partner) post("/api/messages", { kind: "text", body: `🃏 I finished Memory match in ${moves} moves (${secs}s). Beat that!` }).catch(() => {}); } catch (e) { fail(e); }
           }
         } else {
           lock = true;
@@ -221,7 +235,7 @@ async function wouldYouRather(view) {
     const same = both.filter((q) => mineA.get(q).pick === theirs.get(q).pick).length;
     let i = WOULD_YOU_RATHER.findIndex((_, k) => !mineA.has(k));
     clear(view).append(
-      h("div.grid2", h("div.stat", h("b", both.length ? `${Math.round((100 * same) / both.length)}%` : "—"), h("small", "you agree")), h("div.stat", h("b", `${mineA.size}/${WOULD_YOU_RATHER.length}`), h("small", "answered"))),
+      h("div.grid2", store.partner ? h("div.stat", h("b", both.length ? `${Math.round((100 * same) / both.length)}%` : "—"), h("small", "you agree")) : null, h("div.stat", h("b", `${mineA.size}/${WOULD_YOU_RATHER.length}`), h("small", "answered"))),
       h("div.spacer"),
       i < 0 ? h("div.empty", h("span.big", "🎉"), "You've answered them all!") : (() => {
         const [a, b] = WOULD_YOU_RATHER[i];
@@ -252,14 +266,15 @@ const FUN = [
   "If we swapped lives for a day, what would you do first?", "What's the weirdest food combo you secretly love?", "Which celebrity would play you in a movie about us?",
   "What would your superhero name be?", "Describe me in three emojis.", "What's the funniest thing that's happened to us?", "If you were an animal, which one and why?",
 ];
+// On your own: questions to think about (none about "us"); save one to your notes.
 function talkCards(view) {
-  const decks = { Light: DAILY_QUESTIONS, Deep: DEEP, Fun: FUN };
+  const decks = store.partner ? { Light: DAILY_QUESTIONS, Deep: DEEP, Fun: FUN } : { Light: forMe(DAILY_QUESTIONS), Fun: forMe(FUN) };
   let deck = "Light", q = "";
   const card = h("div.card.center", { style: { minHeight: "180px", display: "grid", placeItems: "center", fontSize: "1.25rem", fontWeight: 800 } });
   const next = () => { const d = decks[deck]; q = d[Math.floor(Math.random() * d.length)]; card.textContent = q; };
   const chips = h("div.chips", Object.keys(decks).map((k) => h("button.chip" + (k === deck ? ".on" : ""), { onclick: (e) => { deck = k; chips.querySelectorAll(".chip").forEach((c) => c.classList.remove("on")); e.target.classList.add("on"); next(); } }, k)));
   view.append(chips, h("div.spacer"), card,
-    h("div.grid2", h("button.btn.ghost", { onclick: () => post("/api/messages", { kind: "text", body: `💬 ${q}` }).then(() => toast("Sent to chat")).catch(fail) }, "Ask in chat"), h("button.btn", { onclick: next }, "Next card")));
+    h("div.grid2", h("button.btn.ghost", { onclick: () => post("/api/messages", { kind: "text", body: `💬 ${q}` }).then(() => toast(us("Sent to chat", "Saved to your notes"))).catch(fail) }, us("Ask in chat", "Save to notes")), h("button.btn", { onclick: next }, "Next card")));
   next();
 }
 
