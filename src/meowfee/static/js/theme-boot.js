@@ -16,14 +16,14 @@
     var t = JSON.parse(localStorage.getItem("meowfee.theme") || "{}");
     var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
     var mode = t.mode === "auto" ? (dark ? "dark" : "light") : t.mode === "dark" ? "dark" : "light";  // default: light
-    document.documentElement.dataset.theme = t.theme || "kinari";
+    document.documentElement.dataset.theme = t.theme || "muji";
     document.documentElement.dataset.look = t.look || "calm";
     document.documentElement.dataset.mode = mode;
     // Personal appearance (same rules as themeSet in app/theme.js): the first value
     // of each list is the default and leaves no attribute.
     var opts = { icons: ["line", "soft", "emoji"], font: ["auto", "clean", "readable", "easy", "playful"], textsize: ["m", "s", "l", "xl"],
       density: ["comfy", "compact"], corners: ["round", "soft", "sharp"], motion: ["auto", "reduce"], contrast: ["normal", "more"], hub: ["cards", "list"],
-      bg: ["auto", "plain", "dots", "grid", "lined", "gingham", "hearts", "stars", "stripes", "waves"] };
+      bg: ["auto", "plain", "dots", "grid", "lined", "gingham", "hearts", "stars", "stripes", "waves", "linen", "wood"] };
     for (var a in opts) {
       var v = t[a === "textsize" ? "size" : a];
       if (opts[a].indexOf(v) > 0) document.documentElement.dataset[a] = v;

@@ -14,7 +14,7 @@ export const LOOK_OPTIONS = {
   contrast: ["normal", "more"],
   hub: ["cards", "list"],
   // background pattern; "auto" = the look's own (dot paper for Calm, gingham for Café)
-  bg: ["auto", "plain", "dots", "grid", "lined", "gingham", "hearts", "stars", "stripes", "waves"],
+  bg: ["auto", "plain", "dots", "grid", "lined", "gingham", "hearts", "stars", "stripes", "waves", "linen", "wood"],
 };
 const pick = (cur, k) => (LOOK_OPTIONS[k].includes(cur[k]) ? cur[k] : LOOK_OPTIONS[k][0]);
 
@@ -38,7 +38,7 @@ export function themeSet(t) {
   const cur = { ...themeGet(), ...t };
   if (cur.icons !== before) queueMicrotask(() => dispatchEvent(new CustomEvent("meowfee:look")));
   try { localStorage.setItem("meowfee.theme", JSON.stringify(cur)); } catch {}
-  // Not chosen yet: the light pastel (Kinari) look. "auto" follows the device.
+  // Not chosen yet: the light Muji café look. "auto" follows the device.
   const mode = cur.mode === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : cur.mode === "dark" ? "dark" : "light";
   // Themes from before the redesign (rose, ocean, …) fall back to the default pair.
   const th = THEMES.find((x) => x[0] === cur.theme) || THEMES[0];
@@ -56,6 +56,6 @@ export function themeSet(t) {
   if (look.font === "auto" && root.dataset.look === "calm") ensureCalmFonts();
   // status bar matches the paper of whatever look/theme/mode is active
   const paper = document.body ? getComputedStyle(document.body).backgroundColor : "";   // resolved colour, not the var() formula
-  document.querySelector('meta[name="theme-color"]').content = paper || (mode === "dark" ? "#232120" : "#f5f3ef");
+  document.querySelector('meta[name="theme-color"]').content = paper || (mode === "dark" ? "#262220" : "#f6f3ee");
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => themeSet({}));

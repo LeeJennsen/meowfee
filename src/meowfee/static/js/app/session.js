@@ -4,6 +4,7 @@ import { applyAccountPrefs, stopPrefSync } from "../core/prefsync.js";
 import { formKit, busy } from "../core/forms.js";
 import { apply as applyFx } from "../fx/state.js";
 import { applySound, stopMusic } from "../fx/sound.js";
+import { logo } from "../ui/brand.js";
 import { themeGet, themeSet } from "./theme.js";
 import { startApp } from "./router.js";
 import { stopDevice } from "./device.js";
@@ -28,7 +29,7 @@ export async function boot() {
   startApp();  // with or without a partner: on your own, the couple parts are greyed out
 }
 export function renderOffline(e) {
-  clear(app).append(h("div.auth", h("div.logo", h("img.logo-icon", { src: "/static/icon.svg", alt: "" }), h("span", "Meowfee")), h("p.center", "Can't reach the server."), h("p.center.muted", e.message),
+  clear(app).append(h("div.auth", logo(), h("p.center", "Can't reach the server."), h("p.center.muted", e.message),
     h("button.btn", { onclick: () => location.reload() }, "Try again")));
 }
 
@@ -87,7 +88,7 @@ function signinError() {
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const USERNAME_RE = /^[A-Za-z0-9_.]{3,32}$/;
-const authHead = (compact) => h("div.logo" + (compact ? ".logo-compact" : ""), h("img.logo-icon", { src: "/static/icon.svg", alt: "" }), h("span", "Meowfee"));
+const authHead = (compact) => logo({ compact });
 const newTab = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text);
 const termsLabel = () => ["I'm 18 or older and I agree to the ", newTab("/terms", "Terms of use"), " and ", newTab("/privacy", "Privacy policy")];
 const TERMS_MISSING = "Tick the box to confirm you're 18 or older and agree to the terms";
@@ -344,7 +345,7 @@ export function pairScreen() {
   const join = async () => { try { await post("/api/couple/join", { code: code.value }); await refreshMe(); keepSimple(); burst("💞"); startApp(); } catch (e) { fail(e); } };
   const joinBox = h("div.stack.hidden", code, h("button.btn.ghost.block", { onclick: join }, "Link up"));
   clear(app).append(h("div.auth",
-    h("div.logo", h("img.logo-icon", { src: "/static/icon.svg", alt: "" }), h("span", "Meowfee")),
+    logo(),
     h("p.center", `Hi ${store.me.display_name}!`),
     h("p.center.muted", "Your notes, plans, habits, money and memories, all in one calm place."),
     h("div.spacer"),

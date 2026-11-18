@@ -1,6 +1,8 @@
-// fx/cafe3d — the 3D café table on Home: a latte with heart latte-art, steam,
-// glossy hearts and macarons floating around. Drag to spin, tap a heart to pop it.
+// fx/cafe3d — the 3D café table on Home: a cat-eared cup with a cat-face latte, paw
+// prints on the saucer, steam, glossy hearts and macarons floating around, all in the
+// active theme's colours. Drag to spin, tap a heart to pop it, tap the cup to say hi.
 // Renders only while visible; falls back to an emoji cup without WebGL.
+import { catArt } from "../ui/brand.js";
 import { burstAt } from "./particles.js";
 import { fxGet } from "./state.js";
 
@@ -18,17 +20,20 @@ function latteTexture(T) {
   const grd = g.createRadialGradient(128, 128, 20, 128, 128, 128);
   grd.addColorStop(0, "#d9a77c"); grd.addColorStop(0.75, "#a8673f"); grd.addColorStop(1, "#7a4429");
   g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
-  // heart latte art
+  // cat-face latte art: round head, two ears (toward the top of the texture), eyes, a heart nose
   g.fillStyle = "#fff4ea";
-  g.beginPath();
-  g.moveTo(128, 190);
-  g.bezierCurveTo(60, 140, 60, 80, 100, 78);
-  g.bezierCurveTo(118, 77, 128, 92, 128, 104);
-  g.bezierCurveTo(128, 92, 138, 77, 156, 78);
-  g.bezierCurveTo(196, 80, 196, 140, 128, 190);
-  g.fill();
-  g.strokeStyle = "rgba(168,103,63,.55)"; g.lineWidth = 5;
-  g.beginPath(); g.moveTo(128, 95); g.lineTo(128, 186); g.stroke();
+  g.beginPath(); g.moveTo(64, 112); g.lineTo(70, 52); g.lineTo(112, 84); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(192, 112); g.lineTo(186, 52); g.lineTo(144, 84); g.closePath(); g.fill();
+  g.beginPath(); g.ellipse(128, 144, 74, 62, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#6b4630";
+  g.beginPath(); g.ellipse(100, 138, 6, 9, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.ellipse(156, 138, 6, 9, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#c98a6b";
+  g.beginPath(); g.moveTo(128, 166); g.bezierCurveTo(116, 155, 120, 152, 128, 156); g.bezierCurveTo(136, 152, 140, 155, 128, 166); g.fill();
+  g.strokeStyle = "#6b4630"; g.lineWidth = 3.5; g.lineCap = "round";
+  g.beginPath(); g.moveTo(128, 166); g.lineTo(128, 172); g.moveTo(116, 178); g.quadraticCurveTo(122, 184, 128, 172); g.quadraticCurveTo(134, 184, 140, 178); g.stroke();
+  g.strokeStyle = "rgba(107,70,48,.45)"; g.lineWidth = 2.5;
+  for (const sx of [-1, 1]) for (const dy of [0, 9]) { g.beginPath(); g.moveTo(128 + sx * 52, 156 + dy); g.lineTo(128 + sx * 84, 152 + dy * 1.4); g.stroke(); }
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   return t;
@@ -41,6 +46,14 @@ function softDot(T) {
   grd.addColorStop(0, "rgba(255,255,255,.9)"); grd.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
   return new T.CanvasTexture(c);
+}
+// a rounded-triangle cat ear, flat and a little thick, standing on its base
+function earGeo(T, w, h, depth) {
+  const sh = new T.Shape();
+  sh.moveTo(-w, 0); sh.lineTo(w, 0); sh.quadraticCurveTo(w * 0.55, h * 0.6, 0.02, h); sh.quadraticCurveTo(-w * 0.55, h * 0.6, -w, 0);
+  const g = new T.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 6 });
+  g.translate(0, 0, -depth / 2);
+  return g;
 }
 function heartGeo(T) {
   const s = new T.Shape();
@@ -70,18 +83,20 @@ export async function mountCafe(host) {
   const camera = new T.PerspectiveCamera(36, 1, 0.1, 100);
   camera.position.set(0, 2.3, 6.2);
   camera.lookAt(0, 0.35, 0);
-  scene.add(new T.HemisphereLight(0xffffff, 0xffc4d6, 1.6));
+  const meC = new T.Color(css("--me") || "#d8c3a5"), youC = new T.Color(css("--you") || "#b8946b");
+  const tint = (c, k) => c.clone().lerp(new T.Color(0xffffff), k);
+  scene.add(new T.HemisphereLight(0xffffff, tint(meC, 0.45), 1.6));
   const sun = new T.DirectionalLight(0xffffff, 2.2);
   sun.position.set(3, 5, 4);
   scene.add(sun);
-  const rim = new T.PointLight(new T.Color(css("--me") || "#f0679a"), 6, 12);
+  const rim = new T.PointLight(meC, 6, 12);
   rim.position.set(-3, 2, -2);
   scene.add(rim);
 
   const table = new T.Group();
   scene.add(table);
   const porcelain = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const pinkGlaze = new T.MeshPhysicalMaterial({ color: new T.Color(css("--me") || "#f0679a"), roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 });
+  const pinkGlaze = new T.MeshPhysicalMaterial({ color: meC, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 });
 
   // saucer
   const saucer = new T.Mesh(new T.CylinderGeometry(1.45, 1.2, 0.12, 64), porcelain);
@@ -102,6 +117,29 @@ export async function mountCafe(host) {
   const handle = new T.Mesh(new T.TorusGeometry(0.32, 0.075, 16, 40, Math.PI * 1.25), porcelain);
   handle.position.set(0.98, 0.72, 0); handle.rotation.z = -Math.PI * 0.62;
   table.add(handle);
+  // cat ears peeking over the back rim (the latte face looks up at them), with an inner-ear tint
+  const earMat = new T.MeshStandardMaterial({ color: tint(meC, 0.25), roughness: 0.5 });
+  const ears = [];
+  for (const sx of [-1, 1]) {
+    const ear = new T.Group();
+    const outer = new T.Mesh(earGeo(T, 0.25, 0.5, 0.1), porcelain);
+    const inner = new T.Mesh(earGeo(T, 0.14, 0.3, 0.02), earMat); inner.position.set(0, 0.03, 0.065);
+    ear.add(outer, inner);
+    ear.position.set(sx * 0.56, 1.36, -0.66); ear.rotation.set(-0.22, 0, -sx * 0.32);
+    ear.userData.rz = ear.rotation.z; ear.userData.sx = sx;
+    table.add(ear); ears.push(ear);
+  }
+  // paw prints on the saucer
+  const pawMat = new T.MeshStandardMaterial({ color: tint(meC, 0.1), roughness: 0.6 });
+  const pawGeo = new T.SphereGeometry(1, 12, 8);
+  const addPaw = (x, z, rot) => {
+    const p = new T.Group();
+    const part = (px, pz, r) => { const m = new T.Mesh(pawGeo, pawMat); m.scale.set(r, 0.012, r * 1.15); m.position.set(px, 0, pz); p.add(m); };
+    part(0, 0.03, 0.065);
+    [[-0.07, -0.045], [-0.025, -0.085], [0.025, -0.085], [0.07, -0.045]].forEach(([px, pz]) => part(px, pz, 0.03));
+    p.position.set(x, 0.126, z); p.rotation.y = rot; table.add(p);
+  };
+  addPaw(-0.2, 1.22, 0.3); addPaw(0.15, 1.3, -0.25);
   const coffee = new T.Mesh(new T.CircleGeometry(0.86, 64), new T.MeshStandardMaterial({ map: latteTexture(T), roughness: 0.45 }));
   coffee.rotation.x = -Math.PI / 2; coffee.position.y = 0.12 + 0.98;
   table.add(coffee);
@@ -116,7 +154,7 @@ export async function mountCafe(host) {
 
   // floating hearts + macarons
   const hGeo = heartGeo(T);
-  const heartColors = [css("--me") || "#f0679a", "#ffb3c8", css("--you") || "#e8a25e", "#ff8fb1"];
+  const heartColors = [meC, tint(meC, 0.5), youC, tint(youC, 0.45)];
   const floaters = [];
   for (let i = 0; i < 6; i++) {
     const m = new T.Mesh(hGeo, new T.MeshPhysicalMaterial({ color: new T.Color(heartColors[i % heartColors.length]), roughness: 0.2, clearcoat: 1, sheen: 0.5 }));
@@ -124,7 +162,7 @@ export async function mountCafe(host) {
     m.userData = { kind: "heart", a: (i / 6) * Math.PI * 2, r: 1.9 + Math.random() * 0.5, h: 0.9 + Math.random() * 1.1, sp: 0.25 + Math.random() * 0.2, bob: Math.random() * 6 };
     table.add(m); floaters.push(m);
   }
-  const macColors = ["#ffc1d3", "#c9e7c3", "#ffe0a3", "#d9c8f2"];
+  const macColors = [tint(meC, 0.5), tint(youC, 0.45), "#f3e8d6", meC.clone().lerp(youC, 0.5)];
   for (let i = 0; i < 3; i++) {
     const g = new T.Group();
     const shell = new T.MeshStandardMaterial({ color: macColors[i], roughness: 0.6 });
@@ -161,7 +199,9 @@ export async function mountCafe(host) {
       burstAt(e.clientX, e.clientY, { kind: o.userData.kind === "heart" ? "heart" : "mix", n: 22, power: 0.9, size: 14 });
       navigator.vibrate?.(12);
     } else {
-      cup.userData.sip = performance.now();   // a little wobble when you tap the cup
+      cup.userData.sip = performance.now();   // a little wobble, and the ears twitch with a "mew"
+      ears.forEach((x) => { x.userData.twitch = performance.now(); });
+      mew(host, e.clientX, e.clientY);
       burstAt(e.clientX, e.clientY, { kind: "star", n: 8, power: 0.5, size: 10 });
     }
   });
@@ -192,6 +232,11 @@ export async function mountCafe(host) {
     const sip = cup.userData.sip ? (now - cup.userData.sip) / 1000 : 9;
     const wob = sip < 0.8 ? Math.sin(sip * 22) * 0.06 * (1 - sip / 0.8) : 0;
     for (const m of [cup, band, handle, coffee]) m.rotation.z = (m === handle ? -Math.PI * 0.62 : 0) + wob;
+    for (const ear of ears) {   // an ear flicks now and then, and when the cup is tapped
+      const tw = ear.userData.twitch ? (now - ear.userData.twitch) / 1000 : 9;
+      const idle = Math.sin(t * 0.7 + ear.userData.sx) > 0.985 ? Math.sin(t * 40) * 0.12 : 0;
+      ear.rotation.z = ear.userData.rz + (tw < 0.7 ? Math.sin(tw * 26) * 0.28 * (1 - tw / 0.7) : idle);
+    }
     for (const f of floaters) {
       const u = f.userData;
       u.a += u.sp * 0.016;
@@ -233,7 +278,18 @@ export async function mountCafe(host) {
 
 function fallback(host) {
   const f = document.createElement("div");
-  f.className = "fallback"; f.textContent = "☕";
+  f.className = "fallback";
+  f.append(catArt("cup"));
   host.prepend(f);
   return () => f.remove();
+}
+
+// a small "mew" bubble where you tapped the cup
+function mew(host, x, y) {
+  const r = host.getBoundingClientRect();
+  const b = document.createElement("span");
+  b.className = "cafe-mew"; b.textContent = ["mew!", "nyan~", "purr…", "meow!"][Math.floor(Math.random() * 4)];
+  b.style.left = `${x - r.left}px`; b.style.top = `${y - r.top}px`;
+  host.append(b);
+  setTimeout(() => b.remove(), 1100);
 }

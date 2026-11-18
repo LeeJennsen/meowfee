@@ -15,6 +15,7 @@ import { renderSettings, sharingSheet, settingsRoutes, linkPartnerBox, syncMyMus
 import { openSearch } from "./search.js";
 import { loadActivity, openActivity, unseenCount } from "./activity.js";
 import { showLock, watchLock } from "./lock.js";
+import { wordmark } from "../ui/brand.js";
 import { logout } from "./session.js";
 import { initLayout, toggleSidebar, closeDrawer, applyWallpaper, avatarFill } from "./layout.js";
 import { startI18n } from "../core/i18n.js";
@@ -132,7 +133,7 @@ function sidebar() {
   // the places stay short: no long lists of every tool and game.
   return h("aside.sidebar", { "aria-label": "Menu" },
     h("div.side-head",
-      h("a.side-brand", { href: "#/home", onclick: sameClose }, h("span.side-title", h("img.side-icon", { src: "/static/icon.svg", alt: "" }), h("span.side-logo", "Meowfee")), store.partner ? h("span.l.side-sub", `you & ${store.partner.display_name}`) : null),
+      h("a.side-brand", { href: "#/home", onclick: sameClose }, h("span.side-title", h("img.side-icon", { src: "/static/icon.svg", alt: "" }), h("span.side-logo", wordmark())), store.partner ? h("span.l.side-sub", `you & ${store.partner.display_name}`) : null),
       h("button.side-collapse", { onclick: toggleSidebar, "aria-label": "Collapse or expand the menu", title: "Collapse menu" }, "«")),
     h("nav.side-nav", NAV.map(([k, , l]) => (SUBS[k] && !simpleMode() ? group(k, navLabel(k, l)) : link(k, navLabel(k, l))))),
     h("div.side-sep"),
@@ -223,6 +224,7 @@ export function route() {
   window.scrollTo(0, 0);
   current = key;
   $(".topbar .title").textContent = r.title(params);
+  $(".topbar .title").classList.toggle("brand", key === "home");
   fitTitle();
   $(".topbar .back").classList.toggle("hidden", !r.back);
   document.querySelectorAll(".nav a, .sidebar a[data-k]").forEach((a) => a.classList.toggle("active", key.split("/")[0] === a.dataset.k));

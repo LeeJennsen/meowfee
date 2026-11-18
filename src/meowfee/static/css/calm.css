@@ -165,3 +165,41 @@
 }
 [data-look="calm"] { scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent; scrollbar-width: thin; }
 [data-look="calm"] ::selection { background: color-mix(in srgb, var(--me) 35%, transparent); }
+
+/* ── Muji café: the default palette ───────────────────────────────────────────
+   White paper and light oak. Charcoal ink, hairline rules, one deep red (Muji's
+   #7f0019) kept for alerts and tiny accents. Works in both looks. Text pairs:
+   ink on paper 11:1, soft ink on paper 5.3:1, cream on wood buttons 5.0:1. */
+:root[data-theme="muji"] {
+  --paper: #f6f3ee; --paper-2: #ece7de; --raised: #fcfbf8;
+  --ink: #3a3632; --ink-soft: #6b645b; --rule: #e1dbd0;
+  --me: #d8c3a5; --you: #b8946b; --wood: #8a6a4a; --wood-deep: #6f5238; --muji-red: #7f0019;
+  --me-strong: #7a5c3d;
+  --me-tint: color-mix(in oklab, #d8c3a5 28%, #fcfbf8); --you-tint: color-mix(in oklab, #b8946b 20%, #fcfbf8);
+  --glow: color-mix(in srgb, #8a6a4a 14%, transparent);
+  --bad: #7f0019; --good: #5f7a58; --warn: #a8761f; --danger: #7f0019;
+  --shadow: 0 1px 2px color-mix(in srgb, #3a3632 6%, transparent), 0 6px 16px color-mix(in srgb, #3a3632 5%, transparent);
+}
+:root[data-theme="muji"][data-mode="dark"] {
+  --paper: #25211e; --paper-2: #2f2a26; --raised: #38332e;
+  --ink: #efe8dd; --ink-soft: #b7ac9d; --rule: #4a433b;
+  --me: #c4a074; --you: #a88a62; --wood: #c4a074; --wood-deep: #d9b98a; --muji-red: #e58a96;
+  --me-strong: #dcbd8f;
+  --me-tint: color-mix(in oklab, #c4a074 22%, #38332e); --you-tint: color-mix(in oklab, #a88a62 20%, #38332e);
+  --glow: color-mix(in srgb, #000 30%, transparent);
+  --bad: #e58a96; --good: #8fb286; --warn: #d9a54e; --danger: #e58a96;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 20px rgba(0, 0, 0, .3);
+}
+/* primary buttons are wood with cream text (the oak itself is for selected states) */
+:root[data-theme="muji"][data-mode="light"] .btn:not(.ghost):not(.line):not(.danger) {
+  background: var(--wood); color: #fffdf9; box-shadow: inset 0 -2px 0 var(--wood-deep), 0 3px 10px var(--glow);
+}
+:root[data-theme="muji"][data-mode="light"] .btn:not(.ghost):not(.line):not(.danger):active { box-shadow: inset 0 -1px 0 var(--wood-deep); }
+:root[data-theme="muji"][data-mode="light"] .fab, :root[data-theme="muji"][data-mode="light"] .k-fab { background: var(--wood); color: #fffdf9; }
+:root[data-theme="muji"] .btn.danger { color: #fffdf9; background: var(--muji-red); box-shadow: inset 0 -2px 0 color-mix(in srgb, #000 25%, var(--muji-red)); }
+:root[data-theme="muji"][data-mode="dark"] .btn.danger { color: #2a1014; }
+/* the selected tab / chip: oak tint with dark text in both modes */
+:root[data-theme="muji"][data-mode="dark"] .nav a.active { color: var(--ink); }
+:root[data-theme="muji"] .nav { background: color-mix(in srgb, var(--raised) 92%, transparent); }
+:root[data-theme="muji"] .card { box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent); }
+:root[data-theme="muji"] .section-title::before { background: var(--wood); }
