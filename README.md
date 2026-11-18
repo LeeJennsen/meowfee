@@ -32,6 +32,13 @@ Let's Encrypt certificate instead.
 ./run.sh                    # HTTPS with a self-made certificate, prints the address
 ```
 
+### Option C — a small cloud server (1 GB RAM)
+
+`compose.small.yaml` runs one app instance and Caddy, with SQLite or a managed PostgreSQL
+(`MEOWFEE_DATABASE_URL`). The server can update itself: a timer pulls `master` once CI has
+passed, rebuilds, and rolls back if the new version isn't healthy. See
+[deploy/README.md](deploy/README.md).
+
 ### Android app
 
 `android/` is a Trusted Web Activity: a small Android app that opens your meowfee server in
