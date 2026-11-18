@@ -1,6 +1,7 @@
 // life/index
 import { h, clear, bus, store, loadItems, dayKey, fromKey, daysBetween, money } from "../core.js";
 import { toolIcon, icon } from "../app/icons.js";
+import { themeSet, lookGet } from "../app/theme.js";
 import { calendar, startsOn } from "./calendar.js";
 import { budget } from "./budget.js";
 import { food } from "./food.js";
@@ -191,6 +192,11 @@ export function hub(view, _params, { filter = "", all = false } = {}) {
     again();
     const s = view.querySelector(".tool-search"); s.focus(); s.setSelectionRange(s.value.length, s.value.length);
   });
+  // Cards or list, right here (the same setting as Appearance → Layout → Life tools).
+  const viewBtn = (k, ic, label) => h("button.icon-btn.hub-view" + (lookGet().hub === k ? ".on" : ""), {
+    type: "button", "aria-pressed": String(lookGet().hub === k), "aria-label": label, title: label,
+    onclick: () => { if (lookGet().hub !== k) { themeSet({ hub: k }); again(); } } }, icon(ic));
+  const bar = h("div.hub-bar", search, h("div.hub-views", { role: "group", "aria-label": "Show tools as" }, viewBtn("cards", "grid", "Cards"), viewBtn("list", "lists", "List")));
   const pinned = pins();
   let openAll = all;
   const tile = (t) => {
@@ -213,7 +219,7 @@ export function hub(view, _params, { filter = "", all = false } = {}) {
     const top = topTools(6);
     const more = h("details.all-tools", { open: openAll, ontoggle: (e) => { openAll = e.target.open; } },
       h("summary", h("b", "All tools"), h("small.muted", ` ${TOOLS.length}`)), grouped);
-    view.append(search,
+    view.append(bar,
       h("section", h("h2.section-title", "Your tools"), h("div.tool-grid", top.map(tile)),
         h("small.muted.tip", "Tap the star on any tool to keep it here.")),
       more);
@@ -221,7 +227,7 @@ export function hub(view, _params, { filter = "", all = false } = {}) {
   }
   const pinnedTools = toolsIn(pinned).filter(match);
   view.append(...[
-    search,
+    bar,
     pinnedTools.length ? h("section", h("h2.section-title", "Pinned"), h("div.tool-grid", pinnedTools.map(tile))) : null,
     ...grouped,
     !pinnedTools.length && !groups.length ? h("p.center.muted", `No tool called “${filter}”.`) : null,

@@ -4,6 +4,7 @@
 // Headings that only lost their emoji need nothing here: i18n.js also matches
 // every existing "🎯 Goals" as "Goals".
 export const TEXT = {
+  "Show tools as": ["工具显示方式", "Tunjuk alat sebagai"],
   "Plans": ["计划", "Rancangan"],
   "Holidays": ["节假日", "Cuti"],
   "Birthdays & anniversary": ["生日与纪念日", "Hari jadi & ulang tahun"],

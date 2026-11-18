@@ -286,3 +286,11 @@
 .ap-bg-sample[data-sample="hearts"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 48 48'%3E%3Cpath d='M12 17.5s-5-3-5-6.6A2.7 2.7 0 0 1 12 9.6a2.7 2.7 0 0 1 5 1.3c0 3.6-5 6.6-5 6.6zM36 41.5s-5-3-5-6.6a2.7 2.7 0 0 1 5-1.3 2.7 2.7 0 0 1 5 1.3c0 3.6-5 6.6-5 6.6z' fill='%23e99ab0' fill-opacity='.6'/%3E%3C/svg%3E"); background-size: 22px 22px; }
 .ap-bg-sample[data-sample="stars"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 56 56'%3E%3Cg fill='%23e3bd4f' fill-opacity='.7'%3E%3Cpath d='m14 8 1.6 3.4 3.7.5-2.7 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.6 3.7-.5z'/%3E%3Ccircle cx='42' cy='40' r='2.4'/%3E%3Ccircle cx='38' cy='16' r='1.6'/%3E%3C/g%3E%3C/svg%3E"); background-size: 26px 26px; }
 .ap-bg-sample[data-sample="waves"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='12' viewBox='0 0 80 24'%3E%3Cpath d='M0 12c10 0 10-8 20-8s10 8 20 8 10-8 20-8 10 8 20 8' fill='none' stroke='%237fb2e5' stroke-opacity='.7' stroke-width='2.4'/%3E%3C/svg%3E"); background-size: 40px 12px; }
+
+/* ── Life hub: search with a Cards / List switch beside it ─────────────────── */
+.hub-bar { display: flex; align-items: center; gap: 8px; }
+.hub-bar .tool-search { flex: 1; min-width: 0; margin-bottom: 0; }
+.hub-views { display: flex; gap: 2px; padding: 3px; border-radius: var(--r-pill, 99px); background: var(--paper-2); flex: none; }
+.hub-views .hub-view { width: 38px; height: 38px; box-shadow: none; background: transparent; color: var(--ink-soft); }
+.hub-views .hub-view.on { background: var(--raised); color: var(--me-strong); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.hub-bar + section, .hub-bar + * { margin-top: 12px; }
