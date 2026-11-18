@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 
 from meowfee.core.errors import BadRequest, Forbidden, NotFound, TooLarge
 from meowfee.core.time import from_epoch, utcnow
@@ -42,7 +42,7 @@ def _check(ctx: Ctx, kind: str, data: dict[str, Any]) -> dict[str, Any]:
 
 async def _visible(ctx: Ctx, user: User, item_id: int) -> Item:
     item = await ctx.db.scalar(select(Item).where(Item.id == item_id, Item.couple_id == require_couple(user)))
-    if not item or (item.private and item.user_id != user.id):
+    if not item or ((item.private or item.kind in ALWAYS_PRIVATE) and item.user_id != user.id):
         raise NotFound("Not found")
     return item
 
@@ -68,7 +68,8 @@ async def list_(ctx: Ctx, user: User, kind: str, since: float, limit: int) -> li
         .where(
             Item.couple_id == require_couple(user),
             Item.kind == _kind(kind),
-            or_(Item.private.is_(False), Item.user_id == user.id),
+            # rows of always-private kinds stay their author's even if an old row says otherwise
+            or_(Item.user_id == user.id, and_(Item.private.is_(False), Item.kind.not_in(ALWAYS_PRIVATE))),
         )
         .order_by(Item.created_at.desc())
         .limit(max(1, min(limit, 5000)))
@@ -124,6 +125,8 @@ async def _sync_file_privacy(ctx: Ctx, item: Item) -> None:
 
 async def create(ctx: Ctx, user: User, kind: str, body: dict[str, Any]) -> dict[str, Any]:
     cid = require_couple(user)
+    if kind == "cycle" and not (user.profile or {}).get("cycle_consent"):
+        raise Forbidden("Turn on cycle tracking first")
     if kind in FILE_KINDS:
         await _own_file(ctx, user, body.get("file"), cid)
     created = body.get("created_at")
@@ -156,6 +159,8 @@ async def update(ctx: Ctx, user: User, item_id: int, body: dict[str, Any]) -> di
     item.data = _check(ctx, item.kind, {**(item.data or {}), **body})
     if "private" in body and item.user_id == user.id and item.kind not in ALWAYS_PRIVATE:
         item.private = bool(body["private"])
+    if item.kind in ALWAYS_PRIVATE:
+        item.private = True
     await _sync_file_privacy(ctx, item)
     item.updated_at = utcnow()
     await ctx.db.commit()

@@ -14,6 +14,10 @@ OWN_ONLY = frozenset({"prefs", "wallpaper", "wall_dim"})
 def user_out(u: User, partner: bool = False) -> dict[str, Any]:
     hide = OWN_ONLY if partner else {"prefs"}
     profile = {k: v for k, v in (u.profile or {}).items() if k not in hide}
+    if partner:  # cycle settings are health data: a partner only learns if a summary is shared
+        from .cycle import partner_profile
+
+        profile = partner_profile(profile)
     return {"id": u.id, "username": u.username, "display_name": u.display_name, "profile": profile}
 
 

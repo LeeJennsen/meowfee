@@ -323,7 +323,9 @@ async def update_me(ctx: Ctx, user: User, body: MePatch, current_token: str = ""
     if body.display_name:
         user.display_name = body.display_name
     if body.profile is not None:
-        user.profile = {**(user.profile or {}), **body.profile}
+        # consent is recorded by the server (POST /api/cycle/tracking), not written by the client
+        given = {k: v for k, v in body.profile.items() if k != "cycle_consent"}
+        user.profile = {**(user.profile or {}), **given}
     if body.sharing is not None:
         sharing = sharing_of(user)
         sharing.update(body.sharing.model_dump(exclude_none=True))

@@ -662,10 +662,12 @@ class CycleDay(_Doc):
     test: Literal["", "positive", "negative"] = ""  # ovulation test
     pill: bool | None = None  # contraceptive pill taken
     notes: Annotated[str, Field(max_length=1000)] = ""
+    ended: bool | None = None  # the period ended early on this day
 
 
 class CycleShare(_Doc):
-    """What a person chose to share with their partner: a summary, never the logs."""
+    """Legacy: a summary older versions stored for the partner. Now always private;
+    the partner's summary is worked out on the server (services/cycle.py)."""
 
     phase: Annotated[str, Field(max_length=20)] = ""
     next_period: DateStr | None = None
@@ -689,7 +691,7 @@ KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.
 # Kinds that are always private to their author, whatever the request says
 # (a gift you're buying from your partner's wishlist must stay a surprise).
-ALWAYS_PRIVATE = frozenset({"gift", "alarm", "sound", "cycle"})
+ALWAYS_PRIVATE = frozenset({"gift", "alarm", "sound", "cycle", "cycle_share"})
 AUTHOR_ONLY_DELETE = frozenset({"diary", "photo", "answer", "mood", "letter", "salary"})
 
 

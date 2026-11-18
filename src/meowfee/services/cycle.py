@@ -5,15 +5,58 @@ allowed). Cycle length = days between period starts; predictions use the average
 of the last six cycles (or the person's typical length until there's history).
 Ovulation is estimated `luteal` days before the next period; the fertile window
 is the five days before ovulation, ovulation day and the day after.
+
+Who sees what: cycle logs are only ever their author's. Tracking needs explicit
+consent (recorded on the profile, `cycle_consent`). A partner gets a summary that
+the server works out here, and only the parts the tracker chose to share:
+phase & next period (the base), and optionally the fertile window, today's
+moods and today's symptoms. Raw logs (intimacy, notes, temperature, tests,
+discharge, the pill) are never shared.
 """
 
 from __future__ import annotations
 
 from datetime import date, timedelta
 from itertools import pairwise
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from meowfee.db import User
+
+    from .context import Ctx
 
 FLOW = {"light", "medium", "heavy"}
+KINDS = ("cycle", "cycle_share")
+# Optional extras a tracker may share on top of phase & next period.
+SHARE_EXTRAS = {
+    "fertile": "cycle_share_fertile",
+    "mood": "cycle_share_mood",
+    "symptoms": "cycle_share_symptoms",
+}
+# Profile keys about someone's cycle: never sent to their partner, wiped by "delete all".
+_OWN_KEYS = ("period_len", "luteal_len")
+
+
+def is_cycle_key(k: str) -> bool:
+    return k.startswith("cycle_") or k in _OWN_KEYS
+
+
+def tracking(profile: dict[str, Any]) -> bool:
+    """Tracking is on, and the person agreed to it."""
+    return profile.get("cycle_track") is True and bool(profile.get("cycle_consent"))
+
+
+def sharing(profile: dict[str, Any]) -> bool:
+    return tracking(profile) and profile.get("cycle_share") is True
+
+
+def partner_profile(profile: dict[str, Any]) -> dict[str, Any]:
+    """A profile as a partner gets it: no cycle settings at all (goal, lengths,
+    reminders, consent…), only whether a cycle summary is shared."""
+    out = {k: v for k, v in profile.items() if not is_cycle_key(k)}
+    if sharing(profile):
+        out["cycle_shared"] = True
+    return out
 
 
 def periods(days: list[dict[str, Any]]) -> list[tuple[date, date]]:
@@ -55,3 +98,129 @@ def predict(days: list[dict[str, Any]], profile: dict[str, Any], today: date) ->
     ovulation = nxt - timedelta(days=st["luteal"])
     return {**st, "last": last, "next": nxt, "late": late, "ovulation": ovulation,
             "fertile_from": ovulation - timedelta(days=5), "fertile_to": ovulation + timedelta(days=1)}  # fmt: skip
+
+
+def phase(days: list[dict[str, Any]], pred: dict[str, Any], today: date) -> str:
+    """Where today falls (same rules as the app)."""
+    last, nxt = pred["last"], pred["next"]
+    if today > nxt:
+        return "late"
+    in_logged = any(a <= today <= b for a, b in pred["periods"])
+    ended = any(d.get("ended") and last.isoformat() <= str(d.get("day")) <= today.isoformat() for d in days)
+    cycle_day = (today - last).days + 1
+    if in_logged or (not ended and 1 <= cycle_day <= pred["period"]):
+        return "period"
+    if today == pred["ovulation"]:
+        return "ovulation"
+    if pred["fertile_from"] <= today <= pred["fertile_to"]:
+        return "fertile"
+    return "follicular" if today < pred["fertile_from"] else "luteal"
+
+
+def shared_summary(days: list[dict[str, Any]], profile: dict[str, Any], today: date) -> dict[str, Any] | None:
+    """Exactly what a partner may see, given the tracker's sharing choices."""
+    if not sharing(profile):
+        return None
+    pred = predict(days, profile, today)
+    if not pred:
+        return None
+    ph = phase(days, pred, today)
+    out: dict[str, Any] = {
+        "phase": "fertile" if ph == "ovulation" else ph,  # the exact ovulation day is fertility data
+        "cycle_day": (today - pred["last"]).days + 1,
+        "cycle_len": pred["cycle"],
+        "next_period": pred["next"].isoformat(),
+        "days_until": (pred["next"] - today).days,
+        "late": pred["late"],
+        "today": today.isoformat(),
+    }
+    if out["phase"] in ("fertile",) and not profile.get(SHARE_EXTRAS["fertile"]):
+        # without the fertile window shared, those days read as the phase around them
+        out["phase"] = "follicular" if today <= pred["ovulation"] else "luteal"
+    if profile.get(SHARE_EXTRAS["fertile"]):
+        # once this cycle's fertile days are over, the next cycle's
+        shift = timedelta(days=pred["cycle"] if today > pred["fertile_to"] else 0)
+        out["fertile_from"] = (pred["fertile_from"] + shift).isoformat()
+        out["fertile_to"] = (pred["fertile_to"] + shift).isoformat()
+    log = next((d for d in days if d.get("day") == today.isoformat()), {})
+    if profile.get(SHARE_EXTRAS["mood"]):
+        out["moods"] = [str(m) for m in (log.get("moods") or [])][:12]
+    if profile.get(SHARE_EXTRAS["symptoms"]):
+        out["symptoms"] = [str(m) for m in (log.get("symptoms") or [])][:30]
+    return out
+
+
+def local_today(ctx: Ctx) -> date:
+    from meowfee.core.time import utcnow
+
+    return (utcnow() + timedelta(hours=ctx.settings.tz_offset_hours)).date()
+
+
+async def _days(ctx: Ctx, user_id: int) -> list[dict[str, Any]]:
+    from sqlalchemy import select
+
+    from meowfee.db import Item
+
+    rows = await ctx.db.scalars(select(Item).where(Item.user_id == user_id, Item.kind == "cycle"))
+    return [r.data or {} for r in rows]
+
+
+async def partner_view(ctx: Ctx, user: User, day: date | None = None) -> dict[str, Any] | None:
+    """Your partner's shared summary, worked out from their logs on the server, or None."""
+    from .people import partner_of
+
+    partner = await partner_of(ctx, user)
+    if partner is None or not sharing(partner.profile or {}):
+        return None
+    today = local_today(ctx)
+    if day and abs((day - today).days) <= 1:  # the viewer's own date (time zones), never history
+        today = day
+    out = shared_summary(await _days(ctx, partner.id), partner.profile or {}, today)
+    return {**out, "user_id": partner.id, "name": partner.display_name} if out else None
+
+
+async def set_tracking(ctx: Ctx, user: User, on: bool) -> None:
+    """Turn tracking on (records consent, with the server's time) or off (which
+    also stops sharing). Logs are kept until deleted."""
+    from meowfee.core.time import utcnow
+
+    from .people import notify_partner
+
+    prof = dict(user.profile or {})
+    if on:
+        prof["cycle_track"] = True
+        prof["cycle_consent"] = utcnow().replace(microsecond=0).isoformat()
+    else:
+        prof["cycle_track"] = False
+        prof["cycle_share"] = False
+    user.profile = prof
+    await _drop_legacy_shares(ctx, user)
+    await ctx.db.commit()
+    await notify_partner(ctx, user, {"t": "profile"})
+
+
+async def _drop_legacy_shares(ctx: Ctx, user: User) -> None:
+    """Older versions stored a copy of the summary as a `cycle_share` item."""
+    from sqlalchemy import delete
+
+    from meowfee.db import Item
+
+    await ctx.db.execute(delete(Item).where(Item.user_id == user.id, Item.kind == "cycle_share"))
+
+
+async def delete_all(ctx: Ctx, user: User) -> int:
+    """Delete every cycle log and cycle setting of this person (consent included)."""
+    from sqlalchemy import delete
+
+    from meowfee.db import Item
+
+    from .people import notify_partner
+
+    res = await ctx.db.execute(delete(Item).where(Item.user_id == user.id, Item.kind.in_(KINDS)))
+    prof = {k: v for k, v in (user.profile or {}).items() if not is_cycle_key(k)}
+    prof["cycle_track"] = False
+    user.profile = prof
+    await ctx.db.commit()
+    await ctx.hub.send([user.id], {"t": "items", "kind": "cycle", "action": "reload"})
+    await notify_partner(ctx, user, {"t": "profile"})
+    return res.rowcount or 0

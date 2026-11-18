@@ -317,13 +317,17 @@ async def check_cycles(ctx: Ctx, now: datetime | None = None) -> int:
     )
     for user in users:
         prof = dict(user.profile or {})
+        if prof.get("cycle_track") is False:  # tracking switched off: no reminders
+            continue
         done = prof.get("cycle_notified") or {}
         if done.get("date") != today.isoformat():
             done = {"date": today.isoformat(), "kinds": []}
         todo: list[tuple[str, str, str]] = []
         if now.hour == 9:
             rows = await ctx.db.scalars(select(Item).where(Item.user_id == user.id, Item.kind == "cycle"))
-            pred = cycle.predict([r.data or {} for r in rows], prof, today)
+            days = [r.data or {} for r in rows]
+            pred = cycle.predict(days, prof, today)
+            sent += await _cycle_partner_nudge(ctx, user, days, prof, today)
             if pred and prof.get("cycle_remind_period", True) and (pred["next"] - today).days == 2:
                 todo.append(
                     (
@@ -352,3 +356,34 @@ async def check_cycles(ctx: Ctx, now: datetime | None = None) -> int:
             user.profile = {**prof, "cycle_notified": done}
             await ctx.db.commit()
     return sent
+
+
+async def _cycle_partner_nudge(ctx: Ctx, user: User, days: list, prof: dict, today) -> int:
+    """'Their period may start in about 2 days', to a partner who asked for it,
+    only when the tracker shares their cycle."""
+    from . import cycle
+    from .people import partner_of
+    from .push import notify_simple
+
+    summary = cycle.shared_summary(days, prof, today)
+    if not summary or summary["days_until"] != 2:
+        return 0
+    partner = await partner_of(ctx, user)
+    pp = dict(partner.profile or {}) if partner else {}
+    if not partner or not pp.get("cycle_partner_remind"):
+        return 0
+    done = pp.get("cycle_notified") or {}
+    if done.get("date") != today.isoformat():
+        done = {"date": today.isoformat(), "kinds": []}
+    if "partner-period" in done["kinds"]:
+        return 0
+    name = user.display_name
+    await notify_simple(
+        ctx, partner, f"🌸 {name}'s period may start soon",
+        f"Likely in about 2 days. A good moment to check in with {name}.",
+        "/#/life/period", tag="cycle-partner",
+    )  # fmt: skip
+    done["kinds"].append("partner-period")
+    partner.profile = {**pp, "cycle_notified": done}
+    await ctx.db.commit()
+    return 1
