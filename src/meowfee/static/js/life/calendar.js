@@ -2,12 +2,14 @@
 // categories and filters (yours, theirs, both); all-day and multi-day plans;
 // repeats every N days/weeks/months/years until a date, with single
 // occurrences skipped; reminders that reach your phone; free time you both
-// have; and birthdays, the anniversary, countdowns, paydays and bills.
+// have; and everything with a date elsewhere in the app (holidays, birthdays, your
+// cycle, countdowns, paydays and bills, reminders). All shown until you hide a kind.
 import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, dayKey, fromKey, dateLabel, nameOf, pad, sheet, toast, api, patch } from "../core.js";
 import { EVENT_COLORS } from "../data.js";
 import { mine } from "./common.js";
 import { addDays } from "./kit.js";
 import { cycleInfo, trackState } from "./period.js";
+import { lookGet } from "../app/theme.js";
 import { toolPage, card, list, row, empty, fab, segmented, monthSwitch, disclosure, button, glyph } from "../ui/kit.js";
 
 const SECTIONS = [{ key: "plans", label: "Calendar", icon: "calendar", cat: "us" }];
@@ -19,6 +21,38 @@ const weekSwitch = (label, prev, next) => h("div.k-month", { role: "group", "ari
 export const CATEGORIES = [["date", "💕", "Date night", "#f0679a"], ["work", "💼", "Work", "#7c9cf0"], ["health", "🏥", "Health", "#6fb886"], ["family", "👨‍👩‍👧", "Family", "#e8a25e"],
   ["friends", "🎉", "Friends", "#b28ee0"], ["travel", "✈️", "Travel", "#4aa8ff"], ["errand", "🛒", "Errands", "#8b5e4a"], ["other", "📅", "Other", "#9aa0a6"]];
 const catOf = (e) => CATEGORIES.find((c) => c[0] === e.category) || null;
+// Icons follow the icon style in Settings → Appearance (line / soft colour / emoji).
+const CAT_ICON = { date: "heart", work: "briefcase", health: "health", family: "users", friends: "sparkle", travel: "map", errand: "check", other: "calendar" };
+// What can be shown on the calendar. Everything is on until you hide it.
+const LAYERS = [["plans", "calendar", "Plans", "us"], ["holidays", "flag", "Holidays", "day"], ["special", "star", "Birthdays & anniversary", "us"],
+  ["countdowns", "countdowns", "Countdowns", "us"], ["cycle", "period", "Cycle", "body"], ["money", "budget", "Paydays & bills", "together"],
+  ["reminders", "bell", "Reminders & due dates", "words"]];
+const REMINDER_ICON = { memo: "memos", list: "lists", goal: "target", letter: "letters" };
+export function layerOf(e) {
+  if (!e.builtin) return "plans";
+  if (e.src === "holiday") return "holidays";
+  if (e.src === "countdown") return "countdowns";
+  if (e.src === "period") return "cycle";
+  if (e.src === "money") return "money";
+  if (REMINDER_ICON[e.src]) return "reminders";
+  return "special";
+}
+function iconOf(e) {
+  const l = layerOf(e);
+  if (l === "plans") return CAT_ICON[e.category] || "calendar";
+  if (l === "holidays") return "flag";
+  if (l === "special") return e.category === "date" ? "heart" : "star";
+  if (l === "cycle") return /fertile/i.test(e.title) ? "sun" : "period";
+  if (l === "money") return e.emoji === "💰" ? "income" : "receipt";
+  if (l === "reminders") return REMINDER_ICON[e.src];
+  return "countdowns";
+}
+const catTone = (e) => LAYERS.find((x) => x[0] === layerOf(e))?.[3] || "us";
+// Hidden kinds, remembered on this device: layer keys and "cat:<category>".
+const HIDE_KEY = "meowfee.cal.hide";
+const hiddenGet = () => { try { const v = JSON.parse(localStorage.getItem(HIDE_KEY)); return new Set(Array.isArray(v) ? v : []); } catch { return new Set(); } };
+const hiddenSave = (set) => { try { localStorage.setItem(HIDE_KEY, JSON.stringify([...set])); } catch {} };
+const emojiStyle = () => lookGet().icons === "emoji";
 const colorOf = (e) => e.color || catOf(e)?.[3] || "var(--me)";
 const MONTHS = (a, b) => (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
 
@@ -157,23 +191,31 @@ const mineOrBoth = (e, f) => f === "all" || e.builtin || (f === "both" ? (e.who 
 
 export async function calendar(_params, state, draw) {
   const own = await loadItems("event");
-  state.view ||= "month"; state.who ||= "all"; state.money ??= true;
-  const events = [...own, ...(await builtInEvents(state.money))].filter((e) => mineOrBoth(e, state.who) && (!state.cats?.size || state.cats.has(e.category || "other")));
+  state.view ||= "month"; state.who ||= "all";
+  const hide = hiddenGet();
+  const shown = (e) => !hide.has(layerOf(e)) && !(layerOf(e) === "plans" && hide.has(`cat:${e.category || "other"}`));
+  const all = [...own, ...(await builtInEvents(true))];
+  const events = all.filter((e) => mineOrBoth(e, state.who) && shown(e));
   const q = (state.q || "").trim().toLowerCase();
   const today = dayKey();
   state.month ||= today.slice(0, 7);
   state.sel ||= today;
   const on = (k) => events.filter((e) => occursOn(e, k)).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-  const filterCount = (state.who !== "all" ? 1 : 0) + (state.cats?.size || 0) + (state.money ? 0 : 1);   // paydays & bills are on by default
-  const filters = disclosure("Filters", { icon: "filter", sub: filterCount ? `${filterCount} on` : "Who, kind, paydays, holidays", open: !!state.fOpen, onToggle: (o) => { state.fOpen = o; } },
+  const flip = (key) => { hide.has(key) ? hide.delete(key) : hide.add(key); hiddenSave(hide); draw(); };
+  const chip = (key, icon, label) => h("button.chip.cal-show" + (hide.has(key) ? "" : ".on"), { type: "button", "aria-pressed": String(!hide.has(key)), onclick: () => flip(key) },
+    glyph(icon), h("span", label));
+  const hiddenCount = hide.size + (state.who !== "all" ? 1 : 0);
+  const filters = disclosure("Filters", { icon: "filter", sub: hiddenCount ? `${hiddenCount} hidden` : "Showing everything", open: !!state.fOpen, onToggle: (o) => { state.fOpen = o; } },
     store.partner ? segmented([["all", "Everyone"], ["both", "Together"], ["me", "Mine"], ["them", store.partner?.display_name || "Theirs"]], state.who, (v) => { state.who = v; draw(); }, { label: "Whose plans", small: true }) : null,
-    h("div.chips", CATEGORIES.map(([k, e, l]) => h("button.chip" + (state.cats?.has(k) ? ".on" : ""), { onclick: () => { state.cats ||= new Set(); state.cats.has(k) ? state.cats.delete(k) : state.cats.add(k); draw(); } }, `${e} ${l}`))),
+    h("small.muted", "Tap to hide or show"),
+    h("div.chips", LAYERS.filter(([k]) => k !== "cycle" || trackState() === "on" || store.partner?.profile?.cycle_shared).map(([k, ic, l]) => chip(k, ic, l))),
+    hide.has("plans") ? null : [h("small.muted", "Kinds of plans"), h("div.chips", CATEGORIES.map(([k, , l]) => chip(`cat:${k}`, CAT_ICON[k], l)))],
     h("div.row", { style: { gap: "6px", flexWrap: "wrap" } },
-      button("Paydays & bills", () => { state.money = !state.money; draw(); }, { icon: "budget", kind: state.money ? "" : "ghost" }),
-      button(`Holidays: ${holidayPrefs().country}`, () => holidaySheet(draw), { icon: "flag", aria: "Choose the country and which holidays to show" })));
+      hiddenCount ? button("Show everything", () => { hiddenSave(new Set()); state.who = "all"; draw(); }, { icon: "check" }) : null,
+      button(`Holidays: ${holidayPrefs().country}`, () => holidaySheet(draw), { icon: "flag", kind: "ghost", aria: "Choose the country and which holidays to show" })));
   let body;
   if (q) {
-    const hits = own.filter((e) => [e.title, e.location, e.note].some((v) => (v || "").toLowerCase().includes(q))).sort((a, b) => b.date.localeCompare(a.date));
+    const hits = events.filter((e) => [e.title, e.location, e.note].some((v) => (v || "").toLowerCase().includes(q))).sort((a, b) => a.date.localeCompare(b.date));
     body = card({ title: `Search: ${hits.length} found`, icon: "search" }, hits.length ? list(hits.slice(0, 40).map((e) => eventRow(e, e.date))) : h("p.muted", "Nothing matches."));
   } else if (state.view === "agenda") {
     const rows = [];
@@ -186,7 +228,7 @@ export async function calendar(_params, state, draw) {
     body = card({},
       weekSwitch(`${dateLabel(days[0])} – ${dateLabel(days[6])}`, () => { state.sel = addDays(state.sel, -7); draw(); }, () => { state.sel = addDays(state.sel, 7); draw(); }),
       h("ul.list.cal-week", days.map((k) => h("li.cal-week-day" + (k === today ? ".today" : ""), h("div.cal-week-date", h("b", fromKey(k).toLocaleDateString([], { weekday: "short" })), h("small", fromKey(k).getDate())),
-        h("div.grow", on(k).length ? on(k).map((e) => h("div.cal-chip", { style: { borderColor: colorOf(e) }, onclick: () => (e.builtin ? openSource(e) : openEvent(e, k)) }, `${e.emoji || ""} ${e.time ? e.time + " " : ""}${e.title}`.trim())) : h("small.muted", "free"),
+        h("div.grow", on(k).length ? on(k).map((e) => h("div.cal-chip", { style: { borderColor: colorOf(e) }, onclick: () => (e.builtin ? openSource(e) : openEvent(e, k)) }, glyph(iconOf(e)), ` ${e.time ? e.time + " " : ""}${e.title}`)) : h("small.muted", "free"),
           h("button.linkish", { onclick: () => eventForm({ date: k }) }, glyph("add"), "Add"))))));
   } else {
     const [y, m] = state.month.split("-").map(Number);
@@ -196,12 +238,15 @@ export async function calendar(_params, state, draw) {
     for (let i = 0; i < 42; i++) {
       const d = new Date(start); d.setDate(start.getDate() + i);
       const k = dayKey(d), evs = on(k);
-      cells.push(h("button.d" + (d.getMonth() !== m - 1 ? ".other" : "") + (k === today ? ".today" : "") + (k === state.sel ? ".sel" : ""), { onclick: () => { state.sel = k; draw(); } }, d.getDate(),
-        evs.length ? h("span.dots", evs.slice(0, 3).map((e) => h("i", { style: { background: colorOf(e) } }))) : null));
+      const hol = evs.some((e) => layerOf(e) === "holidays" && e.kind !== "observance"), cyc = evs.some((e) => layerOf(e) === "cycle" && !/fertile/i.test(e.title));
+      cells.push(h("button.d" + (d.getMonth() !== m - 1 ? ".other" : "") + (k === today ? ".today" : "") + (k === state.sel ? ".sel" : "") + (hol ? ".hol" : "") + (cyc ? ".cyc" : ""),
+        { onclick: () => { state.sel = k; draw(); }, "aria-label": `${dateLabel(k)}${evs.length ? `, ${evs.length} on the calendar` : ""}` }, d.getDate(),
+        evs.length ? h("span.dots", evs.slice(0, 3).map((e) => h("i", { style: { background: colorOf(e) } })), evs.length > 3 ? h("b.more", `+${evs.length - 3}`) : null) : null));
     }
     const dayEvents = on(state.sel);
     body = [card({},
       monthSwitch(state.month, (mk) => { state.month = mk; draw(); }),
+      state.month !== today.slice(0, 7) || state.sel !== today ? h("div.cal-today-row", button("Today", () => { state.month = today.slice(0, 7); state.sel = today; draw(); }, { icon: "calendar", kind: "ghost" })) : null,
       h("div.cal", ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => h("div.dow", d)), cells)),
     card({ title: dateLabel(state.sel), icon: "calendar", action: { label: "Add on this day", icon: "add", onclick: () => eventForm({ date: state.sel }) } },
       dayEvents.length ? list(dayEvents.map((e) => eventRow(e, state.sel))) : h("p.muted", "Nothing planned.")),
@@ -230,8 +275,7 @@ function freeTime(own) {
 }
 
 export function eventRow(e, k, { when = false } = {}) {
-  const c = catOf(e);
-  return row({ emoji: e.emoji || c?.[1] || "📅", title: e.title, onclick: e.builtin ? (SOURCE[e.src] ? () => openSource(e) : null) : () => openEvent(e, k),
+  return row({ icon: iconOf(e), cat: catTone(e), title: e.title, onclick: e.builtin ? (SOURCE[e.src] ? () => openSource(e) : null) : () => openEvent(e, k),
     sub: [when ? dateLabel(k) : null, k && k !== e.date && e.end_date ? `day ${Math.round((fromKey(k) - fromKey(e.date)) / 864e5) + 1}` : null, e.time ? `${e.time}${e.end ? `–${e.end}` : ""}` : "all day",
       e.end_date && e.end_date !== e.date ? `until ${dateLabel(e.end_date)}` : null, e.builtin ? null : (e.who || "both") === "both" ? "both of us" : nameOf(e.user_id), e.location, e.repeat ? `repeats${e.every > 1 ? ` every ${e.every}` : ""} ${e.repeat}` : null, e.remind != null ? "reminder" : null].filter(Boolean).join(" · "),
     trailing: h("i", { style: { width: "10px", height: "10px", borderRadius: "50%", background: colorOf(e), flex: "none" } }) });
@@ -249,7 +293,7 @@ function openEvent(e, k) {
 export function eventForm(e = {}) {
   formSheet(e.id ? "Edit plan" : "New plan", [
     { name: "title", label: "What", value: e.title, required: true, placeholder: "Dinner date, Dentist, Movie…" },
-    { name: "category", label: "Kind", type: "chips", value: e.category || "other", options: CATEGORIES.map(([k, em, l]) => [k, `${em} ${l}`]) },
+    { name: "category", label: "Kind", type: "chips", value: e.category || "other", options: CATEGORIES.map(([k, em, l]) => [k, emojiStyle() ? `${em} ${l}` : l]) },
     { name: "date", label: "Date", type: "date", value: e.date || dayKey(), required: true },
     { name: "end_date", label: "Until (for plans over several days)", type: "date", value: e.end_date || "" },
     { name: "time", label: "Start time (blank = all day)", type: "time", value: e.time || "" },

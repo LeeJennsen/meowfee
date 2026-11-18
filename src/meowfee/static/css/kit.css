@@ -250,3 +250,13 @@ a.chip.k-dl { display: inline-flex; align-items: center; gap: 4px; }
 .calc-bar { margin-bottom: 12px; }
 .calc-bar select { max-width: 55%; }
 .qrow .tx-i .ticon-soft { font-size: 1.3rem; }
+
+/* ── calendar: holidays, your cycle, "+N", the Today row, filter chips ──────── */
+.cal .d.hol { color: #d9485f; }
+[data-mode="dark"] .cal .d.hol { color: #ff8aa0; }
+.cal .d.cyc::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, #e8577a 70%, transparent); pointer-events: none; }
+.cal .d .dots .more { font-size: .58rem; font-weight: 800; line-height: 5px; color: var(--ink-soft); margin-left: 1px; }
+.cal-today-row { display: flex; justify-content: center; margin: 2px 0 6px; }
+.chip.cal-show { display: inline-flex; align-items: center; gap: 6px; }
+.chip.cal-show:not(.on) { opacity: .55; text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.cal-chip .k-ic { font-size: 1em; vertical-align: -2px; margin-right: 2px; }

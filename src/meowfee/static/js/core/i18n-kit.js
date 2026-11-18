@@ -4,6 +4,16 @@
 // Headings that only lost their emoji need nothing here: i18n.js also matches
 // every existing "🎯 Goals" as "Goals".
 export const TEXT = {
+  "Plans": ["计划", "Rancangan"],
+  "Holidays": ["节假日", "Cuti"],
+  "Birthdays & anniversary": ["生日与纪念日", "Hari jadi & ulang tahun"],
+  "Cycle": ["周期", "Kitaran"],
+  "Paydays & bills": ["发薪日与账单", "Hari gaji & bil"],
+  "Reminders & due dates": ["提醒与截止日期", "Peringatan & tarikh akhir"],
+  "Tap to hide or show": ["点按以隐藏或显示", "Ketik untuk sembunyi atau tunjuk"],
+  "Kinds of plans": ["计划类型", "Jenis rancangan"],
+  "Show everything": ["全部显示", "Tunjuk semua"],
+  "Showing everything": ["正在显示全部", "Menunjukkan semua"],
   "Period expected": ["预计经期", "Haid dijangka"],
   "Period (late)": ["经期（推迟）", "Haid (lewat)"],
   "Memo": ["便签", "Memo"],
@@ -195,6 +205,8 @@ export const TEXT = {
   "For two": ["两人玩", "Untuk berdua"],
 };
 export const PATTERNS = {
+  "{1} hidden": ["已隐藏 {1} 项", "{1} disembunyikan"],
+  "{1}, {2} on the calendar": ["{1}，日历上有 {2} 项", "{1}, {2} dalam kalendar"],
   "{1}'s period expected": ["{1} 的预计经期", "Haid {1} dijangka"],
   "{1}'s fertile window": ["{1} 的易孕期", "Tempoh subur {1}"],
   "Goal: {1}": ["目标：{1}", "Matlamat: {1}"],
