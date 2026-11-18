@@ -82,3 +82,43 @@ def test_new_partner_never_sees_the_old_chat(pair):
     assert any(
         m.get("title") == "mine" for m in newbie.get("/api/items/memo").json()
     )  # what a made came along
+
+
+def _bodies(c):
+    return [m["body"] for m in c.get("/api/messages").json()]
+
+
+def test_notes_to_self_work_on_your_own():
+    a = user("notesolo")
+    a.post("/api/couple", headers=H)
+    r = a.post("/api/messages", json={"body": "buy oat milk"}, headers=H)
+    assert r.status_code == 200, r.text
+    assert _bodies(a) == ["buy oat milk"]
+    assert a.get("/api/chat/unread").json()["unread"] == 0
+    assert any(m["body"] == "buy oat milk" for m in a.get("/api/search?q=oat").json()["messages"])
+
+
+def test_notes_stay_private_when_you_link_and_leave():
+    host, joiner = user("notehost"), user("notejoin")
+    host.post("/api/couple", headers=H)
+    joiner.post("/api/couple", headers=H)
+    host.post("/api/messages", json={"body": "host secret note"}, headers=H)
+    joiner.post("/api/messages", json={"body": "joiner secret note"}, headers=H)
+    assert joiner.post("/api/couple/join", json={"code": _code(host)}, headers=H).status_code == 200
+    # each still sees their own notes, never the other's
+    assert _bodies(host) == ["host secret note"]
+    assert _bodies(joiner) == ["joiner secret note"]
+    assert not host.get("/api/search?q=joiner").json()["messages"]
+    assert not joiner.get("/api/search?q=host").json()["messages"]
+    assert host.get("/api/chat/unread").json()["unread"] == 0
+    assert joiner.get("/api/chat/unread").json()["unread"] == 0
+    assert host.get("/api/messages").json()[0]["meta"].get("note") is True
+    # the shared chat works as usual
+    joiner.post("/api/messages", json={"body": "hi you"}, headers=H)
+    assert "hi you" in _bodies(host)
+    assert host.get("/api/chat/unread").json()["unread"] == 1
+    # leaving takes your notes with you; the shared chat stays
+    assert joiner.post("/api/couple/leave", headers=H).status_code == 200
+    assert _bodies(joiner) == ["joiner secret note"]
+    assert "joiner secret note" not in _bodies(host)
+    assert "hi you" in _bodies(host)

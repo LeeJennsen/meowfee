@@ -991,6 +991,8 @@ async def stats(ctx: Ctx, user: User, tz_offset_min: int = 0) -> dict[str, Any]:
     reacts = Counter()
     prev = None
     for uid, kind, body, created, meta in rows:
+        if user.id in ((meta or {}).get("hidden") or []):
+            continue  # deleted for you, or someone's private notes to self
         local = aware(created) + shift
         days.add(local.date())
         hours[local.hour] += 1
