@@ -13,6 +13,8 @@ export const LOOK_OPTIONS = {
   motion: ["auto", "reduce"],
   contrast: ["normal", "more"],
   hub: ["cards", "list"],
+  // background pattern; "auto" = the look's own (dot paper for Calm, gingham for Café)
+  bg: ["auto", "plain", "dots", "grid", "lined", "gingham", "hearts", "stars", "stripes", "waves"],
 };
 const pick = (cur, k) => (LOOK_OPTIONS[k].includes(cur[k]) ? cur[k] : LOOK_OPTIONS[k][0]);
 

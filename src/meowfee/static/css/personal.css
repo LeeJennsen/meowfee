@@ -208,3 +208,82 @@
 
 /* calm + dark: the chosen chip's deep "on accent" text sat on a dark tint; use the ink instead */
 [data-look="calm"][data-mode="dark"] .chip.on { color: var(--ink); }
+
+/* ── background pattern (Appearance → Background) ──────────────────────────────
+   Independent of the look: "auto" (no attribute) keeps each look's own paper
+   (dot paper for Calm, gingham for Café). A photo background always wins. */
+:root[data-bg]:not(.has-wall) body {
+  --wash-a: radial-gradient(900px 520px at 105% -8%, color-mix(in srgb, var(--me) 14%, transparent), transparent 62%);
+  --wash-b: radial-gradient(800px 480px at -15% 108%, color-mix(in srgb, var(--you) 12%, transparent), transparent 62%);
+  --pat: color-mix(in srgb, var(--ink) 9%, transparent);
+  background-attachment: fixed;
+}
+:root[data-bg="plain"]:not(.has-wall) body { background-image: var(--wash-a), var(--wash-b); background-size: auto; }
+:root[data-bg="dots"]:not(.has-wall) body {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 13%, transparent) 1px, transparent 1.4px), var(--wash-a), var(--wash-b);
+  background-size: 22px 22px, auto, auto;
+}
+:root[data-bg="grid"]:not(.has-wall) body {
+  background-image: linear-gradient(var(--pat) 1px, transparent 1px), linear-gradient(90deg, var(--pat) 1px, transparent 1px), var(--wash-a), var(--wash-b);
+  background-size: 24px 24px, 24px 24px, auto, auto;
+}
+:root[data-bg="lined"]:not(.has-wall) body {
+  background-image: linear-gradient(transparent 27px, var(--pat) 27px, var(--pat) 28px), var(--wash-a), var(--wash-b);
+  background-size: 100% 28px, auto, auto;
+}
+:root[data-bg="gingham"]:not(.has-wall) body {
+  background-image:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--me) 7%, transparent) 0 22px, transparent 22px 44px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--me) 7%, transparent) 0 22px, transparent 22px 44px), var(--wash-a), var(--wash-b);
+  background-size: auto;
+}
+:root[data-bg="stripes"]:not(.has-wall) body {
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--me) 7%, transparent) 0 14px, transparent 14px 28px), var(--wash-a), var(--wash-b);
+  background-size: auto;
+}
+:root[data-bg="hearts"]:not(.has-wall) body {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath d='M12 17.5s-5-3-5-6.6A2.7 2.7 0 0 1 12 9.6a2.7 2.7 0 0 1 5 1.3c0 3.6-5 6.6-5 6.6zM36 41.5s-5-3-5-6.6a2.7 2.7 0 0 1 5-1.3 2.7 2.7 0 0 1 5 1.3c0 3.6-5 6.6-5 6.6z' fill='%23e99ab0' fill-opacity='.28'/%3E%3C/svg%3E"), var(--wash-a), var(--wash-b);
+  background-size: 48px 48px, auto, auto;
+}
+:root[data-bg="stars"]:not(.has-wall) body {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='%23e3bd4f' fill-opacity='.32'%3E%3Cpath d='m14 8 1.6 3.4 3.7.5-2.7 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.6 3.7-.5z'/%3E%3Ccircle cx='42' cy='40' r='1.6'/%3E%3Ccircle cx='38' cy='16' r='1'/%3E%3Ccircle cx='18' cy='44' r='1'/%3E%3C/g%3E%3C/svg%3E"), var(--wash-a), var(--wash-b);
+  background-size: 56px 56px, auto, auto;
+}
+:root[data-bg="waves"]:not(.has-wall) body {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='24' viewBox='0 0 80 24'%3E%3Cpath d='M0 12c10 0 10-8 20-8s10 8 20 8 10-8 20-8 10 8 20 8' fill='none' stroke='%237fb2e5' stroke-opacity='.3' stroke-width='1.6'/%3E%3C/svg%3E"), var(--wash-a), var(--wash-b);
+  background-size: 80px 24px, auto, auto;
+}
+/* Café's own gingham is quieter at night */
+:root[data-look="cafe"][data-mode="dark"]:not([data-bg]):not(.has-wall) body {
+  background-image:
+    radial-gradient(1200px 600px at 110% -10%, color-mix(in srgb, var(--me) 14%, transparent), transparent 60%),
+    radial-gradient(900px 500px at -20% 110%, color-mix(in srgb, var(--you) 10%, transparent), transparent 60%),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--me) 3.5%, transparent) 0 22px, transparent 22px 44px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--me) 3.5%, transparent) 0 22px, transparent 22px 44px);
+}
+
+/* ── corners reach every surface, in both looks (Café sets fixed radii) ──────── */
+:root[data-corners] :is(.card, .k-card, .kpi, .who-card, .tile, .sheet-body, .fab, .k-fab, .seg, .tool-tile a, .money-grid .mg, .pet-act, .pet-tabs a) { border-radius: var(--r-tile); }
+:root[data-corners] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea, .seg button, .k-seg button, .toast) { border-radius: var(--r-ctl); }
+
+/* ── Café: the big bubbly title must still fit beside the top-bar buttons ────── */
+:root[data-look="cafe"] .topbar .title { font-size: clamp(1.1rem, 5.4vw, 1.55rem); }
+/* long titles ("Appearance") shrink a little on narrow phones before they're cut off */
+@media (max-width: 420px) { :root[data-look] .topbar .title { font-size: 1.12rem; letter-spacing: 0; } }
+
+/* ── Appearance → Background picker: a small live sample of each pattern ────── */
+.ap-bgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 4px 0 12px; }
+.ap-bg { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; border: 1.5px solid var(--rule); border-radius: var(--r-tile, 14px); background: var(--raised); color: var(--ink); font: inherit; cursor: pointer; }
+.ap-bg.on { border-color: var(--me-strong); box-shadow: 0 0 0 2px color-mix(in srgb, var(--me) 30%, transparent); }
+.ap-bg small { font-size: .74rem; font-weight: 600; text-align: center; line-height: 1.2; }
+.ap-bg-sample { width: 100%; height: 44px; border-radius: calc(var(--r-tile, 14px) * .6); background-color: var(--paper); border: 1px solid var(--rule);
+  --pat: color-mix(in srgb, var(--ink) 12%, transparent); }
+.ap-bg-sample[data-sample="plain"] { background-image: radial-gradient(60px 40px at 100% 0, color-mix(in srgb, var(--me) 22%, transparent), transparent 70%); }
+.ap-bg-sample[data-sample="dots"] { background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 22%, transparent) 1px, transparent 1.4px); background-size: 9px 9px; }
+.ap-bg-sample[data-sample="grid"] { background-image: linear-gradient(var(--pat) 1px, transparent 1px), linear-gradient(90deg, var(--pat) 1px, transparent 1px); background-size: 10px 10px; }
+.ap-bg-sample[data-sample="lined"] { background-image: linear-gradient(transparent 10px, var(--pat) 10px, var(--pat) 11px); background-size: 100% 11px; }
+.ap-bg-sample[data-sample="gingham"] { background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--me) 14%, transparent) 0 8px, transparent 8px 16px), repeating-linear-gradient(90deg, color-mix(in srgb, var(--me) 14%, transparent) 0 8px, transparent 8px 16px); }
+.ap-bg-sample[data-sample="stripes"] { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--me) 14%, transparent) 0 6px, transparent 6px 12px); }
+.ap-bg-sample[data-sample="hearts"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 48 48'%3E%3Cpath d='M12 17.5s-5-3-5-6.6A2.7 2.7 0 0 1 12 9.6a2.7 2.7 0 0 1 5 1.3c0 3.6-5 6.6-5 6.6zM36 41.5s-5-3-5-6.6a2.7 2.7 0 0 1 5-1.3 2.7 2.7 0 0 1 5 1.3c0 3.6-5 6.6-5 6.6z' fill='%23e99ab0' fill-opacity='.6'/%3E%3C/svg%3E"); background-size: 22px 22px; }
+.ap-bg-sample[data-sample="stars"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 56 56'%3E%3Cg fill='%23e3bd4f' fill-opacity='.7'%3E%3Cpath d='m14 8 1.6 3.4 3.7.5-2.7 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.6 3.7-.5z'/%3E%3Ccircle cx='42' cy='40' r='2.4'/%3E%3Ccircle cx='38' cy='16' r='1.6'/%3E%3C/g%3E%3C/svg%3E"); background-size: 26px 26px; }
+.ap-bg-sample[data-sample="waves"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='12' viewBox='0 0 80 24'%3E%3Cpath d='M0 12c10 0 10-8 20-8s10 8 20 8 10-8 20-8 10 8 20 8' fill='none' stroke='%237fb2e5' stroke-opacity='.7' stroke-width='2.4'/%3E%3C/svg%3E"); background-size: 40px 12px; }

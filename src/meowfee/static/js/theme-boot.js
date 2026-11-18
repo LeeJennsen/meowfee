@@ -22,7 +22,8 @@
     // Personal appearance (same rules as themeSet in app/theme.js): the first value
     // of each list is the default and leaves no attribute.
     var opts = { icons: ["line", "soft", "emoji"], font: ["auto", "clean", "readable", "easy", "playful"], textsize: ["m", "s", "l", "xl"],
-      density: ["comfy", "compact"], corners: ["round", "soft", "sharp"], motion: ["auto", "reduce"], contrast: ["normal", "more"], hub: ["cards", "list"] };
+      density: ["comfy", "compact"], corners: ["round", "soft", "sharp"], motion: ["auto", "reduce"], contrast: ["normal", "more"], hub: ["cards", "list"],
+      bg: ["auto", "plain", "dots", "grid", "lined", "gingham", "hearts", "stars", "stripes", "waves"] };
     for (var a in opts) {
       var v = t[a === "textsize" ? "size" : a];
       if (opts[a].indexOf(v) > 0) document.documentElement.dataset[a] = v;

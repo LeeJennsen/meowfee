@@ -319,6 +319,9 @@ function partnerPage(view) {
 // Quick styles first (each sets several options at once), then a live preview,
 // then each option on its own. Everything is saved in meowfee.theme, so it follows
 // the account like the colours do.
+// Background patterns: [key, name]. "auto" is the style's own paper.
+const BG_PATTERNS = [["auto", "Style's own"], ["plain", "Plain"], ["dots", "Dot paper"], ["grid", "Grid"], ["lined", "Lined"],
+  ["gingham", "Gingham"], ["stripes", "Stripes"], ["hearts", "Hearts"], ["stars", "Stars"], ["waves", "Waves"]];
 const LOOK_PRESETS = [
   ["calm", "Calm", "Soft paper, round letters, line icons. The default.",
     { look: "calm", icons: "line", font: "auto", size: "m", density: "comfy", corners: "round", contrast: "normal", hub: "cards" }],
@@ -389,6 +392,21 @@ function lookPage(view) {
         h("h3", "Today"),
         h("p", "This is how text looks across Meowfee. Pick what feels easy on your eyes."),
         h("div.ap-row", h("button.btn.small", { type: "button" }, "Button"), h("span.chip.on", "Chosen"), h("span.chip", "Not chosen")))),
+    h("div.card", h("h3", "Theme"),
+      h("p.muted", h("small", "Style, colours and light or dark. Your icons, text, layout and background stay as you set them.")),
+      h("div.theme-group", "Style"),
+      h("div.look-pick", [["calm", "Calm notebook", "Soft paper and quiet colours"], ["cafe", "Candy café", "Glossy candy buttons and café colours"]]
+        .map(([k, name, desc]) => h("button" + (look === k ? ".on" : ""), { "aria-pressed": String(look === k), onclick: () => { themeSet({ look: k }); again(); } }, h("b", name), h("small", desc)))),
+      h("div.theme-group", "Colours"),
+      h("div.theme-swatches", THEMES.filter((x) => x[5] === "pastel").map(swatch)),
+      h("div.theme-swatches", THEMES.filter((x) => x[5] === "cafe").map(swatch)),
+      h("div.theme-group", "Light or dark"),
+      h("div.chips", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) =>
+        h("button.chip" + ((t.mode || "light") === k ? ".on" : ""), { "aria-pressed": String((t.mode || "light") === k), onclick: () => { themeSet({ mode: k }); again(); } }, l)))),
+    h("div.card", h("h3", "Background"),
+      h("div.ap-bgs", BG_PATTERNS.map(([k, name]) => h("button.ap-bg" + (o.bg === k ? ".on" : ""), { "aria-pressed": String(o.bg === k), onclick: () => set({ bg: k }) },
+        h("span.ap-bg-sample", { "data-sample": k === "auto" ? (look === "cafe" ? "gingham" : "dots") : k }), h("small", name)))),
+      backgroundRow(view, again)),
     h("div.card", h("h3", "Icons"),
       h("div.ap-opts.three",
         choice("icons", "line", "Line", "Simple drawings in your theme colour", h("span.ap-sample", SAMPLE_ICONS.slice(0, 3).map(([ik, em]) => toolIcon(ik, em, { style: "line" })))),
@@ -408,16 +426,6 @@ function lookPage(view) {
         toggle(o.motion === "reduce" || systemReduced, "Reduce motion",
           systemReduced ? "Your phone asks apps to reduce motion, so Meowfee does too." : "Fewer animations and no moving effects.", (on) => setMotion(on), systemReduced),
         toggle(o.contrast === "more", "Stronger contrast", "Darker grey text and clearer lines.", (on) => themeSet({ contrast: on ? "more" : "normal" })))),
-    h("div.card", h("h3", "Look and colours"),
-      h("div.look-pick", [["calm", "Calm notebook", "Soft paper, quiet colours, a little smaller"], ["cafe", "Candy café", "Glossy buttons, gingham, big and bubbly"]]
-        .map(([k, name, desc]) => h("button" + (look === k ? ".on" : ""), { onclick: () => { themeSet({ look: k }); again(); } }, h("b", name), h("small", desc)))),
-      h("div.spacer"),
-      h("div.theme-group", "Pastel"), h("div.theme-swatches", THEMES.filter((x) => x[5] === "pastel").map(swatch)),
-      h("div.theme-group", "Café"), h("div.theme-swatches", THEMES.filter((x) => x[5] === "cafe").map(swatch)),
-      h("div.spacer"),
-      h("div.chips", [["auto", "🌓 Auto"], ["light", "☀️ Light"], ["dark", "🌙 Dark"]].map(([k, l]) =>
-        h("button.chip" + ((t.mode || "light") === k ? ".on" : ""), { onclick: () => { themeSet({ mode: k }); again(); } }, l))),
-      h("div.theme-group", "Background"), backgroundRow(view, again)),
     effectsCard(view, again),
     homeCard(view),
     h("div.card", h("h3", "💱 Money"),
@@ -663,10 +671,11 @@ function backgroundRow(view) {
   dim.addEventListener("input", () => { store.me.profile = { ...p, wall_dim: Number(dim.value) }; applyWallpaper(); });
   dim.addEventListener("change", () => patch("/api/me", { profile: { wall_dim: Number(dim.value) } }).catch(fail));
   return h("div.stack",
+    h("div.theme-group", "Your photo"),
     h("div.chips",
-      h("button.chip" + (p.wallpaper ? "" : ".on"), { onclick: async () => { if (p.wallpaper) { await removePicture("wallpaper").catch(fail); applyWallpaper(); rerender(); } } }, "📓 Dot paper"),
-      h("button.chip" + (p.wallpaper ? ".on" : ""), { onclick: () => changePicture("wallpaper", view) }, p.wallpaper ? "🖼️ Change photo" : "🖼️ My photo")),
-    p.wallpaper ? h("label.field", h("span", "Dim the photo so text stays easy to read"), dim) : h("small", "Use one of your photos behind everything. Only you see it."));
+      h("button.chip", { onclick: () => changePicture("wallpaper", view) }, p.wallpaper ? "Change photo" : "Use my photo"),
+      p.wallpaper ? h("button.chip", { onclick: async () => { await removePicture("wallpaper").catch(fail); applyWallpaper(); rerender(); } }, "Remove photo") : null),
+    p.wallpaper ? h("label.field", h("span", "Dim the photo so text stays easy to read"), dim) : h("small.muted", "A photo goes behind everything instead of the pattern. Only you see it."));
 }
 
 
