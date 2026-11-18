@@ -176,7 +176,7 @@ function tabBar(tool, items, current, home) {
             else if (current === home) navigate(urlOf(tool, s.key, home), "push", true);
             else navigate(urlOf(tool, s.key, home), "replace");
           },
-        }, h("span.k-tab-i", kicon(s.icon, { emoji: s.emoji, cat: s.cat })), h("span.k-tab-l", s.label));
+        }, h("span.k-tab-i", kicon(s.icon, { emoji: s.emoji, cat: s.cat })), h("span.k-tab-l", s.tab || s.label));
       })));
   requestAnimationFrame(() => {
     const on = bar.querySelector("[aria-selected=true]");
@@ -207,7 +207,8 @@ export function moreList(tool, sections, current = null) {
 /**
  * A whole tool page: the tab bar, a heading for sections reached through More,
  * optional banners, the content and the page's one primary action.
- *   sections: [{ key, label, icon, emoji?, cat?, desc?, group?, show?(), open?() }]
+ *   sections: [{ key, label, tab?, icon, emoji?, cat?, desc?, group?, show?(), open?() }]
+ *     tab: a shorter label for the tab bar (≤ 9 letters fits a phone).
  *     open(): a "section" that is really a sheet (e.g. Settings): listed under More only.
  *   tabs: how many sections are tabs (default 4; all of them if there are ≤ 5).
  *   current: the section on screen, or "more" for the More list.

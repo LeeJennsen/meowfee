@@ -1,8 +1,11 @@
-// life/money — the Money tool. Sections are reached from a grid (on Overview
-// and behind the title button on every page) so nothing hides off-screen.
-import { h, api, post, loadItems, bus, sheet, store, dayKey, saveItem } from "../../core.js";
+// life/money — the Money tool, on the standard tool page (ui/kit.js):
+// four tabs (Overview · Transactions · Budget · Accounts) and More, a grouped
+// list of every other section, one tap away. Each section has its own URL
+// (#/life/budget/<key>), so Back and links from Home and search keep working.
+import { h, api, post, loadItems, bus, store, dayKey, saveItem } from "../../core.js";
 import { mine } from "../common.js";
 import { loadMoney, mySalary, payroll, monthKey, monthLabel, missingRates, view, loadFx, loadQuotes, livePrice, canEdit, cfgOf } from "./shared.js";
+import { toolPage, sectionKey, go as kitGo, keep, banner, segmented, fab } from "../../ui/kit.js";
 import { live } from "./live.js";
 import { cashflow } from "./forecast.js";
 import { envelopes } from "./envelopes.js";
@@ -21,56 +24,33 @@ import { investments } from "./invest.js";
 import { fees } from "./fees.js";
 import { calculators } from "./calc.js";
 import { debts } from "./debts.js";
-import { transactionForm, settingsSheet } from "./forms.js";
+import { settingsSheet } from "./forms.js";
 
-// [key, icon, label, one-line description, render]
+// Every section of Money. The first four are the tabs; the rest are listed under
+// More in these groups. Keys are the URLs (#/life/budget/<key>): keep them stable.
+const G_DAY = "Everyday", G_PLAN = "Plan ahead", G_GROW = "Grow", G_TOOLS = "Tools";
+let settingsOpen = null;   // set per render: the Settings "section" is a sheet
 export const SECTIONS = [
-  ["Everyday", [
-    ["overview", "🏠", "Overview", "This month and what to do next", overview],
-    ["tx", "🧾", "Transactions", "Everything in and out", transactions],
-    ["bills", "📆", "Bills", "Repeating bills & income", bills],
-    ["accounts", "🏦", "Accounts", "Balances & net worth", accounts],
-    ["debts", "⛓️", "Debts", "Loans, cards, DSR, payoff plan", debts],
-  ]],
-  ["Plan ahead", [
-    ["plan", "🧭", "Plan & budgets", "Split your pay, set limits", plan],
-    ["flow", "🔮", "Cash flow", "Safe to spend, next 60 days", cashflow],
-    ["envelopes", "✉️", "Envelopes", "Give every ringgit a job", envelopes],
-    ["date", "💞", "Money date", "Your monthly review together", moneyDate],
-    ["goals", "🎯", "Goals", "House, car, wedding, retirement", goals],
-    ["calc", "🧮", "Calculators", "Loans, compound interest, FIRE…", calculators],
-    ["fees", "🔍", "Fees & taxes", "Every charge, hidden ones too", fees],
-  ]],
-  ["Grow", [
-    ["live", "📡", "Live markets", "Prices, currencies, gold, crypto, alerts", live],
-    ["invest", "📈", "Investments", "Holdings, returns, dividends", investments],
-    ["pay", "💼", "Pay & tax", "Take-home in MY, SG, ID or anywhere", salary],
-    ["reports", "📊", "Reports", "Trends, year to date, export", reports],
-    ["garden", "🌱", "Garden", "Grow it together: streaks & badges", garden],
-    ["settings", "⚙️", "Settings", "Currencies, categories, fields", null],
-  ]],
+  { key: "overview", label: "Overview", icon: "overview", desc: "This month and what to do next", render: overview },
+  { key: "tx", label: "Transactions", tab: "Activity", icon: "receipt", desc: "Everything in and out", render: transactions },
+  { key: "plan", label: "Budget", icon: "compass", desc: "Split your pay, set limits", render: plan },
+  { key: "accounts", label: "Accounts", icon: "bank", desc: "Balances & net worth", render: accounts },
+  { key: "bills", label: "Bills", icon: "bills", group: G_DAY, desc: "Repeating bills & income", render: bills },
+  { key: "debts", label: "Debts", icon: "chain", group: G_DAY, desc: "Loans, cards, DSR, payoff plan", render: debts },
+  { key: "goals", label: "Goals", icon: "target", group: G_PLAN, desc: "House, car, wedding, retirement", render: goals },
+  { key: "flow", label: "Cash flow", icon: "forecast", group: G_PLAN, desc: "Safe to spend, next 60 days", render: cashflow },
+  { key: "envelopes", label: "Envelopes", icon: "envelope", group: G_PLAN, desc: "Give every ringgit a job", render: envelopes },
+  { key: "date", label: "Money date", icon: "money-date", group: G_PLAN, desc: "Your monthly review together", render: moneyDate, show: () => !!store.partner },
+  { key: "invest", label: "Investments", icon: "trending", group: G_GROW, desc: "Holdings, returns, dividends", render: investments },
+  { key: "live", label: "Live markets", icon: "live", group: G_GROW, desc: "Prices, currencies, gold, crypto, alerts", render: live },
+  { key: "pay", label: "Pay & tax", icon: "briefcase", group: G_GROW, desc: "Take-home in MY, SG, ID or anywhere", render: salary },
+  { key: "reports", label: "Reports", icon: "report", group: G_GROW, desc: "Trends, year to date, export", render: reports },
+  { key: "garden", label: "Garden", icon: "sprout", group: G_GROW, get desc() { return store.partner ? "Grow it together: streaks & badges" : "Grow it: streaks & badges"; }, render: garden },
+  { key: "calc", label: "Calculators", icon: "calculator", group: G_TOOLS, desc: "Loans, compound interest, FIRE…", render: calculators },
+  { key: "fees", label: "Fees & taxes", icon: "fees", group: G_TOOLS, desc: "Every charge, hidden ones too", render: fees },
+  { key: "settings", label: "Settings", icon: "gear", group: G_TOOLS, desc: "Currencies, categories, fields", open: () => settingsOpen?.() },
 ];
-const FLAT = SECTIONS.flatMap(([, list]) => list).filter((s) => s[4]);
-const shown = ([k]) => k !== "date" || !!store.partner;
-const find = (k) => FLAT.find((s) => s[0] === k) || FLAT[0];
-
-export function sectionGrid(current, go, { compact = false } = {}) {
-  // Compact (on Overview): one even grid of icons, no group headings.
-  if (compact) return h("div.money-grid.compact", h("div.mg-row", SECTIONS.flatMap(([, list]) => list).filter(([k]) => k !== "settings").filter(shown).map(([k, icon, label]) =>
-    h("button.mg" + (k === current ? ".on" : ""), { onclick: () => go(k), "aria-current": k === current ? "page" : null }, h("span.mg-i", icon), h("b", label)))));
-  return h("div.money-grid", SECTIONS.map(([title, list]) => h("section",
-    h("h3", title),
-    h("div.mg-row", list.filter(shown).map(([k, icon, label, desc]) => h("button.mg" + (k === current ? ".on" : ""), {
-      onclick: () => go(k), "aria-current": k === current ? "page" : null,
-    }, h("span.mg-i", icon), h("b", label), compact ? null : h("small", desc)))))));
-}
-
-function quickSections(go, openGrid) {
-  const keys = ["tx", "bills", "plan", "accounts"];
-  return h("div.money-grid.compact", h("div.mg-row",
-    keys.map((k) => FLAT.find((s) => s[0] === k)).map(([k, icon, label]) => h("button.mg", { onclick: () => go(k) }, h("span.mg-i", icon), h("b", label))),
-    h("button.mg", { onclick: openGrid, "aria-haspopup": "dialog" }, h("span.mg-i", "▦"), h("b", "All sections"))));
-}
+const TOOL = "budget";
 
 let recurringRan = 0, recurringBusy = null;
 // Is anything automatic due by this phone's date? Then it must be posted (or
@@ -144,60 +124,51 @@ const SCOPED = new Set(["overview", "tx", "accounts", "debts", "plan", "goals", 
 const VIEW_KEY = "meowfee.money.view";
 function viewSwitch(state, draw) {
   const p = store.partner?.display_name || "Partner";
-  const opts = [["all", "👫", "Everything"], ["me", "🙋", "Mine"], ["ours", "💞", "Ours"], ["partner", "💁", `${p}'s`]];
-  return h("div.view-switch", { role: "tablist", "aria-label": "Whose money" },
-    h("small", "Whose money"),
-    h("div.chips", opts.map(([k, e, l]) => h("button.chip" + (state.scope === k ? ".on" : ""), { role: "tab", "aria-selected": String(state.scope === k), title: l, onclick: () => {
-      state.scope = k; try { localStorage.setItem(VIEW_KEY, k); } catch {} draw();
-    } }, h("span", e), h("span", l)))));
+  const opts = [["all", "Everything", "users"], ["me", "Mine", "user"], ["ours", "Ours", "heart"], ["partner", `${p}'s`, "user"]];
+  return segmented(opts, state.scope, (k) => { state.scope = k; try { localStorage.setItem(VIEW_KEY, k); } catch {} draw(); }, { label: "Whose money", small: true });
 }
 
 export async function money(params, state, draw) {
+  keep(TOOL, state, ["month", "scope", "f", "liveTab", "dateMonth", "reportSpan", "feeSpan", "ovMore"]);
   await runRecurring();
   const m = await loadMoney();
-  if (!state.tab) state.tab = FLAT.some((s) => s[0] === params?.[0]) ? params[0] : "overview";
+  const key = params?.[0] === "more" ? "more" : sectionKey(params, SECTIONS);
   state.month ||= monthKey();
   if (!state.scope) { try { state.scope = localStorage.getItem(VIEW_KEY) || "all"; } catch { state.scope = "all"; } }
   view.scope = state.scope;
+  settingsOpen = () => settingsSheet(m);
+  let action = null;
   const ctx = {
     m,
-    go: (tab) => {
-      if (tab === "settings") return settingsSheet(m);
-      state.tab = tab; history.replaceState(null, "", `#/life/budget/${tab}`); draw(); window.scrollTo(0, 0);
-    },
+    // Open another section (Back returns here). "settings" is a sheet.
+    go: (tab) => (tab === "settings" ? settingsSheet(m) : kitGo(TOOL, tab, SECTIONS)),
     pay: null,
     redraw: () => draw(),
+    // The page's one primary action (the button at the bottom right).
+    setAction: (a) => { action = a; },
   };
   try { ctx.pay = await payroll(mySalary(m)); } catch { ctx.pay = null; }
   // The partner's pay too, if they share it, so household figures use both incomes.
   const theirs = m.salary.find((x) => !mine(x));
   try { ctx.partnerPay = theirs ? await payroll(theirs) : null; } catch { ctx.partnerPay = null; }
   ctx.paysFor = (scope = view.scope) => (scope === "me" ? [ctx.pay] : scope === "partner" ? [ctx.partnerPay] : [ctx.pay, ctx.partnerPay]).filter(Boolean);
-  const [key, icon, label, , render] = find(state.tab);
-  const NAVL = FLAT.filter(shown), i = Math.max(0, NAVL.findIndex((s) => s[0] === key));
-  const prev = NAVL[(i - 1 + NAVL.length) % NAVL.length], next = NAVL[(i + 1) % NAVL.length];
-  const openGrid = () => sheet("Money", (close) => sectionGrid(key, (k) => { close(); ctx.go(k); }));
+  const sec = SECTIONS.find((s) => s.key === key);
   // Live prices for investments before anything adds them up.
   const syms = tickers(m);
   if (syms.length) { await loadQuotes(syms); savePrices(m); }
   keepLive(m, draw, key);
   const newRules = await rulesUpdate(m);
-  const body = await render(m, state, draw, ctx);
+  if (key === "overview" || key === "tx") action = { label: "Add", onclick: () => quickAdd(m) };
+  const body = sec ? await sec.render(m, state, draw, ctx) : null;
   const missing = missingRates(m);
-  return h("div.money",
-    h("div.money-head",
-      h("button.icon-btn", { onclick: () => ctx.go(prev[0]), "aria-label": `Previous: ${prev[2]}`, title: prev[2] }, "‹"),
-      h("button.money-title", { onclick: openGrid, "aria-haspopup": "dialog" }, h("span", icon), h("b", label), h("i", "▾")),
-      h("button.icon-btn", { onclick: () => ctx.go(next[0]), "aria-label": `Next: ${next[2]}`, title: next[2] }, "›")),
-    missing.length ? h("div.rate-alert", h("span", `⚠️ No exchange rate for ${missing.join(", ")}: left out of totals.`),
-      h("button.btn.small", { onclick: () => settingsSheet(m) }, "Add rate")) : null,
-    newRules && !(key === "live" && state.liveTab === "rules") ? h("div.rate-alert.rules-alert", h("span", `📜 New tax rules available${newRules.title ? `: ${newRules.title}` : ""}. Nothing changes until you apply them.`),
-      h("button.btn.small", { onclick: () => { state.liveTab = "rules"; ctx.go("live"); } }, "Review")) : null,
-    key === "overview" && moneyDateDue(m) ? h("div.rate-alert.date-alert", h("span", `💞 Time for your ${monthLabel(moneyDateDue(m))} money date with ${store.partner?.display_name}.`),
-      h("button.btn.small", { onclick: () => { state.dateMonth = moneyDateDue(m); ctx.go("date"); } }, "Start")) : null,
-    // Overview gets the everyday shortcuts; every section is behind the title (▾) on every page.
-    key === "overview" ? quickSections(ctx.go, openGrid) : null,
+  const due = key === "overview" ? moneyDateDue(m) : null;
+  const banners = [
+    missing.length ? banner({ icon: "alert", tone: "warn", text: `No exchange rate for ${missing.join(", ")}: left out of totals.`, action: { label: "Add rate", onclick: () => settingsSheet(m) } }) : null,
+    newRules && !(key === "live" && state.liveTab === "rules") ? banner({ icon: "doc", text: `New tax rules available${newRules.title ? `: ${newRules.title}` : ""}. Nothing changes until you apply them.`,
+      action: { label: "Review", onclick: () => { state.liveTab = "rules"; ctx.go("live"); } } }) : null,
+    due ? banner({ icon: "money-date", text: `Time for your ${monthLabel(due)} money date with ${store.partner?.display_name}.`,
+      action: { label: "Start", onclick: () => { state.dateMonth = due; ctx.go("date"); } } }) : null,
     SCOPED.has(key) && store.partner ? viewSwitch(state, draw) : null,
-    body,
-    ["overview", "tx"].includes(key) ? h("button.fab", { onclick: () => quickAdd(m), "aria-label": "Add money in or out" }, "+") : null);
+  ].filter(Boolean);
+  return toolPage({ tool: TOOL, sections: SECTIONS, current: key, banners, cls: "money", action: action ? fab(action) : null }, body);
 }
