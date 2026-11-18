@@ -238,3 +238,21 @@ class Pet(Base):
     data: Mapped[dict[str, Any]] = mapped_column(default=dict)  # daily rewards, log, visits, settings
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class Feedback(Base):
+    """A feedback ticket: a bug, an idea or anything else. Only admins see everyone's."""
+
+    __tablename__ = "feedback"
+    __table_args__ = (Index("ix_feedback_status_created", "status", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    category: Mapped[str] = mapped_column(String(12))  # bug, idea, question, other
+    subject: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(12), default="open")  # open, in_progress, done, closed
+    reply: Mapped[str | None] = mapped_column(Text)  # the admin's answer, shown to the sender
+    context: Mapped[dict[str, Any]] = mapped_column(default=dict)  # screen, app version, device
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow)

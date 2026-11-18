@@ -2083,3 +2083,14 @@ details.suggest .chips { padding-top: 6px; }
 .recording .icon-btn { width: 40px; height: 40px; flex: none; }
 .recording .rec-wave { overflow: hidden; }
 .recording .rec-wave .wave { justify-content: flex-end; }
+/* feedback tickets */
+.fb-list .fb-ticket { align-items: flex-start; gap: 12px; }
+.fb-cat { font-size: 1.4rem; line-height: 1; flex: none; }
+.fb-body { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb-reply { margin-top: 6px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--me) 10%, transparent); white-space: pre-wrap; }
+.fb-ctx { display: block; overflow-wrap: anywhere; }
+.fb-admin { display: grid; gap: 8px; margin-top: 8px; }
+.fb-open { background: color-mix(in srgb, var(--me) 18%, transparent); }
+.fb-in_progress { background: color-mix(in srgb, #f0b44c 25%, transparent); }
+.fb-done { background: color-mix(in srgb, #5fb87e 25%, transparent); }
+.fb-closed { opacity: .65; }

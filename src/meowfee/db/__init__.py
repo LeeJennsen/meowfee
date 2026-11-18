@@ -2,6 +2,7 @@ from .base import Base, Database
 from .models import (
     AuthCode,
     Couple,
+    Feedback,
     Identity,
     Item,
     LiveState,
@@ -19,6 +20,7 @@ __all__ = [
     "AuthCode",
     "Base",
     "Couple",
+    "Feedback",
     "Database",
     "Identity",
     "Item",

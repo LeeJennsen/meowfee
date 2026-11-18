@@ -11,6 +11,7 @@ import { startDevice } from "./device.js";
 import { icon, toolIcon, placeIcon } from "./icons.js";
 import { enter, startCats } from "../fx/index.js";
 import { renderHome } from "./home.js";
+import { feedbackRoutes } from "./feedback.js";
 import { renderSettings, sharingSheet, settingsRoutes, linkPartnerBox, syncMyMusic } from "./settings.js";
 import { openSearch } from "./search.js";
 import { loadActivity, openActivity, unseenCount } from "./activity.js";
@@ -41,7 +42,7 @@ function dockItems() {
   return keys.map((k) => [k, navLabel(k, NAV.find((x) => x[0] === k)[2])]);
 }
 export const routes = { home: { title: () => "Meowfee", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/home" },
-  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes };
+  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes, ...feedbackRoutes };
 
 // Live 2-player games need someone on the other side. Nothing else is locked:
 // on your own, Chat is your notes and the Map shows your places.
@@ -135,7 +136,7 @@ function sidebar() {
     h("div.side-head",
       h("a.side-brand", { href: "#/home", onclick: sameClose }, h("span.side-title", h("img.side-icon", { src: "/static/icon.svg", alt: "" }), h("span.side-logo", wordmark())), store.partner ? h("span.l.side-sub", `you & ${store.partner.display_name}`) : null),
       h("button.side-collapse", { onclick: toggleSidebar, "aria-label": "Collapse or expand the menu", title: "Collapse menu" }, "«")),
-    h("nav.side-nav", NAV.map(([k, , l]) => (SUBS[k] && !simpleMode() ? group(k, navLabel(k, l)) : link(k, navLabel(k, l))))),
+    h("nav.side-nav", NAV.map(([k, , l]) => (SUBS[k] && !simpleMode() ? group(k, navLabel(k, l)) : link(k, navLabel(k, l)))), link("feedback", "Feedback")),
     h("div.side-sep"),
     h("a.side-me", { href: "#/settings", onclick: sameClose, "data-k": "settings" }, h("span.avatar.sm", avatarFill(me)), h("span.l", me?.display_name || ""), h("span.side-me-sub", "Settings")));
 }
