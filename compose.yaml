@@ -33,6 +33,9 @@ services:
       args:
         VERSION: ${MEOWFEE_VERSION:-dev}
     image: meowfee:${MEOWFEE_VERSION:-latest}
+    env_file:   # your settings (email, invite code, GIFs…); the lines below take precedence
+      - path: .env
+        required: false
     depends_on:
       db:
         condition: service_healthy
