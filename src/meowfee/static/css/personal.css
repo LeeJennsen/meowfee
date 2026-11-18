@@ -268,8 +268,7 @@
 
 /* ── Café: the big bubbly title must still fit beside the top-bar buttons ────── */
 :root[data-look="cafe"] .topbar .title { font-size: clamp(1.1rem, 5.4vw, 1.55rem); }
-/* long titles ("Appearance") shrink a little on narrow phones before they're cut off */
-@media (max-width: 420px) { :root[data-look] .topbar .title { font-size: 1.12rem; letter-spacing: 0; } }
+/* long titles shrink to fit: see fitTitle() in app/router.js */
 
 /* ── Appearance → Background picker: a small live sample of each pattern ────── */
 .ap-bgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 4px 0 12px; }

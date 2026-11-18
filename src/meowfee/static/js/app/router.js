@@ -147,6 +147,27 @@ function moreIcon() {
 
 // The icon style changed (Settings → Appearance): redraw the menu so its icons follow.
 addEventListener("meowfee:look", () => { const old = document.querySelector("aside.sidebar"); if (old) old.replaceWith(sidebar()); });
+// Long titles ("Appearance") shrink step by step until they fit beside the top-bar
+// buttons, instead of being cut off; short ones keep the full size. Refit when the
+// text is translated or the window changes size.
+function fitTitle() {
+  const el = document.querySelector(".topbar .title");
+  if (!el) return;
+  el.style.fontSize = "";
+  requestAnimationFrame(() => {
+    let px = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 1 && px > 13) { px -= 1; el.style.fontSize = `${px}px`; }
+  });
+}
+let titleWatch = null;
+function watchTitle() {
+  titleWatch?.disconnect();
+  const el = document.querySelector(".topbar .title");
+  if (!el) return;
+  titleWatch = new MutationObserver(() => { titleWatch.disconnect(); fitTitle(); requestAnimationFrame(() => titleWatch.observe(el, { childList: true, characterData: true, subtree: true })); });
+  titleWatch.observe(el, { childList: true, characterData: true, subtree: true });
+}
+addEventListener("resize", () => fitTitle());
 export function shell() {
   applySimple();
   clear(app).append(
@@ -165,6 +186,7 @@ export function shell() {
   );
   updateBadge();
   updateBell();
+  watchTitle();
 }
 
 export function updateBell() {
@@ -198,6 +220,7 @@ export function route() {
   window.scrollTo(0, 0);
   current = key;
   $(".topbar .title").textContent = r.title(params);
+  fitTitle();
   $(".topbar .back").classList.toggle("hidden", !r.back);
   document.querySelectorAll(".nav a, .sidebar a[data-k]").forEach((a) => a.classList.toggle("active", key.split("/")[0] === a.dataset.k));
   document.querySelectorAll(".sidebar a[data-sub]").forEach((a) => a.classList.toggle("active", key === a.dataset.sub));
