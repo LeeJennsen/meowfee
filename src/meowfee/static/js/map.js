@@ -155,13 +155,13 @@ async function renderMap(view) {
   view.append(
     h("div.chips", { style: { marginBottom: "10px" } },
       h("button.chip", { id: "dir-chip", onclick: () => nav.toggle() }, glyph("route"), "Directions"),
-      store.partner ? h("button.chip", { onclick: () => focus("partner") }, `📍 ${store.partner.display_name}`) : null,
-      h("button.chip", { onclick: () => focus("me") }, "🙋 Me"),
-      store.partner ? h("button.chip", { onclick: () => focus("both") }, "💞 Both") : null,
-      store.partner ? h("button.chip", { id: "trail-chip", onclick: async (e) => { showTrail = !showTrail; e.target.classList.toggle("on", showTrail); await drawTrail(); } }, "〰️ Their day") : null,
-      h("button.chip", { onclick: () => addPlace() }, "➕ Save place"),
+      store.partner ? h("button.chip", { onclick: () => focus("partner") }, glyph("map"), store.partner.display_name) : null,
+      h("button.chip", { onclick: () => focus("me") }, glyph("user"), "Me"),
+      store.partner ? h("button.chip", { onclick: () => focus("both") }, glyph("users"), "Both") : null,
+      store.partner ? h("button.chip", { id: "trail-chip", onclick: async (e) => { showTrail = !showTrail; e.currentTarget.classList.toggle("on", showTrail); await drawTrail(); } }, glyph("clock"), "Their day") : null,
+      h("button.chip", { onclick: () => addPlace() }, glyph("add"), "Save place"),
       h("button.chip", { title: "Change the map style", onclick: () => sheet("Map style", (close) => h("ul.list", MAP_STYLES.map(([k, l, d]) =>
-        h("li", { style: { cursor: "pointer" }, onclick: () => { setTiles(map, k); close(); } }, h("div.grow", h("b", l), h("br"), h("small", d)), mapStyle() === k ? h("span", "✓") : null)))) }, "🗺️ Map style")),
+        h("li", { style: { cursor: "pointer" }, onclick: () => { setTiles(map, k); close(); } }, h("div.grow", h("b", l), h("br"), h("small", d)), mapStyle() === k ? h("span", "✓") : null)))) }, glyph("grid"), "Map style")),
     stage, info);
 
   const map = L.map(box, { zoomControl: true }).setView([20, 0], 2);

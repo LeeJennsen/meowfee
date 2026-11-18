@@ -267,3 +267,6 @@ a.chip.k-dl { display: inline-flex; align-items: center; gap: 4px; }
 .hol-tick input { width: 20px; height: 20px; flex: none; accent-color: var(--me-strong); }
 .hol-tick .grow { display: flex; flex-direction: column; min-width: 0; }
 .hol-tick small { font-size: .78rem; }
+
+/* a chip with an icon: a little space between icon and words */
+.chip:has(> .k-ic) { display: inline-flex; align-items: center; gap: 5px; }
