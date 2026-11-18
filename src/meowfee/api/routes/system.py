@@ -124,11 +124,27 @@ async def nav_search(user: UserDep, q: str = "", lat: float | None = None, lng: 
 
 @router.get("/api/nav/route")
 async def nav_route(
-    user: UserDep, profile: str, from_lat: float, from_lng: float, to_lat: float, to_lng: float
+    user: UserDep,
+    profile: str,
+    from_lat: float,
+    from_lng: float,
+    to_lat: float,
+    to_lng: float,
+    via: str = "",
+    avoid: str = "",
 ):
-    """Routes with turn-by-turn steps (OSRM, cached briefly). profile: driving, foot or cycling."""
+    """Routes with turn-by-turn steps (OSRM, cached briefly). profile: driving, foot or cycling.
+    via: up to 5 stops as "lat,lng;lat,lng"; avoid: toll, motorway, ferry (comma separated)."""
     navigation.allow(user.id, "route")
-    return await navigation.route(profile, from_lat, from_lng, to_lat, to_lng)
+    return await navigation.route(profile, from_lat, from_lng, to_lat, to_lng, via, avoid)
+
+
+@router.get("/api/nav/along")
+async def nav_along(user: UserDep, category: str, points: str, radius: int = 800):
+    """Petrol, food, coffee, toilets, ATM, parking or EV charging near a route (Overpass, cached).
+    points: 2-20 points sampled along the route as "lat,lng;lat,lng"."""
+    navigation.allow(user.id, "along")
+    return await navigation.along(category, points, radius)
 
 
 @router.get("/api/weather")
