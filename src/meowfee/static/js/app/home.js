@@ -32,16 +32,17 @@ import { avatarFill } from "./layout.js";
 import { mountCafe } from "../fx/index.js";
 import { myStatus, sendNudge, setStatus } from "./device.js";
 import { recentActivity, activityRow, openActivity } from "./activity.js";
+import { petCard } from "../pet/index.js";
 
 // Sections people can hide from Home (Settings → Home screen). Saved to the account.
 export const HOME_SECTIONS = [
-  ["partner", "Partner card"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
+  ["partner", "Partner card"], ["pet", "Your pet"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
   ["question", "Today's question"], ["upcoming", "Coming up"], ["numbers", "Your day in numbers"], ["tools", "Tool shortcuts"], ["idea", "Date idea"],
 ];
 // Sections that only mean something with a partner.
 const DUO_SECTIONS = ["nudges", "news", "idea"];
 // Simple mode keeps Home short: the essentials only.
-export const SIMPLE_SECTIONS = ["partner", "today", "upcoming", "tools"];
+export const SIMPLE_SECTIONS = ["partner", "pet", "today", "upcoming", "tools"];
 /** The sections that can show for who's here and the mode they're in. */
 export function homeSections() {
   return HOME_SECTIONS.filter(([k]) => (!single() || !DUO_SECTIONS.includes(k)) && (!simpleMode() || SIMPLE_SECTIONS.includes(k)))
@@ -191,6 +192,7 @@ function dateBox(key) {
 
 export async function renderHome(view) {
   const hero = cafeHero();
+  let petBox = null;   // built once, keeps itself up to date
   const draw = async () => {
     const today = dayKey();
     let moods = [], answers = [], events = [], countdowns = [];
@@ -218,6 +220,7 @@ export async function renderHome(view) {
       cafeSub(),
       show("partner") ? (store.partner ? partnerCard() : linkCard(draw)) : null,
       store.partner ? cycleSlot() : null,
+      show("pet") ? (petBox ||= petCard()) : null,
 
       show("nudges") && store.partner ? [h("h2.section-title", `Send ${name} something`), stamps()] : null,
 

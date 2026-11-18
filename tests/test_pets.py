@@ -196,6 +196,8 @@ def test_single_person_has_no_partner_pet():
 def test_catalogue_matches_the_app():
     """Every item the server sells has art in the app, and the other way round."""
     js = (Path(pets.__file__).parents[1] / "static/js/pet/catalog.js").read_text()
-    keys = set(re.findall(r'^\s+([a-z_]+): \{ cat: "', js, re.M))
+    keys = set(re.findall(r'^\s+([a-z_]+): \{ cat: "', js, re.M)) | set(
+        re.findall(r'\b((?:wp|fl)_[a-z]+): "', js)
+    )
     server = {k for k, (c, _) in pets.CATALOG.items()}
     assert keys == server, keys ^ server

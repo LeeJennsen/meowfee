@@ -1,0 +1,438 @@
+// pet — your pet's own place in Meowfee: its room, caring for it, the shop,
+// its looks, visiting your partner's pet, and games.
+//
+//   #/pet         the room: needs, care, self-care rewards, decorating
+//   #/pet/shop    food, toys, furniture, wallpaper… for coins (no real money)
+//   #/pet/style   animal, look, name, accessory and outfit
+//   #/pet/visit   your partner's pet and room (couples)
+//   #/pet/games   play with your pet, and every Meowfee game
+import { h, fill, store, bus, toast, sheet, confirmBox } from "../core.js";
+import { petSVG, SPECIES, ACCESSORIES, OUTFITS, speciesOf, coatOf, firstCoat } from "../fx/pets.js";
+import { petVoice, play as sfx } from "../fx/sound.js";
+import { confetti } from "../fx/particles.js";
+import { playRoutes } from "../games.js";
+import { single } from "../app/solo.js";
+import { CATS, PLACEABLE, item, itemsIn, itemSVG, foodIcon } from "./catalog.js";
+import { mountRoom } from "./room.js";
+import { catchTreats } from "./games.js";
+import { petIcon } from "./icons.js";
+import {
+  pet, NEEDS, needsNow, asleepNow, moodOf, lowest, feeling, looksOf, petName,
+  loadPet, loadCatalog, priceOf, ownedCount, petCall, act, dayBody, loadPartnerPet, wirePet,
+} from "./state.js";
+
+const SC = { water: ["💧", "Drank enough water"], habit: ["🔥", "Did a habit"], mood: ["🙂", "Checked in on your mood"], sleep: ["😴", "Logged your sleep"], exercise: ["🏃", "Moved your body"] };
+const SC_LINK = { water: "#/life/water", habit: "#/life/habits", mood: "#/life/moods", sleep: "#/life/sleep", exercise: "#/life/exercise" };
+
+// ── shared bits ─────────────────────────────────────────────────────────────
+function coinsPill(s) { return h("a.pet-coins", { href: "#/pet/shop", title: "Coins: spend them in the shop" }, petIcon("coin", "🪙"), h("b", String(s.coins ?? 0))); }
+function bondBar(s) {
+  const span = Math.max(1, (s.next_xp || 1) - (s.level_xp || 0)), p = Math.min(1, Math.max(0, ((s.xp || 0) - (s.level_xp || 0)) / span));
+  return h("div.pet-bond", { title: `${s.xp} XP` }, h("small", `Bond level ${s.level}`), h("div.pet-bond-bar", { role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(p * 100), "aria-label": "Bond" }, h("i", { style: { width: `${p * 100}%` } })));
+}
+function sprite(looks, cls = "") { const el = h(`div.pet-sprite${cls}`, { "aria-hidden": "true" }); el.innerHTML = petSVG(looks.species, looks.coat, looks.acc, looks.outfit); return el; }
+function head(s) {
+  const looks = looksOf(store.me);
+  return h("div.pet-head",
+    sprite(looks, `.${moodOf(needsNow(s))}${asleepNow(s) ? ".sleep" : ".sit"}`),
+    h("div.grow", h("h2", looks.name), h("p.pet-feel", feeling(s, looks.name)), bondBar(s)),
+    coinsPill(s));
+}
+function tabs(active) {
+  const list = [["", "room", "Room"], ["shop", "shop", "Shop"], ["style", "style", "Style"], ["visit", "visit", "Visit"], ["games", "games", "Games"]]
+    .filter(([k]) => k !== "visit" || !single());
+  return h("nav.pet-tabs", { "aria-label": "Pet" }, list.map(([k, ic, l]) => h("a" + (active === k ? ".on" : ""), { href: k ? `#/pet/${k}` : "#/pet", "aria-current": active === k ? "page" : null }, petIcon(ic), h("span", l))));
+}
+function meters(s) {
+  const n = needsNow(s);
+  return h("div.pet-needs", { role: "list", "aria-label": "Needs" }, NEEDS.map(([k, l, e]) => {
+    const v = Math.round(n[k] ?? 0);
+    return h("div.pet-need" + (v < 35 ? ".low" : ""), { role: "listitem", "data-k": k, "aria-label": `${l}: ${v}%` },
+      h("span.e", { "aria-hidden": "true" }, e), h("small", l), h("div.bar", h("i", { style: { width: `${v}%` } })));
+  }));
+}
+function inPage(view) { document.body.classList.add("pet-page"); return () => document.body.classList.remove("pet-page"); }
+
+async function base(view) {
+  wirePet();
+  await loadCatalog();
+  return loadPet(true);
+}
+
+// ── the room ─────────────────────────────────────────────────────────────────
+async function renderRoom(view) {
+  const offPage = inPage(view);
+  let s = await base(view);
+  const looks = looksOf(store.me);
+  const headBox = h("div"), meterBox = h("div"), careBox = h("div"), editBox = h("div.pet-edit.hidden"), extra = h("div");
+  const roomBox = h("div.room-wrap");
+  const actions = h("div.pet-actions");
+  view.append(headBox, tabs(""), roomBox, meterBox, actions, editBox, careBox, extra);
+  const room = mountRoom(roomBox, { room: s.room, looks, state: { needs: needsNow(s), asleep: s.asleep }, guest: s.guest?.looks ? fixLooks(s.guest.looks) : null,
+    label: `${looks.name}'s room`, onStroke: strokeLater });
+  const tools = h("div.room-tools",
+    h("button.room-tool", { type: "button", onclick: () => doSleep(), "aria-label": s.asleep ? "Lights on" : "Lights off", title: "Lights" }, petIcon("bulb", "💡")),
+    h("button.room-tool", { type: "button", onclick: startEdit, "aria-label": "Decorate the room", title: "Decorate" }, petIcon("decorate", "🖌️")));
+  roomBox.append(tools);
+
+  let lastStroke = 0;
+  function strokeLater() { if (Date.now() - lastStroke > 6000) { lastStroke = Date.now(); act("pet"); } }
+  function drawTop() {
+    headBox.replaceChildren(head(s));
+    meterBox.replaceChildren(meters(s));
+    const asleep = asleepNow(s);
+    const btn = (ic, e, l, fn, cls = "") => h("button.pet-act" + cls, { type: "button", onclick: fn }, petIcon(ic, e), h("span", l));
+    actions.replaceChildren(
+      btn("feed", "🍚", "Feed", feedSheet), btn("play", "🧶", "Play", playSheet), btn("bathe", "🫧", "Bathe", doBathe),
+      btn("cuddle", "💗", "Cuddle", doCuddle), asleep ? btn("wake", "☀️", "Wake up", () => doSleep(false), ".on") : btn("sleep", "🌙", "Sleep", () => doSleep(true)));
+    tools.firstChild.setAttribute("aria-label", asleep ? "Lights on" : "Lights off");
+  }
+  function drawCare() {
+    const today = s.selfcare || [];
+    const ready = today.filter((x) => x.done && !x.claimed), earned = today.filter((x) => x.claimed).length;
+    fillIn(careBox,
+      s.daily ? h("button.card.pet-gift", { type: "button", onclick: openGift }, petIcon("gift", "🎁"), h("div.grow", h("b", "A little present for today"), h("br"), h("small", "Tap to open: coins and a treat")), h("span.pet-gift-go", "Open")) : null,
+      h("h2.section-title", "Look after yourself too"),
+      h("div.card.pet-selfcare",
+        h("p.muted", h("small", `Things you do for yourself in Meowfee earn coins for ${looks.name}. Nothing is lost if you skip a day.`)),
+        h("ul.list", today.map((x) => h("li" + (x.done ? ".done" : ""),
+          h("span.e", { "aria-hidden": "true" }, SC[x.key][0]),
+          h("a.grow", { href: SC_LINK[x.key] }, SC[x.key][1]),
+          h("small.pet-sc-coins", x.claimed ? "✓" : `+${x.coins}`)))),
+        h("div.row.between", h("small.muted", `${earned} of ${today.length} today`),
+          h("button.btn.small" + (ready.length ? "" : ".ghost"), { type: "button", disabled: !ready.length, onclick: claim }, ready.length ? `Collect ${ready.reduce((a, x) => a + x.coins, 0)} coins` : "Nothing to collect yet"))),
+    );
+    const log = (s.log || []).slice(0, 5);
+    fillIn(extra,
+      log.length ? [h("h2.section-title", "Lately"), h("ul.list.card", log.map((e) => h("li", h("span.e", e.type === "gift" ? "🎁" : "🏡"),
+        h("div.grow", e.type === "gift" ? `${store.partner?.display_name || "Your partner"} sent ${looks.name} ${item(e.item)?.name?.toLowerCase() || "a treat"}` : `${store.partner?.display_name || "Your partner"}'s pet came to play`),
+        h("small.muted", new Date(e.t * 1000).toLocaleDateString([], { month: "short", day: "numeric" })))))] : null,
+      h("div.card.pet-notify", h("div.row.between",
+        h("div.grow", h("b", "Gentle reminders"), h("br"), h("small.muted", `At most one a day, in the daytime, if ${looks.name} could use some care.`)),
+        (() => { const i = h("input", { type: "checkbox", checked: !!s.notify, "aria-label": "Gentle reminders" }); i.addEventListener("change", () => petCall("notify", { on: i.checked })); return h("label.switch", i, h("span")); })())));
+  }
+  function refresh(ns) { if (ns) s = ns; room.update({ state: { needs: needsNow(s), asleep: asleepNow(s) }, room: s.room, looks: looksOf(store.me), guest: s.guest?.looks ? fixLooks(s.guest.looks) : null }); drawTop(); drawCare(); }
+  drawTop(); drawCare();
+
+  // care
+  function feedSheet() {
+    const foods = itemsIn("food").filter((f) => ownedCount(f.key, "food") > 0);
+    sheet(`Feed ${looks.name}`, (close) => h("div.stack",
+      h("div.pet-pick", foods.map((f) => h("button.pet-pick-i", { type: "button", onclick: async () => { close(); const r = act("feed", f.key); room.feed(f.key); s = (await r) || s; refresh(); } },
+        h("span.art", trusted(foodIcon(f.key))), h("b", f.name), h("small", ownedCount(f.key, "food") === Infinity ? "Free" : `× ${ownedCount(f.key, "food")}`)))),
+      h("a.btn.ghost.block", { href: "#/pet/shop", onclick: close }, "Get more food in the shop")));
+  }
+  function playSheet() {
+    const toys = itemsIn("toy").filter((t) => ownedCount(t.key) > 0);
+    sheet(`Play with ${looks.name}`, (close) => h("div.stack",
+      h("div.pet-pick",
+        h("button.pet-pick-i", { type: "button", onclick: async () => { close(); await room.laser(); s = (await petCall("game", { game: "laser", score: 10 })) || s; refresh(); } },
+          h("span.art", petIcon("laser", "🔴")), h("b", "Laser pointer"), h("small", "Move your finger in the room")),
+        toys.map((t) => h("button.pet-pick-i", { type: "button", onclick: async () => { close(); const r = act("play", t.key); await room.play(t.key); s = (await r) || s; refresh(); } },
+          h("span.art", trusted(itemSVG(t.key))), h("b", t.name), h("small", t.key === "toy_ball" ? "Throw it" : "Play")))),
+      h("p.muted", h("small", `You can also stroke ${looks.name}: drag your finger over them in the room.`)),
+      h("a.btn.ghost.block", { href: "#/pet/games", onclick: close }, "Catch the treats (a mini-game)")));
+  }
+  async function doBathe() { const r = act("bathe"); await room.bathe(); s = (await r) || s; refresh(); }
+  async function doCuddle() { room.cuddle(); s = (await act("pet")) || s; refresh(); }
+  async function doSleep(on = !asleepNow(s)) { room.sleep(on); s = (await act(on ? "sleep" : "wake")) || s; refresh(); }
+  async function claim() {
+    const r = await petCall("claim", dayBody());
+    if (r) { s = r; toast(`+${r.gained.coins} coins for looking after yourself 💗`, { big: true }); sfx("success"); room.cuddle(); refresh(); }
+  }
+  async function openGift() {
+    const r = await petCall("daily", dayBody());
+    if (!r) return;
+    s = r; sfx("success"); confetti(40);
+    toast(`🎁 +${r.gift.coins} coins and ${item(r.gift.item)?.name?.toLowerCase() || "a treat"}`, { big: true });
+    refresh();
+  }
+
+  // decorating
+  function startEdit() {
+    const ed = room.edit;
+    tools.classList.add("hidden"); actions.classList.add("hidden"); meterBox.classList.add("hidden");
+    let tab = "things", snap = false;
+    const selBar = h("div.pet-sel");
+    const tray = h("div.pet-tray");
+    const drawSel = (it) => {
+      if (!it) { selBar.replaceChildren(h("small.muted", "Tap something in the room to move it, or add things from below. Drag to move, or use the arrows.")); return; }
+      const b = (l, fn, txt) => h("button.btn.small.ghost", { type: "button", onclick: fn, "aria-label": l, title: l }, txt);
+      const wall = item(it.k)?.zone === "wall";
+      selBar.replaceChildren(h("b.pet-sel-name", item(it.k)?.name || ""),
+        h("div.pet-sel-btns",
+          b("Move left", () => ed.nudge(-10, 0), "◀"), b("Move up", () => ed.nudge(0, -10), "▲"), b("Move down", () => ed.nudge(0, 10), "▼"), b("Move right", () => ed.nudge(10, 0), "▶"),
+          b("Flip", ed.flip, "⇋"), b("Tilt", ed.rotate, "⟳"),
+          wall ? b("Bring forward", ed.forward, "⬆︎") : null,
+          h("button.btn.small.ghost.danger", { type: "button", onclick: ed.remove }, "Put away")));
+    };
+    const drawTray = () => {
+      const chips = h("div.chips", [["things", "Things"], ["wall", "Wallpaper"], ["floor", "Floor"]].map(([k, l]) => h("button.chip" + (tab === k ? ".on" : ""), { type: "button", onclick: () => { tab = k; drawTray(); } }, l)),
+        h("label.chip.pet-snap", h("input", { type: "checkbox", checked: snap, onchange: (e) => { snap = e.target.checked; ed.setSnap(snap); } }), " Snap to grid"));
+      let grid;
+      if (tab === "things") {
+        const owned = Object.keys(pet.cat.items).filter((k) => PLACEABLE.has(item(k)?.cat) && ownedCount(k) > 0);
+        grid = h("div.pet-pick", owned.map((k) => {
+          const left = ownedCount(k) - ed.count(k);
+          return h("button.pet-pick-i" + (left > 0 ? "" : ".off"), { type: "button", disabled: left <= 0, onclick: () => { ed.add(k); drawTray(); } },
+            h("span.art", trusted(itemSVG(k, { phase: "day" }))), h("b", item(k).name), h("small", left > 0 ? `${left} to place` : "All placed"));
+        }));
+      } else {
+        const cur = ed.room[tab];
+        grid = h("div.pet-pick.wide", itemsIn(tab).filter((x) => ownedCount(x.key) > 0).map((x) => h("button.pet-pick-i" + (cur === x.key ? ".on" : ""), { type: "button", onclick: () => { tab === "wall" ? ed.setWall(x.key) : ed.setFloor(x.key); drawTray(); } },
+          h("span.art.swatch", trusted(itemSVG(x.key))), h("b", x.name))));
+      }
+      tray.replaceChildren(chips, grid, h("a.btn.ghost.small", { href: "#/pet/shop" }, "Find more in the shop"));
+    };
+    const done = async (keep) => {
+      if (keep) {
+        const r = await petCall("room", ed.room, "PUT");
+        if (!r) return;
+        s = r; toast("Room saved 🏡");
+      }
+      ed.stop(keep); editBox.classList.add("hidden"); tools.classList.remove("hidden"); actions.classList.remove("hidden"); meterBox.classList.remove("hidden");
+      refresh();
+    };
+    editBox.replaceChildren(h("div.row.between", h("h3", "Decorating"), h("div.row", h("button.btn.small.ghost", { type: "button", onclick: () => done(false) }, "Cancel"), h("button.btn.small", { type: "button", onclick: () => done(true) }, "Save room"))), selBar, tray);
+    editBox.classList.remove("hidden");
+    ed.start({ onSelect: drawSel, onChange: () => { if (tab === "things") drawTray(); } });
+    drawSel(null); drawTray();
+    roomBox.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  // live: needs drift; your partner sends treats or visits
+  const iv = setInterval(() => { meterBox.replaceChildren(meters(s)); headBox.replaceChildren(head(s)); }, 30000);
+  const offs = [
+    bus.on("pet", (ns) => { s = ns; if (!editBox.classList.contains("hidden")) return; refresh(); }),
+    bus.on("pet:remote", (m) => {
+      if (m.by === store.me?.id) return;
+      if (m.type === "gift") { toast(`🎁 ${store.partner?.display_name || "Your partner"} sent ${looks.name} ${item(m.item)?.name?.toLowerCase() || "a treat"}`, { big: true }); room.cuddle(); }
+      if (m.type === "visit" && m.on) toast(`🏡 ${store.partner?.display_name || "Your partner"}'s pet came to visit`);
+    }),
+    bus.on("profile", () => room.update({ looks: looksOf(store.me) })),
+  ];
+  return () => { clearInterval(iv); offs.forEach((o) => o()); room.destroy(); offPage(); };
+}
+const fillIn = (el, ...kids) => fill(el, ...kids);   // like replaceChildren, but skips empty slots
+function trusted(markup) { const s = h("span.svgwrap"); s.innerHTML = markup; return s; }
+function fixLooks(l) { const sp = SPECIES[l.species] ? l.species : "cat"; const coat = speciesOf(sp).coats[l.coat] ? l.coat : firstCoat(sp); return { ...l, species: sp, coat, name: l.name || coatOf(sp, coat).name }; }
+
+// ── shop ──────────────────────────────────────────────────────────────────────
+async function renderShop(view, params) {
+  const offPage = inPage(view);
+  let s = await base(view);
+  let cat = params[0] && CATS.some(([k]) => k === params[0]) ? params[0] : "food";
+  const headBox = h("div"), chips = h("div.chips.pet-cats", { role: "tablist" }), grid = h("div.pet-shop");
+  view.append(headBox, tabs("shop"), chips, grid, h("p.center.muted", h("small", "Coins come from caring for your pet, looking after yourself, the daily present and games. There's nothing to buy with real money.")));
+  const looks = looksOf(store.me);
+  function draw() {
+    headBox.replaceChildren(head(s));
+    const keep = chips.scrollLeft;
+    chips.replaceChildren(...CATS.map(([k, l, e]) => h("button.chip" + (cat === k ? ".on" : ""), { type: "button", role: "tab", "aria-selected": String(cat === k), onclick: () => { cat = k; draw(); } }, `${e} ${l}`)));
+    chips.scrollLeft = keep;
+    requestAnimationFrame(() => { const on = chips.querySelector(".on"); if (on && (on.offsetLeft < chips.scrollLeft || on.offsetLeft + on.offsetWidth > chips.scrollLeft + chips.clientWidth)) chips.scrollLeft = on.offsetLeft - 12; });
+    let list;
+    if (cat === "acc" || cat === "outfit") {
+      const names = cat === "acc" ? ACCESSORIES : OUTFITS;
+      list = Object.entries(names).filter(([k]) => k !== "none").map(([k, name]) => ({ key: k, name, cat, price: priceOf(k, cat), own: ownedCount(k, cat) }));
+    } else {
+      list = itemsIn(cat).map((x) => ({ key: x.key, name: x.name, desc: x.desc, cat, price: priceOf(x.key, cat), own: ownedCount(x.key, cat) }));
+    }
+    list.sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
+    grid.replaceChildren(...list.map((x) => {
+      const art = x.cat === "acc" || x.cat === "outfit"
+        ? trusted(petSVG(looks.species, looks.coat, x.cat === "acc" ? x.key : "none", x.cat === "outfit" ? x.key : "none"))
+        : trusted(itemSVG(x.key, { phase: "day", food: false }));
+      const consumable = x.cat === "food";
+      const ownedTxt = x.price === 0 ? (consumable ? "Free, always" : "Yours") : consumable ? (x.own ? `You have ${x.own}` : "") : x.own ? (PLACEABLE.has(x.cat) ? `You have ${x.own}` : "Yours") : "";
+      const canBuy = x.price > 0 && (consumable || PLACEABLE.has(x.cat) || !x.own);
+      return h("button.pet-shop-i" + (x.cat === "wall" || x.cat === "floor" ? ".wide" : "") + (canBuy ? "" : ".owned"), { type: "button", onclick: () => canBuy && buySheet(x) },
+        h("span.art", art), h("b", x.name), h("small", ownedTxt || " "),
+        x.price > 0 ? h("span.price" + (s.coins < x.price ? ".short" : ""), petIcon("coin", "🪙"), String(x.price)) : h("span.price.free", "✓"));
+    }));
+  }
+  function buySheet(x) {
+    let qty = 1;
+    sheet(x.name, (close) => {
+      const total = h("b"), go = h("button.btn.block", { type: "button" });
+      const upd = () => { total.textContent = String(x.price * qty); go.textContent = s.coins >= x.price * qty ? `Buy for ${x.price * qty} coins` : "Not enough coins yet"; go.disabled = s.coins < x.price * qty; };
+      go.addEventListener("click", async () => {
+        const r = await petCall("buy", { item: x.key, qty, cat: x.cat === "acc" || x.cat === "outfit" ? x.cat : null });
+        if (!r) return;
+        s = r; close(); sfx("success"); draw();
+        if (x.cat === "acc" || x.cat === "outfit") {
+          if (await confirmBox(`Put it on ${looks.name} now?`, { ok: "Wear it" })) { s = (await petCall("looks", { [x.cat]: x.key })) || s; draw(); }
+        } else if (PLACEABLE.has(x.cat) || x.cat === "wall" || x.cat === "floor") toast("It's yours! Decorate your room to place it 🏡", { action: { label: "Decorate", fn: () => (location.hash = "#/pet") } });
+        else toast(`${x.name} is in the pantry 🍙`);
+      });
+      const art = h("div.pet-buy-art", x.cat === "acc" || x.cat === "outfit" ? trusted(petSVG(looks.species, looks.coat, x.cat === "acc" ? x.key : looks.acc, x.cat === "outfit" ? x.key : looks.outfit)) : trusted(itemSVG(x.key, { phase: "day" })));
+      const qtyRow = x.cat === "food" ? h("div.chips", [1, 3, 5].map((n) => h("button.chip" + (qty === n ? ".on" : ""), { type: "button", onclick: (e) => { qty = n; e.currentTarget.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("on")); e.currentTarget.classList.add("on"); upd(); } }, `× ${n}`))) : null;
+      upd();
+      return h("div.stack", art, x.desc ? h("p.muted.center", x.desc) : null, qtyRow, h("p.center", "You have ", h("b", String(s.coins)), " coins"), go);
+    });
+  }
+  draw();
+  const off = bus.on("pet", (ns) => { s = ns; draw(); });
+  return () => { off(); offPage(); };
+}
+
+// ── style ──────────────────────────────────────────────────────────────────────
+async function renderStyle(view) {
+  const offPage = inPage(view);
+  let s = await base(view);
+  const p = looksOf(store.me);
+  const st = { species: p.species, coat: p.coat, acc: p.acc, outfit: p.outfit, name: store.me.profile?.cat_name || "" };
+  const body = h("div.stack.pet-maker");
+  view.append(h("div.pet-head-slot"), tabs("style"), body);
+  const name = h("input", { type: "text", maxlength: 20, placeholder: "Name" });
+  name.addEventListener("input", () => (st.name = name.value));
+  function draw() {
+    view.querySelector(".pet-head-slot").replaceChildren(head(s));
+    const preview = h("div.pet-preview"); preview.innerHTML = petSVG(st.species, st.coat, st.acc, st.outfit);
+    name.placeholder = coatOf(st.species, st.coat).name; name.value = st.name;
+    const chips = (opts, get, set) => h("div.chips", opts.map(([k, l, locked]) => h("button.chip" + (get() === k ? ".on" : "") + (locked ? ".locked" : ""), { type: "button", "aria-pressed": String(get() === k), onclick: () => { set(k); draw(); } }, l)));
+    const coatChip = ([k, c]) => { const b = h("button.coat-chip" + (st.coat === k ? ".on" : ""), { type: "button", title: c.name, "aria-label": c.name, onclick: () => { st.coat = k; draw(); } }); b.innerHTML = petSVG(st.species, k, "none", "none") + `<small>${c.name.replace(/[<>&]/g, "")}</small>`; return b; };
+    const lookChips = (cat, names) => chips(Object.entries(names).map(([k, l]) => [k, ownedCount(k, cat) ? l : `🔒 ${l} · ${priceOf(k, cat)}`, !ownedCount(k, cat)]), () => st[cat], (k) => {
+      if (ownedCount(k, cat)) st[cat] = k; else location.hash = `#/pet/shop/${cat}`;
+    });
+    body.replaceChildren(
+      preview,
+      h("label.field", h("span", "Name"), name),
+      h("div.field", h("span", "Animal"), chips(Object.entries(SPECIES).map(([k, x]) => [k, `${x.icon} ${x.name}`]), () => st.species, (k) => { st.species = k; st.coat = firstCoat(k); petVoice(k, "meow"); })),
+      h("div.field", h("span", "Look"), h("div.coat-grid", Object.entries(speciesOf(st.species).coats).map(coatChip))),
+      h("div.field", h("span", "Accessory"), lookChips("acc", ACCESSORIES)),
+      h("div.field", h("span", "Outfit"), lookChips("outfit", OUTFITS)),
+      h("small.muted", "Accessories and outfits use your theme's colours. 🔒 ones are in the shop. Your partner sees your pet too."),
+      h("div.grid2",
+        h("button.btn.ghost", { type: "button", onclick: () => petVoice(st.species, ["meow", "trill", "purr", "mrrow"][Math.floor(Math.random() * 4)]) }, "🔊 Hear it"),
+        h("button.btn", { type: "button", onclick: save }, "Save")));
+  }
+  async function save() {
+    const r = await petCall("looks", { species: st.species, coat: st.coat, acc: st.acc, outfit: st.outfit, name: st.name.trim() });
+    if (!r) return;
+    s = r;
+    store.me.profile = { ...store.me.profile, cat_species: st.species, cat_coat: st.coat, cat_acc: st.acc, cat_outfit: st.outfit, cat_name: st.name.trim() };
+    bus.emit("profile");
+    toast(`Say hi to ${st.name.trim() || coatOf(st.species, st.coat).name}!`);
+    draw();
+  }
+  draw();
+  return offPage;
+}
+
+// ── visiting your partner's pet ───────────────────────────────────────────────
+async function renderVisit(view) {
+  const offPage = inPage(view);
+  let s = await base(view);
+  view.append(h("div.pet-head-slot"), tabs("visit"));
+  const slot = view.querySelector(".pet-head-slot");
+  slot.replaceChildren(head(s));
+  if (!store.partner) {
+    view.append(h("div.card.center.pet-empty", sprite(looksOf(store.me), ".sit"),
+      h("h3", "Pets visit each other"), h("p.muted", "When you link with someone, your pets can visit each other's rooms, play together and send treats. It's optional: everything else works on your own."),
+      h("a.btn", { href: "#/settings/partner" }, "Link a partner")));
+    return offPage;
+  }
+  let v = await loadPartnerPet();
+  if (!v) { view.append(h("p.muted.center", "Couldn't reach your partner's pet just now.")); return offPage; }
+  const theirLooks = fixLooks(v.looks), mine = looksOf(store.me);
+  const who = store.partner.display_name;
+  const info = h("div.pet-visit-info"), roomBox = h("div.room-wrap"), btns = h("div.pet-actions");
+  view.append(info, roomBox, btns);
+  const room = mountRoom(roomBox, { room: v.room, looks: theirLooks, state: { needs: needsNow(v), asleep: v.asleep }, guest: s.visiting ? mine : null, label: `${who}'s room` });
+  function draw() {
+    info.replaceChildren(h("div.row", sprite(theirLooks, `.${v.mood}${v.asleep ? ".sleep" : ".sit"}`),
+      h("div.grow", h("h3", `${who}'s ${theirLooks.name}`), h("p.pet-feel", feeling(v, theirLooks.name)), h("small.muted", `Bond level ${v.level}`))), meters(v));
+    btns.replaceChildren(
+      h("button.pet-act" + (s.visiting ? ".on" : ""), { type: "button", onclick: toggleVisit }, petIcon("visit", "🏡"), h("span", s.visiting ? `Call ${mine.name} home` : `Send ${mine.name} over`)),
+      h("button.pet-act", { type: "button", onclick: giveSheet }, petIcon("gift", "🎁"), h("span", "Give a treat")),
+      h("button.pet-act", { type: "button", onclick: () => room.cuddle() }, petIcon("cuddle", "💗"), h("span", "Say hi")));
+  }
+  async function reload() { v = (await loadPartnerPet()) || v; room.update({ state: { needs: needsNow(v), asleep: v.asleep }, room: v.room, looks: fixLooks(v.looks), guest: s.visiting ? looksOf(store.me) : null }); draw(); }
+  async function toggleVisit() {
+    const r = await petCall("visit", { on: !s.visiting });
+    if (!r) return;
+    s = r; room.update({ guest: s.visiting ? mine : null });
+    if (s.visiting) toast(r.gained?.xp ? `Playdate! Both pets are happier 💞` : `${mine.name} went over to play`);
+    draw();
+  }
+  function giveSheet() {
+    const foods = itemsIn("food").filter((f) => f.key !== "kibble" && ownedCount(f.key, "food") > 0);
+    sheet(`A treat for ${theirLooks.name}`, (close) => h("div.stack",
+      foods.length ? h("div.pet-pick", foods.map((f) => h("button.pet-pick-i", { type: "button", onclick: async () => {
+        close(); const r = await petCall("give", { item: f.key }); if (!r) return;
+        s = r; room.feed(f.key); toast(`🎁 Sent ${f.name.toLowerCase()} to ${theirLooks.name}`);
+      } }, h("span.art", trusted(foodIcon(f.key))), h("b", f.name), h("small", `× ${ownedCount(f.key, "food")}`))))
+        : h("p.muted", "Your pantry is empty. Treats from the shop or the daily present can be sent."),
+      h("a.btn.ghost.block", { href: "#/pet/shop", onclick: close }, "Shop for treats")));
+  }
+  draw();
+  const offs = [bus.on("pet:remote", (m) => { if (m.by !== store.me?.id) reload(); }), bus.on("pet", (ns) => { s = ns; draw(); })];
+  const iv = setInterval(draw, 30000);
+  return () => { offs.forEach((o) => o()); clearInterval(iv); room.destroy(); offPage(); };
+}
+
+// ── games ───────────────────────────────────────────────────────────────────────
+async function renderGames(view) {
+  const offPage = inPage(view);
+  let s = await base(view);
+  const looks = looksOf(store.me);
+  const stage = h("div.pet-game");
+  const all = h("div");
+  view.append(h("div.pet-head-slot", head(s)), tabs("games"), h("h2.section-title", `Play with ${looks.name}`), stage, h("h2.section-title", "All games"), all);
+  function intro() {
+    const t = s.today || {};
+    stage.replaceChildren(h("div.card.pet-game-card", sprite(looks, ".happy"),
+      h("div.grow", h("b", "Catch the treats"), h("br"), h("small.muted", "30 seconds, no way to lose. Every treat caught is fun for your pet, and a few coins."),
+        t.game >= (pet.cat?.caps?.game ?? 40) ? h("small.muted", h("br"), "You've had today's coins from games: playing is still fun!") : null),
+      h("button.btn", { type: "button", onclick: run }, "Play")));
+  }
+  async function run() {
+    const score = await catchTreats(stage, looks);
+    const r = await petCall("game", { game: "catch", score });
+    if (r) { s = r; view.querySelector(".pet-head-slot").replaceChildren(head(s)); }
+    stage.replaceChildren(h("div.card.center.pet-game-card", h("div.grow", h("h3", `${score} treats caught!`), h("p", r?.gained?.coins ? `+${r.gained.coins} coins` : `${looks.name} had fun`), h("button.btn", { type: "button", onclick: run }, "Again"), " ", h("button.btn.ghost", { type: "button", onclick: intro }, "Done"))));
+    if (score >= 15) confetti(30);
+  }
+  intro();
+  const c = playRoutes.play.render(all);
+  return () => { offPage(); if (typeof c === "function") c(); };
+}
+
+export const petRoutes = {
+  pet: { title: () => petName(), render: renderRoom },
+  "pet/shop": { title: () => "Pet shop", back: "#/pet", render: renderShop },
+  "pet/style": { title: () => "Style", back: "#/pet", render: renderStyle },
+  "pet/visit": { title: () => (store.partner ? `${store.partner.display_name}'s pet` : "Visit"), back: "#/pet", render: renderVisit },
+  "pet/games": { title: () => "Games", back: "#/pet", render: renderGames },
+};
+/** The pet area's own pages, for the menu. */
+export const PET_PAGES = [["pet", "room", "🏡", "Room"], ["pet/shop", "shop", "🛍️", "Shop"], ["pet/style", "style", "🎀", "Style"], ["pet/visit", "visit", "💞", "Visit", true], ["pet/games", "games", "🎮", "Games"]];
+
+// ── Home: how your pet is, and one tap to help ─────────────────────────────────
+export function petCard() {
+  const box = h("section.card.pet-home", { "aria-label": "Your pet" }, h("small.muted", "…"));
+  let s = null;
+  const looks = () => looksOf(store.me);
+  const QUICK = { hunger: ["feed", "🍚", "Feed", () => act("feed", "kibble")], fun: ["play", "🧶", "Play", () => act("play")], energy: ["sleep", "🌙", "Nap time", () => act("sleep")],
+    clean: ["bathe", "🫧", "Bathe", () => act("bathe")], love: ["cuddle", "💗", "Cuddle", () => act("pet")] };
+  function draw() {
+    if (!s) return;
+    const n = needsNow(s), l = looks(), k = lowest(n), asleep = asleepNow(s);
+    const q = asleep ? ["cuddle", "💗", "Tuck in", () => act("pet")] : (k && n[k] < 70 && QUICK[k]) || QUICK.love;
+    const spr = sprite(l, `.${moodOf(n)}${asleep ? ".sleep" : ".sit"}`);
+    box.replaceChildren(
+      h("a.pet-home-go", { href: "#/pet", "aria-label": `Open ${l.name}'s room` }, spr),
+      h("div.grow",
+        h("a.pet-home-name", { href: "#/pet" }, h("b", l.name), h("small.muted", ` · Bond level ${s.level}`)),
+        h("p.pet-feel", feeling(s, l.name)),
+        h("div.pet-mini", NEEDS.map(([key, lab, e]) => h("span" + ((n[key] ?? 0) < 35 ? ".low" : ""), { title: `${lab} ${Math.round(n[key] ?? 0)}%` }, e, h("i", h("b", { style: { width: `${Math.round(n[key] ?? 0)}%` } })))))),
+      h("div.pet-home-acts",
+        h("button.btn.small", { type: "button", onclick: async (e) => { e.currentTarget.disabled = true; spr.className = "pet-sprite happy"; petVoice(l.species, "purr"); const r = await q[3](); if (r) { s = r; draw(); } } }, petIcon(q[0], q[1]), " ", q[2]),
+        s.daily ? h("a.btn.small.ghost", { href: "#/pet" }, petIcon("gift", "🎁"), " Present") : h("a.btn.small.ghost", { href: "#/pet" }, "Room")));
+  }
+  wirePet();
+  loadPet().then((x) => { s = x; draw(); }).catch(() => box.remove());
+  const off = bus.on("pet", (x) => { if (!box.isConnected) { off(); return; } s = x; draw(); });
+  return box;
+}

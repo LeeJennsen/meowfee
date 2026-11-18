@@ -46,7 +46,7 @@ furniture: bowl 0, table_round 70, armchair 110, dresser 100, bookshelf 120, sof
 rug:       rug_round 0, rug_stripe 40, rug_heart 60, rug_cloud 70
 plant:     plant_cactus 0, plant_tulips 35, plant_hanging 45, plant_monstera 50, plant_bonsai 80
 light:     lantern 50, lamp_mushroom 55, fairy_lights 60, lamp_floor 70, moon_lamp 90
-decor:     frame_heart 30, poster_fish 30, garland 35, clock 40, frame_pet 45, shelf_wall 50, mirror 70
+decor:     frame_heart 0, poster_fish 30, garland 35, clock 40, frame_pet 45, shelf_wall 50, mirror 70
 window:    win_square 0, win_round 60, win_arch 90, win_wide 120
 wall:      wp_cream 0, wp_stripes 40, wp_dots 40, wp_gingham 50, wp_hearts 50, wp_clouds 60, wp_leaves 60, wp_wainscot 70, wp_stars 80
 floor:     fl_wood 0, fl_checker 40, fl_carpet 50, fl_tatami 60, fl_herring 70, fl_marble 90
@@ -110,7 +110,8 @@ DEFAULT_ROOM = {
     "wall": "wp_cream",
     "floor": "fl_wood",
     "items": [
-        {"k": "win_square", "x": 200, "y": 84},
+        {"k": "win_square", "x": 210, "y": 86},
+        {"k": "frame_heart", "x": 96, "y": 96},
         {"k": "rug_round", "x": 200, "y": 262},
         {"k": "bed_cushion", "x": 86, "y": 268},
         {"k": "bowl", "x": 318, "y": 266},

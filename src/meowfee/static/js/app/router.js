@@ -4,6 +4,7 @@ import { chatRoutes, initCalls, unreadInit } from "../chat.js";
 import { mapRoutes } from "../map.js";
 import { lifeRoutes, toolGroups, toolsIn } from "../life.js";
 import { playRoutes, GAMES } from "../games.js";
+import { petRoutes, PET_PAGES } from "../pet/index.js";
 import { app } from "./session.js";
 import { startDevice } from "./device.js";
 import { icon, toolIcon } from "./icons.js";
@@ -25,18 +26,20 @@ import { single, simpleMode, applySimple } from "./solo.js";
 // ── router ─────────────────────────────────────────────────────────────────
 // Every place, with its name for who's here: on your own, Chat is your private
 // notes and the Map is your places.
-export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
+export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["pet", "🐾", "Pet"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
 const navLabel = (k, l) => (single() ? { chat: "Notes", map: "My places" }[k] || l : l);
-// The dock holds the main places only (3–5 tabs); everything else is in the menu.
-//   with a partner: Home · Chat · Map · Life · Play
-//   on your own:    Home · Notes · Life · Play   (your places are in the menu)
-//   simple mode:    Home · Chat/Notes · Life · More
+// The dock holds the main places only (at most 5 tabs); everything else is in the menu.
+// Your pet is a main place, in the middle of the dock. Play lives in the pet's area
+// ("Games") and in the menu; the Map stays a tab for couples, who use it most.
+//   with a partner: Home · Chat · Pet · Map · Life
+//   on your own:    Home · Notes · Pet · Life   (your places and Play are in the menu)
+//   simple mode:    Home · Chat/Notes · Pet · Life · More
 function dockItems() {
-  const keys = simpleMode() ? ["home", "chat", "life"] : single() ? ["home", "chat", "life", "play"] : NAV.map((x) => x[0]);
+  const keys = simpleMode() || single() ? ["home", "chat", "pet", "life"] : ["home", "chat", "pet", "map", "life"];
   return keys.map((k) => [k, navLabel(k, NAV.find((x) => x[0] === k)[2])]);
 }
 export const routes = { home: { title: () => "Meowfee", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/home" },
-  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes };
+  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes };
 
 // Live 2-player games need someone on the other side. Nothing else is locked:
 // on your own, Chat is your notes and the Map shows your places.
@@ -96,6 +99,7 @@ export function startApp() {
 const SUBS = {
   life: () => toolGroups().map(([g, keys]) => [g, toolsIn(keys).map((t) => [`life/${t.key}`, toolIcon(t.key, t.icon), t.name])]),
   play: () => [[null, GAMES.map((g) => [`play/${g.key}`, toolIcon(g.key, g.icon), g.name])]],
+  pet: () => [[null, PET_PAGES.filter((x) => !x[4] || store.partner).map(([href, , e, name]) => [href, toolIcon(href.replace("/", "_"), e), name])]],
 };
 const OPEN_KEY = "meowfee.side.open";
 const openGroups = () => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || []; } catch { return []; } };
