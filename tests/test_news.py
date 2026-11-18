@@ -1,0 +1,69 @@
+"""News feed parsing and caching (no network: a sample RSS file)."""
+
+import asyncio
+
+import pytest
+
+from meowfee.core.errors import BadRequest
+from meowfee.services import news
+
+RSS = """<?xml version="1.0"?><rss><channel>
+<item><title>Big storm hits coast - The Star</title><link>https://news.google.com/rss/articles/abc</link>
+<pubDate>Wed, 18 Nov 2026 07:00:00 GMT</pubDate>
+<description>&lt;a href="x"&gt;Big storm hits coast&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font&gt;The Star&lt;/font&gt;</description>
+<source url="https://thestar.com.my">The Star</source></item>
+<item><title>Rates - held - Reuters</title><link>javascript:alert(1)</link></item>
+<item><title>Markets rise - or fall - Bernama</title><link>https://news.google.com/rss/articles/def</link>
+<description>&lt;b&gt;Analysts&lt;/b&gt; expect more</description></item>
+</channel></rss>"""
+
+
+def test_parse():
+    items = news.parse_rss(RSS)
+    assert len(items) == 2  # the javascript: link is dropped
+    a, b = items
+    assert a["title"] == "Big storm hits coast" and a["source"] == "The Star"
+    assert a["published"].startswith("2026-11-18T07:00:00")
+    assert a["summary"] == ""  # only repeated the headline
+    assert b["title"] == "Markets rise - or fall" and b["source"] == "Bernama"
+    assert b["summary"] == "Analysts expect more"
+
+
+def test_urls():
+    assert "gl=MY" in news.build_url("MY", "ms") and "ceid=MY%3Ams" in news.build_url("MY", "ms")
+    assert "ceid=MY%3Azh-Hans" in news.build_url("MY", "zh") and "hl=zh-CN" in news.build_url("MY", "zh")
+    w = news.build_url("WORLD", "zh", "SPORTS")
+    assert "topic/SPORTS" in w and "gl=US" in w and "hl=en" in w
+    assert "search?q=a+b" in news.build_url("MY", "en", q="a b")
+
+
+def test_cache_and_stale(monkeypatch):
+    news._cache.clear()
+    calls = []
+    monkeypatch.setattr(news, "_fetch", lambda url: calls.append(url) or RSS)
+    assert len(asyncio.run(news.news("my"))["items"]) == 2
+    asyncio.run(news.news("MY"))
+    assert len(calls) == 1  # second call from the cache
+    # expire the entry, then fail: the last good copy is served
+    k = next(iter(news._cache))
+    news._cache[k] = (0, news._cache[k][1])
+
+    def boom(url):
+        raise OSError
+
+    monkeypatch.setattr(news, "_fetch", boom)
+    r = asyncio.run(news.news("MY"))
+    assert r["stale"] and len(r["items"]) == 2
+    r = asyncio.run(news.news("SG"))  # nothing cached: a clear error
+    assert r["items"] == [] and r["error"]
+
+
+def test_validation():
+    for kw in ({"region": "MYS"}, {"lang": "fr"}, {"topic": "GOSSIP"}, {"q": "x" * 101}):
+        with pytest.raises(BadRequest):
+            asyncio.run(news.news(**kw))
+
+
+def test_never_fetches_other_hosts():
+    with pytest.raises(ValueError):
+        news._fetch("https://example.com/rss")

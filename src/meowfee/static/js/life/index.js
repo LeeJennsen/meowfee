@@ -25,6 +25,7 @@ import { weather } from "./daily.js";
 import { outfit } from "./outfit.js";
 import { alarms } from "./alarms.js";
 import { health } from "./health.js";
+import { news, newsSummary } from "./news.js";
 import { period, periodMode } from "./period.js";
 import { us, single, simpleMode } from "../app/solo.js";
 
@@ -33,6 +34,7 @@ export const TOOLS = [
   { key: "weather", icon: "🌤️", name: "Weather", get desc() { return us("Live forecast for you and your partner", "Live forecast where you are"); }, render: weather },
   { key: "outfit", icon: "👗", name: "Outfit", desc: "What to wear: weather, occasion, your style and wardrobe", render: outfit },
   { key: "alarms", icon: "⏰", name: "Alarms", desc: "Sounds, snooze rules, wake-up challenges, naps, bedtime", render: alarms },
+  { key: "news", icon: "📰", name: "News", desc: "Latest headlines: your country or the world", render: news },
   { key: "insights", icon: "📊", name: "Insights", get desc() { return us("The two of you in numbers", "Your life in numbers"); }, render: insights },
   { key: "calendar", icon: "📅", name: "Calendar", get desc() { return us("Plans, reminders, free time together", "Plans and reminders"); }, render: calendar },
   { key: "budget", icon: "💰", name: "Money", desc: "Spending, pay & tax, investments, goals, calculators", render: budget },
@@ -97,14 +99,14 @@ export const TOOL_GROUPS = [
   ["Together", ["budget", "lists", "habits", "wishes"]],
   ["Body", ["health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Words & feelings", ["diary", "memos", "moods"]],
-  ["Every day", ["weather", "outfit", "alarms"]],
+  ["Every day", ["weather", "news", "outfit", "alarms"]],
 ];
 const SOLO_GROUPS = [
   ["Plans & money", ["calendar", "countdowns", "lists", "budget", "habits"]],
   ["Body", ["health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Words & feelings", ["diary", "memos", "moods"]],
   ["Memories", ["story", "photos", "letters", "wishes", "insights"]],
-  ["Every day", ["weather", "outfit", "alarms"]],
+  ["Every day", ["weather", "news", "outfit", "alarms"]],
 ];
 export const toolGroups = () => (single() ? SOLO_GROUPS : TOOL_GROUPS);
 // The Period tool shows when you track a cycle or your partner shares theirs (see periodMode()).
@@ -164,6 +166,7 @@ const SUMMARIES = {
     const w = (await loadItems("water")).find((x) => x.user_id === store.me.id && x.day === dayKey());
     return `${((w ? w.ml ?? (w.glasses || 0) * 250 : 0) / 1000).toFixed(1)} / ${(waterGoal(store.me) / 1000).toFixed(1)} L`;
   },
+  news: newsSummary,
   async habits() {
     const all = (await loadItems("habit")).filter((x) => !x.paused), today = dayKey();
     const done = all.filter((x) => (x.done?.[store.me.id] || []).includes(today)).length;
