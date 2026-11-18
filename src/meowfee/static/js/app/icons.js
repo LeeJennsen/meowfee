@@ -74,6 +74,8 @@ const PATHS = {
   weight: '<rect class="f" x="3.5" y="4" width="17" height="16.5" rx="4"/><path d="M7.5 11a4.5 4.5 0 0 1 9 0zM12 11l1.7-2.4"/>',
   period: flower(12, 12, 5, 5, 3.6) + '<circle cx="12" cy="12" r="1.7"/>',
   health: '<g transform="rotate(-45 12 12)"><rect class="f" x="3.2" y="8.3" width="17.6" height="7.4" rx="3.7"/><path d="M12 8.3v7.4"/></g>',
+  story: '<path class="f" d="M5 4.5h10.5a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h10.5"/><path d="M11.8 7.4c-.9-.9-2.6-.3-2.6 1 0 1.4 2.6 3 2.6 3s2.6-1.6 2.6-3c0-1.3-1.7-1.9-2.6-1z"/>',
+  period: '<circle class="f" cx="12" cy="12" r="3"/><path d="M12 9a3 3 0 1 1 3 3M15 12a3 3 0 1 1-3 3M12 15a3 3 0 1 1-3-3M9 12a3 3 0 1 1 3-3"/>',
   diary: '<rect class="f" x="4.5" y="3.5" width="15" height="17" rx="1.8"/><path d="M8 3.5v17M13 3.5v6.2l1.8-1.3 1.8 1.3V3.5"/>',
   memos: '<path class="f" d="M5.5 4h13A1.5 1.5 0 0 1 20 5.5v9L14.5 20h-9A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z"/><path d="M20 14.5h-4a1.5 1.5 0 0 0-1.5 1.5v4M8 9h8M8 12.5h4.5"/>',
   lists: '<path d="M11 6.5h9M11 12h9M11 17.5h9M3.6 6.6l1.5 1.5 2.6-3M3.6 12.1l1.5 1.5 2.6-3"/><rect class="f" x="3.6" y="15.5" width="4" height="4" rx="1"/>',
@@ -245,6 +247,13 @@ export function toolIcon(key, emoji = "", { style, cat } = {}) {
   const el = h(`span.ticon.ticon-${s}`, { "aria-hidden": "true", "data-cat": cat || CAT_OF[key] || "us" });
   el.innerHTML = svg(key, false);
   return el;
+}
+
+/** A main place (home, chat, life, play…) in the user's icon style: tabs, side menu. */
+export function placeIcon(key, opts = {}) {
+  const s = iconStyle();
+  if (s === "line" || !hasIcon(key)) return s === "emoji" && ICON_EMOJI[key] ? h("span.ticon.ticon-emoji", { "aria-hidden": "true" }, ICON_EMOJI[key]) : icon(key, opts);
+  return toolIcon(key, ICON_EMOJI[key] || "", { style: s, cat: "us" });
 }
 
 /** The user's icon style right now: "line", "soft" or "emoji". */

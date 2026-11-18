@@ -8,7 +8,7 @@ import { petRoutes, PET_PAGES } from "../pet/index.js";
 import { petIcon } from "../pet/icons.js";
 import { app } from "./session.js";
 import { startDevice } from "./device.js";
-import { icon, toolIcon } from "./icons.js";
+import { icon, toolIcon, placeIcon } from "./icons.js";
 import { enter, startCats } from "../fx/index.js";
 import { renderHome } from "./home.js";
 import { renderSettings, sharingSheet, settingsRoutes, linkPartnerBox, syncMyMusic } from "./settings.js";
@@ -114,7 +114,7 @@ function toggleGroup(k, el) {
 }
 function sidebar() {
   const sameClose = (e) => { if (e.currentTarget.getAttribute("href") === location.hash) closeDrawer(); };
-  const link = (k, l) => h("a.side-link", { href: `#/${k}`, "data-k": k, onclick: sameClose }, h("span.i", icon(k)), h("span.l", l),
+  const link = (k, l) => h("a.side-link", { href: `#/${k}`, "data-k": k, onclick: sameClose }, h("span.i", placeIcon(k)), h("span.l", l),
     k === "chat" ? h("span.badge.hidden", { id: "side-chat-badge" }) : null);
   const group = (k, l) => {
     const isOpen = openGroups().includes(k);
@@ -147,7 +147,12 @@ function moreIcon() {
 }
 
 // The icon style changed (Settings → Appearance): redraw the menu so its icons follow.
-addEventListener("meowfee:look", () => { const old = document.querySelector("aside.sidebar"); if (old) old.replaceWith(sidebar()); });
+// Icon style changed: redraw the side menu, the tab bar and the screen you're on.
+addEventListener("meowfee:look", () => {
+  const old = document.querySelector("aside.sidebar"); if (old) old.replaceWith(sidebar());
+  const nav = document.querySelector("nav.nav"); if (nav) { nav.replaceWith(navBar()); updateBadge(); }
+  if (document.querySelector("#view") && !location.hash.startsWith("#/settings")) route();   // settings redraws itself
+});
 // Long titles ("Appearance") shrink step by step until they fit beside the top-bar
 // buttons, instead of being cut off; short ones keep the full size. Refit when the
 // text is translated or the window changes size.
@@ -172,6 +177,10 @@ addEventListener("resize", () => fitTitle());
 // web fonts arrive after the first paint and make the text wider: fit again then
 document.fonts?.addEventListener?.("loadingdone", () => fitTitle());
 document.fonts?.ready.then(() => fitTitle());
+function navBar() {
+  return h("nav.nav", { "aria-label": "Main" }, dockItems().map(([k, l]) => h("a", { href: `#/${k}`, "data-k": k }, placeIcon(k), l, k === "chat" ? h("span.badge.hidden", { id: "chat-badge" }) : null)),
+    simpleMode() ? h("a.more", { href: "#", role: "button", "aria-label": "More places", onclick: (e) => { e.preventDefault(); toggleSidebar(); } }, moreIcon(), "More") : null);
+}
 export function shell() {
   applySimple();
   clear(app).append(
@@ -185,8 +194,7 @@ export function shell() {
         h("button.icon-btn.bell", { onclick: openActivity, title: "What's new", "aria-label": "What's new" }, icon("bell"), h("span.badge.hidden", { id: "bell-badge" })),
         h("button.icon-btn", { onclick: () => (location.hash = "#/settings"), title: "Settings", "aria-label": "Settings" }, icon("settings")))),
     h("main", { id: "view" }),
-    h("nav.nav", { "aria-label": "Main" }, dockItems().map(([k, l]) => h("a", { href: `#/${k}`, "data-k": k }, icon(k), l, k === "chat" ? h("span.badge.hidden", { id: "chat-badge" }) : null)),
-      simpleMode() ? h("a.more", { href: "#", role: "button", "aria-label": "More places", onclick: (e) => { e.preventDefault(); toggleSidebar(); } }, moreIcon(), "More") : null),
+    navBar(),
   );
   updateBadge();
   updateBell();

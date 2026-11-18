@@ -49,6 +49,7 @@ services:
       MEOWFEE_DATABASE_URL: ${MEOWFEE_DATABASE_URL:-sqlite+aiosqlite:////data/meowfee.db}
       MEOWFEE_MEDIA_DIR: /data/media
       MEOWFEE_COOKIE_SECURE: "true"
+      MEOWFEE_ADMINS: ${MEOWFEE_ADMINS:-}   # comma-separated usernames with the admin role
       MEOWFEE_TZ_OFFSET_HOURS: ${MEOWFEE_TZ_OFFSET_HOURS:-8}
     volumes:
       - data:/data

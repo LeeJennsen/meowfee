@@ -42,6 +42,7 @@ services:
       MEOWFEE_DATABASE_URL: postgresql+asyncpg://meowfee:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/meowfee
       MEOWFEE_REDIS_URL: redis://redis:6379/0
       MEOWFEE_COOKIE_SECURE: "true"
+      MEOWFEE_ADMINS: ${MEOWFEE_ADMINS:-}   # comma-separated usernames with the admin role
       MEOWFEE_LOG_LEVEL: ${MEOWFEE_LOG_LEVEL:-INFO}
       MEOWFEE_MAX_UPLOAD_MB: ${MEOWFEE_MAX_UPLOAD_MB:-8}
       MEOWFEE_MAX_FILE_MB: ${MEOWFEE_MAX_FILE_MB:-25}
