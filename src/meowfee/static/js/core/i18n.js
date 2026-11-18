@@ -3,7 +3,13 @@
 // strings for the chosen language as screens appear (text, placeholders, button
 // labels). It never touches what people write: messages, notes, names.
 // Add a string: put its exact English text below with "zh" and "ms".
-import { TEXT, PATTERNS as GEN_PATTERNS } from "./i18n-data.js";
+import { TEXT as BASE_TEXT, PATTERNS as BASE_PATTERNS } from "./i18n-data.js";
+// Each area keeps its own translations; later files win for the same English text.
+import { TEXT as AUTH_TEXT } from "./i18n-auth.js";
+import { TEXT as LOOK_TEXT } from "./i18n-look.js";
+import { TEXT as PERIOD_TEXT, PATTERNS as PERIOD_PATTERNS } from "./i18n-period.js";
+const TEXT = { ...BASE_TEXT, ...AUTH_TEXT, ...LOOK_TEXT, ...PERIOD_TEXT };
+const GEN_PATTERNS = { ...BASE_PATTERNS, ...PERIOD_PATTERNS };
 import { flushPrefs } from "./prefsync.js";
 const KEY = "meowfee.lang";
 export const LANGS = [["en", "English"], ["zh", "简体中文"], ["ms", "Bahasa Melayu"]];
