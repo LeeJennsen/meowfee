@@ -1,0 +1,77 @@
+// life/news — headlines for your country or the world, from Google News RSS
+// fetched by the server (/api/news), so your phone never contacts Google.
+// Top · World · your country · Topics · Search. The news itself is not translated.
+import { h, api, ago, store } from "../core.js";
+import { lang } from "../core/i18n.js";
+import { toolPage, sectionKey, keep, list, row, empty, segmented, button, banner } from "../ui/kit.js";
+import { REGIONS, regionName } from "../app/settings.js";
+
+const home = () => store.me?.profile?.country || "MY";
+const SECTIONS = [
+  { key: "top", label: "Top", icon: "news", cat: "day" },
+  { key: "world", label: "World", icon: "news", cat: "day" },
+  { key: "local", get label() { return regionName(home()); }, tab: "Local", icon: "news", cat: "day" },
+  { key: "topics", label: "Topics", icon: "news", cat: "day" },
+  { key: "search", label: "Search", icon: "search", cat: "day" },
+];
+const TOPICS = [["BUSINESS", "Business"], ["TECHNOLOGY", "Tech"], ["SPORTS", "Sports"], ["ENTERTAINMENT", "Entertainment"], ["SCIENCE", "Science"], ["HEALTH", "Health"]];
+const LS = "meowfee.news";
+const saved = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } };
+const remember = (patch) => { try { localStorage.setItem(LS, JSON.stringify({ ...saved(), ...patch })); } catch {} };
+const newsLang = () => (["ms", "zh"].includes(lang()) ? lang() : "en");
+const feed = ({ region, topic = "", q = "" }) =>
+  api(`/api/news?${new URLSearchParams({ region, lang: newsLang(), ...(topic ? { topic } : {}), ...(q ? { q } : {}) })}`);
+
+// Home summary: the top headline for the remembered region.
+export async function newsSummary() {
+  const r = await feed({ region: saved().region || home() });
+  return r.items?.[0]?.title || "";
+}
+
+const when = (iso) => { const t = Date.parse(iso); return t ? ago(t / 1000) : ""; };
+const story = (x) => row({ title: x.title, sub: [x.source, when(x.published)].filter(Boolean).join(" · "), href: x.url, chevron: true });
+// Articles open in a new tab, without handing over the referrer.
+const safeLinks = (el) => { el.querySelectorAll("a[href^='http']").forEach((a) => { a.target = "_blank"; a.rel = "noopener noreferrer"; }); return el; };
+
+export async function news(params, state, draw) {
+  keep("news", state, ["region", "topic", "q"]);
+  const s = saved();
+  state.region ||= s.region || home();
+  state.topic ||= s.topic || TOPICS[0][0];
+  state.q ??= "";
+  const key = sectionKey(params, SECTIONS);
+  const lines = (r, none) => r.error
+    ? [banner({ icon: "alert", tone: "warn", text: r.error, action: { label: "Try again", onclick: draw } })]
+    : [r.stale ? banner({ icon: "info", text: "Showing the last news we could get." }) : null,
+      r.items.length ? list(r.items.map(story)) : empty({ icon: "news", title: "Nothing to show", text: none })];
+
+  const picker = h("label", { style: "display:flex;gap:8px;align-items:center" }, h("span.muted", "Edition"),
+    h("select", { "aria-label": "Edition", onchange: (e) => { state.region = e.target.value; remember({ region: state.region }); draw(); } },
+      [["WORLD", "World"], ...REGIONS.map((c) => [c, regionName(c)]).sort((a, b) => a[1].localeCompare(b[1]))]
+        .map(([v, l]) => h("option", { value: v, selected: v === state.region }, l))));
+  const bar = (pick) => h("div", { style: "display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px" },
+    pick || h("span"), button("Refresh", draw, { icon: "repeat", small: true }));
+
+  let body;
+  try {
+    if (key === "top") body = [bar(picker), ...lines(await feed({ region: state.region }), "No top stories for this edition right now.")];
+    else if (key === "world") body = [bar(), ...lines(await feed({ region: "WORLD", topic: "WORLD" }), "No world news right now.")];
+    else if (key === "local") {
+      const c = state.region === "WORLD" ? home() : state.region;
+      body = [bar(), ...lines(await feed({ region: c, topic: "NATION" }), "No national news right now.")];
+    } else if (key === "topics") {
+      body = [segmented(TOPICS, state.topic, (v) => { state.topic = v; remember({ topic: v }); draw(); }, { label: "Topic" }),
+        bar(picker), ...lines(await feed({ region: state.region, topic: state.topic }), "No stories in this topic right now.")];
+    } else {
+      const input = h("input", { type: "search", value: state.q, placeholder: "Search the news", "aria-label": "Search the news", maxlength: 100, style: "flex:1" });
+      const go = () => { state.q = input.value.trim(); draw(); };
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+      body = [h("div", { style: "display:flex;gap:8px;margin-bottom:10px" }, input, button("Search", go, { small: true, kind: "" })), bar(picker),
+        ...(state.q ? lines(await feed({ region: state.region, q: state.q }), "Try other words.")
+          : [empty({ icon: "search", title: "Search the news", text: "Type a word or a name, then press Search." })])];
+    }
+  } catch {
+    body = [banner({ icon: "alert", tone: "warn", text: "Couldn't load the news. Check your connection.", action: { label: "Try again", onclick: draw } })];
+  }
+  return safeLinks(toolPage({ tool: "news", sections: SECTIONS, current: key, cls: "life-tool news" }, ...body.filter(Boolean)));
+}

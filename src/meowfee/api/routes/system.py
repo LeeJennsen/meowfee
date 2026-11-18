@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from meowfee.api.deps import CtxDep, UserDep, has_app_header
 from meowfee.services import foods, live, weather
 from meowfee.services import holidays as hol
+from meowfee.services import news as newsmod
 
 router = APIRouter(tags=["system"])
 STATIC = Path(__file__).resolve().parents[2] / "static"
@@ -96,6 +97,14 @@ async def get_holidays(user: UserDep, country: str = "MY", year: int | None = No
 @router.get("/api/holidays/countries")
 async def holiday_countries(user: UserDep):
     return hol.countries()
+
+
+@router.get("/api/news")
+async def get_news(user: UserDep, region: str = "", lang: str = "en", topic: str = "", q: str = ""):
+    """Headlines for a country or the world (Google News RSS, cached; fetched by the server)."""
+    if not region:
+        region = (user.profile or {}).get("country") or "MY"
+    return await newsmod.news(region, lang, topic, q)
 
 
 @router.get("/api/food/search")
