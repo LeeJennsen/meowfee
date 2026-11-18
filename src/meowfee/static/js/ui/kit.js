@@ -63,6 +63,7 @@
 //     core/i18n-kit.js.
 //   - Keep data and calculations untouched; the kit is presentation only.
 import { h, sheet } from "../core.js";
+import { catArt } from "./brand.js";
 import { toolIcon, hasIcon, currentIconStyle } from "../app/icons.js";
 
 // ── icons ─────────────────────────────────────────────────────────────────────
@@ -318,9 +319,9 @@ export function stat(label, value, { sub, tone, onclick, icon } = {}) {
 }
 
 /** Nothing here yet: an icon, one line and one clear action. */
-export function empty({ icon = "sparkle", emoji, title, text, action } = {}) {
-  return h("div.k-empty",
-    h("span.k-empty-i", leadOf({ icon, emoji })),
+export function empty({ icon = "sparkle", emoji, title, text, action, cat } = {}) {
+  return h("div.k-empty" + (cat === false ? "" : ".has-cat"),
+    cat === false ? h("span.k-empty-i", leadOf({ icon, emoji })) : catArt(cat || "auto", title || icon),
     title ? h("b", title) : null,
     text ? h("p", text) : null,
     action ? h("button.btn", { type: "button", onclick: action.onclick }, action.icon !== false ? glyph(action.icon || "add") : null, action.label) : null);

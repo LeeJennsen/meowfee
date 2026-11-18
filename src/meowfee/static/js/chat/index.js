@@ -5,6 +5,7 @@
 // formatting, drafts, quick replies, multi-select, offline outbox and send later.
 import { h, clear, api, post, patch, store, bus, send, toast, fail, sheet, confirmBox, timeOf, dateLabel, tsDay, ago, initial, backLayer } from "../core.js";
 import { currentRoute, updateBadge } from "../app.js";
+import { catArt } from "../ui/brand.js";
 import { NUDGES } from "../data.js";
 import { rich, emojiCount, firstUrl, fileSize, clock, fileIcon, plain } from "./format.js";
 import { uploadChatFile, compressImage, imageSize, videoMeta, viewPhoto, viewGallery } from "./media.js";
@@ -362,9 +363,9 @@ async function renderChat(view) {
     const prevH = msgs.scrollHeight, prevTop = msgs.scrollTop;
     const frag = document.createDocumentFragment();
     if (!S.list.length && !pending().length) {
-      frag.append(single() ? h("div.empty.notes-empty", h("span.big", "🔖"), h("b", "Your private notes"),
+      frag.append(single() ? h("div.empty.notes-empty", catArt("sleep"), h("b", "Your private notes"),
         h("small.muted", { style: { display: "block", marginTop: "6px" } }, "Jot down ideas, links, photos, voice notes and lists. Set a reminder with 📎 → Send later. Only you can see them."))
-        : h("div.empty", h("span.big", "💌"), `Say hi to ${store.partner?.display_name || "your partner"}!`,
+        : h("div.empty", catArt("peek"), `Say hi to ${store.partner?.display_name || "your partner"}!`,
           h("small.muted", { style: { display: "block", marginTop: "6px" } }, "Messages stay on your own server.")));
     }
     if (S.doneOld && S.list.length) frag.append(h("div.msg.system", single() ? "🔒 Your private notes start here" : "🔒 This is the start of your chat"));

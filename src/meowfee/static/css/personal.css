@@ -294,3 +294,23 @@
 .hub-views .hub-view { width: 38px; height: 38px; box-shadow: none; background: transparent; color: var(--ink-soft); }
 .hub-views .hub-view.on { background: var(--raised); color: var(--me-strong); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .hub-bar + section, .hub-bar + * { margin-top: 12px; }
+
+/* Linen: a fine woven crosshatch. The Muji palette uses it as its own paper (Calm look). */
+:root[data-bg="linen"]:not(.has-wall) body,
+:root[data-theme="muji"][data-look="calm"]:not([data-bg]):not(.has-wall) body {
+  background-image:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--ink) 2.6%, transparent) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 2.6%, transparent) 0 1px, transparent 1px 3px);
+  background-size: auto;
+}
+/* Oak grain: long, uneven vertical streaks in two tones, like a light oak tabletop. */
+:root[data-bg="wood"]:not(.has-wall) body {
+  background-image:
+    repeating-linear-gradient(90deg, color-mix(in srgb, #8a6a4a 5%, transparent) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(90deg, transparent 0 17px, color-mix(in srgb, #8a6a4a 4.5%, transparent) 17px 19px, transparent 19px 41px),
+    repeating-linear-gradient(91deg, transparent 0 53px, color-mix(in srgb, #b8946b 7%, transparent) 53px 56px, transparent 56px 97px),
+    linear-gradient(180deg, color-mix(in srgb, #d8c3a5 12%, transparent), transparent 40%);
+  background-size: auto;
+}
+.ap-bg-sample[data-sample="linen"] { background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--ink) 8%, transparent) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 8%, transparent) 0 1px, transparent 1px 3px); }
+.ap-bg-sample[data-sample="wood"] { background-image: repeating-linear-gradient(90deg, color-mix(in srgb, #8a6a4a 16%, transparent) 0 1px, transparent 1px 6px), repeating-linear-gradient(90deg, transparent 0 11px, color-mix(in srgb, #8a6a4a 14%, transparent) 11px 13px, transparent 13px 29px); background-color: color-mix(in srgb, #d8c3a5 22%, var(--paper)); }

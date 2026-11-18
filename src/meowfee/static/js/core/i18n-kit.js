@@ -277,6 +277,14 @@ export const TEXT = {
   "That didn't work. Try again.": ["没有成功，请再试一次。", "Tidak berjaya. Cuba lagi."],
   "Expires in a minute": ["1 分钟后到期", "Tamat dalam seminit"],
 };
+Object.assign(TEXT, {   // Muji café branding
+  "Muji café": ["Muji 咖啡馆", "Kafe Muji"],
+  "White paper and light oak, line icons, rounded corners. The default.": ["白纸与浅橡木色，线条图标，圆润边角。默认风格。", "Kertas putih dan kayu oak cerah, ikon garisan, sudut bulat. Lalai."],
+  "Soft pastel paper, round letters, line icons.": ["柔和粉彩纸张，圆润字体，线条图标。", "Kertas pastel lembut, huruf bulat, ikon garisan."],
+  "Linen": ["亚麻布", "Linen"],
+  "Oak grain": ["橡木纹", "Urat kayu oak"],
+  "Drag to spin, tap a heart, tap the cup to say hi": ["拖动旋转，点爱心，点杯子打招呼", "Seret untuk putar, ketik hati, ketik cawan untuk menyapa"],
+});
 export const PATTERNS = {
   // media
   "Works best with {1} and similar sites. YouTube often blocks servers, so it may not work.": ["{1} 等类似网站效果最好。YouTube 常常屏蔽服务器，可能无法使用。", "Paling berkesan dengan {1} dan laman serupa. YouTube sering menyekat pelayan, jadi mungkin tidak berfungsi."],

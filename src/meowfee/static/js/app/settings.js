@@ -321,10 +321,12 @@ function partnerPage(view) {
 // the account like the colours do.
 // Background patterns: [key, name]. "auto" is the style's own paper.
 const BG_PATTERNS = [["auto", "Style's own"], ["plain", "Plain"], ["dots", "Dot paper"], ["grid", "Grid"], ["lined", "Lined"],
-  ["gingham", "Gingham"], ["stripes", "Stripes"], ["hearts", "Hearts"], ["stars", "Stars"], ["waves", "Waves"]];
+  ["gingham", "Gingham"], ["stripes", "Stripes"], ["hearts", "Hearts"], ["stars", "Stars"], ["waves", "Waves"], ["linen", "Linen"], ["wood", "Oak grain"]];
 const LOOK_PRESETS = [
-  ["calm", "Calm", "Soft paper, round letters, line icons. The default.",
-    { look: "calm", icons: "line", font: "auto", size: "m", density: "comfy", corners: "round", contrast: "normal", hub: "cards" }],
+  ["muji", "Muji café", "White paper and light oak, line icons, rounded corners. The default.",
+    { look: "calm", theme: "muji", icons: "line", font: "auto", size: "m", density: "comfy", corners: "round", contrast: "normal", hub: "cards", bg: "auto" }],
+  ["calm", "Calm", "Soft pastel paper, round letters, line icons.",
+    { look: "calm", theme: "kinari", icons: "line", font: "auto", size: "m", density: "comfy", corners: "round", contrast: "normal", hub: "cards" }],
   ["clear", "Clear & simple", "Your phone's font, tidy lists, less decoration",
     { look: "calm", icons: "line", font: "clean", size: "m", density: "compact", corners: "soft", contrast: "normal", hub: "list" }],
   ["big", "Big & easy to read", "Larger, very clear text, stronger contrast, colour icons",
@@ -364,7 +366,7 @@ function lookPage(view) {
     onclick: async () => { themeSet({ theme: k }); again(); patch("/api/me", { profile: { theme: k } }).catch(() => {}); },
   }, h("i.venn", h("b", { style: { background: a } }), h("b", { style: { background: b } })), h("i.paper", { style: { background: paper } }), l);
   const look = t.look === "cafe" ? "cafe" : "calm";
-  const presetOn = (p) => Object.entries(p).every(([k, v]) => (k === "look" ? look : o[k]) === v);
+  const presetOn = (p) => Object.entries(p).every(([k, v]) => (k === "look" ? look : k === "theme" ? current : o[k]) === v);
   // a row of choices; each is a button with a title, a hint and an optional sample
   const choice = (key, k, title, hint, sample) => h("button.ap-opt" + (o[key] === k ? ".on" : ""), { "aria-pressed": String(o[key] === k), onclick: () => set({ [key]: k }) },
     sample || null, h("b", title), hint ? h("small", hint) : null);
@@ -383,7 +385,7 @@ function lookPage(view) {
     h("div.card", h("h3", "Quick styles"), h("p.muted", h("small", "One tap sets the look, icons, font and layout together. You can still change each one below.")),
       h("div.ap-presets", LOOK_PRESETS.map(([k, name, desc, p]) => h("button.ap-preset" + (presetOn(p) ? ".on" : ""), {
         "aria-pressed": String(presetOn(p)),
-        onclick: () => { themeSet(p); if (k === "calm") setMotion(false); again(); },
+        onclick: () => { themeSet(p); if (p.theme) patch("/api/me", { profile: { theme: p.theme } }).catch(() => {}); if (k === "calm" || k === "muji") setMotion(false); again(); },
       }, h("span.ap-dots", SAMPLE_ICONS.slice(0, 3).map(([ik, em]) => toolIcon(ik, em, { style: p.icons }))),
         h("b", { style: { fontFamily: fontSample(p.font, p.look) } }, name), h("small", desc))))),
     h("div.card", h("h3", "Preview"),
@@ -405,7 +407,7 @@ function lookPage(view) {
         h("button.chip" + ((t.mode || "light") === k ? ".on" : ""), { "aria-pressed": String((t.mode || "light") === k), onclick: () => { themeSet({ mode: k }); again(); } }, l)))),
     h("div.card", h("h3", "Background"),
       h("div.ap-bgs", BG_PATTERNS.map(([k, name]) => h("button.ap-bg" + (o.bg === k ? ".on" : ""), { "aria-pressed": String(o.bg === k), onclick: () => set({ bg: k }) },
-        h("span.ap-bg-sample", { "data-sample": k === "auto" ? (look === "cafe" ? "gingham" : "dots") : k }), h("small", name)))),
+        h("span.ap-bg-sample", { "data-sample": k === "auto" ? (look === "cafe" ? "gingham" : current === "muji" ? "linen" : "dots") : k }), h("small", name)))),
       backgroundRow(view, again)),
     h("div.card", h("h3", "Icons"),
       h("div.ap-opts.three",

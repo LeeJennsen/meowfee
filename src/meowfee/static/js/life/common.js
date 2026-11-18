@@ -1,10 +1,11 @@
 // life/common
 import { h, store, dayKey, fromKey, tsDay, dateLabel } from "../core.js";
 import { glyph } from "../ui/kit.js";
+import { catArt } from "../ui/brand.js";
 
 // ── common ───
 export const fab = (onclick, label = "+") => h("button.fab", { onclick, "aria-label": "Add" }, label);
-export const empty = (icon, text) => h("div.empty", h("span.big", icon), text);
+export const empty = (icon, text) => h("div.empty.has-cat", catArt("auto", String(text)), text);
 export const mine = (x) => x.user_id === store.me.id;
 export const who = (x) => mine(x) ? "You" : store.partner?.display_name;
 export function personChips(state, draw, { both = true } = {}) {

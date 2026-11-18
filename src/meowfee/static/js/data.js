@@ -2,6 +2,7 @@
 
 // [key, name, accent, second accent, paper, group]. The first one is the default.
 export const THEMES = [
+  ["muji", "Muji café", "#d8c3a5", "#b8946b", "#f6f3ee", "pastel"],
   ["kinari", "Kinari", "#d4a5ae", "#a7bca0", "#f5f3ef", "pastel"], ["sakuramochi", "Sakura mochi", "#e8a3b5", "#b9c9a2", "#fbf4f5", "pastel"],
   ["yomogi", "Yomogi", "#9cbf8f", "#e3b5a4", "#f2f5ef", "pastel"], ["sora", "Sora", "#9dbbd8", "#f0c6b5", "#f1f5f8", "pastel"],
   ["yuzu", "Yuzu", "#e0cb74", "#a9c2b0", "#f8f6ec", "pastel"], ["fuji", "Fuji", "#b9a6d9", "#e9b6c3", "#f5f3f8", "pastel"],
