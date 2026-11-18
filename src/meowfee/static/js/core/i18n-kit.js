@@ -4,6 +4,9 @@
 // Headings that only lost their emoji need nothing here: i18n.js also matches
 // every existing "🎯 Goals" as "Goals".
 export const TEXT = {
+  "Period expected": ["预计经期", "Haid dijangka"],
+  "Period (late)": ["经期（推迟）", "Haid (lewat)"],
+  "Memo": ["便签", "Memo"],
   // kit
   "More": ["更多", "Lagi"],
   "Sections": ["分区", "Bahagian"],
@@ -192,6 +195,10 @@ export const TEXT = {
   "For two": ["两人玩", "Untuk berdua"],
 };
 export const PATTERNS = {
+  "{1}'s period expected": ["{1} 的预计经期", "Haid {1} dijangka"],
+  "{1}'s fertile window": ["{1} 的易孕期", "Tempoh subur {1}"],
+  "Goal: {1}": ["目标：{1}", "Matlamat: {1}"],
+  "A letter unlocks: {1}": ["一封信解锁：{1}", "Surat dibuka: {1}"],
   "Add {1} ml": ["添加 {1} 毫升", "Tambah {1} ml"],
   "Drink goals: {1} of {2}": ["饮品目标：{1}/{2}", "Sasaran minuman: {1} daripada {2}"],
   "Goal: {1}": ["目标：{1}", "Sasaran: {1}"],

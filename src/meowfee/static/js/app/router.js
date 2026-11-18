@@ -168,6 +168,9 @@ function watchTitle() {
   titleWatch.observe(el, { childList: true, characterData: true, subtree: true });
 }
 addEventListener("resize", () => fitTitle());
+// web fonts arrive after the first paint and make the text wider: fit again then
+document.fonts?.addEventListener?.("loadingdone", () => fitTitle());
+document.fonts?.ready.then(() => fitTitle());
 export function shell() {
   applySimple();
   clear(app).append(

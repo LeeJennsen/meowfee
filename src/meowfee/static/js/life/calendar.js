@@ -7,6 +7,7 @@ import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, da
 import { EVENT_COLORS } from "../data.js";
 import { mine } from "./common.js";
 import { addDays } from "./kit.js";
+import { cycleInfo, trackState } from "./period.js";
 import { toolPage, card, list, row, empty, fab, segmented, monthSwitch, disclosure, button, glyph } from "../ui/kit.js";
 
 const SECTIONS = [{ key: "plans", label: "Calendar", icon: "calendar", cat: "us" }];
@@ -81,7 +82,8 @@ export function holidaySheet(draw) {
 }
 
 // Things that belong on the calendar without being added: birthdays, the
-// anniversary, countdowns, and (if you like) paydays and bills.
+// anniversary, countdowns, holidays, your cycle (and what your partner shares),
+// memo / list / goal / letter dates, and paydays and bills (on by default).
 export async function builtInEvents(withMoney = false) {
   const out = [];
   const c = store.couple;
@@ -89,6 +91,8 @@ export async function builtInEvents(withMoney = false) {
   for (const u of [store.me, store.partner]) if (u?.profile?.birthday) out.push({ title: `${u.display_name}'s birthday`, date: u.profile.birthday, repeat: "yearly", emoji: "🎂", color: "#f59e0b", builtin: true, category: "family" });
   for (const x of await loadItems("countdown").catch(() => [])) out.push({ title: x.title, date: x.date, emoji: x.emoji || "⏳", color: "#b28ee0", builtin: true, repeat: x.yearly ? "yearly" : "", src: "countdown" });
   out.push(...(await holidayEvents()));
+  // Each source on its own: one failing never blanks the rest of the calendar.
+  for (const more of [cycleEvents, partnerCycleEvents, dueDates]) out.push(...(await more().catch(() => [])));
   if (withMoney) for (const r of await loadItems("recurring").catch(() => [])) {
     if (r.active === false || !r.next || r.after || (r.private && !mine(r))) continue;
     out.push({ title: r.title, date: r.next, repeat: { monthly: "monthly", yearly: "yearly", weekly: "weekly" }[r.every] || "", every: r.every === "quarterly" ? 3 : 1, until: r.until,
@@ -96,18 +100,71 @@ export async function builtInEvents(withMoney = false) {
   }
   return out;
 }
+// Your cycle: the next three predicted periods (with their length) and fertile
+// windows. Only when you track, and only on your own calendar (cycle data is private).
+async function cycleEvents() {
+  const p = store.me?.profile || {};
+  if (trackState(p) !== "on" || !p.cycle_consent) return [];
+  const days = (await loadItems("cycle")).filter((d) => d.user_id === store.me.id);
+  const info = cycleInfo(days, p);
+  if (!info.next) return [];
+  const out = [];
+  for (let c = 0; c < 3; c++) {
+    const start = c === 0 && info.late ? dayKey() : addDays(info.next, c * info.cycle);
+    out.push({ title: c === 0 && info.late ? "Period (late)" : "Period expected", date: start, end_date: addDays(start, info.period - 1),
+      emoji: "🌸", color: "#e8577a", builtin: true, category: "health", src: "period", private: true });
+    const ov = addDays(addDays(info.next, c * info.cycle), -info.luteal);
+    if (ov > dayKey()) out.push({ title: "Fertile window", date: addDays(ov, -5), end_date: addDays(ov, 1), emoji: "🌼", color: "#e3bd4f", builtin: true, category: "health", src: "period", private: true });
+  }
+  return out;
+}
+// What your partner chose to share about their cycle.
+async function partnerCycleEvents() {
+  if (!store.partner?.profile?.cycle_shared) return [];
+  const s = (await api("/api/cycle/partner", { quiet: true }))?.share;
+  if (!s?.next_period) return [];
+  const name = store.partner.display_name || "Your partner";
+  const out = [{ title: `${name}'s period expected`, date: s.next_period, end_date: addDays(s.next_period, 4), emoji: "🌸", color: "#e8577a", builtin: true, category: "health", src: "period" }];
+  if (s.fertile_from && s.fertile_to) out.push({ title: `${name}'s fertile window`, date: s.fertile_from, end_date: s.fertile_to, emoji: "🌼", color: "#e3bd4f", builtin: true, category: "health", src: "period" });
+  return out;
+}
+// Dates set elsewhere in the app: memo reminders, list items due, goal deadlines,
+// letters that unlock.
+async function dueDates() {
+  const today = dayKey(), out = [];
+  const [memos, lists, goals, letters] = await Promise.all(["memo", "list", "goal", "letter"].map((k) => loadItems(k).catch(() => [])));
+  for (const m of memos) if (m.due && !m.archived) out.push({ title: m.title || (m.text || "").split("\n")[0].slice(0, 60) || "Memo", date: m.due, emoji: "🗒️", color: "#ae98e0", builtin: true, category: "other", src: "memo" });
+  for (const l of lists) for (const it of l.items || []) if (it.due && !it.done) out.push({ title: `${it.text || "To do"} · ${l.title || "List"}`, date: it.due, emoji: "✅", color: "#7fc39c", builtin: true, category: "other", src: "list" });
+  for (const g of goals) if (g.deadline && !g.done && !g.archived) out.push({ title: `Goal: ${g.title || g.name || "Goal"}`, date: g.deadline, emoji: "🎯", color: "#2fb36d", builtin: true, category: "other", src: "goal" });
+  for (const x of letters) if (x.unlock && x.unlock >= today && !x.opened_at && (x.to_self ? mine(x) : !mine(x))) out.push({ title: `A letter unlocks: ${x.prompt || "Open when…"}`, date: x.unlock, emoji: "💌", color: "#f0679a", builtin: true, category: "date", src: "letter" });
+  return out;
+}
+// Tapping an automatic entry opens where it came from.
+const SOURCE = { period: "#/life/period", memo: "#/life/memos", list: "#/life/lists", goal: "#/life/budget/goals", letter: "#/life/letters",
+  countdown: "#/life/countdowns", money: "#/life/budget/bills" };
+function openSource(e) { if (SOURCE[e.src]) location.hash = SOURCE[e.src]; }
+// The next few things after the chosen day (up to 60 days ahead), one row each;
+// a multi-day entry (a period, a trip) shows once, on its first day.
+function comingUp(on, from) {
+  const rows = [];
+  for (let n = 1; n <= 60 && rows.length < 6; n++) {
+    const k = addDays(from, n);
+    for (const e of on(k)) if (rows.length < 6 && !(e.end_date && k > e.date && addDays(k, -1) >= e.date && on(addDays(k, -1)).includes(e))) rows.push([e, k]);
+  }
+  return rows.length ? card({ title: "Coming up", icon: "calendar" }, list(rows.map(([e, k]) => eventRow(e, k, { when: true })))) : null;
+}
 const mineOrBoth = (e, f) => f === "all" || e.builtin || (f === "both" ? (e.who || "both") === "both" : f === "me" ? mine(e) : !mine(e) && (e.who || "both") !== "both");
 
 export async function calendar(_params, state, draw) {
   const own = await loadItems("event");
-  state.view ||= "month"; state.who ||= "all"; state.money ??= false;
+  state.view ||= "month"; state.who ||= "all"; state.money ??= true;
   const events = [...own, ...(await builtInEvents(state.money))].filter((e) => mineOrBoth(e, state.who) && (!state.cats?.size || state.cats.has(e.category || "other")));
   const q = (state.q || "").trim().toLowerCase();
   const today = dayKey();
   state.month ||= today.slice(0, 7);
   state.sel ||= today;
   const on = (k) => events.filter((e) => occursOn(e, k)).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-  const filterCount = (state.who !== "all" ? 1 : 0) + (state.cats?.size || 0) + (state.money ? 1 : 0);
+  const filterCount = (state.who !== "all" ? 1 : 0) + (state.cats?.size || 0) + (state.money ? 0 : 1);   // paydays & bills are on by default
   const filters = disclosure("Filters", { icon: "filter", sub: filterCount ? `${filterCount} on` : "Who, kind, paydays, holidays", open: !!state.fOpen, onToggle: (o) => { state.fOpen = o; } },
     store.partner ? segmented([["all", "Everyone"], ["both", "Together"], ["me", "Mine"], ["them", store.partner?.display_name || "Theirs"]], state.who, (v) => { state.who = v; draw(); }, { label: "Whose plans", small: true }) : null,
     h("div.chips", CATEGORIES.map(([k, e, l]) => h("button.chip" + (state.cats?.has(k) ? ".on" : ""), { onclick: () => { state.cats ||= new Set(); state.cats.has(k) ? state.cats.delete(k) : state.cats.add(k); draw(); } }, `${e} ${l}`))),
@@ -129,7 +186,7 @@ export async function calendar(_params, state, draw) {
     body = card({},
       weekSwitch(`${dateLabel(days[0])} – ${dateLabel(days[6])}`, () => { state.sel = addDays(state.sel, -7); draw(); }, () => { state.sel = addDays(state.sel, 7); draw(); }),
       h("ul.list.cal-week", days.map((k) => h("li.cal-week-day" + (k === today ? ".today" : ""), h("div.cal-week-date", h("b", fromKey(k).toLocaleDateString([], { weekday: "short" })), h("small", fromKey(k).getDate())),
-        h("div.grow", on(k).length ? on(k).map((e) => h("div.cal-chip", { style: { borderColor: colorOf(e) }, onclick: () => !e.builtin && openEvent(e, k) }, `${e.emoji || ""} ${e.time ? e.time + " " : ""}${e.title}`.trim())) : h("small.muted", "free"),
+        h("div.grow", on(k).length ? on(k).map((e) => h("div.cal-chip", { style: { borderColor: colorOf(e) }, onclick: () => (e.builtin ? openSource(e) : openEvent(e, k)) }, `${e.emoji || ""} ${e.time ? e.time + " " : ""}${e.title}`.trim())) : h("small.muted", "free"),
           h("button.linkish", { onclick: () => eventForm({ date: k }) }, glyph("add"), "Add"))))));
   } else {
     const [y, m] = state.month.split("-").map(Number);
@@ -147,7 +204,8 @@ export async function calendar(_params, state, draw) {
       monthSwitch(state.month, (mk) => { state.month = mk; draw(); }),
       h("div.cal", ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => h("div.dow", d)), cells)),
     card({ title: dateLabel(state.sel), icon: "calendar", action: { label: "Add on this day", icon: "add", onclick: () => eventForm({ date: state.sel }) } },
-      dayEvents.length ? list(dayEvents.map((e) => eventRow(e, state.sel))) : h("p.muted", "Nothing planned."))];
+      dayEvents.length ? list(dayEvents.map((e) => eventRow(e, state.sel))) : h("p.muted", "Nothing planned.")),
+    comingUp(on, state.sel)];
   }
   const search = h("input.tool-search", { type: "search", placeholder: "Search plans", value: state.q || "", "aria-label": "Search plans" });
   search.addEventListener("change", () => { state.q = search.value; draw(); });
@@ -171,10 +229,10 @@ function freeTime(own) {
     h("div.chips", slots.map(([k, part]) => h("button.chip", { onclick: () => eventForm({ date: k, category: "date", emoji: "💕", time: part === "evening" ? "19:30" : "" }) }, `${dateLabel(k)} · ${part}`)))) : null;
 }
 
-export function eventRow(e, k) {
+export function eventRow(e, k, { when = false } = {}) {
   const c = catOf(e);
-  return row({ emoji: e.emoji || c?.[1] || "📅", title: e.title, onclick: e.builtin ? null : () => openEvent(e, k),
-    sub: [k && k !== e.date && e.end_date ? `day ${Math.round((fromKey(k) - fromKey(e.date)) / 864e5) + 1}` : null, e.time ? `${e.time}${e.end ? `–${e.end}` : ""}` : "all day",
+  return row({ emoji: e.emoji || c?.[1] || "📅", title: e.title, onclick: e.builtin ? (SOURCE[e.src] ? () => openSource(e) : null) : () => openEvent(e, k),
+    sub: [when ? dateLabel(k) : null, k && k !== e.date && e.end_date ? `day ${Math.round((fromKey(k) - fromKey(e.date)) / 864e5) + 1}` : null, e.time ? `${e.time}${e.end ? `–${e.end}` : ""}` : "all day",
       e.end_date && e.end_date !== e.date ? `until ${dateLabel(e.end_date)}` : null, e.builtin ? null : (e.who || "both") === "both" ? "both of us" : nameOf(e.user_id), e.location, e.repeat ? `repeats${e.every > 1 ? ` every ${e.every}` : ""} ${e.repeat}` : null, e.remind != null ? "reminder" : null].filter(Boolean).join(" · "),
     trailing: h("i", { style: { width: "10px", height: "10px", borderRadius: "50%", background: colorOf(e), flex: "none" } }) });
 }
