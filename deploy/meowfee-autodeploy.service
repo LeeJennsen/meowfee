@@ -1,0 +1,14 @@
+[Unit]
+Description=Meowfee auto-deploy (pull master after CI passes, rebuild, roll back if unhealthy)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=azureuser
+Environment=HOME=/home/azureuser
+WorkingDirectory=/home/azureuser/meowfee
+ExecStart=/home/azureuser/meowfee/scripts/autodeploy.sh
+# A first build on a 1 GB VM is slow; rollback needs a second build.
+TimeoutStartSec=30min
+Nice=10
