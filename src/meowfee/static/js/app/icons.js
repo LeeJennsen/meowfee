@@ -1,19 +1,145 @@
-// app/icons — line icons drawn for Meowfee (stroke = currentColor), used in the dock and top bar.
+// app/icons — Meowfee's own line icons, drawn for this app (no third-party paths).
+// Grid: 24×24, live area 2–22, stroke 1.8 = currentColor, round caps and joins.
+// Shapes marked class="f" get a soft fill in the "filled" variant (the active tab).
+//
+//   icon(name, { filled })   → <span class="i"><svg>…</svg></span>   (dock, top bar, buttons)
+//   toolIcon(key, emoji)     → the icon for a Life tool / game / place in the user's
+//                              chosen icon style: line, soft colour tile, or the emoji.
 import { h } from "../core.js";
 
+// ── little geometry helpers (keep hearts, flowers and stars identical everywhere) ──
+const n = (v) => +v.toFixed(2);
+// A heart w wide whose lobes start at y = top; it is 0.85·w tall.
+function heart(cx, top, w, cls = "") {
+  const r = w / 4, y = top + r;
+  return `<path${cls} d="M${n(cx)} ${n(y)}A${n(r)} ${n(r)} 0 0 0 ${n(cx - 2 * r)} ${n(y)}C${n(cx - 2 * r)} ${n(y + 1.25 * r)} ${n(cx - 0.7 * r)} ${n(y + 1.9 * r)} ${n(cx)} ${n(y + 2.4 * r)}`
+    + `C${n(cx + 0.7 * r)} ${n(y + 1.9 * r)} ${n(cx + 2 * r)} ${n(y + 1.25 * r)} ${n(cx + 2 * r)} ${n(y)}A${n(r)} ${n(r)} 0 0 0 ${n(cx)} ${n(y)}z"/>`;
+}
+// The outline of `k` round petals (radius rp) set d away from the centre.
+function flower(cx, cy, k, d, rp) {
+  const half = Math.PI / k;
+  const t = d * Math.cos(half) - Math.sqrt(rp * rp - (d * Math.sin(half)) ** 2);   // notch between petals
+  const pt = (a) => `${n(cx + t * Math.cos(a))} ${n(cy + t * Math.sin(a))}`;
+  let p = `M${pt(-Math.PI / 2 - half)}`;
+  for (let i = 0; i < k; i++) p += `A${rp} ${rp} 0 1 1 ${pt(-Math.PI / 2 + half + (2 * Math.PI * i) / k)}`;
+  return `<path class="f" d="${p}z"/>`;
+}
+function star(cx, cy, R, r) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5, rad = i % 2 ? r : R;
+    pts.push(`${n(cx + rad * Math.cos(a))} ${n(cy + rad * Math.sin(a))}`);
+  }
+  return `<path class="f" d="M${pts.join("L")}z"/>`;
+}
+const F = ' class="f"';
+
 const PATHS = {
-  home: '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>',
-  chat: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8L6.5 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 11h.01M12 11h.01M16 11h.01" stroke-width="2.6"/>',
-  map: '<path d="M12 20.5s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="9.5" r="2.4"/>',
-  life: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M8 14h3"/>',
-  play: '<path d="M7.5 8.5h9a4.5 4.5 0 0 1 4.3 5.8l-.6 2a2.6 2.6 0 0 1-4.5.9L14.2 15H9.8l-1.5 2.2a2.6 2.6 0 0 1-4.5-.9l-.6-2A4.5 4.5 0 0 1 7.5 8.5z"/><path d="M8.5 11v3M7 12.5h3M15.5 12h.01M17 13.5h.01" />',
-  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
-  bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
-  settings: '<path d="M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9"/><circle cx="15" cy="7.5" r="2.2"/><circle cx="9" cy="16.5" r="2.2"/>',
+  // ── places (dock, sidebar, top bar) ──
+  home: '<path class="f" d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>',
+  chat: '<path class="f" d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8L6.5 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 11h.01M12 11h.01M16 11h.01" stroke-width="2.6"/>',
+  map: '<path class="f" d="M12 20.5s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="9.5" r="2.4"/>',
+  life: '<rect class="f" x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M8 14h3"/>',
+  play: '<path class="f" d="M7.5 8.5h9a4.5 4.5 0 0 1 4.3 5.8l-.6 2a2.6 2.6 0 0 1-4.5.9L14.2 15H9.8l-1.5 2.2a2.6 2.6 0 0 1-4.5-.9l-.6-2A4.5 4.5 0 0 1 7.5 8.5z"/><path d="M8.5 11v3M7 12.5h3M15.5 12h.01M17 13.5h.01" />',
+  search: '<circle class="f" cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
+  bell: '<path class="f" d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  settings: '<path d="M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9"/><circle class="f" cx="15" cy="7.5" r="2.2"/><circle class="f" cx="9" cy="16.5" r="2.2"/>',
+
+  // ── Life tools ──
+  story: heart(9.5, 8, 13, F) + heart(18, 2.6, 5.2),
+  weather: '<circle cx="8" cy="8.2" r="2.8"/><path d="M8 3.9V2.7M3.7 8.2H2.5M4.96 5.16l-.86-.86M11.04 5.16l.86-.86M4.96 11.24l-.86.86M12.3 8.2h1.2"/>'
+    + '<path class="f" d="M9 20h8.5a3.5 3.5 0 0 0 .5-6.96A4.5 4.5 0 0 0 9.6 13.6 3.2 3.2 0 0 0 9 20z"/>',
+  outfit: '<path class="f" d="M9 3.8 4.2 6.2l-1.7 4.3 3 1.3L7 10.2v10.3h10V10.2l1.5 1.6 3-1.3-1.7-4.3L15 3.8a3 3 0 0 1-6 0z"/>',
+  alarms: '<circle class="f" cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.3 1.5M3.8 6.8l2.8-2.8M20.2 6.8l-2.8-2.8M7.2 18.6l-1.6 1.9M16.8 18.6l1.6 1.9"/>',
+  insights: '<path d="M3.5 20.5h17"/><rect class="f" x="5" y="12" width="3.2" height="5.5" rx="1"/><rect class="f" x="10.4" y="5" width="3.2" height="12.5" rx="1"/><rect class="f" x="15.8" y="8.5" width="3.2" height="9" rx="1"/>',
+  calendar: '<rect class="f" x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.8h17M8 3v3.6M16 3v3.6"/><path d="M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01" stroke-width="2.4"/>',
+  budget: '<path class="f" d="M4.5 7.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-12a2 2 0 0 1-2-2z"/><path d="M4.5 7.5V7a2 2 0 0 1 2-2h9.5a1 1 0 0 1 1 1v1.5M20 11.2h-3a1.8 1.8 0 0 0 0 3.6h3"/>',
+  food: '<path class="f" d="M3.5 11.5h17a8.5 7.2 0 0 1-17 0z"/><path d="M9.5 20.5h5M12.5 9 18.5 3M15.5 9.8l5-4.6"/>',
+  exercise: '<rect class="f" x="5" y="6.5" width="3.2" height="11" rx="1.3"/><rect class="f" x="15.8" y="6.5" width="3.2" height="11" rx="1.3"/><path d="M2.6 10v4M21.4 10v4M8.2 12h7.6"/>',
+  sleep: '<path class="f" d="M19.5 14.6A8 8 0 1 1 9.4 4.5a8.4 8.4 0 0 0 10.1 10.1z"/><path d="M14.5 3h3.3l-3.3 3.6h3.3"/>',
+  water: '<path class="f" d="M12 3.2s6.2 6.4 6.2 11.2a6.2 6.2 0 0 1-12.4 0C5.8 9.6 12 3.2 12 3.2z"/><path d="M9.2 14.6a2.8 2.8 0 0 0 2.3 2.7"/>',
+  weight: '<rect class="f" x="3.5" y="4" width="17" height="16.5" rx="4"/><path d="M7.5 11a4.5 4.5 0 0 1 9 0zM12 11l1.7-2.4"/>',
+  period: flower(12, 12, 5, 5, 3.6) + '<circle cx="12" cy="12" r="1.7"/>',
+  health: '<g transform="rotate(-45 12 12)"><rect class="f" x="3.2" y="8.3" width="17.6" height="7.4" rx="3.7"/><path d="M12 8.3v7.4"/></g>',
+  diary: '<rect class="f" x="4.5" y="3.5" width="15" height="17" rx="1.8"/><path d="M8 3.5v17M13 3.5v6.2l1.8-1.3 1.8 1.3V3.5"/>',
+  memos: '<path class="f" d="M5.5 4h13A1.5 1.5 0 0 1 20 5.5v9L14.5 20h-9A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z"/><path d="M20 14.5h-4a1.5 1.5 0 0 0-1.5 1.5v4M8 9h8M8 12.5h4.5"/>',
+  lists: '<path d="M11 6.5h9M11 12h9M11 17.5h9M3.6 6.6l1.5 1.5 2.6-3M3.6 12.1l1.5 1.5 2.6-3"/><rect class="f" x="3.6" y="15.5" width="4" height="4" rx="1"/>',
+  photos: '<rect class="f" x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="15.5" cy="9.2" r="1.6"/><path d="M3.5 16.5l4.8-4.8 4 4 2.2-2.2 6 5.2"/>',
+  moods: '<circle class="f" cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01" stroke-width="2.6"/><path d="M8.5 14.2a4 4 0 0 0 7 0"/>',
+  countdowns: '<path d="M6.5 3.5h11M6.5 20.5h11"/><path class="f" d="M8 3.5v2.6a4.5 4.5 0 0 0 1.6 3.4L12 12l2.4-2.5A4.5 4.5 0 0 0 16 6.1V3.5M8 20.5v-2.6a4.5 4.5 0 0 1 1.6-3.4L12 12l2.4 2.5a4.5 4.5 0 0 1 1.6 3.4v2.6z"/>',
+  letters: '<rect class="f" x="3" y="5" width="18" height="14" rx="2.2"/><path d="M3.6 6.6 12 11.2l8.4-4.6"/>' + heart(12, 13, 5.2),
+  habits: '<path class="f" d="M12 21c-3.6 0-6.5-2.7-6.5-6.3 0-3.4 2.3-5.4 3.6-7.7.3 1.7 1.2 2.9 2.4 3.4.8-3.6 2.1-5.8 4.1-7.4.1 3.3 3.9 5.6 3.9 11.2 0 3.9-2.9 6.8-6.5 6.8z"/><path d="M12 21a2.6 2.6 0 0 1-2.6-2.6c0-1.9 1.4-2.9 2.6-4.6 1.2 1.7 2.6 2.7 2.6 4.6A2.6 2.6 0 0 1 12 21z"/>',
+  wishes: '<rect class="f" x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7M12 8v12.5"/><path d="M12 8C10.6 5 7.2 3.9 7.2 6.1 7.2 7.4 9.2 8 12 8zM12 8c1.4-3 4.8-4.1 4.8-1.9 0 1.3-2 1.9-4.8 1.9z"/>',
+
+  // ── games ──
+  watch: '<rect class="f" x="3" y="4.5" width="18" height="12.5" rx="2.5"/><path d="M10.5 8.4v4.7l3.9-2.35z"/><path d="M9 20.5h6"/>',
+  ttt: '<path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/>',
+  c4: '<rect class="f" x="3.5" y="4" width="17" height="14.5" rx="2.5"/><path d="M5.5 18.5v2M18.5 18.5v2"/><circle cx="8.2" cy="8.8" r="1.5"/><circle cx="12" cy="8.8" r="1.5"/><circle cx="15.8" cy="8.8" r="1.5"/><circle cx="8.2" cy="13.6" r="1.5"/><circle cx="12" cy="13.6" r="1.5"/><circle cx="15.8" cy="13.6" r="1.5"/>',
+  draw: '<path class="f" d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.4-1.3-1.6-1.3-2.8 0-.9.7-1.5 1.6-1.5h2.2a4.2 4.2 0 0 0 4.2-4.2c0-3.8-3.8-6.8-8.5-6.8z"/><path d="M7.8 12h.01M9.3 8h.01M13.6 7.2h.01" stroke-width="2.6"/>',
+  memory: '<path d="M5.5 16V5a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 16.5 5"/><rect class="f" x="8.5" y="6.5" width="11" height="14" rx="2"/>' + heart(14, 11.2, 5),
+  wyr: '<path d="M12 21v-7.5M12 13.5 6.5 8M12 13.5 17.5 8M6.5 8v4M6.5 8h4M17.5 8v4M17.5 8h-4"/>',
+  cards: '<rect class="f" x="5" y="3.5" width="14" height="17" rx="2.2"/><path d="M9.8 9.6a2.2 2.2 0 1 1 3.1 2c-.6.3-.9.8-.9 1.4v.5"/><path d="M12 16.6h.01" stroke-width="2.6"/>',
+  rps: '<circle class="f" cx="6.5" cy="6.8" r="2.6"/><circle class="f" cx="6.5" cy="17.2" r="2.6"/><path d="M8.7 8.3 20 16.5M8.7 15.7 20 7.5"/>',
+  word: '<path d="M3.5 18.5 7.6 6.5l4.1 12M5 14.5h5.2"/><path d="M14.8 9.2a2.6 2.6 0 1 1 3.7 2.4c-.7.3-1 .9-1 1.5v.7"/><path d="M17.5 17.8h.01" stroke-width="2.6"/>',
+
+  // ── actions ──
+  add: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path class="f" d="M4.2 19.8l.9-4.5L15.6 4.8a1.6 1.6 0 0 1 2.3 0l1.3 1.3a1.6 1.6 0 0 1 0 2.3L8.7 18.9z"/><path d="M13.6 6.8l3.6 3.6"/>',
+  delete: '<path d="M4.5 6.5h15M9.5 6.5V4.5h5v2"/><path class="f" d="M6.5 6.5l.9 12.2A1.5 1.5 0 0 0 8.9 20h6.2a1.5 1.5 0 0 0 1.5-1.3l.9-12.2"/><path d="M10.2 10.5v6M13.8 10.5v6"/>',
+  share: '<path d="M12 14.5V3.5M8 7.5l4-4 4 4"/><path class="f" d="M8.5 10.5h-2A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5h-2"/>',
+  lock: '<rect class="f" x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="2.8"/>',
+  pin: '<path class="f" d="M9 3.5h6M10 3.5v5L7 12v1.5h10V12l-3-3.5v-5"/><path d="M12 13.5v7"/>',
+  star: star(12, 12.4, 9, 4),
+  heart: heart(12, 5, 17, F),
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
 };
 
-export function icon(name) {
-  const el = h("span.i", { "aria-hidden": "true" });
-  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${PATHS[name] || ""}</svg>`;
+export const ICON_NAMES = Object.keys(PATHS);
+export const hasIcon = (name) => Object.hasOwn(PATHS, name);
+
+function svg(name, filled) {
+  let body = PATHS[name] || "";
+  body = filled ? body.replaceAll(' class="f"', ' class="f" fill="currentColor" fill-opacity=".22"') : body;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">${body}</svg>`;
+}
+
+/** A line icon. `filled` adds a soft fill (use it for the active tab). */
+export function icon(name, { filled = false } = {}) {
+  const el = h("span.i" + (filled ? ".filled" : ""), { "aria-hidden": "true" });
+  el.innerHTML = svg(name, filled);
+  return el;
+}
+
+// ── icon styles for tools, games and places ────────────────────────────────
+// Soft colour tiles: one pastel per group, the same groups as the Life hub.
+export const ICON_CATS = {
+  us: ["story", "calendar", "countdowns", "photos", "letters", "insights"],
+  together: ["budget", "lists", "habits", "wishes"],
+  body: ["health", "period", "food", "exercise", "sleep", "water", "weight"],
+  words: ["diary", "memos", "moods"],
+  day: ["weather", "outfit", "alarms"],
+  play: ["watch", "ttt", "c4", "draw", "memory", "wyr", "cards", "rps", "word"],
+};
+const CAT_OF = Object.fromEntries(Object.entries(ICON_CATS).flatMap(([c, ks]) => ks.map((k) => [k, c])));
+export const ICON_STYLES = ["line", "soft", "emoji"];
+
+function iconStyle() {
+  try { const s = JSON.parse(localStorage.getItem("meowfee.theme") || "{}").icons; return ICON_STYLES.includes(s) ? s : "line"; } catch { return "line"; }
+}
+
+/**
+ * The icon for a Life tool, game or place, in the user's icon style.
+ * key: the tool/game key ("water", "ttt", "home"…); emoji: today's emoji, used for
+ * the "Classic emoji" style and for any key without a drawn icon.
+ * Sizes follow the surrounding font-size (1em line icon, 1.4em soft tile).
+ */
+export function toolIcon(key, emoji = "", { style } = {}) {
+  const s = ICON_STYLES.includes(style) ? style : iconStyle();
+  if (s === "emoji" || !hasIcon(key)) return h("span.ticon.ticon-emoji", { "aria-hidden": "true" }, emoji);
+  const el = h(`span.ticon.ticon-${s}`, { "aria-hidden": "true", "data-cat": CAT_OF[key] || "us" });
+  el.innerHTML = svg(key, false);
   return el;
 }
