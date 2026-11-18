@@ -1,8 +1,8 @@
 // Meowfee service worker: caches the app shell so it opens offline and installs as an app.
 // API calls always go to the network.
-const CACHE = "meowfee-v4";
+const CACHE = "meowfee-v5";
 // The minimum to open offline. Every other file is cached the first time it loads.
-const SHELL = ["/", "/static/css/app.css", "/static/css/stickers.css", "/static/css/effects.css", "/static/css/editor.css", "/static/css/calm.css", "/static/css/layout.css", "/static/css/simple.css", "/static/css/period.css", "/static/css/auth.css", "/static/css/personal.css", "/static/icon.svg", "/static/manifest.webmanifest",
+const SHELL = ["/", "/static/css/app.css", "/static/css/stickers.css", "/static/css/effects.css", "/static/css/editor.css", "/static/css/calm.css", "/static/css/layout.css", "/static/css/simple.css", "/static/css/period.css", "/static/css/auth.css", "/static/css/kit.css", "/static/css/personal.css", "/static/icon.svg", "/static/manifest.webmanifest",
   "/static/js/theme-boot.js", "/static/js/app.js", "/static/vendor/leaflet/leaflet.js", "/static/vendor/leaflet/leaflet.css"];
 
 self.addEventListener("install", (e) => {

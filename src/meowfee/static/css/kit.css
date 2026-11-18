@@ -1,0 +1,222 @@
+/* kit — the standard tool page (js/ui/kit.js). Only theme tokens are used, so the
+   calm and café looks, dark mode and Appearance (density, corners, text size,
+   contrast, icon style) all apply. Sizes are rem/em so text size scales them. */
+
+/* ── tab bar: one row of sections under the top bar ──────────────────────────── */
+.k-tabs { margin: 0 -2px 14px; border-bottom: 1px solid var(--rule); }
+.k-tabs-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.k-tabs.scroll .k-tabs-row { grid-auto-columns: minmax(76px, max-content); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.k-tabs.scroll .k-tabs-row::-webkit-scrollbar { display: none; }
+.k-tab {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 56px; padding: 6px 4px 9px; border: 0; background: none; cursor: pointer; scroll-snap-align: start;
+  color: var(--ink-soft); font: inherit; font-size: .74rem; font-weight: 700; line-height: 1.15; border-radius: var(--r-ctl, 12px) var(--r-ctl, 12px) 0 0;
+  transition: color .15s, background .15s;
+}
+.k-tab-i { font-size: 1.3rem; line-height: 1; display: grid; place-items: center; height: 1.45rem; }
+.k-tab-i .ticon-soft { font-size: .95rem; }
+.k-tab-i .ticon-line { color: inherit; }
+.k-tab-l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-tab[aria-selected="true"] { color: var(--me-strong); }
+.k-tab[aria-selected="true"]::after {
+  content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--me-strong);
+}
+.k-tab[aria-selected="true"] .ticon-line .f { fill: currentColor; fill-opacity: .22; }
+.k-tab:not([aria-selected="true"]) .ticon-soft { filter: saturate(.55); opacity: .85; }
+.k-tab:focus-visible { outline: 2px solid var(--me-strong); outline-offset: -2px; }
+@media (hover: hover) { .k-tab:hover { color: var(--ink); background: color-mix(in srgb, var(--me) 6%, transparent); } }
+
+/* ── headings ───────────────────────────────────────────────────────────────── */
+.k-head { margin: 0 2px 12px; }
+.k-head-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.k-title { display: flex; align-items: center; gap: 10px; margin: 2px 0 0; font-family: var(--display); font-size: 1.22rem; line-height: 1.3; }
+.k-title .k-ic { font-size: 1.15em; }
+.k-sub { margin: 2px 0 0; color: var(--ink-soft); font-size: .86rem; }
+.k-crumb {
+  display: inline-flex; align-items: center; gap: 4px; margin: 0 0 4px -6px; padding: 4px 8px; min-height: 32px;
+  border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; border-radius: var(--r-pill, 99px);
+}
+.k-crumb .ticon-soft { background: none; box-shadow: none; width: 1em; height: 1em; }
+.k-crumb .ticon-emoji { display: none; }
+.k-crumb::before { content: "‹"; font-size: 1.1rem; line-height: 1; }
+.k-crumb:has(.ticon-line, .ticon-soft)::before { content: none; }
+.k-crumb .ticon-line { color: inherit; }
+@media (hover: hover) { .k-crumb:hover { color: var(--ink); background: var(--paper-2); } }
+.k-group-title { font-size: .8rem; font-weight: 700; color: var(--ink-soft); margin: 16px 6px 6px; letter-spacing: .02em; }
+.k-group:first-child .k-group-title { margin-top: 2px; }
+
+/* ── cards ───────────────────────────────────────────────────────────────────── */
+.k-card-head { display: flex; align-items: center; gap: 8px; margin: -2px 0 8px; min-height: 32px; }
+.k-card-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; line-height: 1.3; }
+.k-card-title > span { overflow: hidden; text-overflow: ellipsis; }
+.k-card-title .k-ic { font-size: 1.1em; }
+.k-note { color: var(--ink-soft); font-size: .8rem; white-space: nowrap; }
+.k-act {
+  display: inline-flex; align-items: center; gap: 2px; flex: none; min-height: 32px; padding: 4px 6px 4px 10px; margin-right: -6px;
+  border: 0; background: none; color: var(--me-strong); font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; border-radius: var(--r-pill, 99px);
+}
+.k-act .k-ic { font-size: 1.05em; }
+.k-act .ticon-line { color: inherit; }
+.k-act .ticon-soft { background: none; box-shadow: none; }
+.k-act .ticon-emoji { display: none; }
+.k-act:has(.ticon-emoji)::after { content: "›"; font-size: 1.05rem; margin-left: 2px; }
+@media (hover: hover) { .k-act:hover { background: var(--me-tint); } }
+.k-card.k-warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--rule)); background: color-mix(in srgb, var(--warn) 7%, var(--raised)); }
+.k-card.k-bad { border-color: color-mix(in srgb, var(--bad) 45%, var(--rule)); background: color-mix(in srgb, var(--bad) 6%, var(--raised)); }
+.k-card.k-good { border-color: color-mix(in srgb, var(--good) 40%, var(--rule)); background: color-mix(in srgb, var(--good) 6%, var(--raised)); }
+
+/* ── list rows: icon · title / subtitle · value · chevron ───────────────────── */
+.k-list { list-style: none; margin: 0; padding: 0; }
+.k-row { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--rule); }
+.k-row:last-child { border-bottom: 0; }
+.k-row-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 2px; min-height: 52px;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none;
+}
+button.k-row-main, a.k-row-main { cursor: pointer; border-radius: var(--r-ctl, 12px); }
+button.k-row-main:focus-visible, a.k-row-main:focus-visible { outline: 2px solid var(--me-strong); outline-offset: 0; }
+@media (hover: hover) { :is(button, a).k-row-main:hover { background: color-mix(in srgb, var(--me) 5%, transparent); } }
+.k-row.on .k-row-main { background: var(--me-tint); }
+.k-lead {
+  flex: none; width: 2.4rem; height: 2.4rem; display: grid; place-items: center; font-size: 1.3rem; line-height: 1;
+  border-radius: calc(var(--r-tile, 16px) * .7); background: var(--paper-2);
+}
+.k-lead:has(> .ticon-soft) { background: none; }
+.k-lead > .ticon-soft { font-size: 1.22rem; width: 2.4rem; height: 2.4rem; border-radius: inherit; }
+.k-lead > .ticon-soft svg { width: 55%; height: 55%; }
+.k-lead > .ticon-line { font-size: 1.25rem; }
+.k-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.k-row-title { font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.k-row-sub { color: var(--ink-soft); font-size: .8rem; line-height: 1.35; overflow-wrap: anywhere; }
+.k-text .progress { margin-top: 6px; }
+.k-val { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; max-width: 48%; }
+.k-val b { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.k-val small { color: var(--ink-soft); font-size: .76rem; white-space: nowrap; }
+.k-val.k-in b { color: var(--good); }
+.k-val.k-out b { color: var(--bad); }
+.k-val.k-muted b { color: var(--ink-soft); }
+.k-chev { flex: none; color: var(--ink-soft); font-size: 1.05rem; display: grid; place-items: center; }
+.k-chev .ticon { color: inherit; }
+.k-chev .ticon-soft { background: none; box-shadow: none; width: 1em; height: 1em; }
+.k-chev .ticon-soft svg { width: 100%; height: 100%; }
+.k-chev .ticon-emoji { color: var(--ink-soft); }
+.k-trail { flex: none; display: flex; align-items: center; gap: 6px; }
+.k-emoji { line-height: 1; }
+/* rows directly on the page (not in a card) sit on a raised sheet */
+.k-panel > .k-list, .k-more-list .k-list {
+  background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r, 18px); padding: 2px 12px; box-shadow: var(--shadow, none);
+}
+
+/* ── numbers ────────────────────────────────────────────────────────────────── */
+.k-stat small { display: flex; align-items: center; gap: 5px; }
+.k-stat small .k-ic { font-size: 1.05em; }
+.k-stat.tap { font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.k-stat.tap:focus-visible { outline: 2px solid var(--me-strong); outline-offset: 2px; }
+
+/* ── empty state ───────────────────────────────────────────────────────────── */
+.k-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 26px 16px 22px; color: var(--ink-soft); }
+.k-empty-i { font-size: 2.2rem; line-height: 1; margin-bottom: 4px; }
+.k-empty-i .ticon-line { width: 3.2rem; height: 3.2rem; padding: .8rem; border-radius: 50%; background: var(--paper-2); color: var(--me-strong); }
+.k-empty-i .ticon-soft { font-size: 2.2rem; }
+.k-empty b { color: var(--ink); font-size: 1rem; }
+.k-empty p { margin: 0 0 8px; max-width: 32ch; font-size: .88rem; }
+.k-empty .btn, .k-banner .btn, .btn:has(> .k-ic) { display: inline-flex; align-items: center; gap: 6px; }
+.btn > .k-ic .ticon-line, .btn > .ticon-line { color: inherit; }
+.btn > .ticon-soft { background: none; box-shadow: none; color: inherit; }
+
+/* ── the one primary action ─────────────────────────────────────────────────── */
+.k-fab {
+  width: auto; height: 52px; min-width: 52px; padding: 0 20px 0 16px; border-radius: calc(var(--r-pill, 99px) * 1); display: inline-flex; align-items: center; gap: 8px;
+  font: inherit; font-size: .95rem; font-weight: 700; animation: none;
+}
+:root:not([data-corners]) .k-fab { border-radius: 26px; }
+.k-fab .k-ic { font-size: 1.35rem; }
+.k-fab .ticon-line { color: inherit; }
+.k-fab .ticon-soft { background: none; box-shadow: none; color: inherit; }
+.bars-hidden .k-fab .k-fab-l { display: none; }
+.bars-hidden .k-fab { padding: 0; width: 52px; justify-content: center; }
+
+/* ── segmented control ─────────────────────────────────────────────────────── */
+.k-seg {
+  display: flex; gap: 2px; padding: 3px; margin: 0 0 12px; border-radius: var(--r-pill, 99px);
+  background: var(--paper-2); border: 1px solid var(--rule); max-width: 100%;
+}
+.k-seg.scroll { overflow-x: auto; scrollbar-width: none; }
+.k-seg.scroll::-webkit-scrollbar { display: none; }
+.k-seg-b {
+  flex: 1 1 0; min-width: max-content; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 36px; padding: 5px 12px; border: 0; border-radius: var(--r-pill, 99px); background: none; cursor: pointer;
+  color: var(--ink-soft); font: inherit; font-size: .84rem; font-weight: 700; white-space: nowrap;
+}
+.k-seg-b[aria-checked="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent); }
+.k-seg-b:focus-visible { outline: 2px solid var(--me-strong); outline-offset: 1px; }
+.k-seg-b .ticon-line { color: inherit; }
+.k-seg-b .ticon-soft { font-size: .85rem; }
+.k-seg.small .k-seg-b { min-height: 32px; font-size: .8rem; padding: 4px 10px; }
+.card .k-seg { background: var(--paper); }
+
+/* ── month switcher ────────────────────────────────────────────────────────── */
+.k-month { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.k-month-b {
+  flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--rule); background: var(--raised); color: var(--ink); font-size: 1.1rem;
+}
+.k-month-b:disabled { opacity: .4; cursor: default; }
+.k-month-b .ticon { color: inherit; }
+.k-month-b .ticon-soft { background: none; box-shadow: none; }
+.k-month-l { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+.k-month-l b { font-family: var(--display); font-weight: 500; font-size: 1.08rem; }
+.k-month-now { border: 0; background: none; color: var(--me-strong); font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; padding: 0 6px; }
+
+/* ── disclosure ────────────────────────────────────────────────────────────── */
+.k-more { margin: 4px 0 12px; border: 1px solid var(--rule); border-radius: var(--r, 18px); background: color-mix(in srgb, var(--raised) 70%, transparent); }
+.k-more > summary {
+  list-style: none; display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; min-height: 48px; border-radius: inherit;
+}
+.k-more > summary::-webkit-details-marker { display: none; }
+.k-more > summary:focus-visible { outline: 2px solid var(--me-strong); outline-offset: 0; }
+.k-more-l { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.k-more-l small { color: var(--ink-soft); font-size: .8rem; }
+.k-more-chev { color: var(--ink-soft); transition: transform .2s; display: grid; }
+.k-more-chev .ticon { color: inherit; }
+.k-more-chev .ticon-soft { background: none; box-shadow: none; }
+.k-more[open] > summary .k-more-chev { transform: rotate(180deg); }
+.k-more-body { padding: 0 10px 4px; }
+.k-more-body > .card:last-child { margin-bottom: 10px; }
+
+/* ── banners ───────────────────────────────────────────────────────────────── */
+.k-banner {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 0 0 12px; border-radius: var(--r-ctl, 14px);
+  border: 1px solid var(--rule); background: var(--raised); font-size: .88rem; line-height: 1.4;
+}
+.k-banner > .k-ic { font-size: 1.2rem; flex: none; }
+.k-banner-t { flex: 1; min-width: 0; }
+.k-banner .btn { flex: none; }
+.k-banner.k-warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--rule)); background: color-mix(in srgb, var(--warn) 9%, var(--raised)); }
+.k-banner.k-warn > .ticon-line { color: color-mix(in oklab, var(--warn), var(--ink) 35%); }
+.k-banner.k-bad { border-color: color-mix(in srgb, var(--bad) 45%, var(--rule)); background: color-mix(in srgb, var(--bad) 8%, var(--raised)); }
+.k-banner.k-bad > .ticon-line { color: var(--bad); }
+.k-banner.k-good { border-color: color-mix(in srgb, var(--good) 40%, var(--rule)); background: color-mix(in srgb, var(--good) 8%, var(--raised)); }
+.k-banner.k-info { background: var(--me-tint); border-color: color-mix(in srgb, var(--me) 40%, var(--rule)); }
+
+/* ── Appearance ───────────────────────────────────────────────────────────── */
+:root[data-density="compact"] .k-row-main { padding-top: 6px; padding-bottom: 6px; min-height: 44px; }
+:root[data-density="compact"] .k-tab { min-height: 48px; padding-top: 4px; padding-bottom: 6px; }
+:root[data-density="compact"] .k-tabs { margin-bottom: 10px; }
+:root[data-density="compact"] .k-lead { width: 2.1rem; height: 2.1rem; }
+:root[data-density="compact"] .k-lead > .ticon-soft { width: 2.1rem; height: 2.1rem; }
+:root[data-density="compact"] .k-empty { padding: 18px 12px 16px; }
+:root[data-contrast="more"] .k-tab { color: var(--ink); }
+:root[data-contrast="more"] .k-tab[aria-selected="true"]::after { height: 4px; background: var(--ink); }
+body.simple .k-tab { min-height: 60px; font-size: .8rem; }
+body.simple .k-row-main { min-height: 56px; }
+body.simple .k-seg-b { min-height: 44px; }
+body.simple .k-act { min-height: 44px; }
+/* in the café look the tabs get the café's bolder line */
+[data-look="cafe"] .k-tab[aria-selected="true"]::after { height: 4px; background: var(--me); }
+[data-look="cafe"] .k-title { font-weight: 400; }
+
+/* wide screens: the tab bar doesn't stretch across the whole page */
+@media (min-width: 700px) {
+  .k-tabs:not(.scroll) .k-tabs-row { grid-auto-columns: minmax(96px, 128px); }
+}

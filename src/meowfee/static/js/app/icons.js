@@ -33,6 +33,16 @@ function star(cx, cy, R, r) {
   return `<path class="f" d="M${pts.join("L")}z"/>`;
 }
 const F = ' class="f"';
+// A cog: `k` flat-topped teeth between radius r (root) and R (tip).
+function gear(cx, cy, k, R, r) {
+  const pts = [], step = (2 * Math.PI) / k, tw = step * 0.22, rw = step * 0.3;
+  for (let i = 0; i < k; i++) {
+    const a = -Math.PI / 2 + i * step;
+    for (const [ang, rad] of [[a - rw, r], [a - tw, R], [a + tw, R], [a + rw, r]]) pts.push(`${n(cx + rad * Math.cos(ang))} ${n(cy + rad * Math.sin(ang))}`);
+  }
+  return `<path class="f" d="M${pts.join("L")}z"/>`;
+}
+const CAL = '<rect class="f" x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.8h17M8 3v3.6M16 3v3.6"/>';
 
 const PATHS = {
   // ── places (dock, sidebar, top bar) ──
@@ -95,6 +105,61 @@ const PATHS = {
   heart: heart(12, 5, 17, F),
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  chevron: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+  "chevron-down": '<path d="m5.5 9.5 6.5 6.5 6.5-6.5"/>',
+  undo: '<path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H15a5 5 0 0 1 0 10h-3"/>',
+  repeat: '<path d="M4 12v-1.5A3.5 3.5 0 0 1 7.5 7H19l-3-3M20 12v1.5a3.5 3.5 0 0 1-3.5 3.5H5l3 3"/>',
+  swap: '<path d="M4 8.5h15l-3.5-3.5M20 15.5H5l3.5 3.5"/>',
+  income: '<path d="M12 3.5v12M6.5 10 12 15.5 17.5 10"/><path class="f" d="M4.5 17.5v1.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-1.5"/>',
+  expense: '<path d="M12 15.5v-12M6.5 9 12 3.5 17.5 9"/><path class="f" d="M4.5 17.5v1.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-1.5"/>',
+  download: '<path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path class="f" d="M4 15v3.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V15"/>',
+  filter: '<path class="f" d="M4 5h16l-6.2 7.6v5.9L10.2 20v-7.4z"/>',
+  info: '<circle class="f" cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.8h.01" stroke-width="2.6"/>',
+  alert: '<path class="f" d="M10.3 4.9a2 2 0 0 1 3.4 0l7.1 12.6a2 2 0 0 1-1.7 3H4.9a2 2 0 0 1-1.7-3z"/><path d="M12 9.5v4.5"/><path d="M12 17h.01" stroke-width="2.6"/>',
+  bulb: '<path class="f" d="M8.6 15.6A6.3 6.3 0 1 1 15.4 15.6c-.6.5-.9 1.1-.9 1.8v.1h-5v-.1c0-.7-.3-1.3-.9-1.8z"/><path d="M9.5 20.5h5"/>',
+  sparkle: '<path class="f" d="M12 3.5c.8 4.6 3.9 7.7 8.5 8.5-4.6.8-7.7 3.9-8.5 8.5-.8-4.6-3.9-7.7-8.5-8.5 4.6-.8 7.7-3.9 8.5-8.5z"/>',
+  clock: '<circle class="f" cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  user: '<circle class="f" cx="12" cy="8" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
+  users: '<circle class="f" cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5a6.2 6.2 0 0 1 12.4 0"/><path d="M15.2 5.4a3.3 3.3 0 0 1 0 6.2M17.4 13.9a6.2 6.2 0 0 1 3.8 5.6"/>',
+  grid: '<rect class="f" x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect class="f" x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
+  gear: gear(12, 12, 8, 9.2, 6.9) + '<circle cx="12" cy="12" r="2.6"/>',
+  doc: '<path class="f" d="M6.5 3.5h8l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M14.5 3.5V8H19M8.5 12.5h7M8.5 16h5"/>',
+  cup: '<path class="f" d="M5 8.5h11V14a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14z"/><path d="M16 10.5h1.2a2.5 2.5 0 0 1 0 5H16M8.2 3.5v2.5M12 3.5v2.5M4 21h13"/>',
+  glass: '<path class="f" d="M6 4h12l-1.6 15.1a1.6 1.6 0 0 1-1.6 1.4H9.2a1.6 1.6 0 0 1-1.6-1.4z"/><path d="M6.6 9.5h10.8"/>',
+
+  // ── money ──
+  overview: '<rect class="f" x="3.5" y="3.5" width="7.5" height="9" rx="1.8"/><rect x="13" y="3.5" width="7.5" height="5.5" rx="1.8"/><rect x="3.5" y="14.5" width="7.5" height="6" rx="1.8"/><rect class="f" x="13" y="11" width="7.5" height="9.5" rx="1.8"/>',
+  receipt: '<path class="f" d="M6 3.5h12v17l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
+  bank: '<path class="f" d="M3.5 9.5 12 4l8.5 5.5z"/><path d="M6 9.5v7.5M10 9.5v7.5M14 9.5v7.5M18 9.5v7.5M4.5 17h15M3.5 20.5h17"/>',
+  chain: '<g transform="rotate(-45 12 12)"><rect class="f" x="2.5" y="9" width="10.5" height="6" rx="3"/><rect x="11" y="9" width="10.5" height="6" rx="3"/></g>',
+  compass: '<circle class="f" cx="12" cy="12" r="8.5"/><path d="m15.6 8.4-2.1 5.1-5.1 2.1 2.1-5.1z"/>',
+  forecast: '<circle class="f" cx="12" cy="10.5" r="6.5"/><path d="M6.8 20.5h10.4l-1.6-3.4H8.4z"/><path d="M9.3 8.7a3 3 0 0 1 2.4-1.9"/>',
+  envelope: '<rect class="f" x="3" y="5.5" width="18" height="13" rx="2.2"/><path d="m3.6 7.2 8.4 6 8.4-6"/>',
+  target: '<circle class="f" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  calculator: '<rect class="f" x="5" y="3" width="14" height="18" rx="2.2"/><rect x="8" y="6" width="8" height="3.5" rx=".8"/><path d="M8.6 13h.01M12 13h.01M15.4 13h.01M8.6 16.8h.01M12 16.8h.01M15.4 16.8h.01" stroke-width="2.4"/>',
+  fees: '<circle class="f" cx="10.5" cy="10.5" r="6.5"/><path d="m15.3 15.3 5 5"/><path d="M10.5 7.2v6.6M12.4 8.6H9.8a1.2 1.2 0 0 0 0 2.4h1.4a1.2 1.2 0 0 1 0 2.4H8.6"/>',
+  live: '<circle class="f" cx="12" cy="12" r="2.2"/><path d="M8.3 8.3a5.2 5.2 0 0 0 0 7.4M15.7 8.3a5.2 5.2 0 0 1 0 7.4M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"/>',
+  trending: '<path class="f" d="M3.5 17.5 9 12l3.5 3.5 7.5-7.5v12.5H3.5z" stroke="none"/><path d="M3.5 17.5 9 12l3.5 3.5 7.5-7.5"/><path d="M15 8h5v5"/>',
+  briefcase: '<rect class="f" x="3.5" y="7.5" width="17" height="12.5" rx="2.2"/><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.8h17M12 11.6v2.4"/>',
+  report: '<rect class="f" x="4" y="3.5" width="16" height="17" rx="2.2"/><path d="M8 16.5v-3M12 16.5V8M16 16.5v-5.5"/>',
+  sprout: '<path d="M12 20.5V11.5"/><path class="f" d="M12 12.5C12 8.5 9.6 6 5 6c0 4 2.4 6.5 7 6.5zM12 10.5c0-3.6 2.2-5.8 6.8-5.8 0 3.6-2.2 5.8-6.8 5.8z"/><path d="M7.5 20.5h9"/>',
+  bills: CAL + '<path d="M9.2 15.4a2.9 2.9 0 0 1 5.2-1.7M14.8 15.2a2.9 2.9 0 0 1-5.2 1.7"/><path d="M14.6 12v1.9h-1.9M9.4 18.6v-1.9h1.9"/>',
+  "money-date": CAL + heart(12, 12.2, 7.5),
+  coins: '<ellipse class="f" cx="9" cy="7" rx="5.5" ry="2.5"/><path d="M3.5 7v4c0 1.4 2.5 2.5 5.5 2.5M3.5 11v4c0 1.4 2.5 2.5 5.5 2.5"/><ellipse class="f" cx="15" cy="14" rx="5.5" ry="2.5"/><path d="M9.5 14v3.5c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5V14"/>',
+  scale: '<path d="M12 4v16.5M7.5 20.5h9M5 7h14"/><path class="f" d="M2.8 14 5 8l2.2 6a2.2 2.2 0 0 1-4.4 0zM16.8 14 19 8l2.2 6a2.2 2.2 0 0 1-4.4 0z"/>',
+  creditcard: '<rect class="f" x="3" y="5.5" width="18" height="13" rx="2.2"/><path d="M3 10h18M6.5 14.5h3.5"/>',
+  wallet: '<path class="f" d="M4.5 7.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-12a2 2 0 0 1-2-2z"/><path d="M4.5 7.5V7a2 2 0 0 1 2-2h9.5a1 1 0 0 1 1 1v1.5M20 11.2h-3a1.8 1.8 0 0 0 0 3.6h3"/>',
+};
+
+// The emoji each icon stands for in the "Classic emoji" style (when the caller gives none).
+export const ICON_EMOJI = {
+  home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
+  add: "➕", edit: "✏️", delete: "🗑️", share: "📤", lock: "🔒", more: "⋯", pin: "📌", star: "⭐", heart: "💗", check: "✔️", close: "✖️",
+  chevron: "›", undo: "↩️", repeat: "🔁", swap: "🔁", income: "📥", expense: "📤", download: "📥", filter: "🔎", info: "ℹ️", alert: "⚠️",
+  bulb: "💡", sparkle: "✨", clock: "🕒", user: "🙋", users: "👫", grid: "▦", gear: "⚙️", doc: "📜", cup: "☕", glass: "🥛",
+  overview: "🏠", receipt: "🧾", bank: "🏦", chain: "⛓️", compass: "🧭", forecast: "🔮", envelope: "✉️", target: "🎯", calculator: "🧮",
+  fees: "🔍", live: "📡", trending: "📈", briefcase: "💼", report: "📊", sprout: "🌱", bills: "📆", "money-date": "💞", coins: "🪙",
+  scale: "⚖️", creditcard: "💳", wallet: "👛",
 };
 
 export const ICON_NAMES = Object.keys(PATHS);
@@ -136,10 +201,13 @@ function iconStyle() {
  * the "Classic emoji" style and for any key without a drawn icon.
  * Sizes follow the surrounding font-size (1em line icon, 1.4em soft tile).
  */
-export function toolIcon(key, emoji = "", { style } = {}) {
+export function toolIcon(key, emoji = "", { style, cat } = {}) {
   const s = ICON_STYLES.includes(style) ? style : iconStyle();
-  if (s === "emoji" || !hasIcon(key)) return h("span.ticon.ticon-emoji", { "aria-hidden": "true" }, emoji);
-  const el = h(`span.ticon.ticon-${s}`, { "aria-hidden": "true", "data-cat": CAT_OF[key] || "us" });
+  if (s === "emoji" || !hasIcon(key)) return h("span.ticon.ticon-emoji", { "aria-hidden": "true" }, emoji || ICON_EMOJI[key] || "");
+  const el = h(`span.ticon.ticon-${s}`, { "aria-hidden": "true", "data-cat": cat || CAT_OF[key] || "us" });
   el.innerHTML = svg(key, false);
   return el;
 }
+
+/** The user's icon style right now: "line", "soft" or "emoji". */
+export const currentIconStyle = () => iconStyle();
