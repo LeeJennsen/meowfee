@@ -7,7 +7,7 @@ from .conftest import H, user
 
 def _reg(new_client, **body):
     c = new_client()
-    r = c.post("/api/register", json={"password": "tulip-garden-42", **body}, headers=H)
+    r = c.post("/api/register", json={"password": "tulip-garden-42", "accept_terms": True, **body}, headers=H)
     return c, r
 
 
@@ -23,6 +23,7 @@ def test_signup_needs_the_emailed_code_and_login_by_email(client, monkeypatch, n
         "email": "Mei.Ling@Example.com",
         "password": "tulip-garden-42",
         "display_name": "Mei",
+        "accept_terms": True,
     }
     c = new_client()
     assert c.post("/api/register", json=body, headers=H).status_code == 400  # no code yet
@@ -109,6 +110,7 @@ def test_google_sign_in_creates_then_reuses_account(client, monkeypatch, new_cli
     me = client.get("/api/me", headers={"cookie": f"meowfee_session={tok}"}).json()
     assert me["account"]["email"] == "sam@gmail.com" and me["account"]["has_password"] is False
     assert me["account"]["linked"][0]["provider"] == "google"
+    assert me["account"]["terms_version"] is None  # agrees on a one-time screen in the app
     client.cookies.clear()
     r2 = sign_in()  # same Google account → same meowfee account
     uid2 = client.get(

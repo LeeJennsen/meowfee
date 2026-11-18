@@ -169,13 +169,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError):
-        return JSONResponse({"detail": exc.detail}, status_code=exc.status)
+        body = {"detail": exc.detail}
+        if exc.field:
+            body["field"] = exc.field
+        return JSONResponse(body, status_code=exc.status)
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError):
         first = exc.errors()[0] if exc.errors() else {"loc": [], "msg": "Invalid request"}
-        field = ".".join(str(p) for p in first["loc"] if p not in ("body", "query"))
-        return JSONResponse({"detail": f"{field}: {first['msg']}" if field else first["msg"]}, 422)
+        # ("body", "username", "constrained-str") → "username": drop the request part
+        # and pydantic's union-member tags, keep real names and list indexes.
+        field = ".".join(
+            str(p)
+            for p in first["loc"]
+            if p not in ("body", "query") and (isinstance(p, int) or str(p).isidentifier())
+        )
+        if not field:
+            return JSONResponse({"detail": first["msg"]}, 422)
+        return JSONResponse({"detail": f"{field}: {first['msg']}", "field": field}, 422)
 
     @app.middleware("http")
     async def _request_context(request: Request, call_next):

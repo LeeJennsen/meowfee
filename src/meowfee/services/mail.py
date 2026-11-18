@@ -140,6 +140,9 @@ def _code_page(title: str, lead: str, code: str) -> str:
                  "<p>It works for 15 minutes. Don't share it with anyone.</p>")  # fmt: skip
 
 
+CODE_EXPIRED = "That code has expired. Ask for a new one."
+
+
 async def _issue(ctx: Ctx, purpose: str, email: str, user_id: int | None) -> str:
     code = f"{secrets.randbelow(1_000_000):06d}"
     await ctx.db.execute(delete(AuthCode).where(AuthCode.purpose == purpose, AuthCode.target == email))
@@ -149,18 +152,18 @@ async def _issue(ctx: Ctx, purpose: str, email: str, user_id: int | None) -> str
     return code
 
 
-async def _consume(ctx: Ctx, purpose: str, email: str, code: str) -> AuthCode:
+async def _consume(ctx: Ctx, purpose: str, email: str, code: str, field: str = "code") -> AuthCode:
     row = await ctx.db.scalar(select(AuthCode).where(AuthCode.purpose == purpose, AuthCode.target == email))
     if not row or row.expires_at.replace(tzinfo=None) < utcnow().replace(tzinfo=None):
-        raise BadRequest("That code has expired. Ask for a new one.")
+        raise BadRequest(CODE_EXPIRED, field=field)
     row.attempts += 1
     if row.attempts > 5:
         await ctx.db.delete(row)
         await ctx.db.commit()
-        raise TooMany("Too many tries. Ask for a new code.")
+        raise TooMany("Too many tries. Ask for a new code.", field=field)
     if not secrets.compare_digest(row.code_hash, _hash(f"{purpose}:{email}:{code.strip()}")):
         await ctx.db.commit()
-        raise BadRequest("That code isn't right")
+        raise BadRequest("That code isn't right. Check the latest email we sent.", field=field)
     await ctx.db.delete(row)
     return row
 
@@ -171,11 +174,11 @@ async def send_signup_code(ctx: Ctx, email: str, client: str) -> dict[str, Any]:
 
     em = accounts.norm_email(email)
     if not em:
-        raise BadRequest("Enter your email")
+        raise BadRequest("Enter your email", field="email")
     await _limit(ctx, f"mail-signup-ip:{client}", 10, 3600)
     await _limit(ctx, f"mail-signup:{em}", 4, 3600)
     if await accounts._taken(ctx, User.email, em):
-        raise BadRequest("That email already has an account. Sign in instead.")
+        raise BadRequest(accounts.EMAIL_TAKEN, field="email")
     code = await _issue(ctx, "signup", em, None)
     await deliver(ctx.settings, em, f"Your Meowfee sign-up code: {code}",
                   f"Your Meowfee sign-up code is {code}. It works for 15 minutes.",
@@ -184,7 +187,7 @@ async def send_signup_code(ctx: Ctx, email: str, client: str) -> dict[str, Any]:
 
 
 async def check_signup_code(ctx: Ctx, email: str, code: str) -> None:
-    await _consume(ctx, "signup", email, code)
+    await _consume(ctx, "signup", email, code, field="email_code")
 
 
 # ── forgot password: a code to type in ──────────────────────────────────────
@@ -216,7 +219,7 @@ async def reset_password(ctx: Ctx, who: str, code: str, password: str) -> None:
 
     user = await accounts.find_login(ctx, who)
     if not user or not user.email or user.disabled:
-        raise BadRequest("That code has expired. Ask for a new one.")
+        raise BadRequest(CODE_EXPIRED, field="code")
     security.check_password_strength(password, user.username, user.email or "")
     await _consume(ctx, "reset", user.email, code)
     user.password_hash = await security.hash_password(password)

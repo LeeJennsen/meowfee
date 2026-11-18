@@ -6,7 +6,9 @@ H = {"x-meowfee": "1"}
 def _register(client, username, **extra):
     client.cookies.clear()
     r = client.post(
-        "/api/register", json={"username": username, "password": "tulip-garden-42", **extra}, headers=H
+        "/api/register",
+        json={"username": username, "password": "tulip-garden-42", "accept_terms": True, **extra},
+        headers=H,
     )
     client.cookies.clear()
     return r

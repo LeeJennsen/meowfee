@@ -23,6 +23,8 @@ class RegisterIn(_In):
     password: Password
     display_name: Annotated[str, Field(max_length=40)] = ""
     invite_code: Annotated[str, Field(max_length=128)] = ""
+    # "I'm 18 or older and I agree to the Terms of use and Privacy policy"
+    accept_terms: bool = False
 
 
 class LoginIn(_In):

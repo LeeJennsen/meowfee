@@ -225,7 +225,7 @@ def test_csv_export_neutralises_formulas(pair):
 def test_sessions_list_and_revoke(new_client):
     name = f"dev{next(_seq)}"
     phone, laptop = new_client(), new_client()
-    body = {"username": name, "password": "tulip-garden-42"}
+    body = {"username": name, "password": "tulip-garden-42", "accept_terms": True}
     phone.post("/api/register", json=body, headers={**H, "user-agent": "Phone"})
     laptop.post("/api/login", json=body, headers={**H, "user-agent": "Laptop"})
     sessions = phone.get("/api/sessions").json()

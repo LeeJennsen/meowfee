@@ -94,7 +94,12 @@ def user(name):
     c = NEW()
     r = c.post(
         "/api/register",
-        json={"username": name, "password": "tulip-garden-42", "display_name": name.title()},
+        json={
+            "username": name,
+            "password": "tulip-garden-42",
+            "display_name": name.title(),
+            "accept_terms": True,
+        },
         headers=H,
     )
     assert r.status_code == 200, r.text
