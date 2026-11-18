@@ -161,6 +161,23 @@ def test_static_app_served(new_client):
     assert c.get("/static/js/app.js").status_code == 200
 
 
+def test_legal_pages_in_both_languages(new_client):
+    c = new_client()
+    for path, lang, other in (
+        ("/terms", "en", "/terma"),
+        ("/privacy", "en", "/privasi"),
+        ("/terma", "ms", "/terms"),
+        ("/privasi", "ms", "/privacy"),
+    ):
+        r = c.get(path)
+        assert r.status_code == 200, path
+        assert f'<html lang="{lang}"' in r.text
+        assert "2026-11-18" in r.text and "leejennsen@gmail.com" in r.text
+        assert f'href="{other}"' in r.text  # the EN | BM switch
+        assert "fonts.googleapis.com" not in r.text  # no outside requests
+    assert c.get("/static/legal/legal.js").status_code == 200
+
+
 def test_moment_kind_and_search(pair):
     a, b = pair
     r = a.post(

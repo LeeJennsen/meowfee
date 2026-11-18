@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ms" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Terma penggunaan · Meowfee</title>
+<meta name="description" content="Peraturan menggunakan Meowfee.">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="/terms">
+<link rel="alternate" hreflang="ms" href="/terma">
+<style>
+/* Meowfee legal pages: Calm "kinari" palette from the app, no external requests. */
+:root{
+  --paper:#f5f3ef;--paper-2:#ebe7e0;--raised:#fcfbf9;--ink:#4b4641;--ink-soft:#6f6861;--rule:#e2ddd5;
+  --me:#d4a5ae;--you:#a7bca0;--link:#8f4f5d;--link-hover:#6d3542;--tint:#f6ecec;--sage-tint:#eef3ec;
+  --warn-tint:#fbf1e3;--warn-rule:#e8c48f;--focus:#8f4f5d;--shadow:0 1px 2px rgba(75,70,65,.06),0 6px 18px rgba(75,70,65,.06);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-mode="light"]){
+  --paper:#232120;--paper-2:#2d2a28;--raised:#2b2826;--ink:#ece6e1;--ink-soft:#b9b0a8;--rule:#423d39;
+  --me:#d4a5ae;--you:#a7bca0;--link:#e6b3be;--link-hover:#f6d1d9;--tint:#352a2c;--sage-tint:#2a3229;
+  --warn-tint:#3a2f22;--warn-rule:#8a6a3c;--focus:#e6b3be;--shadow:none;color-scheme:dark}}
+:root[data-mode="dark"]{
+  --paper:#232120;--paper-2:#2d2a28;--raised:#2b2826;--ink:#ece6e1;--ink-soft:#b9b0a8;--rule:#423d39;
+  --me:#d4a5ae;--you:#a7bca0;--link:#e6b3be;--link-hover:#f6d1d9;--tint:#352a2c;--sage-tint:#2a3229;
+  --warn-tint:#3a2f22;--warn-rule:#8a6a3c;--focus:#e6b3be;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.7 ui-rounded,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-wrap:break-word}
+a{color:var(--link);text-underline-offset:.18em;text-decoration-thickness:1px}
+a:hover{color:var(--link-hover);text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
+.skip{position:absolute;left:8px;top:-60px;z-index:50;background:var(--raised);padding:8px 14px;border-radius:10px;box-shadow:var(--shadow)}
+.skip:focus{top:8px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1160px;margin:0 auto;padding:14px 16px}
+.back{display:inline-flex;align-items:center;gap:6px;font-weight:600;text-decoration:none;padding:8px 12px;border-radius:999px;background:var(--raised);box-shadow:var(--shadow);border:1px solid var(--rule)}
+.back:hover{background:var(--tint)}
+.tools{display:flex;align-items:center;gap:8px}
+.lang{display:inline-flex;border:1px solid var(--rule);border-radius:999px;background:var(--raised);padding:3px;box-shadow:var(--shadow)}
+.lang a{display:block;padding:5px 12px;border-radius:999px;text-decoration:none;font-weight:700;font-size:.85rem;letter-spacing:.04em;color:var(--ink-soft)}
+.lang a[aria-current]{background:var(--me);color:#3a2328}
+.btn{font:inherit;font-size:.85rem;font-weight:600;color:var(--ink);background:var(--raised);border:1px solid var(--rule);border-radius:999px;padding:7px 12px;cursor:pointer;box-shadow:var(--shadow)}
+.btn:hover{background:var(--tint)}
+.js-only{display:none}
+.js .js-only{display:inline-block}
+.layout{max-width:1160px;margin:0 auto;padding:0 16px 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media (min-width:960px){.layout{grid-template-columns:270px minmax(0,1fr)}}
+main{min-width:0;max-width:760px}
+.eyebrow{margin:18px 0 0;font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);line-height:1.15;margin:4px 0 10px;letter-spacing:-.01em}
+h2{font-size:1.3rem;line-height:1.3;margin:0 0 10px;display:flex;gap:10px;align-items:baseline}
+h2 .n{flex:none;display:inline-grid;place-items:center;min-width:1.9em;height:1.9em;border-radius:999px;background:var(--tint);color:var(--link);font-size:.8em;font-weight:800}
+h3{font-size:1.05rem;margin:22px 0 6px}
+p,ul,ol,dl{margin:0 0 14px}
+ul,ol{padding-left:1.3em}
+li{margin:6px 0}
+li::marker{color:var(--me)}
+strong,b{font-weight:700}
+.meta{color:var(--ink-soft);font-size:.92rem;margin:0 0 6px}
+.meta span{white-space:nowrap}
+.also{font-size:.95rem;margin:0 0 22px}
+section{scroll-margin-top:72px}
+@media (min-width:960px){section{scroll-margin-top:20px}}
+main>section{padding:26px 0;border-top:1px solid var(--rule)}
+.card{background:var(--raised);border:1px solid var(--rule);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow);margin:0 0 18px}
+.summary{background:var(--sage-tint);border-color:color-mix(in srgb,var(--you) 55%,var(--rule))}
+.summary h2{margin-bottom:12px}
+.summary ul{padding-left:0;list-style:none;margin:0}
+.summary li{display:grid;grid-template-columns:1.6em 1fr;gap:6px;margin:9px 0}
+.summary .note{margin:12px 0 0;font-size:.92rem;color:var(--ink-soft)}
+.note-box{border-left:4px solid var(--me);background:var(--tint);border-radius:0 14px 14px 0;padding:12px 16px;margin:0 0 14px}
+.warn{border-left-color:var(--warn-rule);background:var(--warn-tint)}
+.caps{text-transform:none;font-weight:600}
+.table-wrap{overflow-x:auto;margin:0 0 16px;border:1px solid var(--rule);border-radius:14px;background:var(--raised)}
+table{border-collapse:collapse;width:100%;font-size:.93rem;line-height:1.55}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--rule)}
+tr:last-child td{border-bottom:0}
+th{background:var(--paper-2);font-weight:700}
+@media (max-width:620px){
+  .stack table,.stack thead,.stack tbody,.stack tr,.stack th,.stack td{display:block}
+  .stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .stack tr{border-bottom:1px solid var(--rule);padding:8px 0}
+  .stack tr:last-child{border-bottom:0}
+  .stack td{border:0;padding:4px 14px}
+  .stack td:first-child{padding-top:8px;font-size:1rem}
+  .stack td:first-child::before{display:none}
+  .stack td::before{content:attr(data-label);display:block;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+}
+dl dt{font-weight:700;margin-top:10px}
+dl dd{margin:2px 0 0}
+/* table of contents */
+.toc-wrap{position:sticky;top:0;z-index:20;margin:0 -16px;background:color-mix(in srgb,var(--paper) 92%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.toc summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 16px;font-weight:700}
+.toc summary::-webkit-details-marker{display:none}
+.toc summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-3px);transition:transform .2s}
+.toc[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
+.toc .now{font-weight:500;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.toc ol{list-style:none;margin:0;padding:0 8px 12px;max-height:min(70vh,560px);overflow:auto;counter-reset:none}
+.toc li{margin:1px 0}
+.toc a{display:flex;gap:8px;padding:7px 10px;border-radius:10px;text-decoration:none;color:var(--ink);font-size:.93rem;line-height:1.35}
+.toc a .n{color:var(--ink-soft);min-width:1.6em;font-variant-numeric:tabular-nums}
+.toc a:hover{background:var(--tint)}
+.toc a[aria-current="true"]{background:var(--tint);color:var(--link);font-weight:700;box-shadow:inset 3px 0 0 var(--me)}
+@media (min-width:960px){
+  .toc-wrap{margin:0;top:16px;align-self:start;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;max-height:calc(100vh - 32px);display:flex}
+  .toc{background:var(--raised);border:1px solid var(--rule);border-radius:18px;box-shadow:var(--shadow);width:100%;display:flex;flex-direction:column;min-height:0}
+  .toc ol{max-height:none;overflow:auto;flex:1}
+  .toc .now,.toc summary::after{display:none}
+  .toc summary{cursor:default;pointer-events:none}
+}
+.totop{position:fixed;right:16px;bottom:16px;z-index:30;display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;background:var(--raised);border:1px solid var(--rule);box-shadow:0 4px 16px rgba(0,0,0,.12);font-weight:700;text-decoration:none;font-size:.9rem;
+  opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s}
+.totop.show,.no-js .totop{opacity:1;transform:none;pointer-events:auto}
+footer{max-width:1160px;margin:0 auto;padding:22px 16px 80px;color:var(--ink-soft);font-size:.9rem;border-top:1px solid var(--rule)}
+footer nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:8px}
+.back{white-space:nowrap}
+@media (max-width:420px){body{font-size:16px}.bar{padding:12px}.back{padding:7px 11px}.card{padding:16px}.tools .btn{display:none}}
+@media print{
+  :root{--paper:#fff;--raised:#fff;--ink:#000;--ink-soft:#333;--rule:#bbb;--tint:#fff;--sage-tint:#fff;--warn-tint:#fff;--link:#000;--shadow:none;color-scheme:light}
+  body{font-size:11pt;line-height:1.5}
+  .bar,.toc-wrap,.totop,.skip,footer nav,.js-only{display:none!important}
+  .layout{display:block;padding:0}
+  main{max-width:none}
+  main>section{break-inside:auto;padding:12pt 0}
+  h2,h3{break-after:avoid}
+  .card,.note-box,tr{break-inside:avoid}
+  a{text-decoration:none}
+  main a[href^="http"]::after,main a[href^="mailto"]::after{content:" (" attr(href) ")";font-size:.85em}
+}
+</style>
+<script src="/static/legal/legal.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#content">Langkau ke kandungan</a>
+<header class="bar">
+<a class="back" href="/"><span aria-hidden="true">←</span> Kembali ke Meowfee</a>
+<div class="tools">
+<button type="button" class="btn js-only" data-print title="Cetak atau simpan sebagai PDF">Cetak</button>
+<nav class="lang" aria-label="Bahasa"><a href="/terms" lang="en" hreflang="en">EN</a><a href="/terma" lang="ms" hreflang="ms" aria-current="true">BM</a></nav>
+</div>
+</header>
+<div class="layout">
+<aside class="toc-wrap" aria-label="Isi kandungan">
+<details class="toc">
+<summary><span>Kandungan</span><span class="now" aria-hidden="true"></span></summary>
+<ol>
+<li><a href="#about"><span class="n">1.</span><span>Tentang terma ini</span></a></li>
+<li><a href="#accept"><span class="n">2.</span><span>Bersetuju dengan terma ini</span></a></li>
+<li><a href="#eligibility"><span class="n">3.</span><span>Siapa yang boleh menggunakan Meowfee</span></a></li>
+<li><a href="#service"><span class="n">4.</span><span>Apa itu Meowfee (dan apa yang bukan)</span></a></li>
+<li><a href="#account"><span class="n">5.</span><span>Akaun anda dan keselamatannya</span></a></li>
+<li><a href="#partner"><span class="n">6.</span><span>Memautkan akaun dengan pasangan</span></a></li>
+<li><a href="#location"><span class="n">7.</span><span>Perkongsian lokasi dan keselamatan</span></a></li>
+<li><a href="#health"><span class="n">8.</span><span>Penjejakan kesihatan, haid dan keintiman</span></a></li>
+<li><a href="#money"><span class="n">9.</span><span>Alat kewangan, cukai dan pelaburan</span></a></li>
+<li><a href="#yours"><span class="n">10.</span><span>Kandungan anda</span></a></li>
+<li><a href="#rules"><span class="n">11.</span><span>Penggunaan yang dibenarkan</span></a></li>
+<li><a href="#reports"><span class="n">12.</span><span>Melaporkan masalah dan cara saya menguatkuasakan terma ini</span></a></li>
+<li><a href="#third"><span class="n">13.</span><span>Perkhidmatan daripada pembekal lain</span></a></li>
+<li><a href="#ip"><span class="n">14.</span><span>Kandungan Meowfee sendiri dan sumber terbuka</span></a></li>
+<li><a href="#availability"><span class="n">15.</span><span>Ketersediaan, perubahan dan kehilangan data</span></a></li>
+<li><a href="#ending"><span class="n">16.</span><span>Menutup akaun anda</span></a></li>
+<li><a href="#disclaimers"><span class="n">17.</span><span>Penafian</span></a></li>
+<li><a href="#liability"><span class="n">18.</span><span>Had liabiliti saya</span></a></li>
+<li><a href="#indemnity"><span class="n">19.</span><span>Tanggungjawab anda atas salah guna</span></a></li>
+<li><a href="#privacy"><span class="n">20.</span><span>Privasi</span></a></li>
+<li><a href="#changes"><span class="n">21.</span><span>Perubahan kepada terma ini</span></a></li>
+<li><a href="#notices"><span class="n">22.</span><span>Notis dan hubungan</span></a></li>
+<li><a href="#law"><span class="n">23.</span><span>Undang-undang yang mentadbir dan pertikaian</span></a></li>
+<li><a href="#general"><span class="n">24.</span><span>Terma am</span></a></li>
+<li><a href="#language"><span class="n">25.</span><span>Bahasa</span></a></li>
+<li><a href="#contact"><span class="n">26.</span><span>Hubungi</span></a></li>
+</ol>
+</details>
+</aside>
+<main id="content">
+<p class="eyebrow">Meowfee · Undang-undang</p>
+<h1>Terma penggunaan</h1>
+<p class="meta"><span>Kemas kini terakhir: 18 November 2026</span> · <span>Versi 2026-11-18</span> · <span>Berkuat kuasa mulai 18 November 2026</span></p>
+<p class="also">Baca juga <a href="/privasi">Dasar privasi</a>.</p>
+<section class="card summary" id="summary" aria-labelledby="summary-h">
+<h2 id="summary-h"><span aria-hidden="true">☕</span><span>Ringkasnya</span></h2>
+<ul>
+<li><span aria-hidden="true">🐾</span><span>Meowfee ialah <b>projek peribadi percuma</b> yang dikendalikan oleh seorang individu, Lee Jennsen, di Malaysia. Ia bukan syarikat dan tiada apa-apa untuk dibeli.</span></li>
+<li><span aria-hidden="true">🔞</span><span>Anda mesti berumur <b>18 tahun ke atas</b> untuk menggunakannya.</span></li>
+<li><span aria-hidden="true">💞</span><span>Hanya pautkan akaun dengan orang yang benar-benar mahu dipautkan dengan anda. Sesiapa antara anda boleh memutuskan pautan pada bila-bila masa. <b>Jangan sekali-kali gunakan Meowfee untuk memerhati, menjejak atau mengawal sesiapa</b>: menghendap ialah jenayah di Malaysia.</span></li>
+<li><span aria-hidden="true">📄</span><span>Apa yang anda tambah kekal <b>milik anda</b>. Saya hanya menyimpannya dan menunjukkannya kepada anda dan orang yang anda pilih, untuk menjalankan Meowfee. Saya tidak menjualnya, tidak menggunakannya untuk iklan dan tidak melatih AI dengannya.</span></li>
+<li><span aria-hidden="true">🩺</span><span>Ciri kesihatan, haid, kewangan, cukai dan lokasi ialah <b>alat bantuan, bukan nasihat profesional</b>, dan boleh tersilap. Jangan gunakan penjejak haid sebagai kaedah pencegah kehamilan. Dalam kecemasan, hubungi <b>999</b>.</span></li>
+<li><span aria-hidden="true">🛠️</span><span>Meowfee disediakan <b>seadanya</b>. Ia mungkin ada pepijat, terputus atau kehilangan data, jadi simpan salinan sendiri bagi apa-apa yang penting.</span></li>
+<li><span aria-hidden="true">⚖️</span><span>Terma ini tertakluk kepada <b>undang-undang Malaysia</b>. Jika ada masalah, e-mel saya dahulu dan kita cuba selesaikan bersama.</span></li>
+</ul>
+<p class="note">Kotak ini hanya panduan ringkas. Terma penuh di bawah yang terpakai.</p>
+</section>
+
+<section id="about" aria-labelledby="about-h">
+<h2 id="about-h"><span class="n">1</span><span>Tentang terma ini</span></h2>
+<p>Terma penggunaan ini (“Terma”) ialah perjanjian antara anda dengan <b>Lee Jennsen</b>, seorang individu yang berpangkalan di Malaysia dan mengendalikan Meowfee (“saya”). Terma ini terpakai kepada aplikasi web Meowfee di alamat ini, aplikasi yang boleh dipasang (PWA), aplikasi Android yang membukanya, dan apa-apa lagi yang saya sediakan sebagai sebahagian daripada Meowfee (secara keseluruhan, “Perkhidmatan”).</p>
+<p><a href="/privasi">Dasar privasi</a> menerangkan data peribadi yang disimpan oleh Meowfee dan cara ia digunakan. Dasar itu menjadi sebahagian daripada Terma ini. Jika anda diminta bersetuju dengan peraturan tambahan bagi sesuatu ciri, peraturan itu juga terpakai.</p>
+<p>Sila baca Terma ini dengan teliti. Ia termasuk had liabiliti saya (<a href="#liability">seksyen 18</a>), janji anda untuk menanggung kerugian tertentu (<a href="#indemnity">seksyen 19</a>) dan cara pertikaian diselesaikan (<a href="#law">seksyen 23</a>).</p>
+</section>
+
+<section id="accept" aria-labelledby="accept-h">
+<h2 id="accept-h"><span class="n">2</span><span>Bersetuju dengan terma ini</span></h2>
+<ul>
+<li>Anda menerima Terma ini apabila anda menanda kotak “Saya berumur 18 tahun ke atas dan saya bersetuju dengan Terma penggunaan dan Dasar privasi” lalu mencipta akaun, atau apabila anda menggunakan Perkhidmatan. Meowfee merekodkan versi yang anda terima dan bilakah anda menerimanya.</li>
+<li>Perjanjian elektronik seperti ini sah dan mengikat di bawah Akta Perdagangan Elektronik 2006 dan Akta Kontrak 1950, sama seperti perjanjian bertulis yang ditandatangani.</li>
+<li>Jika anda tidak bersetuju dengan Terma ini, sila jangan cipta akaun atau gunakan Perkhidmatan.</li>
+</ul>
+</section>
+
+<section id="eligibility" aria-labelledby="eligibility-h">
+<h2 id="eligibility-h"><span class="n">3</span><span>Siapa yang boleh menggunakan Meowfee</span></h2>
+<ul>
+<li><b>Umur:</b> anda mesti berumur sekurang-kurangnya <b>18 tahun</b> (umur dewasa di Malaysia) dan berupaya membuat kontrak yang mengikat. Meowfee bukan untuk kanak-kanak. Jika saya mendapat tahu bahawa seorang pengguna berumur bawah 18 tahun, saya akan menutup akaunnya dan memadamkan datanya.</li>
+<li><b>Jemputan:</b> pendaftaran mungkin memerlukan kod jemputan. Kod jemputan adalah untuk anda sahaja. Jangan siarkan atau jual kod itu.</li>
+<li><b>Satu orang, satu akaun:</b> akaun anda hanya untuk anda. Jangan cipta akaun untuk orang lain, berkongsi akaun, atau mencipta akaun secara automatik atau secara pukal.</li>
+<li><b>Maklumat yang benar:</b> berikan alamat e-mel sebenar yang anda kawal, dan pastikan butiran anda tepat.</li>
+<li>Anda tidak boleh menggunakan Perkhidmatan jika saya pernah menutup akaun anda kerana melanggar Terma ini, atau jika penggunaannya melanggar undang-undang di tempat anda berada.</li>
+</ul>
+</section>
+
+<section id="service" aria-labelledby="service-h">
+<h2 id="service-h"><span class="n">4</span><span>Apa itu Meowfee (dan apa yang bukan)</span></h2>
+<ul>
+<li>Meowfee ialah <b>projek peribadi yang percuma dan bukan komersial</b> yang saya kendalikan untuk diri saya, rakan dan keluarga saya, serta orang yang saya jemput. Anda tidak membayar apa-apa, dan tiada iklan, langganan atau pembelian dalam aplikasi.</li>
+<li>Ia merangkumi sembang dan panggilan, peta lokasi masa nyata, penjejak haid dan kitaran, alat kesihatan dan ubat, alat kewangan, cukai dan pelaburan (termasuk import penyata dan bacaan resit), diari, gambar, senarai, kalendar, permainan dan banyak lagi. Ciri-ciri ini mungkin berubah.</li>
+<li>Meowfee dikendalikan oleh seorang individu pada masa lapangnya. Tiada pasukan sokongan, tiada jaminan masa respons dan tiada tahap perkhidmatan yang dijanjikan. Saya akan cuba sedaya upaya, tetapi saya tidak dapat menjanjikan lebih daripada itu (lihat <a href="#availability">seksyen 15</a>).</li>
+<li>Penggunaan Meowfee tidak mewujudkan apa-apa hubungan profesional, perubatan, kewangan, pekerjaan, perkongsian atau agensi antara anda dengan saya.</li>
+</ul>
+</section>
+
+<section id="account" aria-labelledby="account-h">
+<h2 id="account-h"><span class="n">5</span><span>Akaun anda dan keselamatannya</span></h2>
+<ul>
+<li>Pilih kata laluan yang kuat dan tidak digunakan di tempat lain, dan rahsiakannya. Anda bertanggungjawab atas apa yang berlaku dalam akaun anda, kecuali jika ia berlaku kerana saya gagal berhati-hati secara munasabah.</li>
+<li>Jika anda log masuk dengan Google atau Microsoft, terma mereka sendiri juga terpakai bagi log masuk itu, dan keselamatan akaun tersebut ialah tanggungjawab anda.</li>
+<li><b>Kunci aplikasi PIN</b> (pilihan) hanya berfungsi pada peranti tempat anda menetapkannya. Ia hanyalah kemudahan untuk menghalang orang lain mengintip secara sambil lewa pada peranti itu, bukan perlindungan yang kuat.</li>
+<li>Kunci telefon anda, dan log keluar daripada peranti yang dikongsi atau hilang. Anda boleh melihat dan log keluar peranti anda di Settings → Sign-in &amp; security. Menukar kata laluan akan log keluar peranti anda yang lain.</li>
+<li>Jika anda rasa orang lain telah menggunakan akaun anda, tukar kata laluan, log keluar peranti lain dan maklumkan kepada saya di <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a> secepat mungkin.</li>
+<li>Jangan cuba log masuk ke akaun orang lain, termasuk akaun pasangan anda, dan jangan kongsikan kod log masuk anda dengan sesiapa.</li>
+</ul>
+</section>
+
+<section id="partner" aria-labelledby="partner-h">
+<h2 id="partner-h"><span class="n">6</span><span>Memautkan akaun dengan pasangan</span></h2>
+<ul>
+<li>Anda boleh memautkan akaun anda dengan <b>seorang</b> lagi (“pasangan” anda) menggunakan kod sekali guna. Hanya pautkan dengan orang yang rela untuk dipautkan dengan anda. Jangan sekali-kali mendesak, memperdaya atau memaksa sesiapa untuk dipautkan, berkongsi lokasi mereka, atau memberikan kod atau kata laluan mereka kepada anda.</li>
+<li>Setelah dipautkan, pasangan anda boleh melihat apa yang anda pilih untuk dikongsi: perkara yang tidak ditanda peribadi, perkara dalam ruang bersama anda, dan maklumat masa nyata yang anda hidupkan (seperti lokasi, bateri, aktiviti dan status dalam talian). <a href="/privasi#sharing">Dasar privasi</a> menerangkannya dengan terperinci.</li>
+<li>Sesiapa antara anda boleh <b>memutuskan pautan pada bila-bila masa</b> di Settings, tanpa perlu meminta izin pihak yang satu lagi. Apabila anda memutuskan pautan, barang peribadi dan penjejak peribadi anda dibawa bersama anda. Mesej yang anda hantar dan perkara yang anda kongsi dalam ruang pasangan <b>kekal dalam salinan ruang itu milik bekas pasangan anda</b>, sama seperti surat yang telah dihantar kekal dengan penerimanya. Sebelum memutuskan pautan, muat turun apa-apa yang anda mahu simpan.</li>
+<li>Jika pasangan anda memadamkan akaunnya, apa yang ditambahnya akan dipadam bersama, termasuk perkara yang pernah dikongsinya dengan anda.</li>
+<li>Pasangan anda bukan ejen saya, dan saya tidak bertanggungjawab atas apa yang dilakukan oleh pasangan anda terhadap apa yang anda kongsi, termasuk tangkapan skrin, salinan atau penghantaran semula di luar Meowfee.</li>
+</ul>
+</section>
+
+<section id="location" aria-labelledby="location-h">
+<h2 id="location-h"><span class="n">7</span><span>Perkongsian lokasi dan keselamatan</span></h2>
+<div class="note-box warn"><p><b>Jangan sekali-kali gunakan Meowfee untuk menjejak seseorang yang tidak bersetuju dengan rela, atau yang telah menarik balik persetujuannya.</b> Menghendap, termasuk mengikut, memerhati atau menjejak seseorang berulang kali sehingga menyebabkan ketakutan atau kesusahan, ialah jenayah di bawah seksyen 507A Kanun Keseksaan. Saya akan menutup akaun yang digunakan sedemikian dan mungkin melaporkannya kepada polis.</p></div>
+<ul>
+<li>Perkongsian lokasi <b>dimatikan sehingga anda menghidupkannya</b>, dan setiap jenis perkongsian masa nyata mempunyai suisnya sendiri. Anda boleh menjeda atau menghentikan perkongsian pada bila-bila masa, dan sesiapa antara anda boleh memutuskan pautan pada bila-bila masa.</li>
+<li>Lokasi datang daripada peranti anda dan mungkin tidak tepat, lapuk atau tiada (contohnya apabila aplikasi ditutup, bateri lemah atau tiada isyarat). Amaran tiba dan pergi mungkin lewat atau tidak sampai langsung.</li>
+<li><b>Meowfee bukan perkhidmatan keselamatan, kecemasan atau penggera peribadi.</b> Jangan bergantung padanya untuk memastikan seseorang selamat atau untuk mendapatkan bantuan. Dalam kecemasan di Malaysia, hubungi <b>999</b> (atau 112 daripada telefon bimbit).</li>
+<li>Jika anda rasa tidak selamat dalam sesuatu hubungan, anda boleh menghentikan perkongsian, memutuskan pautan dan memadamkan akaun anda pada bila-bila masa. Di Malaysia, Talian Kasih (<b>15999</b>, atau WhatsApp 019-261 5999) dan polis (<b>999</b>) boleh membantu.</li>
+</ul>
+</section>
+
+<section id="health" aria-labelledby="health-h">
+<h2 id="health-h"><span class="n">8</span><span>Penjejakan kesihatan, haid dan keintiman</span></h2>
+<ul>
+<li>Penjejak haid dan kitaran, peringatan ubat, log demam dan simptom, ukuran badan, serta alat tidur, makanan, air, berat badan dan senaman adalah untuk <b>simpanan rekod anda sendiri</b>. Ia <b>bukan peranti perubatan</b> dan tidak mendiagnosis, merawat atau mencegah apa-apa penyakit.</li>
+<li>Ramalan haid, tempoh subur dan hari ovulasi hanyalah anggaran kasar berdasarkan purata. <b>Jangan gunakannya sebagai kaedah pencegah kehamilan atau untuk merancang atau mengelak kehamilan.</b> Angka kalori dan nutrisi (sebahagiannya daripada Open Food Facts) mungkin salah.</li>
+<li>Peringatan ubat dan penggera bergantung pada peranti, pelayar, tetapan pemberitahuan dan pelayan, dan boleh gagal atau lewat. Jangan sekali-kali bergantung padanya semata-mata untuk ubat yang penting. Ikut arahan doktor atau ahli farmasi dan label ubat.</li>
+<li>Sentiasa rujuk profesional kesihatan yang bertauliah tentang kesihatan anda. Jangan abaikan atau lewatkan nasihat perubatan kerana sesuatu dalam Meowfee. Dalam kecemasan, hubungi <b>999</b>.</li>
+<li>Penjejak haid hanya dihidupkan jika anda memilihnya dan memberikan persetujuan nyata anda. Log hariannya (termasuk aktiviti seksual) <b>sentiasa peribadi untuk anda</b>. Pasangan anda hanya melihat ringkasan pendek yang anda pilih untuk dikongsi, jika ada.</li>
+</ul>
+</section>
+
+<section id="money" aria-labelledby="money-h">
+<h2 id="money-h"><span class="n">9</span><span>Alat kewangan, cukai dan pelaburan</span></h2>
+<ul>
+<li>Bahagian kewangan (bajet, akaun, kalkulator gaji dan cukai, caruman KWSP/PERKESO/SIP dan seumpamanya, pelepasan cukai, hutang, pelaburan, pasaran, kalkulator, import penyata dan bacaan resit) memberikan <b>maklumat umum dan anggaran sahaja</b>.</li>
+<li>Ia <b>bukan nasihat kewangan, pelaburan, cukai, undang-undang atau perakaunan</b>, dan bukan cadangan untuk membeli, menjual atau memegang apa-apa. Saya tidak dilesenkan di bawah Akta Pasaran Modal dan Perkhidmatan 2007, Akta Perkhidmatan Kewangan 2013 atau undang-undang yang serupa, dan saya bukan ejen cukai.</li>
+<li>Peraturan, kadar dan had cukai dimasukkan daripada sumber awam dan mungkin tidak lengkap, lapuk atau tidak sesuai dengan keadaan anda. Cadangan bajet mungkin tidak pernah menjadi undang-undang. Sentiasa semak dengan sumber rasmi (seperti LHDN, KWSP atau PERKESO) atau profesional berlesen sebelum bertindak. <b>Anda bertanggungjawab atas penyata cukai dan keputusan kewangan anda sendiri.</b></li>
+<li>Harga pasaran dan kadar pertukaran datang daripada pihak ketiga (seperti Yahoo Finance dan Bank Pusat Eropah melalui Frankfurter). Ia mungkin lewat, tidak tepat atau tiada. Amaran harga mungkin tidak sampai.</li>
+<li>Import penyata dan bacaan resit ialah tekaan automatik. Semak setiap baris sebelum anda menyimpannya.</li>
+<li>Meowfee tidak pernah menyambung ke bank anda, tidak pernah memindahkan wang, dan tidak pernah meminta kata laluan perbankan anda. Jangan masukkan kata laluan perbankan, PIN, kod TAC/OTP atau nombor kad penuh ke dalam Meowfee.</li>
+</ul>
+</section>
+
+<section id="yours" aria-labelledby="yours-h">
+<h2 id="yours-h"><span class="n">10</span><span>Kandungan anda</span></h2>
+<ul>
+<li><b>Ia milik anda.</b> Mesej, gambar, nota suara, video, fail, catatan diari, log dan semua yang anda tambah (“kandungan anda”) kekal milik anda. Terma ini tidak memindahkan pemilikan kepada saya.</li>
+<li><b>Kebenaran yang anda berikan kepada saya.</b> Supaya Meowfee dapat berfungsi, anda memberi saya kebenaran tidak eksklusif dan tanpa royalti untuk menyimpan, membuat sandaran, menyalin, memproses, menukar (contohnya, membuat imej kecil atau membaca teks pada resit) dan menghantar kandungan anda, dan untuk menunjukkannya kepada anda dan kepada orang yang anda pilih untuk berkongsi. Kebenaran ini <b>hanya untuk menjalankan Perkhidmatan untuk anda</b>. Ia tamat apabila kandungan anda dipadam, kecuali salinan dalam sandaran sehingga ia tamat tempoh (lihat <a href="/privasi#retention">Dasar privasi</a>) dan apa yang telah anda kongsi dengan orang lain.</li>
+<li>Saya <b>tidak</b> akan menjual kandungan anda, menggunakannya untuk pengiklanan, menerbitkannya, atau menggunakannya untuk melatih model kecerdasan buatan.</li>
+<li><b>Janji anda.</b> Anda mengesahkan bahawa anda berhak menambah kandungan anda, dan ia tidak melanggar undang-undang atau hak orang lain (termasuk hak cipta di bawah Akta Hak Cipta 1987 dan privasi orang lain). Jika anda menambah maklumat atau gambar orang lain (seperti kenalan kecemasan atau gambar rakan), anda bertanggungjawab untuk mendapatkan kebenaran mereka jika dikehendaki oleh undang-undang.</li>
+<li><b>Simpan salinan sendiri.</b> Meowfee bukan perkhidmatan sandaran. Gunakan “Download my data” dan eksport sembang dengan kerap bagi apa-apa yang anda tidak mampu kehilangan.</li>
+</ul>
+</section>
+
+<section id="rules" aria-labelledby="rules-h">
+<h2 id="rules-h"><span class="n">11</span><span>Penggunaan yang dibenarkan</span></h2>
+<p>Semasa menggunakan Meowfee, anda tidak boleh:</p>
+<ul>
+<li>melanggar mana-mana undang-undang, atau membantu orang lain berbuat demikian;</li>
+<li>mengganggu, mengugut, membuli, menghendap, menakut-nakutkan, memeras ugut, mengawal atau mendera sesiapa, termasuk pasangan anda;</li>
+<li>menjejak, memantau atau merakam seseorang tanpa persetujuan mereka yang rela dan berterusan, atau terus berkongsi data mereka selepas mereka menarik balik persetujuan;</li>
+<li>berkongsi imej intim atau seksual sesiapa tanpa persetujuan mereka, atau mengugut untuk berbuat demikian;</li>
+<li>berkongsi apa-apa kandungan seksual yang melibatkan sesiapa berumur bawah 18 tahun. Ini ialah jenayah berat di bawah Akta Kesalahan-Kesalahan Seksual terhadap Kanak-Kanak 2017. Saya akan memadamkannya, menutup akaun itu dan melaporkannya kepada polis;</li>
+<li>menghantar kandungan yang lucah, sumbang, palsu, mengancam atau jelik melampau dengan niat untuk menyakitkan hati, menganiaya, mengugut atau mengganggu (termasuk di bawah seksyen 233 Akta Komunikasi dan Multimedia 1998), atau yang menggalakkan keganasan atau kebencian;</li>
+<li>menyamar sebagai orang lain, atau mengelirukan orang tentang identiti anda;</li>
+<li>berkongsi kandungan yang melanggar hak cipta, cap dagangan atau hak lain, atau data peribadi orang lain tanpa kebenaran;</li>
+<li>memuat naik virus, perisian hasad atau apa-apa yang berbahaya; cuba memasuki akaun atau data yang bukan milik anda; menyiasat, mengimbas atau menguji keselamatan Perkhidmatan tanpa kebenaran bertulis saya; atau memintas apa-apa had atau langkah keselamatan;</li>
+<li>membebankan atau mengganggu Perkhidmatan, mengikis datanya, menggunakan bot, atau mencipta akaun secara automatik;</li>
+<li>menggunakan Perkhidmatan untuk spam, untuk apa-apa tujuan komersial, atau untuk menjual semula atau menyewakannya;</li>
+<li>menyalin, mengubah atau menjurutera balik Perkhidmatan kecuali jika dibenarkan oleh undang-undang (atau lesen sumber terbuka).</li>
+</ul>
+</section>
+
+<section id="reports" aria-labelledby="reports-h">
+<h2 id="reports-h"><span class="n">12</span><span>Melaporkan masalah dan cara saya menguatkuasakan terma ini</span></h2>
+<ul>
+<li>Untuk melaporkan salah guna, masalah keselamatan atau kandungan yang melanggar Terma ini, e-mel <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a>. Jika anda melaporkan masalah keselamatan secara bertanggungjawab dan dengan niat baik, saya tidak akan mengambil tindakan terhadap anda kerananya.</li>
+<li>Saya tidak membaca atau memantau kandungan anda secara rutin, dan saya tidak mempunyai kewajipan untuk berbuat demikian. Namun, jika saya menerima laporan, mendapat tahu tentang kemungkinan pelanggaran, atau dikehendaki oleh undang-undang, saya mungkin menyiasatnya, setakat yang perlu sahaja.</li>
+<li>Jika saya percaya secara munasabah bahawa Terma ini atau undang-undang telah dilanggar, saya boleh membuang kandungan, mengehadkan ciri, menggantung atau menutup akaun, dan menyimpan rekod yang berkaitan. Jika dikehendaki oleh undang-undang, atau jika keselamatan seseorang terancam, saya boleh melaporkannya kepada polis atau pihak berkuasa lain. Jika sah di sisi undang-undang dan selamat, saya akan memberitahu anda tindakan yang saya ambil dan sebabnya.</li>
+</ul>
+</section>
+
+<section id="third" aria-labelledby="third-h">
+<h2 id="third-h"><span class="n">13</span><span>Perkhidmatan daripada pembekal lain</span></h2>
+<ul>
+<li>Sesetengah ciri bergantung pada pembekal lain, seperti jubin peta (OpenStreetMap, Esri), cuaca (Open-Meteo), data makanan (Open Food Facts), carian GIF (KLIPY atau GIPHY), harga pasaran (Yahoo Finance), kadar pertukaran (Frankfurter / Bank Pusat Eropah), cuti umum (Google Calendar), log masuk (Google, Microsoft), pemberitahuan tolak (perkhidmatan tolak pelayar anda), pemain video dan muzik (YouTube, Spotify) dan arah perjalanan (Google Maps). <a href="/privasi#others">Dasar privasi</a> menyenaraikan apa yang diterima oleh setiap satu.</li>
+<li>Pembekal tersebut mempunyai terma dan dasar privasi mereka sendiri. Saya tidak mengawal mereka dan tidak bertanggungjawab atas kandungan, ketepatan, ketersediaan atau cara mereka mengendalikan data. Mereka boleh mengubah atau menghentikan perkhidmatan mereka pada bila-bila masa, dan ciri Meowfee yang berkaitan mungkin berhenti berfungsi.</li>
+<li>Pautan ke laman web lain hanya untuk kemudahan. Saya tidak menyokong laman-laman tersebut.</li>
+</ul>
+</section>
+
+<section id="ip" aria-labelledby="ip-h">
+<h2 id="ip-h"><span class="n">14</span><span>Kandungan Meowfee sendiri dan sumber terbuka</span></h2>
+<ul>
+<li>Nama, reka bentuk, karya seni, pek pelekat terbina dalam, teks dan perisian Meowfee adalah milik saya atau digunakan di bawah lesen. Anda hanya boleh menggunakannya sebagai sebahagian daripada penggunaan Perkhidmatan seperti yang dibenarkan oleh Terma ini.</li>
+<li>Meowfee menggunakan perisian sumber terbuka. Bahagian tersebut tertakluk kepada lesennya sendiri, yang diutamakan bagi bahagian itu.</li>
+<li>Jika anda menghantar idea atau maklum balas kepada saya, saya boleh menggunakannya secara bebas tanpa membayar atau menamakan anda, tetapi saya tidak akan menerbitkan data peribadi anda bersamanya.</li>
+</ul>
+</section>
+
+<section id="availability" aria-labelledby="availability-h">
+<h2 id="availability-h"><span class="n">15</span><span>Ketersediaan, perubahan dan kehilangan data</span></h2>
+<ul>
+<li>Perkhidmatan dihoskan pada satu pelayan awan. Ia mungkin perlahan, tidak tersedia, terganggu untuk penyelenggaraan atau kemas kini, atau terhenti kerana kerosakan, serangan atau masalah pembekal. Kemas kini automatik mungkin membawa pepijat.</li>
+<li>Saya boleh menambah, mengubah, mengehadkan atau membuang ciri pada bila-bila masa. Jika sesuatu perubahan banyak mengurangkan apa yang anda boleh lakukan, saya akan cuba memberitahu anda lebih awal.</li>
+<li>Pelayan menyimpan sandaran jangka pendek untuk pemulihan bencana sahaja. Sandaran itu mungkin tidak lengkap, dan saya tidak dapat memulihkan item atau akaun tertentu atas permintaan. <b>Data mungkin hilang</b>: simpan salinan anda sendiri.</li>
+<li>Jika saya memutuskan untuk menutup Meowfee secara kekal, saya akan cuba memberi notis sekurang-kurangnya <b>30 hari</b> dalam aplikasi atau melalui e-mel, supaya anda boleh memuat turun data anda. Selepas penutupan, semua data akan dipadam.</li>
+</ul>
+</section>
+
+<section id="ending" aria-labelledby="ending-h">
+<h2 id="ending-h"><span class="n">16</span><span>Menutup akaun anda</span></h2>
+<ul>
+<li><b>Anda</b> boleh berhenti menggunakan Meowfee dan memadamkan akaun anda pada bila-bila masa di Settings → Privacy &amp; data → Delete account. <a href="/privasi#retention">Dasar privasi</a> menerangkan apa yang dipadam dan bila.</li>
+<li><b>Saya</b> boleh menggantung atau menutup akaun anda, dengan atau tanpa notis, jika anda melanggar Terma ini, jika penggunaan anda menimbulkan risiko atau masalah undang-undang kepada saya, pengguna lain atau pihak ketiga, jika dikehendaki oleh undang-undang, atau jika saya berhenti menjalankan Perkhidmatan. Jika tidak mendesak dan selamat untuk berbuat demikian, saya akan memberi amaran dahulu dan peluang untuk anda memuat turun data anda.</li>
+<li>Apabila akaun anda ditutup, hak anda untuk menggunakan Perkhidmatan tamat. Seksyen yang pada sifatnya patut terus berkuat kuasa (termasuk <a href="#yours">10</a>, <a href="#disclaimers">17</a>, <a href="#liability">18</a>, <a href="#indemnity">19</a>, <a href="#law">23</a> dan <a href="#general">24</a>) terus terpakai.</li>
+</ul>
+</section>
+
+<section id="disclaimers" aria-labelledby="disclaimers-h">
+<h2 id="disclaimers-h"><span class="n">17</span><span>Penafian</span></h2>
+<ul>
+<li>Perkhidmatan disediakan secara percuma, <b>“seadanya” dan “sebagaimana tersedia”</b>. Setakat yang dibenarkan sepenuhnya oleh undang-undang, saya tidak membuat apa-apa janji atau waranti, sama ada nyata atau tersirat, termasuk bahawa Perkhidmatan akan tepat, boleh dipercayai, selamat, bebas ralat, tidak terganggu, sesuai untuk tujuan tertentu, atau bahawa data tidak akan sekali-kali hilang.</li>
+<li>Semua yang ditunjukkan oleh Meowfee (ramalan, pengiraan, harga, angka cukai, lokasi, cuaca, peringatan dan cadangan) adalah untuk maklumat umum. Anda yang menentukan cara menggunakannya, dan anda bertanggungjawab atas keputusan anda.</li>
+<li>Tiada apa-apa dalam Terma ini yang menghapuskan hak anda di sisi undang-undang yang tidak boleh dikecualikan atau dihadkan melalui perjanjian, termasuk di bawah Akta Perlindungan Pengguna 1999 jika akta itu terpakai kepada anda.</li>
+</ul>
+</section>
+
+<section id="liability" aria-labelledby="liability-h">
+<h2 id="liability-h"><span class="n">18</span><span>Had liabiliti saya</span></h2>
+<ul>
+<li>Setakat yang dibenarkan sepenuhnya oleh undang-undang, saya tidak akan bertanggungan atas apa-apa <b>kerugian tidak langsung, sampingan, khas atau berbangkit</b>, atau atas apa-apa kehilangan data, kandungan, keuntungan, pendapatan, simpanan, peluang, muhibah atau reputasi, atau atas tekanan emosi atau kesan kepada hubungan, yang timbul daripada atau berkaitan dengan Perkhidmatan, walaupun saya telah dimaklumkan tentang kemungkinannya.</li>
+<li>Saya tidak bertanggungan atas: tindakan pengguna lain, termasuk pasangan anda; perkhidmatan daripada pembekal lain; kerugian yang disebabkan oleh peranti, sambungan internet atau keselamatan akaun anda; keputusan anda berdasarkan maklumat dalam Meowfee; atau peristiwa di luar kawalan munasabah saya (lihat <a href="#general">seksyen 24</a>).</li>
+<li>Setakat yang dibenarkan sepenuhnya oleh undang-undang, <b>jumlah liabiliti</b> saya kepada anda bagi semua tuntutan berkenaan Perkhidmatan adalah terhad kepada <b>RM100</b>. Had ini munasabah kerana Perkhidmatan adalah percuma dan dikendalikan oleh seorang individu.</li>
+<li><b>Perkara yang tidak dihadkan.</b> Tiada apa-apa dalam Terma ini yang mengehadkan atau mengecualikan liabiliti bagi kematian atau kecederaan diri yang disebabkan oleh kecuaian saya, bagi fraud atau salah nyataan fraud, bagi salah laku saya yang disengajakan, atau apa-apa liabiliti lain yang tidak boleh dihadkan atau dikecualikan di bawah undang-undang Malaysia. Tiada apa-apa di sini yang menghalang anda daripada menguatkuasakan hak anda melalui mahkamah.</li>
+</ul>
+</section>
+
+<section id="indemnity" aria-labelledby="indemnity-h">
+<h2 id="indemnity-h"><span class="n">19</span><span>Tanggungjawab anda atas salah guna</span></h2>
+<p>Setakat yang dibenarkan oleh undang-undang, anda bersetuju untuk membayar pampasan kepada saya bagi kerugian, ganti rugi dan kos yang munasabah (termasuk fi guaman yang munasabah) yang saya alami akibat tuntutan oleh orang lain (termasuk pasangan anda) yang timbul daripada kandungan anda, pelanggaran Terma ini oleh anda, atau pelanggaran undang-undang atau hak orang lain oleh anda. Ini tidak terpakai setakat mana kerugian itu disebabkan oleh kesalahan saya sendiri. Saya akan memaklumkan kepada anda dengan segera tentang tuntutan sedemikian dan membenarkan anda mengambil bahagian dalam menjawabnya.</p>
+</section>
+
+<section id="privacy" aria-labelledby="privacy-h">
+<h2 id="privacy-h"><span class="n">20</span><span>Privasi</span></h2>
+<p>Data peribadi anda dikendalikan seperti yang diterangkan dalam <a href="/privasi">Dasar privasi</a>, yang mematuhi Akta Perlindungan Data Peribadi 2010 Malaysia. Dasar itu menerangkan hak anda, termasuk cara melihat, membetulkan, memuat turun dan memadamkan data anda.</p>
+</section>
+
+<section id="changes" aria-labelledby="changes-h">
+<h2 id="changes-h"><span class="n">21</span><span>Perubahan kepada terma ini</span></h2>
+<ul>
+<li>Saya boleh mengemas kini Terma ini, contohnya apabila Meowfee berubah atau undang-undang berubah. Tarikh dan versi di bahagian atas akan berubah.</li>
+<li>Bagi perubahan penting, saya akan memaklumkan kepada anda dalam aplikasi atau melalui e-mel sekurang-kurangnya <b>14 hari</b> sebelum ia berkuat kuasa, kecuali jika perubahan diperlukan lebih awal atas sebab undang-undang atau keselamatan. Saya mungkin meminta anda menerima Terma baharu sekali lagi.</li>
+<li>Jika anda tidak bersetuju dengan sesuatu perubahan, berhenti menggunakan Meowfee dan padamkan akaun anda sebelum ia berkuat kuasa. Jika anda terus menggunakan Perkhidmatan selepas tarikh itu, anda menerima Terma yang dikemas kini.</li>
+</ul>
+</section>
+
+<section id="notices" aria-labelledby="notices-h">
+<h2 id="notices-h"><span class="n">22</span><span>Notis dan hubungan</span></h2>
+<ul>
+<li>Saya boleh menghantar notis kepada anda dalam aplikasi atau ke alamat e-mel akaun anda. Anda boleh menghubungi saya di <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a>.</li>
+<li>Notis yang dihantar secara elektronik memenuhi apa-apa kehendak undang-undang supaya sesuatu notis dibuat secara bertulis.</li>
+</ul>
+</section>
+
+<section id="law" aria-labelledby="law-h">
+<h2 id="law-h"><span class="n">23</span><span>Undang-undang yang mentadbir dan pertikaian</span></h2>
+<ul>
+<li>Terma ini, dan apa-apa pertikaian atau tuntutan mengenainya atau mengenai Perkhidmatan, ditadbir oleh <b>undang-undang Malaysia</b>.</li>
+<li>Jika anda mempunyai masalah atau aduan, sila <b>e-mel saya dahulu</b> dan beri saya peluang yang adil untuk membetulkannya. Kita berdua bersetuju untuk cuba dengan niat baik menyelesaikan apa-apa pertikaian secara tidak rasmi selama sekurang-kurangnya <b>30 hari</b> sebelum memulakan prosiding mahkamah, kecuali bagi permohonan segera (seperti injunksi) atau jika sesuatu had masa akan tamat.</li>
+<li>Jika ia tidak dapat diselesaikan, <b>mahkamah Malaysia</b> mempunyai bidang kuasa eksklusif, melainkan undang-undang memberi anda hak untuk membawa tuntutan di tempat lain (contohnya, ke Tribunal Tuntutan Pengguna, jika terpakai).</li>
+</ul>
+</section>
+
+<section id="general" aria-labelledby="general-h">
+<h2 id="general-h"><span class="n">24</span><span>Terma am</span></h2>
+<dl>
+<dt>Keseluruhan perjanjian</dt><dd>Terma ini, Dasar privasi dan apa-apa peraturan ciri yang anda persetujui merupakan keseluruhan perjanjian antara anda dengan saya mengenai Perkhidmatan, dan menggantikan mana-mana versi terdahulu.</dd>
+<dt>Pemisahan</dt><dd>Jika mana-mana bahagian Terma ini didapati tidak sah atau tidak boleh dikuatkuasakan, ia akan dipakai setakat yang dibenarkan, atau dibuang, dan selebihnya kekal berkuat kuasa.</dd>
+<dt>Tiada penepian</dt><dd>Jika saya tidak menguatkuasakan sesuatu hak dengan serta-merta, itu tidak bermakna saya melepaskan hak tersebut.</dd>
+<dt>Pemindahan</dt><dd>Anda tidak boleh memindahkan akaun anda atau Terma ini kepada orang lain. Saya boleh memindahkan Perkhidmatan dan Terma ini kepada orang lain yang bersetuju mematuhinya dan mematuhi Dasar privasi. Saya akan memaklumkan anda dahulu, dan anda boleh memadamkan akaun anda jika tidak bersetuju.</dd>
+<dt>Peristiwa di luar kawalan saya</dt><dd>Saya tidak bertanggungjawab atas kelewatan atau kegagalan yang disebabkan oleh peristiwa di luar kawalan munasabah saya, seperti bencana alam, banjir, gangguan bekalan elektrik atau internet, gangguan pembekal awan, serangan siber, wabak, tindakan kerajaan atau kegagalan pembekal lain.</dd>
+<dt>Tiada hak pihak ketiga</dt><dd>Hanya anda dan saya boleh menguatkuasakan Terma ini.</dd>
+<dt>Hubungan</dt><dd>Tiada apa-apa dalam Terma ini yang mewujudkan perkongsian, usaha sama, pekerjaan atau agensi antara anda dengan saya.</dd>
+<dt>Tafsiran</dt><dd>Tajuk dan kotak ringkasan hanya untuk kemudahan. “Termasuk” bermaksud “termasuk tanpa had”.</dd>
+</dl>
+</section>
+
+<section id="language" aria-labelledby="language-h">
+<h2 id="language-h"><span class="n">25</span><span>Bahasa</span></h2>
+<p>Terma ini disediakan dalam bahasa Inggeris dan Bahasa Melayu (<a href="/terms">Terms of use</a>). Jika terdapat percanggahan antara kedua-dua versi, <b>versi bahasa Inggeris diguna pakai</b>, setakat yang dibenarkan oleh undang-undang.</p>
+</section>
+
+<section id="contact" aria-labelledby="contact-h">
+<h2 id="contact-h"><span class="n">26</span><span>Hubungi</span></h2>
+<p>Lee Jennsen, Malaysia · <a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a></p>
+<p>Soalan tentang Terma ini, laporan salah guna dan masalah keselamatan boleh dihantar ke alamat tersebut.</p>
+</section>
+</main>
+</div>
+<a class="totop" href="#top"><span aria-hidden="true">↑</span> Atas</a>
+<footer>
+<nav aria-label="Meowfee"><a href="/">Kembali ke Meowfee</a><a href="/privasi">Dasar privasi</a><a href="/terms" lang="en">English</a><a href="mailto:leejennsen@gmail.com">leejennsen@gmail.com</a></nav>
+<p>Meowfee ialah projek peribadi percuma yang dikendalikan oleh Lee Jennsen di Malaysia. Versi 2026-11-18.</p>
+</footer>
+</body>
+</html>

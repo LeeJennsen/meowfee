@@ -54,6 +54,17 @@ async def terms():
     return FileResponse(STATIC / "legal" / "terms.html")
 
 
+@router.get("/privasi", include_in_schema=False)
+async def privasi():
+    """The privacy policy in Bahasa Melayu (the PDPA asks for the notice in both languages)."""
+    return FileResponse(STATIC / "legal" / "privasi.html")
+
+
+@router.get("/terma", include_in_schema=False)
+async def terma():
+    return FileResponse(STATIC / "legal" / "terma.html")
+
+
 @router.get("/sw.js", include_in_schema=False)
 async def service_worker():
     return FileResponse(STATIC / "sw.js", media_type="text/javascript")
