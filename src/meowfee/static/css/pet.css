@@ -246,3 +246,13 @@
   :is(.rpet, .pet-sprite) *, .twinkle, .bulb, .room-bubble, .room-ball svg, .room-pop.drop { animation: none !important; }
   .room-ball, .room-laser, .room-dark { transition: none; }
 }
+
+/* play modes (ball, laser): what to do, and a Done button */
+.room-mode { position: absolute; left: 10px; top: 10px; z-index: 970; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 120px); padding: 5px 5px 5px 12px; border-radius: 99px; background: color-mix(in srgb, var(--raised) 92%, transparent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .14); font-size: .82rem; font-weight: 700; color: var(--ink); backdrop-filter: blur(6px); }
+.room-mode span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-mode-stop { flex: none; border: 0; border-radius: 99px; padding: 7px 16px; background: var(--me-strong); color: var(--on-me, #fff); font: inherit; font-weight: 800; cursor: pointer; }
+.room-mode-stop:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.room-ball { z-index: 800; pointer-events: none; }
+.room-laser { z-index: 850; pointer-events: none; }

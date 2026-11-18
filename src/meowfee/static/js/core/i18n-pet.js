@@ -3,6 +3,9 @@
 // PATTERNS: strings with values in them, {1} {2}… marking each value (same format
 // as i18n-data.js). Pet names and people's names are never translated.
 export const TEXT = {
+  "Move your finger": ["移动你的手指", "Gerakkan jari anda"],
+  "Tap the floor to throw": ["点按地板扔球", "Ketik lantai untuk baling"],
+  "Done": ["完成", "Selesai"],
   // places
   "Pet": ["宠物", "Haiwan"], "Room": ["房间", "Bilik"], "Shop": ["商店", "Kedai"], "Style": ["造型", "Gaya"], "Visit": ["拜访", "Lawat"], "Games": ["游戏", "Permainan"],
   "Pet shop": ["宠物商店", "Kedai haiwan"], "Pet room": ["宠物房间", "Bilik haiwan"], "Its room": ["它的房间", "Biliknya"], "All games": ["全部游戏", "Semua permainan"],

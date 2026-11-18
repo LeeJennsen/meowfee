@@ -169,7 +169,7 @@ export function mountRoom(host, opts) {
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   function goSleep(a = me) {
     const bed = pick(find("bed"));
-    if (bed) a.walkTo(bed.x, bed.y + 4, () => { const s = useSpot(bed); a.x = s.x; a.y = s.y; a.place(); a.set("sleep", 9999); });
+    if (bed) a.walkTo(bed.x, bed.y + 4, () => { const s = useSpot(bed); a.seat = bed; a.x = s.x; a.y = s.y; a.place(); a.set("sleep", 9999); });
     else a.set("sleep", 9999);
   }
   function think(a, t) {
@@ -196,7 +196,7 @@ export function mountRoom(host, opts) {
     raf = requestAnimationFrame(loop);
   }
   function startLoop() { if (!still() && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
-  if (state.asleep) { const bed = find("bed")[0]; if (bed) { const s = useSpot(bed); me.x = s.x; me.y = s.y; me.place(); } me.set("sleep", 9999); }
+  if (state.asleep) { const bed = find("bed")[0]; if (bed) { const s = useSpot(bed); me.seat = bed; me.x = s.x; me.y = s.y; me.place(); } me.set("sleep", 9999); }
   startLoop();
   // the sky and clock follow real time
   const tick = setInterval(() => { const p = phaseNow(); if (p !== phase) { phase = p; drawBack(); } if (!editing) drawItems(); }, 60000);
@@ -213,8 +213,9 @@ export function mountRoom(host, opts) {
   me.el.addEventListener("pointerup", endStroke);
   me.el.addEventListener("pointercancel", () => (stroke = null));
   el.addEventListener("click", (e) => {
-    if (editing || e.target.closest(".rpet") || state.asleep || laser) return;
+    if (editing || e.target.closest(".rpet, .room-mode") || state.asleep || mode?.kind === "laser") return;
     const r = el.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * RW, y = ((e.clientY - r.top) / r.height) * RH;
+    if (mode?.kind === "ball") { mode.throwTo(x, y); return; }
     if (y > FLOOR_TOP) me.walkTo(x, y);
   });
 
@@ -247,24 +248,62 @@ export function mountRoom(host, opts) {
     foodIn = null; drawItems();
     me.set("happy", 2); heartsAt(me, 8);
   }
-  function throwBall() {
-    const toX = rnd(40, 360), toY = rnd(FLOOR_TOP + 20, RH - 8);
-    const ball = h("div.room-ball", { style: { left: pct(me.x - 9, RW), top: pct(me.y - 30, RH) } });
-    ball.innerHTML = itemSVG("toy_ball");
-    fx.append(ball);
-    requestAnimationFrame(() => { ball.style.left = pct(toX - 9, RW); ball.style.top = pct(toY - 18, RH); });
-    return { ball, toX, toY };
+  // ── play modes (ball, laser): one at a time, always cleaned up, with a Done bar ──
+  let mode = null;   // { kind, end(), throwTo? }
+  function endMode() { const m = mode; mode = null; m?.end(); }
+  function modeBar(text, onStop) {
+    const bar = h("div.room-mode", { role: "status" }, h("span", text),
+      h("button.room-mode-stop", { type: "button", onclick: (e) => { e.stopPropagation(); onStop(); } }, "Done"));
+    el.append(bar);
+    return bar;
+  }
+  /** Ball: it waits by your pet; tap the floor to throw it there and your pet fetches it. */
+  function ballMode() {
+    return new Promise((done) => {
+      endMode();
+      const ball = h("div.room-ball");
+      ball.innerHTML = itemSVG("toy_ball");
+      fx.append(ball);
+      const put = (x, y, jump = false) => {
+        if (jump) ball.style.transition = "none";
+        ball.style.left = pct(x - 9, RW); ball.style.top = pct(y - 18, RH);
+        if (jump) { void ball.offsetWidth; ball.style.transition = ""; }
+      };
+      const atPaws = () => put(Math.max(16, Math.min(RW - 16, me.x + 16 * (me.dir || 1))), me.y - 4, true);
+      me.hopDown?.(); atPaws();
+      let chasing = false, throws = 0, idle = 0;
+      const stop = () => { if (mode?.kind === "ball") endMode(); };
+      const restartIdle = () => { clearTimeout(idle); idle = setTimeout(stop, 25000); };
+      const bar = modeBar("Tap the floor to throw", stop);
+      mode = {
+        kind: "ball",
+        async throwTo(x, y) {
+          if (chasing) return;
+          chasing = true; throws++; restartIdle();
+          x = Math.max(24, Math.min(RW - 24, x)); y = Math.max(FLOOR_TOP + 16, Math.min(RH - 6, y));
+          put(x, y);
+          await wait(450);
+          if (mode?.kind !== "ball") return;
+          await walk(x + (x > me.x ? -14 : 14), Math.min(RH - 4, y + 2), 130);
+          if (mode?.kind !== "ball") return;
+          me.set("happy", 1); heartsAt(me, 3); atPaws();
+          chasing = false;
+        },
+        end() {
+          clearTimeout(idle); ball.remove(); bar.remove();
+          me.set("happy", 2); { const p = me.screen(); burstAt(p.x, p.y, { kind: "star", n: 10, power: 0.6, size: 10 }); }
+          petVoice(me.looks.species, "trill");
+          done(throws);
+        },
+      };
+      restartIdle();
+    });
   }
   async function play(toy) {
+    if (!toy || toy === "toy_ball") return ballMode();
+    endMode();
     me.until = performance.now() + 60000;
-    if (!toy || toy === "toy_ball") {
-      for (let i = 0; i < 2; i++) {
-        const { ball, toX, toY } = throwBall();
-        await wait(350);
-        await walk(toX, toY, 120);
-        me.set("happy"); await wait(700); ball.remove();
-      }
-    } else {
+    {
       const placed = room.items.find((it) => it.k === toy);
       const at = placed || { x: rnd(80, 320), y: rnd(240, 290) };
       let tmp = null;
@@ -276,26 +315,29 @@ export function mountRoom(host, opts) {
     me.set("happy", 2); { const p = me.screen(); burstAt(p.x, p.y, { kind: "star", n: 12, power: 0.6, size: 10 }); }
     petVoice(me.looks.species, "trill");
   }
-  let laser = null;
-  /** Laser pointer: the dot follows your finger or mouse in the room (or wanders by itself). */
-  function laserPlay(ms = 9000) {
+  /** Laser pointer: the dot follows your finger or mouse (or wanders by itself) until Done. */
+  function laserPlay(ms = 30000) {
     return new Promise((done) => {
+      endMode();
       const dot = h("div.room-laser");
       fx.append(dot);
       let tx = rnd(60, 340), ty = rnd(220, 290), auto = true;
-      const move = (e) => { const r = el.getBoundingClientRect(); auto = false; tx = ((e.clientX - r.left) / r.width) * RW; ty = Math.max(FLOOR_TOP - 40, ((e.clientY - r.top) / r.height) * RH); };
+      const move = (e) => { if (e.target.closest(".room-mode")) return; const r = el.getBoundingClientRect(); auto = false; tx = ((e.clientX - r.left) / r.width) * RW; ty = Math.max(FLOOR_TOP - 40, ((e.clientY - r.top) / r.height) * RH); };
       el.addEventListener("pointermove", move); el.addEventListener("pointerdown", move);
-      laser = { dot };
+      const stop = () => { if (mode?.kind === "laser") endMode(); };
+      const bar = modeBar("Move your finger", stop);
       const t0 = performance.now();
       const iv = setInterval(() => {
         if (auto && Math.random() < 0.08) { tx = rnd(40, 360); ty = rnd(200, 292); }
         dot.style.left = pct(tx - 4, RW); dot.style.top = pct(ty - 4, RH);
         if (!me.path || Math.hypot(me.path.x - tx, me.path.y - ty) > 20) me.walkTo(tx, Math.max(FLOOR_TOP + 14, ty + 12), () => me.set("happy"), 130);
-        if (performance.now() - t0 > ms) {
-          clearInterval(iv); el.removeEventListener("pointermove", move); el.removeEventListener("pointerdown", move);
-          dot.remove(); laser = null; me.set("sit", 3); heartsAt(me, 6); done();
-        }
+        if (performance.now() - t0 > ms) stop();
       }, 120);
+      me.hopDown?.();
+      mode = { kind: "laser", end() {
+        clearInterval(iv); el.removeEventListener("pointermove", move); el.removeEventListener("pointerdown", move);
+        dot.remove(); bar.remove(); me.set("sit", 3); heartsAt(me, 6); done();
+      } };
     });
   }
   async function bathe() {
@@ -391,15 +433,16 @@ export function mountRoom(host, opts) {
   return {
     el,
     feed, play, laser: laserPlay, bathe, cuddle,
-    sleep(on) { state = { ...state, asleep: on }; drawItems(); if (on) goSleep(); else { me.set("stretch", 2.2); } },
+    sleep(on) { if (on) endMode(); state = { ...state, asleep: on }; drawItems(); if (on) goSleep(); else { me.set("stretch", 2.2); } },
+    stopPlay: endMode,
     update(o) {
       if (o.state) { const was = state.asleep; state = o.state; if (was !== state.asleep) { drawItems(); if (state.asleep) goSleep(); else me.set("stretch", 2.2); } }
       if (o.looks) me.setLooks(o.looks);
       if (o.room && !editing) { room = clone(o.room); drawBack(); drawItems(); }
       if ("guest" in o) setGuest(o.guest);
     },
-    edit: ctlEdit,
-    destroy() { alive = false; cancelAnimationFrame(raf); clearInterval(tick); el.remove(); },
+    edit: (...a) => { endMode(); return ctlEdit(...a); },
+    destroy() { endMode(); alive = false; cancelAnimationFrame(raf); clearInterval(tick); el.remove(); },
   };
 
   function setGuest(g) {
