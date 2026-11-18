@@ -1,4 +1,4 @@
-// app/home — the two of you at a glance.
+// app/home — your day at a glance (and your person's, when you have one).
 import {
   h,
   fill,
@@ -24,18 +24,28 @@ import { startsOn } from "../life/calendar.js";
 import { nextCountdownDate } from "../life/countdowns.js";
 import { miniMap, updateMiniMap, distanceKm } from "../map.js";
 import { partnerCycleCard } from "../life/period.js";
-import { TOOL_GROUPS, toolsIn, todayCalories, monthSpend } from "../life.js";
+import { topTools, todayCalories, monthSpend } from "../life.js";
+import { single, simpleMode, us, inviteHidden, hideInvite, forMe } from "./solo.js";
 import { rerender } from "./router.js";
 import { avatarFill } from "./layout.js";
 import { mountCafe } from "../fx/index.js";
 import { myStatus, sendNudge, setStatus } from "./device.js";
 import { recentActivity, activityRow, openActivity } from "./activity.js";
 
-// Sections people can hide from Home (Settings → Home screen). Kept per device.
+// Sections people can hide from Home (Settings → Home screen). Saved to the account.
 export const HOME_SECTIONS = [
   ["partner", "Partner card"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
   ["question", "Today's question"], ["upcoming", "Coming up"], ["numbers", "Your day in numbers"], ["tools", "Tool shortcuts"], ["idea", "Date idea"],
 ];
+// Sections that only mean something with a partner.
+const DUO_SECTIONS = ["nudges", "news", "idea"];
+// Simple mode keeps Home short: the essentials only.
+export const SIMPLE_SECTIONS = ["partner", "today", "upcoming", "tools"];
+/** The sections that can show for who's here and the mode they're in. */
+export function homeSections() {
+  return HOME_SECTIONS.filter(([k]) => (!single() || !DUO_SECTIONS.includes(k)) && (!simpleMode() || SIMPLE_SECTIONS.includes(k)))
+    .map(([k, l]) => [k, k === "partner" && single() ? "Invite card" : l]);
+}
 const HIDE_KEY = "meowfee.home.hidden";
 export function homeHidden() { try { const v = JSON.parse(localStorage.getItem(HIDE_KEY)); return Array.isArray(v) ? v : []; } catch { return []; } }
 export function setHomeHidden(list) { try { localStorage.setItem(HIDE_KEY, JSON.stringify(list)); } catch {} }
@@ -63,7 +73,8 @@ function distanceText(km) {
 function daysInfo() {
   const c = store.couple || {};
   const since = c.anniversary ? fromKey(c.anniversary) : new Date(c.created_at * 1000);
-  const days = daysBetween(since, new Date());
+  // with no anniversary it's your day count on Meowfee, starting at day 1 (never "0 days")
+  const days = daysBetween(since, new Date()) + (c.anniversary ? 0 : 1);
   let next = null;
   if (c.anniversary) {
     const a = fromKey(c.anniversary), now = new Date();
@@ -72,7 +83,7 @@ function daysInfo() {
     next = daysBetween(new Date(), n);
   }
   const milestone = [100, 200, 365, 500, 730, 1000, 1095, 1500, 1825, 2000, 2500, 3000, 3650].find((m) => m > days);
-  return { days, next, milestone, label: c.anniversary ? "days together" : "days on Meowfee" };
+  return { days, next, milestone, label: c.anniversary ? "days together" : days === 1 ? "day on Meowfee" : "days on Meowfee" };
 }
 
 // Built once per visit to Home and kept across refreshes, so the 3D scene isn't rebuilt.
@@ -81,7 +92,7 @@ function cafeHero() {
   const n = h("span.n", reducedMotion() ? String(info.days) : "0");
   const el = h("section.cafe", { "aria-label": `${info.days} ${info.label}` },
     h("span.cafe-hint", "Drag to spin, tap a heart"),
-    h("a.cafe-days", { href: "#/life/story", title: "Open our story" }, n, h("span.l", info.label)));
+    h("a.cafe-days", { href: "#/life/story", title: us("Open our story", "Open my story") }, n, h("span.l", info.label)));
   if (!reducedMotion()) {
     const start = performance.now() + 300, dur = 1200;
     const tick = (t) => {
@@ -95,7 +106,12 @@ function cafeHero() {
   return { el, unmount };
 }
 
+function greeting() {
+  const hr = new Date().getHours();
+  return `${hr < 5 ? "Good night" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening"}, ${store.me?.display_name || ""}.`;
+}
 function cafeSub() {
+  if (single()) return h("p.cafe-sub", greeting());
   const { days, next, milestone } = daysInfo();
   const where = distanceText(distanceNow());
   return h("p.cafe-sub",
@@ -111,14 +127,17 @@ function cycleSlot() {
   return slot;
 }
 
-// On your own: a gentle card to link a partner whenever you're ready.
-export function linkCard() {
+// On your own: one small, optional invitation. "Not now" puts it away for good
+// (it stays in Settings → Link a partner).
+export function linkCard(after = () => {}) {
+  if (inviteHidden()) return null;
   return h("section.card.link-card",
-    h("div.row", h("div.avatar.lg", "💞"),
-      h("div.grow", h("h2", "Just you, for now"),
-        h("small.muted", "Everything works on your own. Link a partner any time to share chat, the map, games and plans."))),
-    h("div.spacer"),
-    h("a.btn.small", { href: "#/settings/partner" }, "Link a partner"));
+    h("div.row", h("div.avatar", "💌"),
+      h("div.grow", h("b", "Share Meowfee with someone?"), h("br"),
+        h("small.muted", "Optional. Link your partner to chat, plan and play together."))),
+    h("div.row.end",
+      h("button.btn.small.ghost", { onclick: () => { hideInvite(); after(); } }, "Not now"),
+      h("a.btn.small", { href: "#/settings/partner" }, "Invite")));
 }
 
 export function partnerCard(keepMap = null) {
@@ -179,7 +198,7 @@ export async function renderHome(view) {
     } catch (e) { fail(e); }
     const myMood = moods.find((m) => m.user_id === store.me.id && m.day === today);
     const theirMood = moods.find((m) => m.user_id !== store.me.id && m.day === today);
-    const qIdx = Math.floor(fromKey(today) / 864e5) % DAILY_QUESTIONS.length;
+    const qs = forMe(DAILY_QUESTIONS), qIdx = DAILY_QUESTIONS.indexOf(qs[Math.floor(fromKey(today) / 864e5) % qs.length]);
     const myAns = answers.find((a) => a.day === today && a.user_id === store.me.id);
     const theirAns = answers.find((a) => a.day === today && a.user_id !== store.me.id);
     // Next 60 days: plans (with their repeats) and countdowns (yearly ones roll over); pinned countdowns first.
@@ -190,13 +209,13 @@ export async function renderHome(view) {
       .filter((e) => e.in >= 0).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || a.in - b.in).slice(0, 4);
     const st = myStatus();
     const name = (store.partner?.display_name ?? "your partner");
-    const hidden = homeHidden();
-    const show = (k) => !hidden.includes(k);
+    const hidden = homeHidden(), allowed = homeSections().map(([k]) => k);
+    const show = (k) => allowed.includes(k) && !hidden.includes(k);
     const news = recentActivity(3);
     fill(view,
       hero.el,
       cafeSub(),
-      show("partner") ? (store.partner ? partnerCard() : linkCard()) : null,
+      show("partner") ? (store.partner ? partnerCard() : linkCard(draw)) : null,
       store.partner ? cycleSlot() : null,
 
       show("nudges") && store.partner ? [h("h2.section-title", `Send ${name} something`), stamps()] : null,
@@ -204,13 +223,13 @@ export async function renderHome(view) {
       show("news") && news.length ? [h("div.row.between", h("h2.section-title", "What's new"), h("button.btn.small.ghost", { onclick: openActivity }, "See all")),
         h("ul.list.card.news", news.map((x) => activityRow(x, (href) => (location.hash = href))))] : null,
 
-      show("today") ? [h("h2.section-title", "You, today"),
+      show("today") ? [h("h2.section-title", us("You, today", "How are you today?")),
       h("div.card",
-        h("div.row.between",
+        single() ? null : h("div.row.between",
           h("div", st ? h("b", `${st.emoji} ${st.text}`) : h("span.muted", store.partner ? `${name} can see what you're up to` : "What are you up to?"),
             st?.until ? h("small", ` until ${hhmm(st.until)}`) : null),
           h("button.btn.small.ghost", { onclick: statusSheet }, st ? "Change" : "Set status")),
-        h("div.spacer"),
+        single() ? null : h("div.spacer"),
         h("div.chips", { role: "group", "aria-label": "Your mood today" }, MOODS.map(([e, l, score]) => h("button.chip" + (myMood?.emoji === e ? ".on" : ""), {
           onclick: async () => {
             try {
@@ -227,11 +246,11 @@ export async function renderHome(view) {
         h("p.q", DAILY_QUESTIONS[qIdx]),
         myAns ? h("div.answers",
           h("p", h("b", "You:"), myAns.text),
-          theirAns ? h("p", h("b", `${name}:`), theirAns.text) : h("small", `${name}'s answer shows here once they reply.`))
+          !store.partner ? null : theirAns ? h("p", h("b", `${name}:`), theirAns.text) : h("small", `${name}'s answer shows here once they reply.`))
           : h("div.row.between",
-            h("small", theirAns ? `${name} answered. Reply to see it.` : "Answers stay hidden until you've both replied."),
+            h("small", !store.partner ? "A small question to think about. Only you see your answer." : theirAns ? `${name} answered. Reply to see it.` : "Answers stay hidden until you've both replied."),
             h("button.btn.small", { onclick: () => formSheet(DAILY_QUESTIONS[qIdx], [{ name: "text", label: "Your answer", type: "textarea", required: true }],
-              async (d) => { await addItem("answer", { day: today, q: qIdx, text: d.text }); draw(); }, { submit: "Share answer" }) }, "Answer"))) : null,
+              async (d) => { await addItem("answer", { day: today, q: qIdx, text: d.text }); draw(); }, { submit: us("Share answer", "Save answer") }) }, "Answer"))) : null,
 
       show("upcoming") && upcoming.length ? [h("h2.section-title", "Coming up"),
         h("ul.list.card", upcoming.map((e) => h("li", dateBox(e.date), h("div.grow", h("b", `${e.emoji} ${e.title}`), h("br"),
@@ -239,8 +258,9 @@ export async function renderHome(view) {
 
       show("numbers") ? await todayCard() : null,
 
-      show("tools") ? TOOL_GROUPS.map(([title, keys]) => h("div.tool-group", h("h3", title),
-        h("div.tiles", toolsIn(keys).map((t) => h("a.tile", { href: `#/life/${t.key}` }, h("span.i", t.icon), t.name))))) : null,
+      // Shortcuts to your own tools only (the full list is one tap away in Life).
+      show("tools") ? [h("div.row.between", h("h2.section-title", "Your tools"), h("a.btn.small.ghost", { href: "#/life" }, "All tools")),
+        h("div.tiles", topTools(simpleMode() ? 4 : 6).map((t) => h("a.tile", { href: `#/life/${t.key}` }, h("span.i", t.icon), t.name)))] : null,
 
       show("idea") ? h("p.idea", "An idea for your next date", h("b", DATE_IDEAS[Math.floor(Math.random() * DATE_IDEAS.length)])) : null,
     );

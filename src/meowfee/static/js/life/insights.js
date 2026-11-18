@@ -1,8 +1,10 @@
 // life/insights — the two of you in numbers, side by side, over a chosen period.
+// On your own: your numbers, plainly, with no empty partner column.
 import { h, api, store, money, fromKey, bars, initial, loadItems, dayKey } from "../core.js";
 import { daysBack, avg, round, correlation } from "./kit.js";
 import { waterGoal, mlOf } from "./water.js";
 import { MOODS } from "../data.js";
+import { single } from "../app/solo.js";
 
 const RANGES = [[7, "Week"], [30, "Month"], [90, "3 months"], [365, "Year"]];
 const MOOD_COLOR = ["", "#9aa7c7", "#b8b0d8", "#f5c6d6", "#f39ab9", "#f0679a"];
@@ -31,13 +33,31 @@ export async function insights(_, state, draw) {
   const name = (store.partner?.display_name ?? "your partner");
   const t = data.totals;
   const msgs = data.series.reduce((s, x) => s + x.messages, 0);
+  const period = RANGES.find((r) => r[0] === state.days)[1].toLowerCase();
+  const ranges = h("div.chips.range", RANGES.map(([d, l]) => h("button.chip" + (state.days === d ? ".on" : ""), { onclick: () => { state.days = d; draw(); } }, l)));
+
+  if (single()) {
+    // Fewer, clearer numbers: wellbeing first, then your period at a glance; the rest folded away.
+    const mine = ROWS.filter(([k]) => !["messages", "nudges"].includes(k));
+    return h("div", ranges,
+      await wellbeing(state.days),
+      h("h2.section-title", `Your ${period}`),
+      h("div.card", h("ul.list.kv-list", mine.slice(0, 6).map(([key, label, fmt]) => h("li", h("span.grow", label), h("b", fmt(me[key])))))),
+      h("details.more-card", h("summary", "More numbers"),
+        h("div.card", h("ul.list.kv-list", mine.slice(6).map(([key, label, fmt]) => h("li", h("span.grow", label), h("b", fmt(me[key])))))),
+        h("h2.section-title", "Moods"), h("div.card", moodGrid(data)),
+        h("h2.section-title", "All time"),
+        h("div.totals", [[t.photos, "photos", "📸"], [t.moments, "moments", "🌱"], [t.events, "plans", "📅"], [t.diary, "diary entries", "📔"]]
+          .map(([n, l, e]) => h("div", h("span", e), h("b", (n || 0).toLocaleString()), h("small", l))))),
+      exportCard());
+  }
 
   return h("div",
-    h("div.chips.range", RANGES.map(([d, l]) => h("button.chip" + (state.days === d ? ".on" : ""), { onclick: () => { state.days = d; draw(); } }, l))),
+    ranges,
 
     h("section.card.insight-hero",
       h("div", h("b", data.together_streak), h("small", data.together_streak === 1 ? "day you've both checked in" : "days in a row you've both checked in")),
-      h("div", h("b", msgs.toLocaleString()), h("small", `messages this ${RANGES.find((r) => r[0] === state.days)[1].toLowerCase()}`))),
+      h("div", h("b", msgs.toLocaleString()), h("small", `messages this ${period}`))),
 
     await wellbeing(state.days),
     h("h2.section-title", "You and " + name),
@@ -65,12 +85,16 @@ export async function insights(_, state, draw) {
       [[t.messages, "messages", "💬"], [t.photos, "photos", "📸"], [t.moments, "moments", "💞"], [t.events, "plans", "📅"], [t.letters, "letters", "💌"], [t.diary, "diary entries", "📔"]]
         .map(([n, l, e]) => h("div", h("span", e), h("b", (n || 0).toLocaleString()), h("small", l)))),
 
-    h("h2.section-title", "Take your data with you"),
+    exportCard());
+}
+
+function exportCard() {
+  return [h("h2.section-title", "Take your data with you"),
     h("div.card",
       h("p.muted", "Download any tracker as a spreadsheet (CSV). Opens in Excel, Numbers or Google Sheets."),
       h("div.chips", { style: { flexWrap: "wrap" } },
         [["expense", "💰 Budget"], ["food", "🍱 Food"], ["exercise", "🏃 Exercise"], ["sleep", "😴 Sleep"], ["weight", "⚖️ Weight"], ["mood", "🌈 Moods"], ["event", "📅 Calendar"], ["moment", "💞 Story"]]
-          .map(([k, l]) => h("a.chip", { href: `/api/export/${k}.csv`, download: `meowfee-${k}.csv` }, l)))));
+          .map(([k, l]) => h("a.chip", { href: `/api/export/${k}.csv`, download: `meowfee-${k}.csv` }, l))))];
 }
 
 // One square per day per person, coloured by mood score.
@@ -80,7 +104,7 @@ function moodGrid(data) {
     const s = d.moods[String(uid)];
     return h("i", { title: `${fromKey(d.day).toLocaleDateString()}: ${s ? `${s}/5` : "no check-in"}`, style: { background: s ? MOOD_COLOR[s] : "var(--paper-2)" } });
   })));
-  return h("div", row(store.me.id, "You"), row(store.partner?.id, (store.partner?.display_name ?? "your partner")),
+  return h("div", row(store.me.id, "You"), store.partner ? row(store.partner.id, store.partner.display_name) : null,
     h("div.mood-legend", h("small", "low"), MOOD_COLOR.slice(1).map((c) => h("i", { style: { background: c } })), h("small", "great")));
 }
 

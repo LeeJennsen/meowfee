@@ -86,7 +86,7 @@ export async function habits(_, state, draw) {
         h("div.habit-week", h("span"), daysBack(7).map((k) => h("small", fromKey(k).toLocaleDateString([], { weekday: "narrow" }))),
           h("small", "You"), daysBack(7).map((k) => h("button.hb-dot" + (mineDone.includes(k) ? ".on" : due(hb, k) ? "" : ".rest"), { onclick: () => toggle(hb, k), "aria-label": `${k} ${mineDone.includes(k) ? "done" : "not done"}` })),
           shared && store.partner ? [h("small", p.slice(0, 6)), daysBack(7).map((k) => h("span.hb-dot.them" + (theirs.includes(k) ? ".on" : due(hb, k) ? "" : ".rest")))] : null));
-    }) : empty("🔥", "Build a habit together: read, walk, drink water, no phones at dinner…"),
+    }) : empty("🔥", store.partner ? "Build a habit together: read, walk, drink water, no phones at dinner…" : "Build a habit: read, walk, drink water, sleep earlier…"),
     paused.length ? h("details.card", h("summary", `Paused (${paused.length})`), h("ul.list", paused.map((hb) => h("li", h("div.grow", `${hb.emoji || "🔥"} ${hb.name}`), h("button.btn.small.ghost", { onclick: () => saveItem("habit", hb.id, { paused: false }).catch(fail) }, "Resume"))))) : null,
     habitIdeas(all),
     fab(() => habitForm()));
@@ -130,7 +130,7 @@ function habitForm(hb = {}) {
     { name: "schedule", label: "How often", type: "chips", value: hb.schedule || "daily", options: [["daily", "Every day"], ["days", "Some weekdays"], ["weekly", "Times a week"]] },
     ...WEEKDAYS.map((d, i) => ({ name: `d${i}`, label: `On ${d} (for “some weekdays”)`, type: "checkbox", value: (hb.days || [0, 1, 2, 3, 4]).includes(i) })),
     { name: "times", label: "Times a week (for “times a week”)", type: "number", value: hb.times || 3, min: 1, max: 7 },
-    { name: "together", label: `Together with ${store.partner?.display_name || "your partner"}`, type: "checkbox", value: hb.together !== false },
+    ...(store.partner ? [{ name: "together", label: `Together with ${store.partner.display_name}`, type: "checkbox", value: hb.together !== false }] : []),
     { name: "remind", label: "Remind me at (if not done yet)", type: "time", value: hb.remind || "" },
     { name: "note", label: "Why it matters (optional)", value: hb.note || "" },
   ], async (d) => {

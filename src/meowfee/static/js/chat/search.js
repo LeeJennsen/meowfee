@@ -50,7 +50,7 @@ export function openSearch(ctx) {
   const up = h("button.icon-btn", { "aria-label": "Older match", title: "Older (Enter)", disabled: true, onclick: () => step(1) }, "▲");
   const down = h("button.icon-btn", { "aria-label": "Newer match", title: "Newer (Shift+Enter)", disabled: true, onclick: () => step(-1) }, "▼");
   const listBtn = h("button.icon-btn", { "aria-label": "Show all results", title: "All results", onclick: showList }, "☰");
-  const chips = h("div.chips.s-filters", FILTERS.map(([k, l]) => h("button.chip" + (k === "" ? ".on" : ""), { onclick: (e) => {
+  const chips = h("div.chips.s-filters", FILTERS.filter(([k]) => store.partner || !["me", "them"].includes(k)).map(([k, l]) => h("button.chip" + (k === "" ? ".on" : ""), { onclick: (e) => {
     filter = k; chips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === e.currentTarget)); run();
   } }, l)), h("button.chip", { onclick: jumpToDate }, "🗓️ Go to date"));
   const bar = h("div.search-bar",

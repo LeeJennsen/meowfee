@@ -56,8 +56,8 @@ export async function overview(m, state, draw, ctx) {
   const delta = (a, b) => (b ? `${a >= b ? "▲" : "▼"} ${pct(Math.abs(a - b) / b)} vs last month` : "");
   const bal = balance(m.expense), name = store.partner?.display_name;
   const cats = Object.entries(st.byCat).sort((a, b) => b[1] - a[1]);
-  const tips = suggestions(m, ctx.pay).slice(0, 5);
-  const spentLabel = { all: "Spent by both of you", me: "You spent", ours: "Spent together (50/50)", partner: `${name || "Partner"} spent` }[view.scope];
+  const tips = suggestions(m, ctx.pay).slice(0, 3);
+  const spentLabel = { all: store.partner ? "Spent by both of you" : "You spent", me: "You spent", ours: "Spent together (50/50)", partner: `${name || "Partner"} spent` }[view.scope];
   const today = dayKey();
   const dueSoon = m.recurring.filter((r) => r.active !== false && !r.after && r.next && daysBetween(new Date(), fromKey(r.next)) <= 14 && (mine(r) || !r.private))
     .sort((a, b) => a.next.localeCompare(b.next)).slice(0, 4);
@@ -79,21 +79,15 @@ export async function overview(m, state, draw, ctx) {
       kpi("Savings rate", pct(st.rate), { sub: "target 20%", tone: st.rate == null ? "" : st.rate >= 0.2 ? "in" : st.rate < 0 ? "out" : "" })),
 
     store.partner ? whoCard(m, state, ctx) : null,
-    snapshot(m, ctx),
-    debtsCard(m, ctx),
 
     tips.length ? h("section.card.tips", h("h3", "💡 Suggestions"), h("ul.list", tips.map((t) =>
       h("li.tip." + t.tone, { onclick: () => t.tab && ctx.go(t.tab) }, h("span.tip-i", t.icon), h("div.grow", h("b", t.title), h("br"), h("small", t.text))))),
       h("small.muted", "Worked out from what you've entered. Not financial advice.")) : null,
 
-    h("section.card", h("div.row.between", h("h3", view.scope === "me" ? "Your plan this month" : `Plan this month · ${viewLabel()}`), h("button.btn.small.ghost", { onclick: () => ctx.go("plan") }, "Open plan")),
+    h("section.card", h("div.row.between", h("h3", view.scope === "me" || !store.partner ? "Your plan this month" : `Plan this month · ${viewLabel()}`), h("button.btn.small.ghost", { onclick: () => ctx.go("plan") }, "Open plan")),
       allocationBars(m, st, ctx.paysFor ? ctx.paysFor() : ctx.pay)),
 
-    goalsCard(m, ctx),
-    investCard(m, ctx),
-    accountsCard(m, ctx),
-
-    h("section.card", h("h3", "🤝 Settle up"),
+    !store.partner ? null : h("section.card", h("h3", "🤝 Settle up"),
       bal === 0 ? h("p", "You're all square ✨") : h("p", h("b", bal > 0 ? `${name} owes you ${money(bal)}` : `You owe ${name} ${money(-bal)}`)),
       bal !== 0 ? h("button.btn.small", { onclick: async () => {
         if (await confirmBox(`Record that ${bal > 0 ? `${name} paid you` : `you paid ${name}`} ${money(Math.abs(bal))}?`)) {
@@ -115,6 +109,10 @@ export async function overview(m, state, draw, ctx) {
     h("section.card", h("div.row.between", h("h3", "Recent"), h("button.btn.small.ghost", { onclick: () => ctx.go("tx") }, "All transactions")),
       recent.length ? h("ul.list", recent.map((x) => txRow(m, x, () => mine(x) && transactionForm(m, x))))
         : h("p.muted", "Nothing this month yet. Tap + to add spending, income or a transfer.")),
+
+    h("details.more-card", { open: !!state.ovMore, ontoggle: (e) => { state.ovMore = e.target.open; } },
+      h("summary", "Net worth, debts, goals & investments"),
+      snapshot(m, ctx), debtsCard(m, ctx), goalsCard(m, ctx), investCard(m, ctx), accountsCard(m, ctx)),
   );
 }
 

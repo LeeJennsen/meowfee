@@ -25,7 +25,8 @@ import {
   removeItem,
 } from "../core.js";
 import { lockSupported, lockEnabled, lockAfter, setPin, setLockAfter, clearPin } from "./lock.js";
-import { HOME_SECTIONS, homeHidden, setHomeHidden } from "./home.js";
+import { homeSections, homeHidden, setHomeHidden } from "./home.js";
+import { simpleMode, setSimpleMode } from "./solo.js";
 import { THEMES } from "../data.js";
 import { authScreen, logout, refreshMe, providerButton } from "./session.js";
 import { themeGet, themeSet, lookGet, ensureCalmFonts } from "./theme.js";
@@ -114,8 +115,9 @@ export function renderSettings(view) {
     group("Account",
       row("👤", "Personal info", "Name, gender, birthday, nationality, address", "#/settings/profile"),
       row("🔑", "Sign-in & security", [acc.email ? "Email" : null, acc.linked?.length ? acc.linked.map((x) => x.provider[0].toUpperCase() + x.provider.slice(1)).join(", ") : null, "password, devices, app lock"].filter(Boolean).join(" · "), "#/settings/account")),
-    group("You & your partner",
-      row("💞", store.partner ? `Linked with ${store.partner.display_name}` : "Link a partner", store.partner ? "Couple name, anniversary, uncouple" : "Share your code, or type theirs", "#/settings/partner"),
+    simpleCard(view),
+    group(store.partner ? "You & your partner" : "Share Meowfee",
+      row("💞", store.partner ? `Linked with ${store.partner.display_name}` : "Link a partner", store.partner ? "Couple name, anniversary, uncouple" : "Optional: chat, plan and play together", "#/settings/partner"),
       store.partner ? row("📍", "What you share", "Location, battery, activity, last seen", sharingSheet) : null),
     group("Preferences",
       row("🎨", "Appearance", "Look, colours, background, language, Home screen", "#/settings/look"),
@@ -127,6 +129,15 @@ export function renderSettings(view) {
     h("button.btn.ghost.block", { onclick: logout }, "Sign out"),
     h("p.center.muted", h("small", "Meowfee · your data stays on your own server")),
   );
+}
+
+// ── simple mode ────────────────────────────────────────────────────────────
+function simpleCard(view) {
+  const inp = h("input", { type: "checkbox", checked: simpleMode(), "aria-label": "Simple mode" });
+  inp.addEventListener("change", () => { setSimpleMode(inp.checked); toast(inp.checked ? "Simple mode on" : "Simple mode off"); bus.emit("prefs"); });
+  return h("div.card.set-group.simple-card",
+    h("label.set-row", h("span.ic", "🌱"), h("span.tx", h("b", "Simple mode"), h("small", "Fewer tabs, bigger buttons")),
+      h("span.switch", inp, h("span"))));
 }
 
 // ── personal info ──────────────────────────────────────────────────────────
@@ -269,7 +280,7 @@ export function linkPartnerBox() {
   const mine = store.couple?.invite_code;
   const code = h("input", { type: "text", placeholder: "Their 6-letter code", maxlength: 6, autocapitalize: "characters", style: { textAlign: "center", letterSpacing: ".3em", fontWeight: 800 } });
   return h("div.stack",
-    !mine ? h("div.stack", h("small.muted", "Get a code to give your partner. If this space still holds history with someone before, you'll start a fresh space (taking everything you made), so a new partner never sees it."),
+    !mine ? h("div.stack", h("small.muted", "Get a code to give your partner. If this space still holds history with someone before, you'll start a fresh space (taking everything you made), so they never see it."),
       h("button.btn.ghost.block", { onclick: async () => { try { await post("/api/couple/code"); await refreshMe(); rerender(); } catch (e) { fail(e); } } }, "Get my code")) : null,
     mine ? [h("small.muted", "Your code: your partner types it in their meowfee."), h("div.code", mine),
       h("button.btn.ghost.block", { onclick: () => navigator.share?.({ text: `Link with me on meowfee: my code is ${mine}`, url: location.origin }).catch(() => {}) || navigator.clipboard?.writeText(mine).then(() => toast("Code copied")) }, "Share my code")] : null,
@@ -279,14 +290,14 @@ export function linkPartnerBox() {
       try { await post("/api/couple/join", { code: code.value }); await refreshMe(); confetti(80); toast("💞 You're linked!", { big: true }); location.hash = "#/home"; startApp(); }
       catch (e) { fail(e); }
     } }, "Link with my partner"),
-    h("small.muted", "Anything you added on your own comes with you into your shared space."));
+    h("small.muted", "What you added on your own comes with you. Your notes to self stay private."));
 }
 
 function partnerPage(view) {
   const p = store.partner, c = store.couple || {};
   if (!p) {
     fill(view, h("div.card", h("h3", "💞 Link a partner"),
-      h("p.muted", "Meowfee works on your own. Link with your partner to share chat, calls, the live map, games, plans and money."),
+      h("p.muted", "Everything in Meowfee works on your own. If you like, link with your partner to chat and call, see each other on the map, play live games and share plans and money."),
       linkPartnerBox()));
     return;
   }
@@ -728,8 +739,8 @@ function lockCard(view) {
 // ── home layout ────────────────────────────────────────────────────────────
 function homeCard(view) {
   const hidden = homeHidden();
-  return h("div.card", h("h3", "🏠 Home screen"), h("p.muted", "Choose what shows on Home."),
-    h("ul.list", HOME_SECTIONS.map(([k, label]) => {
+  return h("div.card", h("h3", "🏠 Home screen"), h("p.muted", simpleMode() ? "Choose what shows on Home. Simple mode keeps it short: turn it off in Settings for more." : "Choose what shows on Home."),
+    h("ul.list", homeSections().map(([k, label]) => {
       const inp = h("input", { type: "checkbox", checked: !hidden.includes(k) });
       inp.addEventListener("change", () => {
         const now = homeHidden();

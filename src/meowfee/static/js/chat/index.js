@@ -24,6 +24,7 @@ import { EFFECTS, playEffect, effectFor, bigEmojiAnim } from "./effects.js";
 import { openEditor } from "./editor.js";
 import { eventSheet, eventBlock, checklistSheet, checklistBlock, remindSheet, recordVideoNote, quickReplies } from "./extras.js";
 import { play } from "../fx/sound.js";
+import { single } from "../app/solo.js";
 
 const DEFAULT_QUICK = ["❤️", "😂", "😮", "😢", "🙏", "👍"];
 const DRAFT = "meowfee.chat.draft";
@@ -34,7 +35,9 @@ const prefs = () => store.me?.profile || {};
 const quickReacts = () => (Array.isArray(prefs().quick_reactions) && prefs().quick_reactions.length === 6 ? prefs().quick_reactions : DEFAULT_QUICK);
 const summary = (m) => (m.kind === "text" || m.kind === "poll" || m.kind === "event" || m.kind === "checklist" ? (m.kind !== "text" ? LABEL[m.kind] + ": " : "") + plain(m.body || "") : m.body && m.kind !== "sticker" ? `${LABEL[m.kind] || ""} ${plain(m.body)}` : LABEL[m.kind] || plain(m.body || ""));
 
-export const chatRoutes = { chat: { title: () => store.partner?.display_name || "Chat", render: renderChat } };
+// On your own the chat is your private notes (like "Saved Messages"): jot things
+// down, keep links, photos and voice notes, set reminders. Nothing is locked.
+export const chatRoutes = { chat: { title: () => store.partner?.display_name || "Notes", render: renderChat } };
 
 // ── unread badge, delivery receipts and reminders (whatever screen you're on) ──
 let deliverTimer = null, deliverUpto = 0;
@@ -74,7 +77,7 @@ async function renderChat(view) {
   const replyBar = h("div.reply-bar.hidden");
   const previewBar = h("div.link-preview-bar.hidden");
   const suggest = h("div.qr-suggest.hidden", { role: "listbox" });
-  const input = h("textarea", { rows: 1, placeholder: "Message", enterkeyhint: "send", "aria-label": "Message" });
+  const input = h("textarea", { rows: 1, placeholder: single() ? "Write a note" : "Message", enterkeyhint: "send", "aria-label": "Message" });
   const svgBtn = (cls, label, title, svg) => { const b = h(cls, { "aria-label": label, title }); b.innerHTML = svg; return b; };
   // Drawn icons in the theme's colours (emoji differ by phone: a big blue mic on some)
   const sendBtn = svgBtn("button.send-btn", "Send", "Send (hold for more options)", '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>');
@@ -142,7 +145,7 @@ async function renderChat(view) {
 
   // ── rendering ──
   const ticks = (m) => {
-    if (!mineMsg(m) || ["system", "call"].includes(m.kind)) return null;
+    if (single() || !mineMsg(m) || ["system", "call"].includes(m.kind)) return null;
     if (m.read_at) return h("span.ticks.read", { title: `Read ${ago(m.read_at)}` }, "✓✓");
     if (m.delivered_at) return h("span.ticks", { title: "Delivered" }, "✓✓");
     return h("span.ticks", { title: "Sent" }, "✓");
@@ -265,6 +268,7 @@ async function renderChat(view) {
       m.starred ? h("span", { title: "Starred" }, "★") : null,
       m.expires_at && !meta.kept ? h("span", { title: `Disappears ${new Date(m.expires_at * 1000).toLocaleString()}` }, "⏱") : null,
       meta.kept ? h("span", { title: "Kept in chat" }, "🔖") : null,
+      meta.note && store.partner ? h("span", { title: "A note from before you linked: only you can see it" }, "🔒") : null,
       meta.edited ? h("span", "Edited") : null,
       h("time", { datetime: new Date(m.created_at * 1000).toISOString() }, timeOf(m.created_at)), ticks(m));
   }
@@ -357,9 +361,13 @@ async function renderChat(view) {
     const atBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 90;
     const prevH = msgs.scrollHeight, prevTop = msgs.scrollTop;
     const frag = document.createDocumentFragment();
-    if (!S.list.length && !pending().length) frag.append(h("div.empty", h("span.big", "💌"), `Say hi to ${(store.partner?.display_name ?? "your partner")}!`,
-      h("small.muted", { style: { display: "block", marginTop: "6px" } }, "Messages stay on your own server.")));
-    if (S.doneOld && S.list.length) frag.append(h("div.msg.system", "🔒 This is the start of your chat"));
+    if (!S.list.length && !pending().length) {
+      frag.append(single() ? h("div.empty.notes-empty", h("span.big", "🔖"), h("b", "Your private notes"),
+        h("small.muted", { style: { display: "block", marginTop: "6px" } }, "Jot down ideas, links, photos, voice notes and lists. Set a reminder with 📎 → Send later. Only you can see them."))
+        : h("div.empty", h("span.big", "💌"), `Say hi to ${store.partner?.display_name || "your partner"}!`,
+          h("small.muted", { style: { display: "block", marginTop: "6px" } }, "Messages stay on your own server.")));
+    }
+    if (S.doneOld && S.list.length) frag.append(h("div.msg.system", single() ? "🔒 Your private notes start here" : "🔒 This is the start of your chat"));
     let day = null, section = null;
     const fresh = [];
     for (let i = 0; i < S.list.length; i++) {
@@ -433,6 +441,7 @@ async function renderChat(view) {
   // ── presence line ──
   function paintStatus() {
     const l = store.live.partner || {};
+    if (single()) { status.textContent = "Only you can see these"; return; }
     if (S.partnerTyping) status.textContent = S.partnerTyping === "recording" ? "recording audio…" : "typing…";
     else if (l.paused_until > Date.now() / 1000) status.textContent = "⏸ Sharing paused";
     else if (l.online) status.textContent = "online";
@@ -751,14 +760,14 @@ async function renderChat(view) {
         item("🧸", "Stickers & GIFs", () => toggleXp(true)),
         item("①", "View once", () => pick("image/*,video/*", { once: true })),
         item("📍", "Location", shareLocation),
-        item("📊", "Poll", pollSheet),
+        single() ? null : item("📊", "Poll", pollSheet),
         item("📅", "Event", () => eventSheet(sendMsg)),
         item("📝", "Checklist", () => checklistSheet(sendMsg)),
         item("🕓", "Send later", scheduleSheet),
         item("✨", "Effects", sendOptions),
-        item("💌", "Nudges", nudgeSheet),
-        item("🖥️", "Share my screen", () => startCall("screen")),
-        item("🎬", "Watch together", () => (location.hash = "#/play/watch")),
+        single() ? null : item("💌", "Nudges", nudgeSheet),
+        single() ? null : item("🖥️", "Share my screen", () => startCall("screen")),
+        single() ? null : item("🎬", "Watch together", () => (location.hash = "#/play/watch")),
         dictation ? item("🗣️", "Dictate", dictate) : null);
     });
   }
@@ -870,10 +879,10 @@ async function renderChat(view) {
   composer.append(emojiBtn, input, h("button.icon-btn", { "aria-label": "Attach", onclick: attachMenu }, "📎"),
     h("button.icon-btn.cam", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, "📷"), sendBtn, micBtn);
   const header = h("div.chat-head",
-    h("button.chat-who", { onclick: () => chatInfo(ctx) }, h("span.avatar.sm.you", avatarFill(p)), h("div.grow", h("b", p.display_name), status)),
+    h("button.chat-who", { onclick: () => chatInfo(ctx) }, p ? h("span.avatar.sm.you", avatarFill(p)) : h("span.avatar.sm.notes-av", "🔖"), h("div.grow", h("b", p ? p.display_name : "Notes to self"), status)),
     h("button.icon-btn", { "aria-label": "Search messages", onclick: () => openSearch({ header, jump, nameOf, setTerm }) }, "🔍"),
-    h("button.icon-btn", { "aria-label": "Voice call", onclick: () => startCall(false) }, "📞"),
-    h("button.icon-btn", { "aria-label": "Video call", onclick: () => startCall(true) }, "🎥"),
+    p ? h("button.icon-btn", { "aria-label": "Voice call", onclick: () => startCall(false) }, "📞") : null,
+    p ? h("button.icon-btn", { "aria-label": "Video call", onclick: () => startCall(true) }, "🎥") : null,
     h("button.icon-btn", { "aria-label": "Chat info", onclick: () => chatInfo(ctx) }, "⋮"));
   const wrap = h("div.chat", header, pinBar, h("div.msgs-wrap", msgs, toBottom), replyBar, previewBar, suggest, effectChip, composer, xpBox, fileIn);
   view.append(wrap);

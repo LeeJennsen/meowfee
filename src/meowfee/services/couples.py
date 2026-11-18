@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from meowfee.core.errors import Conflict, NotFound, TooMany
 from meowfee.core.security import invite_code
+from meowfee.core.time import utcnow
 from meowfee.db import Couple, Item, Media, Message, User
 from meowfee.schemas.api import CouplePatch
 
@@ -75,6 +76,40 @@ async def _former_content(ctx: Ctx, couple_id: int) -> bool:
     return False
 
 
+# ── notes to self ──────────────────────────────────────────────────────────
+# On your own, the chat is your private notes. When you link with someone they
+# stay yours: each note is marked `note` and hidden from the other person (the
+# same "hidden" list "delete for me" uses, so every chat query already skips
+# it). When you leave or move to a fresh space, your notes go with you.
+async def _keep_notes_private(ctx: Ctx, couple_id: int, owner_id: int, hide_from: int) -> None:
+    rows = await ctx.db.scalars(
+        select(Message).where(Message.couple_id == couple_id, Message.user_id == owner_id)
+    )
+    now = utcnow()
+    for m in rows:
+        meta = dict(m.meta or {})
+        meta["note"] = True
+        meta["hidden"] = sorted({*(meta.get("hidden") or []), hide_from})
+        m.meta = meta
+        m.delivered_at = m.delivered_at or now  # never counted as unread by anyone
+        m.read_at = m.read_at or now
+
+
+async def _take_notes(ctx: Ctx, from_couple: int, owner_id: int, to_couple: int) -> None:
+    rows = await ctx.db.scalars(
+        select(Message).where(Message.couple_id == from_couple, Message.user_id == owner_id)
+    )
+    for m in rows:
+        meta = dict(m.meta or {})
+        if not meta.get("note"):
+            continue
+        meta["hidden"] = [uid for uid in (meta.get("hidden") or []) if uid == owner_id]
+        if not meta["hidden"]:
+            meta.pop("hidden")
+        m.meta = meta
+        m.couple_id = to_couple
+
+
 async def link_code(ctx: Ctx, user: User) -> dict[str, Any]:
     """Your code for linking a partner. If your space still holds history with a
     previous partner, you move to a fresh space first (taking everything you made;
@@ -93,6 +128,7 @@ async def link_code(ctx: Ctx, user: User) -> dict[str, Any]:
             .where(Media.couple_id == cid, Media.user_id == user.id)
             .values(couple_id=fresh.id)
         )
+        await _take_notes(ctx, cid, user.id, fresh.id)
         user.couple_id = fresh.id
         couple = fresh
     elif not couple.invite_code:
@@ -126,12 +162,23 @@ async def join(ctx: Ctx, user: User, code: str) -> dict[str, Any]:
     if await _former_content(ctx, couple.id):
         raise Conflict("That code has expired. Ask for a new one.")
     old = user.couple_id
+    host = await ctx.db.scalar(select(User).where(User.couple_id == couple.id))
+    if old and await _members(ctx, old) > 1:
+        raise Conflict("You're already linked with someone. Uncouple first.")
+    # notes to self written on your own stay private to each of you
+    if host:
+        await _keep_notes_private(ctx, couple.id, host.id, user.id)
     if old:
-        if await _members(ctx, old) > 1:
-            raise Conflict("You're already linked with someone. Uncouple first.")
-        # bring everything from your solo space along, then remove the empty space
+        if host:
+            await _keep_notes_private(ctx, old, user.id, host.id)
+        # bring everything from your solo space along (notes too), then remove the empty space
         await ctx.db.execute(sql_update(Item).where(Item.couple_id == old).values(couple_id=couple.id))
         await ctx.db.execute(sql_update(Media).where(Media.couple_id == old).values(couple_id=couple.id))
+        await ctx.db.execute(
+            sql_update(Message)
+            .where(Message.couple_id == old, Message.user_id == user.id)
+            .values(couple_id=couple.id)
+        )
         user.couple_id = couple.id
         await ctx.db.flush()
         await ctx.db.execute(sql_delete(Couple).where(Couple.id == old))
@@ -187,6 +234,7 @@ async def leave(ctx: Ctx, user: User) -> dict[str, Any]:
         )
         .values(couple_id=fresh.id)
     )
+    await _take_notes(ctx, old_id, user.id, fresh.id)  # your notes to self come with you
     old = await ctx.db.get(Couple, old_id)
     if old is not None:
         old.invite_code = None  # holds history with the leaver: linking someone new starts a fresh space

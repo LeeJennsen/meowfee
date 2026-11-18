@@ -27,7 +27,7 @@ export async function memos(_, state, draw) {
   return h("div.life-tool.memos-tool",
     dueSoon.length ? h("div.rate-alert", h("span", `⏰ ${dueSoon.length} note${dueSoon.length > 1 ? "s" : ""} due: ${dueSoon.map((m) => m.title || m.text.split("\n")[0].slice(0, 20)).join(", ")}`)) : null,
     search,
-    h("div.chips", [["all", "All"], ["pinned", "📌 Pinned"], ["lists", "☑ Checklists"], ["due", "⏰ With a date"], ["mine", "Mine"], ["theirs", store.partner?.display_name || "Theirs"]].map(([k, l]) =>
+    h("div.chips", [["all", "All"], ["pinned", "📌 Pinned"], ["lists", "☑ Checklists"], ["due", "⏰ With a date"], ...(store.partner ? [["mine", "Mine"], ["theirs", store.partner.display_name]] : [])].map(([k, l]) =>
       h("button.chip" + (state.mf === k ? ".on" : ""), { onclick: () => { state.mf = k; draw(); } }, l))),
     shown.length ? h("div.memos", shown.map((m) => {
       const pr = progress(m), overdue = m.due && m.due < dayKey();
@@ -35,7 +35,7 @@ export async function memos(_, state, draw) {
         m.pinned ? h("span.pin", "📌") : null, m.title ? h("h3", m.title) : null, renderBody(m),
         pr ? h("div.progress.thin", { style: { marginTop: "6px" } }, h("i", { style: { width: `${(100 * pr[0]) / pr[1]}%` } })) : null,
         h("small", { style: { color: "#555", display: "block", marginTop: "6px" } }, [who(m), m.private ? "🔒" : null, pr ? `${pr[0]}/${pr[1]}` : null, m.due ? `${overdue ? "⏰ " : "📅 "}${dateLabel(m.due)}` : null, ago(m.updated_at)].filter(Boolean).join(" · ")));
-    })) : empty("🗒️", q || state.mf !== "all" ? "No notes match." : "Notes for both of you. Tip: start a line with “- [ ] ” for a checkbox."),
+    })) : empty("🗒️", q || state.mf !== "all" ? "No notes match." : store.partner ? "Notes for both of you. Tip: start a line with “- [ ] ” for a checkbox." : "Quick notes. Tip: start a line with “- [ ] ” for a checkbox."),
     archived.length ? h("details.card", h("summary", `Archived (${archived.length})`), h("ul.list", archived.map((m) => h("li", h("div.grow", m.title || (m.text || "").split("\n")[0].slice(0, 40)),
       h("button.btn.small.ghost", { onclick: () => saveItem("memo", m.id, { archived: false }).catch(fail) }, "Restore"))))) : null,
     fab(() => memoForm()));

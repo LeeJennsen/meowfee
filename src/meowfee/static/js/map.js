@@ -1,4 +1,5 @@
 // Map: both of you live, partner's trail, saved places (arrive/leave alerts).
+// On your own it's "My places": where you are and the places you save.
 import {
   h,
   clear,
@@ -17,8 +18,9 @@ import {
   initial,
 } from "./core.js";
 import { avatarHTML } from "./app/layout.js";
+import { single } from "./app/solo.js";
 
-export const mapRoutes = { map: { title: () => "Map", render: renderMap } };
+export const mapRoutes = { map: { title: () => (single() ? "My places" : "Map"), render: renderMap } };
 
 const accent = () => getComputedStyle(document.documentElement).getPropertyValue("--you").trim() || "#ff6c5f";
 
@@ -149,10 +151,10 @@ async function renderMap(view) {
   let showTrail = false;
   view.append(
     h("div.chips", { style: { marginBottom: "10px" } },
-      h("button.chip", { onclick: () => focus("partner") }, `📍 ${(store.partner?.display_name ?? "your partner")}`),
+      store.partner ? h("button.chip", { onclick: () => focus("partner") }, `📍 ${store.partner.display_name}`) : null,
       h("button.chip", { onclick: () => focus("me") }, "🙋 Me"),
-      h("button.chip", { onclick: () => focus("both") }, "💞 Both"),
-      h("button.chip", { id: "trail-chip", onclick: async (e) => { showTrail = !showTrail; e.target.classList.toggle("on", showTrail); await drawTrail(); } }, "〰️ Their day"),
+      store.partner ? h("button.chip", { onclick: () => focus("both") }, "💞 Both") : null,
+      store.partner ? h("button.chip", { id: "trail-chip", onclick: async (e) => { showTrail = !showTrail; e.target.classList.toggle("on", showTrail); await drawTrail(); } }, "〰️ Their day") : null,
       h("button.chip", { onclick: () => addPlace() }, "➕ Save place"),
       h("button.chip", { title: "Change the map style", onclick: () => sheet("Map style", (close) => h("ul.list", MAP_STYLES.map(([k, l, d]) =>
         h("li", { style: { cursor: "pointer" }, onclick: () => { setTiles(map, k); close(); } }, h("div.grow", h("b", l), h("br"), h("small", d)), mapStyle() === k ? h("span", "✓") : null)))) }, "🗺️ Map style")),
@@ -195,6 +197,10 @@ async function renderMap(view) {
   function drawInfo() {
     const l = store.live.partner || {}, p = l.location, me = here || store.live.me?.location;
     clear(info);
+    if (single()) {   // your own map: no one else's dot to wait for
+      info.append(h("p", h("b", "Your places")), h("p.muted", h("small", "Save the places that matter (home, work, the gym) with ➕ Save place. Only you see this map.")));
+      return;
+    }
     if (l.paused_until > Date.now() / 1000) { info.append(h("p", `⏸ ${(store.partner?.display_name ?? "your partner")} paused sharing.`)); return; }
     if (!p) {
       info.append(h("p", l.sharing?.location ? `Waiting for ${(store.partner?.display_name ?? "your partner")}'s location…` : `${(store.partner?.display_name ?? "your partner")} isn't sharing their location.`));
@@ -240,7 +246,7 @@ async function renderMap(view) {
     for (const pl of places) {
       L.circle([pl.lat, pl.lng], { radius: pl.radius || 150, color: "#8b5cf6", weight: 1, fillOpacity: 0.1 }).addTo(layers.places);
       L.marker([pl.lat, pl.lng], { icon: L.divIcon({ className: "", html: `<div style="font-size:22px">${esc(String(pl.emoji || "⭐").slice(0, 8))}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }) })
-        .addTo(layers.places).bindPopup(h("div", h("b", pl.name), h("br"), h("small", `${pl.radius || 150} m · arrival alerts on`), h("br"),
+        .addTo(layers.places).bindPopup(h("div", h("b", pl.name), h("br"), h("small", store.partner ? `${pl.radius || 150} m · arrival alerts on` : `${pl.radius || 150} m`), h("br"),
           h("button.btn.small.line", { style: { marginTop: "6px" }, onclick: async () => { if (await confirmBox(`Remove “${pl.name}”?`)) { await removeItem("place", pl.id).catch(fail); drawPlaces(); } } }, "Remove")));
     }
   }
@@ -258,7 +264,7 @@ async function renderMap(view) {
         lat = pos.coords.latitude; lng = pos.coords.longitude;
       }
       await addItem("place", { name: d.name, emoji: d.emoji, radius: d.radius || 150, lat, lng });
-      toast(`Saved — you'll both get a note when someone arrives or leaves ${d.name}`);
+      toast(store.partner ? `Saved — you'll both get a note when someone arrives or leaves ${d.name}` : `Saved ${d.name}`);
       drawPlaces();
     }, { submit: "Save place" });
   }

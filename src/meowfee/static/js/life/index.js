@@ -25,14 +25,15 @@ import { outfit } from "./outfit.js";
 import { alarms } from "./alarms.js";
 import { health } from "./health.js";
 import { period } from "./period.js";
+import { us, single, simpleMode } from "../app/solo.js";
 
 export const TOOLS = [
-  { key: "story", icon: "💞", name: "Our story", desc: "Days together, milestones, your timeline", render: story },
-  { key: "weather", icon: "🌤️", name: "Weather", desc: "Live forecast for you and your partner", render: weather },
+  { key: "story", icon: "💞", get name() { return us("Our story", "My story"); }, get desc() { return us("Days together, milestones, your timeline", "Milestones and memories on one timeline"); }, render: story },
+  { key: "weather", icon: "🌤️", name: "Weather", get desc() { return us("Live forecast for you and your partner", "Live forecast where you are"); }, render: weather },
   { key: "outfit", icon: "👗", name: "Outfit", desc: "What to wear: weather, occasion, your style and wardrobe", render: outfit },
   { key: "alarms", icon: "⏰", name: "Alarms", desc: "Sounds, snooze rules, wake-up challenges, naps, bedtime", render: alarms },
-  { key: "insights", icon: "📊", name: "Insights", desc: "The two of you in numbers", render: insights },
-  { key: "calendar", icon: "📅", name: "Calendar", desc: "Plans, reminders, free time together", render: calendar },
+  { key: "insights", icon: "📊", name: "Insights", get desc() { return us("The two of you in numbers", "Your life in numbers"); }, render: insights },
+  { key: "calendar", icon: "📅", name: "Calendar", get desc() { return us("Plans, reminders, free time together", "Plans and reminders"); }, render: calendar },
   { key: "budget", icon: "💰", name: "Money", desc: "Spending, pay & tax, investments, goals, calculators", render: budget },
   { key: "food", icon: "🍱", name: "Food", desc: "Meals & calories", render: food },
   { key: "exercise", icon: "🏃", name: "Exercise", desc: "Workouts & timer", render: exercise },
@@ -41,15 +42,15 @@ export const TOOLS = [
   { key: "weight", icon: "⚖️", name: "Weight", desc: "Body weight & BMI", render: weight },
   { key: "period", icon: "🌸", name: "Period", desc: "Cycle, predictions, fertile window, symptoms and reminders", render: period },
   { key: "health", icon: "💊", name: "Health", desc: "Medicine reminders, fever & symptoms, self-care guide", render: health },
-  { key: "diary", icon: "📔", name: "Diary", desc: "Private or shared entries", render: diary },
-  { key: "memos", icon: "🗒️", name: "Memos", desc: "Sticky notes for both", render: memos },
+  { key: "diary", icon: "📔", name: "Diary", get desc() { return us("Private or shared entries", "Your private journal"); }, render: diary },
+  { key: "memos", icon: "🗒️", name: "Memos", get desc() { return us("Sticky notes for both", "Quick sticky notes"); }, render: memos },
   { key: "lists", icon: "✅", name: "Lists", desc: "Shopping, to-do, bucket list", render: lists },
-  { key: "photos", icon: "📸", name: "Photos", desc: "Your shared album", render: photos },
-  { key: "moods", icon: "🌈", name: "Moods", desc: "How you've both felt", render: moods },
+  { key: "photos", icon: "📸", name: "Photos", get desc() { return us("Your shared album", "Your photo album"); }, render: photos },
+  { key: "moods", icon: "🌈", name: "Moods", get desc() { return us("How you've both felt", "How you've been feeling"); }, render: moods },
   { key: "countdowns", icon: "⏳", name: "Countdowns", desc: "Days until…", render: countdowns },
-  { key: "letters", icon: "💌", name: "Letters", desc: "“Open when…” notes", render: letters },
-  { key: "habits", icon: "🔥", name: "Habits", desc: "Build streaks together", render: habits },
-  { key: "wishes", icon: "🎁", name: "Wishlist", desc: "Gift ideas for each other", render: wishes },
+  { key: "letters", icon: "💌", name: "Letters", get desc() { return us("“Open when…” notes", "Notes to open later, for future you"); }, render: letters },
+  { key: "habits", icon: "🔥", name: "Habits", get desc() { return us("Build streaks together", "Build streaks, one day at a time"); }, render: habits },
+  { key: "wishes", icon: "🎁", name: "Wishlist", get desc() { return us("Gift ideas for each other", "Things you'd love, and gift ideas"); }, render: wishes },
 ];
 
 export const lifeRoutes = {
@@ -64,6 +65,7 @@ export const KINDS = { story: ["moment", "photo", "event", "exercise", "letter"]
 // Re-render a tool when its data changes (also when the partner changes it).
 export async function withRefresh(view, params, tool) {
   let state = {};
+  noteUse(tool.key);
   // Only the newest render is shown: a slow earlier one (waiting on the
   // network) must never land on top of a newer tap. Taps while one is
   // running are folded into a single follow-up render.
@@ -87,7 +89,8 @@ export async function withRefresh(view, params, tool) {
   return () => { off(); state.cleanup?.(); };
 }
 
-// Tools grouped by what they're about.
+// Tools grouped by what they're about. On your own there's no "Us": the
+// same tools sit under plain names (plans, memories).
 export const TOOL_GROUPS = [
   ["Us", ["story", "calendar", "countdowns", "photos", "letters", "insights"]],
   ["Together", ["budget", "lists", "habits", "wishes"]],
@@ -95,13 +98,32 @@ export const TOOL_GROUPS = [
   ["Words & feelings", ["diary", "memos", "moods"]],
   ["Every day", ["weather", "outfit", "alarms"]],
 ];
+const SOLO_GROUPS = [
+  ["Plans & money", ["calendar", "countdowns", "lists", "budget", "habits"]],
+  ["Body", ["health", "period", "food", "exercise", "sleep", "water", "weight"]],
+  ["Words & feelings", ["diary", "memos", "moods"]],
+  ["Memories", ["story", "photos", "letters", "wishes", "insights"]],
+  ["Every day", ["weather", "outfit", "alarms"]],
+];
+export const toolGroups = () => (single() ? SOLO_GROUPS : TOOL_GROUPS);
 export const toolsIn = (keys) => keys.map((k) => TOOLS.find((t) => t.key === k)).filter(Boolean);
 
 // Pinned tools live on this device, so each of you can pin your own.
 const PIN_KEY = "meowfee.pins";
 export function pins() {
   try { const v = JSON.parse(localStorage.getItem(PIN_KEY)); if (Array.isArray(v)) return v; } catch {}
-  return ["story", "calendar", "budget"];
+  return single() ? ["calendar", "lists", "budget"] : ["story", "calendar", "budget"];
+}
+// How often each tool is opened on this device, so simple mode can show the
+// ones you actually use first.
+const USE_KEY = "meowfee.tools.used";
+function usage() { try { return JSON.parse(localStorage.getItem(USE_KEY)) || {}; } catch { return {}; } }
+function noteUse(key) { const u = usage(); u[key] = (u[key] || 0) + 1; try { localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch {} }
+/** Pinned tools first, then the most used: what simple mode shows up front. */
+export function topTools(n = 6) {
+  const u = usage(), p = pins();
+  const used = Object.keys(u).filter((k) => !p.includes(k)).sort((a, b) => u[b] - u[a]);
+  return toolsIn([...p, ...used]).slice(0, Math.max(n, p.length));
 }
 function togglePin(key) {
   const p = pins();
@@ -114,6 +136,7 @@ function togglePin(key) {
 // one failing tracker never blanks the rest.
 const SUMMARIES = {
   async story() {
+    if (single()) { const n = (await loadItems("moment")).length; return n ? `${n} moment${n === 1 ? "" : "s"}` : "Add a memory"; }
     const a = store.couple?.anniversary;
     return a ? `Day ${daysBetween(fromKey(a), new Date()).toLocaleString()}` : "Set your anniversary";
   },
@@ -149,20 +172,24 @@ const SUMMARIES = {
   },
   async photos() { const n = (await loadItems("photo")).length; return `${n} photo${n === 1 ? "" : "s"}`; },
   async moods() {
+    const mine = (await loadItems("mood")).find((x) => x.user_id === store.me.id && x.day === dayKey());
+    if (single()) return mine ? `Today: ${mine.emoji}` : "Check in today";
     const m = (await loadItems("mood")).find((x) => x.user_id !== store.me.id && x.day === dayKey());
     return m ? `${(store.partner?.display_name ?? "your partner")} feels ${m.emoji}` : "Check in today";
   },
 };
 
-export function hub(view, _params, { filter = "" } = {}) {
+export function hub(view, _params, { filter = "", all = false } = {}) {
   const q = filter.trim().toLowerCase();
   const match = (t) => !q || `${t.name} ${t.desc}`.toLowerCase().includes(q);
+  const again = (opts = {}) => { clear(view); hub(view, null, { filter: search.value, all: openAll, ...opts }); };
   const search = h("input.tool-search", { type: "search", placeholder: "Find a tool", value: filter, "aria-label": "Find a tool" });
   search.addEventListener("input", () => {
-    clear(view); hub(view, null, { filter: search.value });
+    again();
     const s = view.querySelector(".tool-search"); s.focus(); s.setSelectionRange(s.value.length, s.value.length);
   });
   const pinned = pins();
+  let openAll = all;
   const tile = (t) => {
     const line = h("small.sum", t.desc);
     SUMMARIES[t.key]?.().then((txt) => { if (txt) { line.textContent = txt; line.classList.add("live"); } }).catch(() => {});
@@ -170,16 +197,30 @@ export function hub(view, _params, { filter = "" } = {}) {
     return h("div.tool-tile",
       h("a", { href: `#/life/${t.key}` }, h("span.ti", t.icon), h("b", t.name), line),
       h("button.pin" + (on ? ".on" : ""), {
-        "aria-label": on ? `Unpin ${t.name}` : `Pin ${t.name}`, "aria-pressed": String(on),
-        onclick: () => { togglePin(t.key); clear(view); hub(view, null, { filter: search.value }); },
+        "aria-label": on ? `Unpin ${t.name}` : `Pin ${t.name}`, "aria-pressed": String(on), title: on ? "Unpin" : "Pin to the top",
+        onclick: () => { togglePin(t.key); again(); },
       }, on ? "★" : "☆"));
   };
+  const groups = toolGroups().map(([title, keys]) => [title, toolsIn(keys).filter(match)]).filter(([, ts]) => ts.length);
+  // Groups use compact rows (icon, name, one line) so the whole list fits in a few screens.
+  const grouped = groups.map(([title, ts]) => h("section", h("h2.section-title", title), h("div.tool-grid.compact", ts.map(tile))));
+  // Simple mode (or no search): your tools first; everything else folded under
+  // "All tools" until you want it.
+  if (simpleMode() && !q) {
+    const top = topTools(6);
+    const more = h("details.all-tools", { open: openAll, ontoggle: (e) => { openAll = e.target.open; } },
+      h("summary", h("b", "All tools"), h("small.muted", ` ${TOOLS.length}`)), grouped);
+    view.append(search,
+      h("section", h("h2.section-title", "Your tools"), h("div.tool-grid", top.map(tile)),
+        h("small.muted.tip", "Tap ☆ on any tool to keep it here.")),
+      more);
+    return;
+  }
   const pinnedTools = toolsIn(pinned).filter(match);
-  const groups = TOOL_GROUPS.map(([title, keys]) => [title, toolsIn(keys).filter(match)]).filter(([, ts]) => ts.length);
   view.append(...[
     search,
     pinnedTools.length ? h("section", h("h2.section-title", "Pinned"), h("div.tool-grid", pinnedTools.map(tile))) : null,
-    ...groups.map(([title, ts]) => h("section", h("h2.section-title", title), h("div.tool-grid", ts.map(tile)))),
+    ...grouped,
     !pinnedTools.length && !groups.length ? h("p.center.muted", `No tool called “${filter}”.`) : null,
   ].filter(Boolean));
 }

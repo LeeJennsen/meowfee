@@ -7,6 +7,7 @@ import { applySound, stopMusic } from "../fx/sound.js";
 import { themeGet, themeSet } from "./theme.js";
 import { startApp } from "./router.js";
 import { stopDevice } from "./device.js";
+import { setSimpleMode } from "./solo.js";
 
 export const app = document.getElementById("app");
 
@@ -48,7 +49,7 @@ function applyPrefs(changed) {
   if (changed.includes("meowfee.theme")) themeSet({});
   if (changed.includes("meowfee.fx")) applyFx();
   if (changed.includes("meowfee.sound")) applySound();
-  if (changed.some((k) => /home|pins|side|currency|money|mapstyle/.test(k))) bus.emit("prefs");
+  if (changed.some((k) => /home|pins|side|currency|money|mapstyle|simple|invite/.test(k))) bus.emit("prefs");
 }
 // Coming back to meowfee: pick up settings changed on your other devices (at most once a minute).
 let lastPrefCheck = Date.now();
@@ -331,26 +332,33 @@ function forgotSheet(prefill = "", onDone) {
 }
 
 // ── first run: your own space, or join your partner's ────────────────────────
-export const single = () => !store.partner;
+// Starting on your own is the main path (everything works); a code from someone
+// is the second, smaller one. Simple mode starts on for new people.
+export { single } from "./solo.js";
 export function pairScreen() {
-  const code = h("input", { type: "text", placeholder: "6-letter code", maxlength: 6, autocapitalize: "characters", style: { textAlign: "center", letterSpacing: ".3em", fontWeight: 800 } });
-  const start = async () => { try { await post("/api/couple"); await refreshMe(); startApp(); } catch (e) { fail(e); } };
-  const join = async () => { try { await post("/api/couple/join", { code: code.value }); await refreshMe(); burst("💞"); startApp(); } catch (e) { fail(e); } };
+  const code = h("input", { type: "text", placeholder: "6-letter code", maxlength: 6, autocapitalize: "characters", "aria-label": "Their 6-letter code", style: { textAlign: "center", letterSpacing: ".3em", fontWeight: 800 } });
+  const simple = h("input", { type: "checkbox", checked: true });
+  const keepSimple = () => setSimpleMode(simple.checked);
+  // after refreshMe (which brings the account's saved settings down), so the choice sticks
+  const start = async () => { try { await post("/api/couple"); await refreshMe(); keepSimple(); startApp(); } catch (e) { fail(e); } };
+  const join = async () => { try { await post("/api/couple/join", { code: code.value }); await refreshMe(); keepSimple(); burst("💞"); startApp(); } catch (e) { fail(e); } };
+  const joinBox = h("div.stack.hidden", code, h("button.btn.ghost.block", { onclick: join }, "Link up"));
   clear(app).append(h("div.auth",
     h("div.logo", h("img.logo-icon", { src: "/static/icon.svg", alt: "" }), h("span", "Meowfee")),
     h("p.center", `Hi ${store.me.display_name}!`),
-    h("p.center.muted", "Use Meowfee on your own, or link with your partner. You can link (or unlink) any time in Settings."),
+    h("p.center.muted", "Your notes, plans, habits, money and memories, all in one calm place."),
     h("div.spacer"),
-    h("button.btn.block", { onclick: start }, "Start on my own"),
-    h("p.center.muted", "— or, if your partner gave you a code —"),
-    code,
-    h("button.btn.ghost.block", { onclick: join }, "Link with my partner"),
+    h("button.btn.block", { onclick: start }, "Let's start"),
+    h("label.simple-pick", simple, h("span", h("b", "Keep it simple"), h("small.muted", "Fewer buttons and a short Home. Change it any time in Settings."))),
+    h("div.spacer"),
+    h("p.center", h("button.linkish", { onclick: (e) => { joinBox.classList.remove("hidden"); e.currentTarget.remove(); code.focus(); } }, "Someone gave me a code")),
+    joinBox,
     h("div.spacer"), h("button.btn.line.block", { onclick: logout }, "Sign out")));
 }
 bus.on("ws:paired", async () => { await refreshMe(); toast("💞 You're connected!", { big: true }); burst("💞"); startApp(); });
 // An admin suspended this account (or it was signed out elsewhere): leave right away.
 bus.on("ws:signedout", () => { if (store.me) { toast("You've been signed out."); bus.emit("signedout"); } });
-bus.on("ws:unpaired", async () => { await refreshMe(); toast("You're no longer linked. Meowfee carries on with just you."); stopDevice(); startApp(); });
+bus.on("ws:unpaired", async () => { await refreshMe(); toast("You're no longer linked. Everything you need carries on here."); stopDevice(); startApp(); });
 
 export async function logout() {
   try { await post("/api/logout"); } catch {}

@@ -1,5 +1,6 @@
 // life/story — your relationship on one timeline: the day you met, the moments
 // you add, and the milestones Meowfee counts for you (day 100, 1 year, …).
+// On your own it's "My story": your milestones and memories, no anniversary.
 import {
   h,
   store,
@@ -19,6 +20,7 @@ import {
 import { uploadPhoto, viewPhoto } from "../chat.js";
 import { coupleSheet } from "../app.js";
 import { empty, fab, who } from "./common.js";
+import { single, us } from "../app/solo.js";
 
 const MOMENT_EMOJI = ["💞", "☕", "💋", "🏠", "✈️", "💍", "🐱", "🎂", "🎓", "🌸", "🎬", "🌙"];
 const DAY_MARKS = [100, 200, 300, 500, 777, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000];
@@ -56,6 +58,7 @@ export async function story(_, state, draw) {
   const today = fromKey(dayKey());
   state.filter ||= "all";
 
+  if (single()) return myStory(moments, photos, events, workouts, letters, state, draw);
   if (!start) {
     return h("div",
       h("div.card.story-hero.center",
@@ -114,11 +117,11 @@ export async function story(_, state, draw) {
 // The firsts most couples remember; tap one you've had to add it.
 const FIRSTS = [["☕", "Our first date"], ["💋", "Our first kiss"], ["💬", "First “I love you”"], ["✈️", "Our first trip"], ["👨‍👩‍👧", "Met the family"],
   ["🏠", "Moved in together"], ["🐱", "Our first pet"], ["💍", "Engaged"], ["💒", "Married"], ["🔑", "Our first home"], ["👶", "Our first baby"], ["🎄", "First holiday together"]];
-function firsts(moments) {
+function firsts(moments, list = FIRSTS, title = "🌟 Our firsts") {
   const have = (t) => moments.some((m) => m.title.toLowerCase().replace(/[^a-z]/g, "").includes(t.toLowerCase().replace(/^our |first |“|”/g, "").replace(/[^a-z]/g, "").slice(0, 8)));
-  const done = FIRSTS.filter(([, t]) => have(t)).length;
-  return h("section.card", h("div.row.between", h("h3", "🌟 Our firsts"), h("small.muted", `${done} of ${FIRSTS.length}`)),
-    h("div.chips", FIRSTS.map(([e, t]) => h("button.chip" + (have(t) ? ".on" : ""), { onclick: () => !have(t) && momentForm({ title: t, emoji: e }) }, `${have(t) ? "✓" : e} ${t}`))),
+  const done = list.filter(([, t]) => have(t)).length;
+  return h("section.card", h("div.row.between", h("h3", title), h("small.muted", `${done} of ${list.length}`)),
+    h("div.chips", list.map(([e, t]) => h("button.chip" + (have(t) ? ".on" : ""), { onclick: () => !have(t) && momentForm({ title: t, emoji: e }) }, `${have(t) ? "✓" : e} ${t}`))),
     h("small.muted", "Tap one you've had to add it with its date (and a photo)."));
 }
 
@@ -136,14 +139,39 @@ function yearInNumbers(state, draw, { moments, photos, events, workouts, letters
   state.year ||= years[0];
   const Y = String(state.year), inY = (k) => (k || "").startsWith(Y);
   const tsY = (t) => t && new Date(t * 1000).getFullYear() === state.year;
-  const stats = [
+  const stats = single() ? [
+    ["🌱", "Moments", moments.filter((m) => inY(m.date)).length], ["📸", "Photos", photos.filter((p) => tsY(p.created_at)).length],
+    ["✈️", "Trips", events.filter((e) => e.category === "travel" && inY(e.date)).length], ["🏃", "Workouts", workouts.filter((w) => inY(w.day)).length],
+  ] : [
     ["💞", "Moments", moments.filter((m) => inY(m.date)).length], ["📸", "Photos", photos.filter((p) => tsY(p.created_at)).length],
     ["💕", "Date nights", events.filter((e) => e.category === "date" && inY(e.date)).length], ["✈️", "Trips", events.filter((e) => e.category === "travel" && inY(e.date)).length],
     ["🏃", "Workouts together", workouts.filter((w) => w.together && inY(w.day)).length], ["💌", "Letters", letters.filter((l) => tsY(l.created_at)).length],
   ];
-  return h("section.card", h("div.row.between", h("h3", "📊 Our year in numbers"),
+  return h("section.card", h("div.row.between", h("h3", us("📊 Our year in numbers", "📊 My year in numbers")),
     h("select", { "aria-label": "Year", onchange: (e) => { state.year = Number(e.target.value); draw(); } }, years.map((y) => h("option", { value: y, selected: y === state.year }, y)))),
     h("div.story-stats", stats.map(([e, l, n]) => h("div", h("span", e), h("b", n), h("small", l)))));
+}
+
+// On your own: your timeline of moments, the firsts that matter to you and
+// your year in numbers. Nothing about anniversaries or "together".
+const MY_FIRSTS = [["🎓", "Graduated"], ["💼", "First job"], ["🏠", "Moved out"], ["🔑", "My own place"], ["✈️", "First solo trip"], ["🚗", "Got my licence"],
+  ["🐱", "First pet"], ["🏃", "Ran a race"], ["🎤", "Tried something brave"], ["📚", "Learned a new skill"], ["💪", "Hit a big goal"], ["🎂", "A birthday to remember"]];
+function myStory(moments, photos, events, workouts, letters, state, draw) {
+  const today = fromKey(dayKey());
+  state.filter = "moments";
+  const sorted = [...moments].sort((a, b) => b.date.localeCompare(a.date));
+  const since = sorted.length ? fromKey(sorted[sorted.length - 1].date) : null;
+  return h("div",
+    h("section.card.story-hero.center",
+      h("div.story-ring", "🌱"),
+      h("h2", sorted.length ? `${sorted.length} moment${sorted.length === 1 ? "" : "s"}` : "Your story starts here"),
+      h("p.muted", sorted.length ? `Since ${fmtDate(since)}. Keep adding the days you want to remember.` : "Add the days you want to remember: a trip, a new job, a brave first. Add a photo if you like."),
+      h("button.btn", { onclick: () => momentForm() }, "Add a moment")),
+    onThisDay(moments, today),
+    sorted.length ? [h("h2.section-title", "My timeline"), h("ol.timeline", sorted.map((x) => timelineRow({ type: "moment", date: fromKey(x.date), item: x })))] : null,
+    firsts(moments, MY_FIRSTS, "🌟 Firsts"),
+    sorted.length ? yearInNumbers(state, draw, { moments, photos, events, workouts, letters, start: since }) : null,
+    fab(() => momentForm()));
 }
 
 function momentsOnly(moments, state, draw) {
@@ -159,7 +187,7 @@ function timelineRow(e) {
       h("span.dot", x.emoji || "💞"),
       h("div.body", when, h("b", x.title), x.place ? h("small.muted", ` · 📍 ${x.place}`) : null, x.note ? h("p", x.note) : null,
         x.file ? h("img.thumb", { src: `/media/${x.file}`, alt: "", loading: "lazy", onclick: (ev) => { ev.stopPropagation(); viewPhoto(`/media/${x.file}`, x.title); } }) : null,
-        h("small.muted", `Added by ${who(x)}`)));
+        single() ? null : h("small.muted", `Added by ${who(x)}`)));
   }
   if (e.type === "mark") return h("li.tl.mark", h("span.dot", e.mark.emoji), h("div.body", when, h("b", e.mark.title)));
   if (e.type === "photo") return h("li.tl.mark", h("span.dot", "📸"), h("div.body", when, h("b", "Your first shared photo"),
@@ -187,23 +215,23 @@ export function momentForm(x = {}) {
     if (!f) return;
     preview.replaceChildren(h("span", "Uploading…"));
     try {
-      const photo = await uploadPhoto(f, { caption: "", album: "Our story" });
+      const photo = await uploadPhoto(f, { caption: "", album: us("Our story", "My story") });
       file = photo.file;
       preview.replaceChildren(h("img", { src: `/media/${file}`, alt: "" }));
     } catch (e) { fail(e); preview.replaceChildren(h("span", "📷 Add a photo")); }
   });
   formSheet(x.id ? "Edit moment" : "New moment", [
-    { name: "title", label: "What happened", value: x.title || "", required: true, placeholder: "Our first date" },
+    { name: "title", label: "What happened", value: x.title || "", required: true, placeholder: us("Our first date", "A day to remember") },
     { name: "date", label: "When", type: "date", value: x.date || dayKey(), required: true },
     { name: "emoji", label: "Icon", type: "chips", value: x.emoji || "💞", options: MOMENT_EMOJI },
-    { name: "place", label: "Where (optional)", value: x.place || "", placeholder: "Penang, our favourite café…" },
+    { name: "place", label: "Where (optional)", value: x.place || "", placeholder: us("Penang, our favourite café…", "Penang, my favourite café…") },
     { name: "note", label: "The story (optional)", type: "textarea", value: x.note || "", placeholder: "What do you remember?" },
   ], async (d) => {
     const data = { ...d, file };
     if (x.id) await saveItem("moment", x.id, data);
     else { await addItem("moment", data); burst(d.emoji || "💞", 10); }
   }, {
-    submit: x.id ? "Save" : "Add to our story",
+    submit: x.id ? "Save" : us("Add to our story", "Add to my story"),
     extra: (_, close) => h("div", fileIn, preview,
       x.id ? h("button.btn.line.block", { type: "button", style: { margin: "10px 0" }, onclick: async () => {
         if (await confirmBox("Remove this moment from your story?", { danger: true, ok: "Remove" })) { await removeItem("moment", x.id).catch(fail); close(); }
