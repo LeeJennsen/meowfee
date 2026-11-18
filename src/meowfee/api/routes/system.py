@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from meowfee.api.deps import CtxDep, UserDep, has_app_header
-from meowfee.services import foods, live, weather
+from meowfee.services import foods, live, navigation, weather
 from meowfee.services import holidays as hol
 from meowfee.services import news as newsmod
 
@@ -111,6 +111,24 @@ async def get_news(user: UserDep, region: str = "", lang: str = "en", topic: str
 async def food_search(user: UserDep, q: str = ""):
     """Packaged foods from Open Food Facts (cached; Malaysian products first)."""
     return await foods.search(q)
+
+
+@router.get("/api/nav/search")
+async def nav_search(user: UserDep, q: str = "", lat: float | None = None, lng: float | None = None):
+    """Places by name (OpenStreetMap Nominatim, cached), nearest the given point first."""
+    if len(q.strip()) >= 2:
+        navigation.allow(user.id, "search")
+    places = await navigation.search(q, lat, lng)
+    return {"unavailable": True} if places is None else {"places": places}
+
+
+@router.get("/api/nav/route")
+async def nav_route(
+    user: UserDep, profile: str, from_lat: float, from_lng: float, to_lat: float, to_lng: float
+):
+    """Routes with turn-by-turn steps (OSRM, cached briefly). profile: driving, foot or cycling."""
+    navigation.allow(user.id, "route")
+    return await navigation.route(profile, from_lat, from_lng, to_lat, to_lng)
 
 
 @router.get("/api/weather")

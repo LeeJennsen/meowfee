@@ -19,6 +19,8 @@ import {
 } from "./core.js";
 import { avatarHTML } from "./app/layout.js";
 import { single } from "./app/solo.js";
+import { createNav } from "./map/nav.js";
+import { glyph } from "./ui/kit.js";
 
 export const mapRoutes = { map: { title: () => (single() ? "My places" : "Map"), render: renderMap } };
 
@@ -147,10 +149,12 @@ async function renderMap(view) {
   if (!window.L) { view.append(h("p", "The map library didn't load — check your connection.")); return; }
   try { const lv = await api("/api/live"); store.live.me = { ...store.live.me, ...lv.me }; store.live.partner = lv.partner; } catch {}
   const box = h("div.map-full");
+  const stage = h("div.map-stage", box);
   const info = h("div.card", { style: { marginTop: "12px" } });
   let showTrail = false;
   view.append(
     h("div.chips", { style: { marginBottom: "10px" } },
+      h("button.chip", { id: "dir-chip", onclick: () => nav.toggle() }, glyph("route"), "Directions"),
       store.partner ? h("button.chip", { onclick: () => focus("partner") }, `📍 ${store.partner.display_name}`) : null,
       h("button.chip", { onclick: () => focus("me") }, "🙋 Me"),
       store.partner ? h("button.chip", { onclick: () => focus("both") }, "💞 Both") : null,
@@ -158,16 +162,21 @@ async function renderMap(view) {
       h("button.chip", { onclick: () => addPlace() }, "➕ Save place"),
       h("button.chip", { title: "Change the map style", onclick: () => sheet("Map style", (close) => h("ul.list", MAP_STYLES.map(([k, l, d]) =>
         h("li", { style: { cursor: "pointer" }, onclick: () => { setTiles(map, k); close(); } }, h("div.grow", h("b", l), h("br"), h("small", d)), mapStyle() === k ? h("span", "✓") : null)))) }, "🗺️ Map style")),
-    box, info);
+    stage, info);
 
   const map = L.map(box, { zoomControl: true }).setView([20, 0], 2);
   tiles(map).addTo(map);
   const layers = { partner: null, partnerAcc: null, me: null, link: null, trail: null, places: L.layerGroup().addTo(map) };
   // Your own dot from this device, even if you don't share your location with your partner.
   let here = null;
+  const partnerNow = () => (store.partner ? { name: store.partner.display_name, loc: store.live.partner?.location } : null);
+  const nav = createNav({ map, stage, getHere: () => here, getPartner: partnerNow, getPlaces: () => loadItems("place"), onMode: () => drawPins() });
+  map.on("click", (e) => nav.mapClick(e.latlng));
+  map.on("contextmenu", (e) => nav.pickAt(e.latlng));   // long-press / right-click: directions to here
   const watch = navigator.geolocation?.watchPosition((pos) => {
     here = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, at: Date.now() / 1000 };
     drawPins();
+    nav.feed(pos.coords);
   }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 
   function drawPins() {
@@ -178,7 +187,7 @@ async function renderMap(view) {
       layers.partner = L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)", store.live.partner), zIndexOffset: 1000 }).addTo(map)
         .bindPopup(partnerPopup(store.live.partner), { maxWidth: 260 });
     }
-    if (me) {
+    if (me && !nav.navigating) {   // while navigating, the route arrow is your dot
       layers.me = L.layerGroup([
         L.circle([me.lat, me.lng], { radius: Math.min(me.acc || 0, 300), color: "var(--me)", weight: 1, fillOpacity: 0.08, interactive: false }),
         L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).bindPopup(`<b>You</b><br>±${Math.round(me.acc || 0)} m`),
@@ -273,5 +282,5 @@ async function renderMap(view) {
   focus(store.live.partner?.location && store.live.me?.location ? "both" : store.live.partner?.location ? "partner" : "me");
   setTimeout(() => map.invalidateSize(), 200);
   const offs = [bus.on("live", drawPins), bus.on("mylocation", drawPins), bus.on("items", ({ kind }) => kind === "place" && drawPlaces())];
-  return () => { offs.forEach((o) => o()); if (watch != null) navigator.geolocation.clearWatch(watch); map.remove(); };
+  return () => { nav.destroy(); offs.forEach((o) => o()); if (watch != null) navigator.geolocation.clearWatch(watch); map.remove(); };
 }
