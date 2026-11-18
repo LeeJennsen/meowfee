@@ -605,7 +605,7 @@ export function ringTone(kind = "chimes", { ramp = true, seconds = 2.2 } = {}) {
 // Anywhere a tone is chosen, "custom:<file>" means one of your uploads. It plays
 // through the matching channel, so the volume sliders apply to it too.
 export const isCustom = (k) => typeof k === "string" && k.startsWith("custom:");
-const fileOf = (k) => k.slice(7).replace(/[^0-9a-f.]/g, "");
+const fileOf = (k) => k.slice(7).replace(/[^0-9a-z.]/g, "");
 function customAudio(k, bus, { loop = false } = {}) {
   const a = audio(); if (!a) return null;
   const el = new Audio(`/media/${fileOf(k)}`);
