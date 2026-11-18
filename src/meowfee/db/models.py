@@ -215,3 +215,26 @@ class PushSubscription(Base):
     p256dh: Mapped[str] = mapped_column(String(200))
     auth: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class Pet(Base):
+    """Each person's pet: its needs, bond, coins, what it owns and its room.
+
+    Looks (animal, coat, accessory, outfit, name) stay on the profile, where the
+    partner already reads them. Coins and what's owned only change on the server.
+    """
+
+    __tablename__ = "pets"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    coins: Mapped[int] = mapped_column(Integer, default=0)
+    xp: Mapped[int] = mapped_column(Integer, default=0)
+    # needs (0-100) as they were at `needs_at`; they drift slowly from there
+    needs: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    needs_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    asleep_at: Mapped[datetime | None] = mapped_column(TS)
+    inventory: Mapped[dict[str, Any]] = mapped_column(default=dict)  # item key -> count
+    room: Mapped[dict[str, Any]] = mapped_column(default=dict)  # wall, floor, placed items
+    data: Mapped[dict[str, Any]] = mapped_column(default=dict)  # daily rewards, log, visits, settings
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow)

@@ -42,7 +42,7 @@ import { cycleSettingRow } from "../life/period.js";
 import { rerender, updatePill, startApp } from "./router.js";
 import { stopDevice, syncGeo } from "./device.js";
 import { fxGet, fxSet, startCats, stopCats, confetti } from "../fx/index.js";
-import { SPECIES, ACCESSORIES, OUTFITS, petSVG, speciesOf, coatOf, firstCoat } from "../fx/pets.js";
+import { speciesOf, coatOf } from "../fx/pets.js";
 
 // ── sharing ────────────────────────────────────────────────────────────────
 export async function saveSharing(patchData) {
@@ -201,8 +201,8 @@ function profilePage(view) {
         ], async (d) => { await saveProfile(d); draw(); }) }, "Edit")),
         h("p.muted", h("small", "Handy at a clinic or in an emergency. Your partner can see it too.")),
         kv([["Blood type", p.blood_type], ["Allergies", p.allergies], ["Conditions", p.conditions], ["Emergency contact", p.emergency]])),
-      h("div.card", h("div.row.between", h("h3", `${speciesOf(p.cat_species).icon} Your pet`), h("button.btn.small.ghost", { onclick: () => catSheet(view) }, "Change")),
-        h("small.muted", `${(p.cat_name || coatOf(p.cat_species || "cat", p.cat_coat).name)} the ${speciesOf(p.cat_species).name.toLowerCase()}: your partner sees it too.`)),
+      h("div.card", h("div.row.between", h("h3", `${speciesOf(p.cat_species).icon} Your pet`), h("a.btn.small.ghost", { href: "#/pet/style" }, "Change")),
+        h("small.muted", `${(p.cat_name || coatOf(p.cat_species || "cat", p.cat_coat).name)} the ${speciesOf(p.cat_species).name.toLowerCase()}: your partner sees it too. Care for it, decorate its room and shop in Pet.`)),
     );
   };
   draw();
@@ -523,8 +523,8 @@ function effectsCard(view) {
     h("li",
       h("span", { style: { fontSize: "1.5rem" } }, "🎀"),
       h("div.grow", h("b", "Your pet"), h("br"),
-        h("small", `${store.me.profile?.cat_name || coatOf(store.me.profile?.cat_species || "cat", store.me.profile?.cat_coat).name}: animal, look, accessory and outfit. Double-tap your pet for a treat.`)),
-      h("button.btn.ghost", { onclick: () => catSheet(view) }, "Change"))));
+        h("small", `${store.me.profile?.cat_name || coatOf(store.me.profile?.cat_species || "cat", store.me.profile?.cat_coat).name}: its room, care, shop and looks are in Pet.`)),
+      h("a.btn.ghost", { href: "#/pet" }, "Open"))));
 }
 
 // Sound effects and ambient music (made live in the browser; saved on this device).
@@ -669,40 +669,9 @@ function backgroundRow(view) {
     p.wallpaper ? h("label.field", h("span", "Dim the photo so text stays easy to read"), dim) : h("small", "Use one of your photos behind everything. Only you see it."));
 }
 
-// Your pet: animal, look, accessory, outfit and name, with a live preview.
-export function catSheet(view) {
-  const p = store.me.profile || {};
-  const st = { species: SPECIES[p.cat_species] ? p.cat_species : "cat", coat: p.cat_coat || "", acc: p.cat_acc || "none", outfit: p.cat_outfit || "none", name: p.cat_name || "" };
-  if (!speciesOf(st.species).coats[st.coat]) st.coat = firstCoat(st.species);
-  sheet("Your pet 🐾", (close) => {
-    const body = h("div.stack.pet-maker");
-    const name = h("input", { type: "text", maxlength: 20, placeholder: "Name" }); name.addEventListener("input", () => (st.name = name.value));
-    const draw = () => {
-      const preview = h("div.pet-preview"); preview.innerHTML = petSVG(st.species, st.coat, st.acc, st.outfit);
-      name.placeholder = coatOf(st.species, st.coat).name; name.value = st.name;
-      const chips = (opts, get, set, cls = "") => h("div.chips" + cls, opts.map(([k, l]) => h("button.chip" + (get() === k ? ".on" : ""), { type: "button", onclick: () => { set(k); draw(); } }, l)));
-      const coatChip = ([k, c]) => { const b = h("button.coat-chip" + (st.coat === k ? ".on" : ""), { type: "button", title: c.name, onclick: () => { st.coat = k; draw(); } }); b.innerHTML = petSVG(st.species, k, "none", "none") + `<small>${c.name}</small>`; return b; };
-      body.replaceChildren(
-        preview,
-        h("label.field", h("span", "Name"), name),
-        h("div.field", h("span", "Animal"), chips(Object.entries(SPECIES).map(([k, x]) => [k, `${x.icon} ${x.name}`]), () => st.species, (k) => { st.species = k; st.coat = firstCoat(k); petVoice(k, "meow"); })),
-        h("div.field", h("span", "Look"), h("div.coat-grid", Object.entries(speciesOf(st.species).coats).map(coatChip))),
-        h("div.field", h("span", "Accessory"), chips(Object.entries(ACCESSORIES), () => st.acc, (k) => (st.acc = k))),
-        h("div.field", h("span", "Outfit"), chips(Object.entries(OUTFITS), () => st.outfit, (k) => (st.outfit = k))),
-        h("small.muted", "Accessories and outfits use your theme's colours. Your partner sees your pet too."),
-        h("div.grid2",
-          h("button.btn.ghost", { type: "button", onclick: () => petVoice(st.species, ["meow", "trill", "purr", "mrrow"][Math.floor(Math.random() * 4)]) }, "🔊 Hear it"),
-          h("button.btn", { type: "button", onclick: async () => {
-            try {
-              const r = await patch("/api/me", { profile: { cat_species: st.species, cat_coat: st.coat, cat_acc: st.acc, cat_outfit: st.outfit, cat_name: st.name.trim() } });
-              store.me = r.user; startCats(); close(); toast(`Say hi to ${st.name.trim() || coatOf(st.species, st.coat).name}!`); if (view) rerender();
-            } catch (e) { fail(e); }
-          } }, "Save")));
-    };
-    draw();
-    return body;
-  });
-}
+
+// Your pet has its own place now (#/pet): its looks are under Pet → Style.
+export function catSheet() { location.hash = "#/pet/style"; }
 
 // ── app lock ───────────────────────────────────────────────────────────────
 function askPin(title) {

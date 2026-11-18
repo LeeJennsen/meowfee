@@ -29,6 +29,7 @@ from meowfee.api.routes import (
     media,
     messages,
     overview,
+    pets,
     system,
     ws,
 )
@@ -80,7 +81,7 @@ CSP = "; ".join([
 
 async def _background_jobs(app: FastAPI, every: float = 15) -> None:
     """Send scheduled messages and clear disappeared ones. Safe to run on every instance."""
-    from meowfee.services import alerts, checkin, messages, reminders
+    from meowfee.services import alerts, checkin, messages, pets, reminders
     from meowfee.services.context import Ctx
 
     st = app.state
@@ -105,6 +106,7 @@ async def _background_jobs(app: FastAPI, every: float = 15) -> None:
                 # The Sunday-evening money check-in (checked every ~10 minutes, sent once a week).
                 if tick % max(1, int(600 // every)) == 0:
                     await checkin.send_weekly(ctx)
+                    await pets.check_reminders(ctx)  # opt-in, at most one gentle note a day
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -289,6 +291,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         health,
         cycle,
         market,
+        pets,
         system,
         ws,
     ):

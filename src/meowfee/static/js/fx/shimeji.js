@@ -278,6 +278,7 @@ class Cat {
       close = c;
       return h("div",
         h("div.cat-cmds",
+          cmd("🏡", "Its room", () => (location.hash = this === mine ? "#/pet" : "#/pet/visit")),
           cmd("🍽️", "Feed", () => this.feedMenu()),
           cmd("🪑", "Sit", () => { this.idle("sit", 6); this.say("sitting~"); this.voice("mew"); }),
           cmd("💤", "Nap", () => { this.idle("sleep", 25); this.say("z z z", 1500); this.voice("purr"); }),
