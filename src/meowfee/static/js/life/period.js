@@ -1,9 +1,16 @@
-// life/period — period & cycle tracker. Log flow, symptoms, mood, discharge,
-// basal temperature, intimacy, ovulation tests and the pill; see your cycle day,
-// phase, next period, fertile window and ovulation; a calendar; statistics; and
-// reminders. Logs are always private; you can share a summary with your partner.
+// life/period — cycle tracking, for whoever has a cycle, plus a partner view.
+//
+// Who sees what:
+// • Tracking is a per-person choice ("Track my cycle"), never decided by gender
+//   alone. Female → offered once, male → off, other/unset → asked. Turning it on
+//   asks for consent first (the server records when).
+// • Logs are private to their author. If the tracker turns sharing on, their
+//   partner gets a summary the *server* works out (services/cycle.py): phase and
+//   next period, plus the fertile window / today's mood / today's symptoms only
+//   if each is switched on. Intimacy, notes, temperature, tests are never shared.
+// • Two people who both track each see "Me" and the other's name as tabs.
 // Predictions come from your own history and aren't contraception.
-import { h, store, patch, toast, fail, sheet, loadItems, addItem, saveItem, dayKey, fromKey, dateLabel } from "../core.js";
+import { h, store, api, post, del, patch, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, dayKey, fromKey, dateLabel } from "../core.js";
 
 const FLOWS = [["spotting", "💧", "Spotting"], ["light", "🩸", "Light"], ["medium", "🩸🩸", "Medium"], ["heavy", "🩸🩸🩸", "Heavy"]];
 const SYMPTOMS = ["Cramps", "Headache", "Backache", "Bloating", "Tender breasts", "Acne", "Tiredness", "Nausea", "Cravings", "Insomnia",
@@ -19,10 +26,27 @@ const PHASE = {
   luteal: ["🌙", "Luteal", "Some feel bloated or moody before a period (PMS). Sleep, magnesium-rich food and less salt can help."],
   late: ["⏰", "Period late", "Stress, travel, illness or pregnancy can delay a period. If you might be pregnant, a test is reliable from the first missed day."],
 };
+// For a partner: what's common in each phase, and simple ways to help. Neutral
+// wording ("they", the person's name) so it fits any couple.
+const SUPPORT = {
+  period: ["Energy is often lower. Cramps, tiredness or headaches are common.",
+    ["Ask what would help today: a hot-water bottle, a warm drink, a quiet night.", "Pick up a few extra chores without being asked.", "Keep plans flexible and snacks nearby."]],
+  follicular: ["Energy and mood often lift after a period.",
+    ["A good time for plans, dates and trying something new together.", "Join in if they feel like being active."]],
+  fertile: ["Energy and confidence are often at their highest.",
+    ["If you're trying for a baby, or trying not to, these are the days that matter most.", "Plan something fun together."]],
+  luteal: ["Energy can dip towards the end. Some people get PMS: bloating, cravings, low mood or irritability.",
+    ["Be patient, and don't take mood changes personally.", "Comfort food, rest and early nights help.", "Check in: “How are you feeling today?”"]],
+  late: ["Periods can be late because of stress, travel, illness or pregnancy.",
+    ["Check in gently, without pressure.", "Let them decide if and when to talk about it."]],
+};
+const NOTE = "Predictions are estimates from logged days. They aren't a form of contraception and can't rule out pregnancy. Talk to a doctor about very painful, very heavy or irregular periods.";
 
 // ── the maths (same as services/cycle.py) ───────────────────────────────────
 const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return dayKey(d); };
 const diff = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 864e5);
+const short = (k) => fromKey(k).toLocaleDateString([], { day: "numeric", month: "short" });
+const plural = (n, one, many) => (n === 1 ? one : many).replace("{n}", n);
 export function cyclePeriods(days) {
   const flow = [...new Set(days.filter((d) => FLOW_SET.has(d.flow)).map((d) => d.day))].sort();
   const out = [];
@@ -64,27 +88,104 @@ function predicted(info) {
 }
 const chance = (phase) => ({ fertile: "High", ovulation: "Highest", period: "Low", follicular: "Low", luteal: "Low", late: "—" })[phase] || "—";
 
+// ── who tracks ──────────────────────────────────────────────────────────────
+// Profiles from before "Track my cycle" existed: any cycle setting means they used it.
+const LEGACY = ["cycle_len", "period_len", "luteal_len", "cycle_goal", "cycle_share", "cycle_remind_period", "cycle_remind_fertile", "cycle_remind_log", "cycle_notified"];
+/** "on" | "off" | "ask" (not decided yet). */
+export function trackState(p = store.me?.profile || {}) {
+  if (p.cycle_track === true) return "on";
+  if (p.cycle_track === false) return "off";
+  if (LEGACY.some((k) => k in p)) return "on";
+  return p.gender === "male" ? "off" : "ask";
+}
+const consented = (p = store.me?.profile || {}) => !!p.cycle_consent;
+const partnerShares = () => !!store.partner?.profile?.cycle_shared;
+/**
+ * How the Period tool should appear for the signed-in person:
+ *  "track"   – they track (or haven't decided and should be offered it); no partner summary
+ *  "partner" – they don't track, but their partner shares a summary with them
+ *  "both"    – they track and their partner shares too (tabs: Me / partner's name)
+ *  "none"    – nothing to show (e.g. a man whose partner doesn't share); they can
+ *              still turn tracking on in Settings → Personal info.
+ */
+export function periodMode() {
+  const mine = trackState() !== "off", theirs = partnerShares();
+  return mine && theirs ? "both" : mine ? "track" : theirs ? "partner" : "none";
+}
+
+// ── consent & switching on/off ──────────────────────────────────────────────
+function consentCard(onYes, onNo) {
+  const point = (icon, title, text) => h("li", h("span.pt-ic", { "aria-hidden": "true" }, icon), h("div", h("b", title), h("br"), h("small", text)));
+  return h("section.card.pt-consent",
+    h("h3", "Before you start"),
+    h("p.muted", h("small", "Cycle data is health data, so we ask first.")),
+    h("ul.pt-points",
+      point("📝", "What's saved", "Only what you log: period days, symptoms, moods and anything else you choose to add."),
+      point("🔒", "Private by default", "Only you can see your logs. Not your partner, not anyone else."),
+      point("💞", "Sharing is up to you", "You can share a summary with your partner, choose exactly what's in it, and stop anytime."),
+      point("🗑️", "Yours to delete", "Delete all your cycle data anytime in the tracker's settings. It stays on this Meowfee server and is never used for ads.")),
+    h("button.btn.block", { onclick: onYes }, "I agree, start tracking"),
+    onNo ? h("button.btn.ghost.block", { onclick: onNo, style: { marginTop: "10px" } }, "Not now") : null);
+}
+async function setTracking(on) {
+  const r = await post("/api/cycle/tracking", { on });
+  store.me = r.user;
+  if (r.partner !== undefined) store.partner = r.partner;
+}
+/** Turn tracking on (asks for consent first). */
+export function startTracking(after) {
+  sheet(null, (close) => consentCard(async () => { try { await setTracking(true); close(); toast("Cycle tracking is on 🌸"); after?.(); } catch (e) { fail(e); } }, () => close()));
+}
+async function stopTracking(after) {
+  if (!(await confirmBox("Turn off cycle tracking?", { ok: "Turn off" }))) return;
+  try { await setTracking(false); toast("Cycle tracking is off. Your logs are kept until you delete them."); after?.(); } catch (e) { fail(e); }
+}
+async function deleteAll(after) {
+  if (!(await confirmBox("Delete all your cycle data? Every logged day and cycle setting goes, and sharing stops. This can't be undone.", { ok: "Delete everything", danger: true }))) return;
+  try {
+    const r = await del("/api/cycle/data");
+    store.me = r.user; store.items.cycle = []; store.items.cycle_share = [];
+    toast("All your cycle data is deleted"); after?.();
+  } catch (e) { fail(e); }
+}
+/** The "Track my cycle" row for Settings → Personal info. */
+export function cycleSettingRow(after) {
+  const on = trackState() === "on" && consented();
+  const i = h("input", { type: "checkbox", checked: on, "aria-label": "Track my cycle" });
+  i.addEventListener("change", () => { i.checked = on; on ? stopTracking(after) : startTracking(after); });
+  return h("div.row.between.pt-setting", { style: { marginTop: "10px" } },
+    h("div.grow", h("b", "🌸 Track my cycle"), h("br"), h("small.muted", on ? "On · private to you" : "Off · for anyone who has periods")),
+    h("label.switch", i, h("span")));
+}
+
 // ── logging a day ───────────────────────────────────────────────────────────
 function daySheet(key, existing, after) {
+  const prof = store.me.profile || {};
   const st = { flow: "", symptoms: [], moods: [], discharge: "", temp: null, sex: "", test: "", pill: null, notes: "", ...(existing || {}) };
+  let more = !!(st.discharge || st.temp || st.test || st.pill != null || st.notes || st.sex);
   sheet(key === dayKey() ? "Today" : dateLabel(fromKey(key)), (close) => {
     const body = h("div.stack.cycle-log");
     const toggle = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
     const draw = () => {
-      const temp = h("input", { type: "number", step: "0.01", min: "34", max: "40", inputmode: "decimal", placeholder: "e.g. 36.45", value: st.temp ?? "" });
-      temp.addEventListener("input", () => (st.temp = temp.value === "" ? null : Number(temp.value)));
-      const notes = h("textarea", { rows: 2, placeholder: "Anything else" }, st.notes || ""); notes.addEventListener("input", () => (st.notes = notes.value));
       const chips = (opts, isOn, onTap) => h("div.chips", opts.map(([v, l]) => h("button.chip" + (isOn(v) ? ".on" : ""), { type: "button", onclick: () => { onTap(v); draw(); } }, l)));
+      const extra = () => {
+        const temp = h("input", { type: "number", step: "0.01", min: "34", max: "40", inputmode: "decimal", placeholder: "e.g. 36.45", value: st.temp ?? "" });
+        temp.addEventListener("input", () => (st.temp = temp.value === "" ? null : Number(temp.value)));
+        const notes = h("textarea", { rows: 2, placeholder: "Anything else" }, st.notes || ""); notes.addEventListener("input", () => (st.notes = notes.value));
+        return [
+          h("div.field", h("span", "Discharge"), chips(DISCHARGE, (v) => st.discharge === v, (v) => (st.discharge = v))),
+          // intimacy only for people who switched it on in settings (off by default)
+          prof.cycle_intimacy || st.sex ? h("div.field", h("span", "Intimacy (private)"), chips([["", "—"], ["none", "None"], ["protected", "🛡️ Protected"], ["unprotected", "Unprotected"]], (v) => st.sex === v, (v) => (st.sex = v))) : null,
+          h("div.field", h("span", "Ovulation test"), chips([["", "—"], ["negative", "➖ Negative"], ["positive", "➕ Positive"]], (v) => st.test === v, (v) => (st.test = v))),
+          h("div.field", h("span", "Pill"), chips([[null, "—"], [true, "💊 Taken"], [false, "Missed"]], (v) => st.pill === v, (v) => (st.pill = v))),
+          h("label.field", h("span", "Basal body temperature (°C, on waking)"), temp),
+          h("label.field", h("span", "Notes"), notes)];
+      };
       body.replaceChildren(
         h("div.field", h("span", "Flow"), chips([["", "None"], ...FLOWS.map(([v, e, l]) => [v, `${e} ${l}`])], (v) => st.flow === v, (v) => (st.flow = v))),
         h("div.field", h("span", "Symptoms"), chips(SYMPTOMS.map((x) => [x, x]), (v) => st.symptoms.includes(v), (v) => (st.symptoms = toggle(st.symptoms, v)))),
         h("div.field", h("span", "Mood"), chips(MOODS.map((x) => [x, x]), (v) => st.moods.includes(v), (v) => (st.moods = toggle(st.moods, v)))),
-        h("div.field", h("span", "Discharge"), chips(DISCHARGE, (v) => st.discharge === v, (v) => (st.discharge = v))),
-        h("div.field", h("span", "Intimacy"), chips([["", "—"], ["none", "None"], ["protected", "🛡️ Protected"], ["unprotected", "Unprotected"]], (v) => st.sex === v, (v) => (st.sex = v))),
-        h("div.field", h("span", "Ovulation test"), chips([["", "—"], ["negative", "➖ Negative"], ["positive", "➕ Positive"]], (v) => st.test === v, (v) => (st.test = v))),
-        h("div.field", h("span", "Pill"), chips([[null, "—"], [true, "💊 Taken"], [false, "Missed"]], (v) => st.pill === v, (v) => (st.pill = v))),
-        h("label.field", h("span", "Basal body temperature (°C, on waking)"), temp),
-        h("label.field", h("span", "Notes"), notes),
+        more ? extra() : h("button.btn.small.ghost", { type: "button", onclick: () => { more = true; draw(); } }, "More: discharge, tests, temperature, notes"),
         h("button.btn.block", { type: "button", onclick: save }, "Save"));
     };
     async function save() {
@@ -101,86 +202,156 @@ function daySheet(key, existing, after) {
 function settingsSheet(after) {
   const p = store.me.profile || {};
   const st = { cycle_goal: p.cycle_goal || "track", cycle_len: p.cycle_len || 28, period_len: p.period_len || 5, luteal_len: p.luteal_len || 14,
-    cycle_remind_period: p.cycle_remind_period !== false, cycle_remind_fertile: !!p.cycle_remind_fertile, cycle_remind_log: !!p.cycle_remind_log, cycle_share: !!p.cycle_share };
-  sheet("Period tracker settings", (close) => {
-    const body = h("div.stack");
+    cycle_remind_period: p.cycle_remind_period !== false, cycle_remind_fertile: !!p.cycle_remind_fertile, cycle_remind_log: !!p.cycle_remind_log,
+    cycle_intimacy: !!p.cycle_intimacy, cycle_share: !!p.cycle_share,
+    cycle_share_fertile: !!p.cycle_share_fertile, cycle_share_mood: !!p.cycle_share_mood, cycle_share_symptoms: !!p.cycle_share_symptoms };
+  const name = store.partner?.display_name;
+  sheet("Period settings", (close) => {
+    const body = h("div.stack.pt-settings");
     const num = (k, label, min, max) => { const i = h("input", { type: "number", min, max, value: st[k] }); i.addEventListener("input", () => (st[k] = Number(i.value))); return h("label.field", h("span", label), i); };
-    const sw = (k, label, sub) => { const i = h("input", { type: "checkbox", checked: st[k] }); i.addEventListener("change", () => (st[k] = i.checked)); return h("li", h("div.grow", h("b", label), sub ? [h("br"), h("small.muted", sub)] : null), h("label.switch", i, h("span"))); };
+    const sw = (k, label, sub, redraw) => { const i = h("input", { type: "checkbox", checked: st[k] }); i.addEventListener("change", () => { st[k] = i.checked; if (redraw) draw(); }); return h("li", h("div.grow", h("b", label), sub ? [h("br"), h("small.muted", sub)] : null), h("label.switch", i, h("span"))); };
     const draw = () => body.replaceChildren(
-      h("div.field", h("span", "Goal"), h("div.chips", [["track", "📅 Just track"], ["avoid", "🛡️ Avoid pregnancy"], ["conceive", "👶 Trying to conceive"]].map(([k, l]) =>
-        h("button.chip" + (st.cycle_goal === k ? ".on" : ""), { type: "button", onclick: () => { st.cycle_goal = k; draw(); } }, l)))),
-      h("small.muted", "Used until you've logged a few cycles: then your own history takes over."),
-      num("cycle_len", "Usual cycle length (days)", 18, 50), num("period_len", "Usual period length (days)", 1, 12), num("luteal_len", "Luteal phase (days, usually 12–16)", 9, 18),
-      h("ul.list",
-        sw("cycle_remind_period", "🔔 Period coming", "A notification 2 days before"),
-        sw("cycle_remind_fertile", "🔔 Fertile window", "When your fertile days start"),
-        sw("cycle_remind_log", "🔔 Daily log reminder", "At 8 pm"),
-        store.partner ? sw("cycle_share", `💞 Share with ${store.partner.display_name}`, "Only the phase and dates, never your logs") : null),
+      name ? h("section.pt-group",
+        h("h3", "Sharing"),
+        h("ul.list",
+          sw("cycle_share", `💞 Share with ${name}`, "Your phase and when your next period is due", true),
+          st.cycle_share ? [
+            sw("cycle_share_fertile", "Fertile window", "Your estimated fertile days"),
+            sw("cycle_share_mood", "Today's mood", "The moods you log today"),
+            sw("cycle_share_symptoms", "Today's symptoms", "The symptoms you log today")] : null),
+        h("small.muted", "Your logs, notes and intimacy are never shared. Stop sharing anytime.")) : null,
+      h("section.pt-group",
+        h("h3", "Reminders"),
+        h("ul.list",
+          sw("cycle_remind_period", "🔔 Period coming", "A notification 2 days before"),
+          sw("cycle_remind_fertile", "🔔 Fertile window", "When your fertile days start"),
+          sw("cycle_remind_log", "🔔 Daily log reminder", "At 8 pm"))),
+      h("details.pt-group",
+        h("summary", h("b", "Your cycle")),
+        h("div.field", h("span", "Goal"), h("div.chips", [["track", "📅 Just track"], ["avoid", "🛡️ Avoid pregnancy"], ["conceive", "👶 Trying to conceive"]].map(([k, l]) =>
+          h("button.chip" + (st.cycle_goal === k ? ".on" : ""), { type: "button", onclick: () => { st.cycle_goal = k; draw(); } }, l)))),
+        num("cycle_len", "Usual cycle length (days)", 18, 50), num("period_len", "Usual period length (days)", 1, 12), num("luteal_len", "Luteal phase (days, usually 12–16)", 9, 18),
+        h("small.muted", "Used until you've logged a few cycles: then your own history takes over."),
+        h("ul.list", sw("cycle_intimacy", "Log intimacy", "Optional, off by default. Private to you and never shared."))),
       h("button.btn.block", { type: "button", onclick: async () => {
-        try {
-          const r = await patch("/api/me", { profile: st }); store.me = r.user;
-          await syncShare(); close(); after();
-        } catch (e) { fail(e); }
-      } }, "Save"));
+        try { const r = await patch("/api/me", { profile: st }); store.me = r.user; close(); after(); } catch (e) { fail(e); }
+      } }, "Save"),
+      h("section.pt-group.pt-danger",
+        h("h3", "Your data"),
+        h("button.btn.ghost.block", { type: "button", onclick: () => { close(); stopTracking(after); } }, "Turn off cycle tracking"),
+        h("button.btn.ghost.block.pt-delete", { type: "button", onclick: () => { close(); deleteAll(after); } }, "🗑️ Delete all my cycle data")));
     draw();
     return body;
   });
 }
 
-// What a partner sees, when sharing is on (kept up to date whenever you open the tracker).
-async function syncShare(info) {
-  const p = store.me.profile || {};
-  const shares = (await loadItems("cycle_share")).filter((x) => x.user_id === store.me.id);
-  if (!p.cycle_share || !store.partner) { for (const x of shares) if (x.next_period) await saveItem("cycle_share", x.id, { phase: "", next_period: null, fertile_from: null, fertile_to: null, late: 0 }).catch(() => {}); return; }
-  info ||= cycleInfo((await loadItems("cycle")).filter((x) => x.user_id === store.me.id), p);
-  if (!info.next) return;
-  const data = { phase: info.phase, next_period: info.next, late: info.late, fertile_from: info.fertileFrom, fertile_to: info.fertileTo, updated: dayKey() };
-  const cur = shares[0];
-  if (cur && cur.updated === data.updated && cur.next_period === data.next_period && cur.phase === data.phase) return;
-  cur ? await saveItem("cycle_share", cur.id, data).catch(() => {}) : await addItem("cycle_share", data).catch(() => {});
+// ── your partner's summary ──────────────────────────────────────────────────
+async function loadPartner() {
+  try { return (await api(`/api/cycle/partner?day=${dayKey()}`)).share; } catch { return null; }
 }
-
-/** Your partner's shared summary (for their card on your screen). */
-export function partnerCycleCard(shares) {
-  const s = shares.find((x) => x.user_id !== store.me.id && x.next_period);
-  if (!s) return null;
-  const days = diff(dayKey(), s.next_period);
+function ring(day, len, cls = "") {
+  return h("div.cycle-ring" + cls, { style: { "--p": `${Math.min(1, (day || 0) / len) * 360}deg` } },
+    h("div", h("small", "Day"), h("b", String(day)), h("small", `of ~${len}`)));
+}
+function partnerStatus(s) {
+  return s.phase === "period" ? "Period now" : s.late ? plural(s.late, "Late by {n} day", "Late by {n} days")
+    : s.days_until === 0 ? "Period expected today" : plural(s.days_until, "Next period in about {n} day", "Next period in about {n} days");
+}
+/** Your partner's shared summary as a small card (Home). Fills itself in. */
+export function partnerCycleCard() {
+  if (!store.partner || !partnerShares()) return null;
+  const card = h("a.card.cycle-partner.pt-mini", { href: "#/life/period" });
+  loadPartner().then((s) => {
+    if (!s) { card.remove(); return; }
+    const [icon, label] = PHASE[s.phase] || ["🌸", "Cycle"];
+    card.replaceChildren(h("b", `${icon} ${s.name}: ${label}`), h("br"), h("small", partnerStatus(s)),
+      SUPPORT[s.phase] ? h("p.muted", h("small", SUPPORT[s.phase][1][0])) : null);
+  });
+  return card;
+}
+function partnerScreen(s, after) {
   const name = store.partner?.display_name || "Your partner";
-  const [icon, label] = PHASE[s.phase] || ["🌸", "Cycle"];
-  const tip = s.phase === "period" ? "Warm drinks, a hot-water bottle and patience go a long way 💕"
-    : s.phase === "luteal" && days <= 5 ? "PMS may show up these days: extra kindness and snacks help." : s.late ? "Their period is late. Check in gently." : "";
-  return h("section.card.cycle-partner", h("b", `${icon} ${name}: ${label}`), h("br"),
-    h("small", s.phase === "period" ? "Period now" : s.late ? `Late by ${s.late} day${s.late > 1 ? "s" : ""}` : days >= 0 ? `Next period in about ${days} day${days === 1 ? "" : "s"}` : ""),
-    tip ? h("p.muted", h("small", tip)) : null);
+  if (!s) {
+    return h("section.card.center.pt-empty", h("div.pt-big", "💞"), h("h3", `${name}'s cycle`),
+      h("p.muted", `When ${name} tracks their cycle and chooses to share it, you'll see it here: their phase, next period and how you can help.`));
+  }
+  const [icon, label] = PHASE[s.phase] || PHASE.follicular;
+  const [expect, tips] = SUPPORT[s.phase] || SUPPORT.follicular;
+  const prof = store.me.profile || {};
+  const remind = h("input", { type: "checkbox", checked: !!prof.cycle_partner_remind });
+  remind.addEventListener("change", async () => {
+    try { const r = await patch("/api/me", { profile: { cycle_partner_remind: remind.checked } }); store.me = r.user; toast(remind.checked ? "We'll remind you 2 days before" : "Reminder off"); }
+    catch (e) { remind.checked = !remind.checked; fail(e); }
+  });
+  const logged = [...(s.moods || []), ...(s.symptoms || [])];
+  return [
+    h("section.card.cycle-hero.pt-hero.pt-partner",
+      ring(s.cycle_day, s.cycle_len, ".partner"),
+      h("div.grow",
+        h("small.muted", name), h("br"),
+        h("b.pt-phase", `${icon} ${label}`), h("br"),
+        h("small", partnerStatus(s)),
+        s.next_period && !s.late && s.phase !== "period" ? [h("br"), h("small.muted", `Around ${short(s.next_period)}`)] : null,
+        // fertile window only when shared
+        s.fertile_from ? [h("br"), h("small.muted", `Fertile ${short(s.fertile_from)} – ${short(s.fertile_to)}`)] : null)),
+    logged.length ? h("section.card", h("small.muted", `Today ${name} logged`), h("p", logged.join(" · "))) : null,
+    h("section.card.pt-support",
+      h("h3", "How to support"),
+      h("p.muted", h("small", expect)),
+      h("ul.pt-tips", tips.map((t) => h("li", t))),
+      h("small.muted", "Everyone is different: asking beats guessing.")),
+    h("ul.list.card.pt-card-list",
+      h("li", h("div.grow", h("b", `🔔 Remind me before ${name}'s period`), h("br"), h("small.muted", "A notification about 2 days before")), h("label.switch", remind, h("span")))),
+    h("p.center.muted", h("small", `${name} chose to share this. Their own logs stay private.`)),
+  ];
 }
 
 // ── the screen ──────────────────────────────────────────────────────────────
 export async function period(_, state, draw) {
-  const all = await loadItems("cycle");
-  const shares = await loadItems("cycle_share").catch(() => []);
-  const days = all.filter((x) => x.user_id === store.me.id);
-  const byDay = new Map(days.map((d) => [d.day, d]));
   const prof = store.me.profile || {};
+  const mine = trackState(prof), theirs = partnerShares();
+  const name = store.partner?.display_name;
+  const after = () => draw();
+  // Who's showing: "me" or "partner". Men aren't shown an empty tracker for themselves.
+  if (!state.who || (state.who === "partner" && !theirs) || (state.who === "me" && mine === "off" && theirs)) state.who = mine === "off" && theirs ? "partner" : "me";
+  const tabs = (mine !== "off" && theirs) ? h("div.seg.pt-who", [["me", "Me"], ["partner", name]].map(([k, l]) =>
+    h("button" + (state.who === k ? ".on" : ""), { onclick: () => { state.who = k; state.tab = ""; draw(); } }, l))) : null;
+  const note = h("div.card.health-note", h("small", NOTE));
+
+  if (state.who === "partner") return h("div.life-tool.pt", tabs, partnerScreen(await loadPartner(), after), note);
+
+  // not tracking: a short, friendly explanation instead of an empty tracker
+  if (mine === "off") {
+    return h("div.life-tool.pt", h("section.card.center.pt-empty", h("div.pt-big", "🌸"), h("h3", "Cycle tracking is off"),
+      h("p.muted", "For anyone who has periods: log your cycle privately and get gentle predictions."),
+      name ? h("p.muted", h("small", `If ${name} tracks their cycle and shares it with you, you'll see it here.`)) : null,
+      h("button.btn.ghost", { onclick: () => startTracking(after) }, "Track my cycle")));
+  }
+  if (mine === "ask" && !state.consenting) {
+    return h("div.life-tool.pt", tabs, h("section.card.center.pt-empty", h("div.pt-big", "🌸"), h("h3", "Would you like to track your cycle?"),
+      h("p.muted", "See where you are in your cycle, when your next period is likely, and get a heads-up before it starts. Private to you."),
+      h("div.grid2",
+        h("button.btn.ghost", { onclick: async () => { try { await setTracking(false); draw(); } catch (e) { fail(e); } } }, "Not for me"),
+        h("button.btn", { onclick: () => { state.consenting = true; draw(); } }, "Yes, set it up")),
+      h("p", h("small.muted", "You can change this anytime in Settings → Personal info."))));
+  }
+  if (!consented(prof)) {
+    return h("div.life-tool.pt", tabs,
+      prof.cycle_track !== true && mine === "on" ? h("p.muted.center", h("small", "Your logs are safe. We now ask everyone before tracking.")) : null,
+      consentCard(async () => { try { await setTracking(true); state.consenting = false; draw(); } catch (e) { fail(e); } },
+        mine === "ask" ? () => { state.consenting = false; draw(); } : null));
+  }
+
+  const days = (await loadItems("cycle")).filter((x) => x.user_id === store.me.id);
+  const byDay = new Map(days.map((d) => [d.day, d]));
   const today = dayKey();
   const info = cycleInfo(days, prof, today);
-  syncShare(info).catch(() => {});
-  state.tab ||= "today";
   state.month ||= today.slice(0, 7);
-  const tabs = h("div.seg", [["today", "Today"], ["calendar", "Calendar"], ["stats", "Stats"]].map(([k, l]) => h("button" + (state.tab === k ? ".on" : ""), { onclick: () => { state.tab = k; draw(); } }, l)));
-  const note = h("div.card.health-note", h("small", "Predictions are estimates from your own logs. They aren't a form of contraception and can't rule out pregnancy. Talk to a doctor about very painful, very heavy or irregular periods."));
-  const partner = store.partner ? partnerCycleCard(shares) : null;
-  const header = h("div.row.between", { style: { margin: "4px 0 10px" } }, h("small.muted", { "aria-hidden": "true" }, "Private to you"), h("button.btn.small.ghost", { onclick: () => settingsSheet(draw) }, "⚙️ Settings"));
-  const after = () => draw();
-
-  if (!info.periods.length && state.tab === "today") {
-    return h("div.life-tool", partner, header,
-      h("section.card.center", h("div", { style: { fontSize: "2.4rem" } }, "🌸"), h("h3", "Start tracking your cycle"),
-        h("p.muted", "Log the first day of your last period. The more you log, the better the predictions."),
-        h("button.btn", { onclick: () => daySheet(today, byDay.get(today), after) }, "Log today"),
-        h("input", { type: "date", max: today, "aria-label": "First day of your last period", style: { marginTop: "10px" },
-          onchange: async (e) => { const d = e.target.value; if (!d) return; try { for (let i = 0; i < Number(prof.period_len || 5); i++) { const k = addDays(d, i); if (k > today) break; if (!byDay.has(k)) await addItem("cycle", { day: k, flow: i === 0 ? "medium" : "light" }); } toast("Saved 🌸"); draw(); } catch (err) { fail(err); } } })),
-      note);
-  }
+  const sharing = !!(prof.cycle_share && name);
+  const header = h("div.row.between.pt-head",
+    h("small.muted", sharing ? `💞 Sharing a summary with ${name}` : "🔒 Private to you"),
+    h("button.btn.small.ghost", { onclick: () => settingsSheet(after) }, "⚙️ Settings"));
+  const back = h("button.btn.small.ghost.pt-back", { onclick: () => { state.tab = ""; draw(); } }, "‹ Back");
 
   if (state.tab === "calendar") {
     const pred = predicted(info), [y, m] = state.month.split("-").map(Number);
@@ -188,16 +359,18 @@ export async function period(_, state, draw) {
     const logged = new Set(info.periods.flatMap(([a, b]) => { const out = []; for (let k = a; k <= b; k = addDays(k, 1)) out.push(k); return out; }));
     const cells = [...Array(offset).fill(null), ...Array.from({ length: n }, (_, i) => dayKey(new Date(y, m - 1, i + 1)))];
     const shift = (d) => { const t = new Date(y, m - 1 + d, 1); state.month = dayKey(t).slice(0, 7); draw(); };
-    return h("div.life-tool", tabs,
-      h("div.row.between", h("button.icon-btn", { onclick: () => shift(-1) }, "‹"), h("b", first.toLocaleDateString([], { month: "long", year: "numeric" })), h("button.icon-btn", { onclick: () => shift(1) }, "›")),
-      h("div.cycle-cal", ["M", "T", "W", "T", "F", "S", "S"].map((d) => h("small.cc-h", d)), cells.map((k) => {
-        if (!k) return h("span");
-        const cls = logged.has(k) ? "period" : pred.get(k) || "";
-        const d = byDay.get(k);
-        return h("button.cc-d" + (cls ? `.${cls}` : "") + (k === today ? ".today" : ""), { onclick: () => (k <= today ? daySheet(k, d, after) : toast("You can log days up to today")) },
-          String(Number(k.slice(8))), d && (d.symptoms?.length || d.sex || d.temp) ? h("i.cc-dot") : null);
-      })),
-      h("div.cycle-legend", h("span.period", "Period"), h("span.pred", "Predicted"), h("span.fertile", "Fertile"), h("span.ovulation", "Ovulation")),
+    return h("div.life-tool.pt", tabs, back,
+      h("section.card",
+        h("div.row.between", h("button.icon-btn", { onclick: () => shift(-1), "aria-label": "Previous month" }, "‹"), h("b", first.toLocaleDateString([], { month: "long", year: "numeric" })), h("button.icon-btn", { onclick: () => shift(1), "aria-label": "Next month" }, "›")),
+        h("div.cycle-cal", ["M", "T", "W", "T", "F", "S", "S"].map((d) => h("small.cc-h", d)), cells.map((k) => {
+          if (!k) return h("span");
+          const cls = logged.has(k) ? "period" : pred.get(k) || "";
+          const d = byDay.get(k);
+          return h("button.cc-d" + (cls ? `.${cls}` : "") + (k === today ? ".today" : ""), { onclick: () => (k <= today ? daySheet(k, d, after) : toast("You can log days up to today")) },
+            String(Number(k.slice(8))), d && (d.symptoms?.length || d.moods?.length || d.temp) ? h("i.cc-dot") : null);
+        })),
+        h("div.cycle-legend", h("span.period", "Period"), h("span.pred", "Predicted"), h("span.fertile", "Fertile"), h("span.ovulation", "Ovulation")),
+        h("p", h("small.muted", "Tap a day to log or change it."))),
       note);
   }
 
@@ -207,7 +380,7 @@ export async function period(_, state, draw) {
     const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
     const recent = info.cycles.slice(-8), maxC = Math.max(35, ...recent);
     const regular = info.spread == null ? "Log 3+ cycles to see" : info.spread <= 7 ? `Regular (varies ${info.spread} days)` : `Irregular (varies ${info.spread} days)`;
-    return h("div.life-tool", tabs,
+    return h("div.life-tool.pt", tabs, back,
       h("section.card", h("div.map-stats",
         h("div.map-stat", h("b", `${info.cycle} d`), h("small", "average cycle")),
         h("div.map-stat", h("b", `${info.period} d`), h("small", "average period")),
@@ -219,32 +392,58 @@ export async function period(_, state, draw) {
       note);
   }
 
-  // today
+  const more = h("ul.list.card.pt-card-list.pt-more",
+    [["calendar", "📅", "Calendar", "Log or change past days"], ["stats", "📊", "Stats & history", "Cycle lengths and common symptoms"]].map(([k, i, t, sub]) =>
+      h("li", { role: "button", tabindex: "0", onclick: () => { state.tab = k; draw(); }, onkeydown: (e) => { if (e.key === "Enter") { state.tab = k; draw(); } } },
+        h("span.pt-ic", { "aria-hidden": "true" }, i), h("div.grow", h("b", t), h("br"), h("small.muted", sub)), h("span.chev", "›"))));
+
+  if (!info.periods.length) {
+    const date = h("input", { type: "date", max: today, "aria-label": "First day of your last period" });
+    date.addEventListener("change", async () => {
+      const d = date.value; if (!d) return;
+      try { for (let i = 0; i < Number(prof.period_len || 5); i++) { const k = addDays(d, i); if (k > today) break; if (!byDay.has(k)) await addItem("cycle", { day: k, flow: i === 0 ? "medium" : "light" }); } toast("Saved 🌸"); draw(); } catch (err) { fail(err); }
+    });
+    return h("div.life-tool.pt", tabs, header,
+      h("section.card.center.pt-empty", h("div.pt-big", "🌸"), h("h3", "When did your last period start?"),
+        h("p.muted", "Pick the first day. The more you log, the better the predictions."),
+        h("label.field.pt-date", date),
+        h("button.btn.ghost", { onclick: () => daySheet(today, byDay.get(today), after) }, "My period is today")),
+      more, note);
+  }
+
+  // today: one calm summary, one main action
   const [icon, label, tip] = PHASE[info.phase] || PHASE.follicular;
   const t = byDay.get(today);
-  const ring = Math.min(1, (info.cycleDay || 0) / info.cycle);
   const goal = prof.cycle_goal || "track";
   const untilNext = diff(today, info.next);
   const inPeriodNow = info.phase === "period" || (t && FLOW_SET.has(t.flow));
-  return h("div.life-tool", partner, header, tabs,
-    h("section.card.cycle-hero",
-      h("div.cycle-ring", { style: { "--p": `${ring * 360}deg` } }, h("div", h("small", "Day"), h("b", String(info.cycleDay)), h("small", `of ~${info.cycle}`))),
-      h("div.grow",
-        h("b", `${icon} ${label}`), h("br"),
-        h("small", info.late ? `Late by ${info.late} day${info.late > 1 ? "s" : ""}` : untilNext === 0 ? "Period expected today" : `Next period in ${untilNext} day${untilNext === 1 ? "" : "s"} · ${fromKey(info.next).toLocaleDateString([], { day: "numeric", month: "short" })}`),
-        h("br"),
-        info.late ? h("small.muted", `Expected ${fromKey(info.next).toLocaleDateString([], { day: "numeric", month: "short" })}`)
-          : goal !== "track" ? h("small", `Chance of pregnancy today: ${chance(info.phase)}`)
-            : h("small.muted", `Fertile ${fromKey(info.fertileFrom).toLocaleDateString([], { day: "numeric", month: "short" })} – ${fromKey(info.fertileTo).toLocaleDateString([], { day: "numeric", month: "short" })}`))),
-    h("p.muted", h("small", tip)),
-    h("div.grid2",
-      inPeriodNow && !(t && t.ended) ? h("button.btn.ghost", { onclick: async () => {
-        try { t?.id ? await saveItem("cycle", t.id, { ended: true }) : await addItem("cycle", { day: today, ended: true }); toast("Period marked as ended ✔️"); draw(); } catch (e) { fail(e); }
-      } }, "✔️ Period ended")
-        : h("button.btn", { onclick: async () => { try { t?.id ? await saveItem("cycle", t.id, { flow: "medium" }) : await addItem("cycle", { day: today, flow: "medium" }); toast("Period started 🌸"); draw(); } catch (e) { fail(e); } } }, "🌸 Period started"),
-      h("button.btn.ghost", { onclick: () => daySheet(today, t, after) }, t ? "✏️ Edit today" : "📝 Log today")),
-    t ? h("section.card", h("small.muted", "Today"), h("p", [t.flow ? FLOWS.find((f) => f[0] === t.flow)?.[2] + " flow" : null, ...(t.symptoms || []), ...(t.moods || []), t.temp ? `${t.temp} °C` : null].filter(Boolean).join(" · ") || "Nothing logged yet")) : null,
-    goal === "conceive" ? h("section.card", h("b", "👶 Trying to conceive"), h("p", h("small", `Best days: ${fromKey(info.fertileFrom).toLocaleDateString([], { day: "numeric", month: "short" })} – ${fromKey(info.ovulation).toLocaleDateString([], { day: "numeric", month: "short" })}. Ovulation tests and basal temperature (a rise of ~0.3 °C after ovulation) make it more precise.`))) : null,
+  const status = info.late ? plural(info.late, "Late by {n} day", "Late by {n} days")
+    : info.phase === "period" ? "Period now" : untilNext === 0 ? "Period expected today" : plural(untilNext, "Next period in {n} day", "Next period in {n} days");
+  const main = inPeriodNow && !(t && t.ended)
+    ? h("button.btn.ghost", { onclick: async () => {
+      try { t?.id ? await saveItem("cycle", t.id, { ended: true }) : await addItem("cycle", { day: today, ended: true }); toast("Period marked as ended ✔️"); draw(); } catch (e) { fail(e); }
+    } }, "✔️ Period ended")
+    : h("button.btn", { onclick: async () => { try { t?.id ? await saveItem("cycle", t.id, { flow: "medium" }) : await addItem("cycle", { day: today, flow: "medium" }); toast("Period started 🌸"); draw(); } catch (e) { fail(e); } } }, "🌸 Period started");
+  // once this cycle's fertile days are over, show the next cycle's
+  const fertile = today > info.fertileTo ? [addDays(info.fertileFrom, info.cycle), addDays(info.fertileTo, info.cycle)] : [info.fertileFrom, info.fertileTo];
+  const todayText = t ? [t.flow ? FLOWS.find((f) => f[0] === t.flow)?.[2] + " flow" : null, ...(t.symptoms || []), ...(t.moods || [])].filter(Boolean).join(" · ") : "";
+  return h("div.life-tool.pt", tabs, header,
+    h("section.card.pt-hero",
+      h("div.cycle-hero",
+        ring(info.cycleDay, info.cycle),
+        h("div.grow",
+          h("b.pt-phase", `${icon} ${label}`), h("br"),
+          h("small", status), h("br"),
+          info.late ? h("small.muted", `Expected ${short(info.next)}`) : null)),
+      h("div.pt-facts",
+        h("div", h("small.muted", "Next period"), h("b", short(info.next))),
+        h("div", h("small.muted", "Fertile window"), h("b", `${short(fertile[0])} – ${short(fertile[1])}`)),
+        goal !== "track" ? h("div", h("small.muted", "Pregnancy chance"), h("b", chance(info.phase))) : null),
+      h("p.pt-tip", h("small", tip)),
+      h("div.grid2", main, h("button.btn.ghost", { onclick: () => daySheet(today, t, after) }, t ? "✏️ Edit today" : "📝 Log today")),
+      todayText ? h("p.pt-today", h("small.muted", "Today: "), h("small", todayText)) : null),
+    goal === "conceive" ? h("section.card", h("b", "👶 Trying to conceive"), h("p", h("small", `Best days: ${short(info.fertileFrom)} – ${short(info.ovulation)}. Ovulation tests and basal temperature (a rise of ~0.3 °C after ovulation) make it more precise.`))) : null,
     goal === "avoid" ? h("section.card.fever-warn", h("small", "Calendar predictions alone aren't reliable birth control. Use a contraceptive method; this tracker can remind you about the pill and show your riskier days.")) : null,
+    more,
     note);
 }

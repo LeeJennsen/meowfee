@@ -36,6 +36,7 @@ import { setMyMusic, FX_EVENTS, anyRingTone } from "../fx/sound.js";
 import { uploadChatFile } from "../chat/media.js";
 import { soundPrefs, setSound, play, MUSIC_STYLES, setMusicStyle, SOUND_PACKS, previewPack, petVoice, ringTone, RINGTONES, RINGBACKS } from "../fx/sound.js";
 import { LANGS, lang, setLang } from "../core/i18n.js";
+import { cycleSettingRow } from "../life/period.js";
 import { rerender, updatePill, startApp } from "./router.js";
 import { stopDevice, syncGeo } from "./device.js";
 import { fxGet, fxSet, startCats, stopCats, confetti } from "../fx/index.js";
@@ -159,7 +160,8 @@ function profilePage(view) {
           { name: "birthday", label: "Birthday", type: "date", value: p.birthday || "" },
           { name: "bio", label: "About me (optional)", type: "textarea", value: p.bio || "" },
         ], async ({ display_name, ...rest }) => { await saveProfile(rest, display_name); draw(); }) }, "Edit")),
-        kv([["Name", me.display_name], ["Gender", genderLabel(p.gender)], ["Pronouns", p.pronouns], ["Birthday", p.birthday ? new Date(p.birthday + "T00:00").toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) : ""], ["About", p.bio]])),
+        kv([["Name", me.display_name], ["Gender", genderLabel(p.gender)], ["Pronouns", p.pronouns], ["Birthday", p.birthday ? new Date(p.birthday + "T00:00").toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) : ""], ["About", p.bio]]),
+        cycleSettingRow(draw)),
       h("div.card",
         h("div.row.between", h("h3", "Where you're from"), h("button.btn.small.ghost", { onclick: () => formSheet("Where you're from", [
           { name: "nationality", label: "Nationality", type: "select", value: p.nationality || "", options: regionOptions("Choose…") },
