@@ -12,20 +12,20 @@ def _make_admin(client, monkeypatch, name):
 
     async def go():
         async with st.db.session() as s:
-            await admin.apply_admins(Ctx(db=s, hub=st.hub, settings=st.settings, storage=st.storage, limiter=st.limiter))
+            ctx = Ctx(db=s, hub=st.hub, settings=st.settings, storage=st.storage, limiter=st.limiter)
+            await admin.apply_admins(ctx)
 
     client.portal.call(go)
 
 
 def test_feedback_tickets(client, monkeypatch):
     alice, bob, boss = user("fbalice"), user("fbbob"), user("fbboss")
-    r = alice.post(
-        "/api/feedback",
-        json={"category": "bug", "subject": "Mic button", "body": "Icons vanish", "context": {"screen": "#/chat"}},
-        headers=H,
-    )
+    bug = {"category": "bug", "subject": "Mic button", "body": "Icons vanish"}
+    bug["context"] = {"screen": "#/chat"}
+    r = alice.post("/api/feedback", json=bug, headers=H)
     assert r.status_code == 201 and r.json()["status"] == "open"
-    bob.post("/api/feedback", json={"category": "idea", "subject": "Dark cats", "body": "Please"}, headers=H)
+    idea = {"category": "idea", "subject": "Dark cats", "body": "Please"}
+    bob.post("/api/feedback", json=idea, headers=H)
     assert alice.post("/api/feedback", json={"subject": "", "body": "x"}, headers=H).status_code == 422
 
     # you see only your own, without other people's details
@@ -33,8 +33,9 @@ def test_feedback_tickets(client, monkeypatch):
     assert [t["subject"] for t in mine] == ["Mic button"] and "user" not in mine[0]
 
     # not an admin: no access to everyone's tickets
+    url = f"/api/admin/feedback/{mine[0]['id']}"
     assert alice.get("/api/admin/feedback").status_code == 403
-    assert alice.patch(f"/api/admin/feedback/{mine[0]['id']}", json={"status": "done"}, headers=H).status_code == 403
+    assert alice.patch(url, json={"status": "done"}, headers=H).status_code == 403
 
     _make_admin(client, monkeypatch, boss.get("/api/me").json()["user"]["username"])
     data = boss.get("/api/admin/feedback").json()
@@ -43,7 +44,8 @@ def test_feedback_tickets(client, monkeypatch):
     t = next(t for t in data["tickets"] if t["subject"] == "Mic button")
     assert t["user"]["username"].startswith("fbalice") and t["context"]["screen"] == "#/chat"
 
-    r = boss.patch(f"/api/admin/feedback/{t['id']}", json={"status": "done", "reply": "Fixed, thanks!"}, headers=H)
+    r = boss.patch(url, json={"status": "done", "reply": "Fixed, thanks!"}, headers=H)
     assert r.status_code == 200 and r.json()["status"] == "done"
     assert alice.get("/api/feedback").json()[0]["reply"] == "Fixed, thanks!"
-    assert all(x["status"] == "done" for x in boss.get("/api/admin/feedback", params={"status": "done"}).json()["tickets"])
+    done = boss.get("/api/admin/feedback", params={"status": "done"}).json()["tickets"]
+    assert done and all(x["status"] == "done" for x in done)

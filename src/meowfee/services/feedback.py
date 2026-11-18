@@ -37,7 +37,8 @@ def _out(f: Feedback, who: User | None = None) -> dict[str, Any]:
 async def create(ctx: Ctx, user: User, category: str, subject: str, body: str, context: dict) -> dict:
     if not await ctx.limiter.hit(f"feedback:{user.id}", limit=10, window_s=3600):
         raise TooMany("That's a lot of feedback at once. Try again in a little while.")
-    clean = {k: str(v)[:200] for k, v in (context or {}).items() if k in ("screen", "version", "device", "lang")}
+    keep = ("screen", "device", "lang")
+    clean = {k: str(v)[:200] for k, v in (context or {}).items() if k in keep}
     f = Feedback(
         user_id=user.id,
         category=category if category in CATEGORIES else "other",
@@ -63,7 +64,8 @@ async def all_tickets(ctx: Ctx, admin: User, status: str = "", limit: int = 200)
     if status in STATUSES:
         q = q.where(Feedback.status == status)
     rows = (await ctx.db.execute(q.order_by(Feedback.created_at.desc()).limit(min(limit, 500)))).all()
-    counts = dict((await ctx.db.execute(select(Feedback.status, func.count()).group_by(Feedback.status))).all())
+    by_status = select(Feedback.status, func.count()).group_by(Feedback.status)
+    counts = dict((await ctx.db.execute(by_status)).all())
     return {"tickets": [_out(f, u) for f, u in rows], "counts": {s: counts.get(s, 0) for s in STATUSES}}
 
 
