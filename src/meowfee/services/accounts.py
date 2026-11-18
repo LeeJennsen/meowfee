@@ -377,7 +377,8 @@ async def update_me(ctx: Ctx, user: User, body: MePatch, current_token: str = ""
         user.display_name = body.display_name
     if body.profile is not None:
         # consent is recorded by the server (POST /api/cycle/tracking), not written by the client
-        given = {k: v for k, v in body.profile.items() if k != "cycle_consent"}
+        # so is what the pet wears: accessories and outfits are bought (POST /api/pet/looks)
+        given = {k: v for k, v in body.profile.items() if k not in ("cycle_consent", "cat_acc", "cat_outfit")}
         user.profile = {**(user.profile or {}), **given}
     if body.sharing is not None:
         sharing = sharing_of(user)
