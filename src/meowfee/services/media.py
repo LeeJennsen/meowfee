@@ -45,6 +45,65 @@ CHAT_TYPES: dict[str, tuple[str, tuple[bytes, ...]]] = {
     **{k: (v, ()) for k, v in TYPES.items()},
 }
 SAFE_NAME = re.compile(r"[^\w\s.()\-\[\]]+", re.UNICODE)
+# Other names phones and browsers use for the same types (e.g. "audio/mp3" for an
+# MP3 on some Android/Windows browsers, "audio/x-m4a" on iPhones and Macs).
+TYPE_ALIASES = {
+    "audio/mp3": "audio/mpeg",
+    "audio/x-mp3": "audio/mpeg",
+    "audio/x-mpeg": "audio/mpeg",
+    "audio/mpeg3": "audio/mpeg",
+    "audio/x-mpeg-3": "audio/mpeg",
+    "audio/mpg": "audio/mpeg",
+    "audio/x-m4a": "audio/mp4",
+    "audio/m4a": "audio/mp4",
+    "audio/x-mp4": "audio/mp4",
+    "audio/x-wav": "audio/wav",
+    "audio/wave": "audio/wav",
+    "audio/vnd.wave": "audio/wav",
+    "audio/x-pn-wav": "audio/wav",
+    "audio/x-aac": "audio/aac",
+    "audio/aacp": "audio/aac",
+    "audio/vorbis": "audio/ogg",
+    "audio/opus": "audio/ogg",
+    "application/ogg": "audio/ogg",
+    "video/x-m4v": "video/mp4",
+    "image/jpg": "image/jpeg",
+    "image/pjpeg": "image/jpeg",
+    "application/x-zip-compressed": "application/zip",
+    "application/x-pdf": "application/pdf",
+}
+UNKNOWN_TYPES = {"", "application/octet-stream", "binary/octet-stream", "application/unknown"}
+
+
+def _sniff(head: bytes, filename: str) -> str | None:
+    """The type of a file sent without one, from its first bytes (and name for look-alikes)."""
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if head.startswith(b"ID3") or head[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return "audio/mpeg"
+    if head[:2] in (b"\xff\xf1", b"\xff\xf9"):
+        return "audio/aac"
+    if head.startswith(b"OggS"):
+        return "audio/ogg"
+    if head.startswith(b"RIFF") and head[8:12] == b"WAVE":
+        return "audio/wav"
+    if head[4:8] == b"ftyp":
+        return {"m4a": "audio/mp4", "mov": "video/quicktime"}.get(ext, "video/mp4")
+    if head.startswith(b"\x1aE\xdf\xa3"):
+        return "audio/webm" if ext == "weba" else "video/webm"
+    if head.startswith(b"%PDF"):
+        return "application/pdf"
+    if head.startswith(b"PK\x03\x04"):
+        return {"docx": CHAT_DOCX, "xlsx": CHAT_XLSX, "pptx": CHAT_PPTX}.get(ext, "application/zip")
+    if _looks_like_image(head):
+        return {b"\x89PNG": "image/png", b"GIF8": "image/gif"}.get(head[:4]) or (
+            "image/webp" if head[8:12] == b"WEBP" else "image/jpeg"
+        )
+    return None
+
+
+CHAT_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+CHAT_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+CHAT_PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 
 
 def _matches(content_type: str, head: bytes) -> bool:
@@ -63,6 +122,9 @@ async def upload_chat_file(
     """Store a chat attachment. The message that uses it is sent separately."""
     cid = require_couple(user)
     content_type = content_type.split(";")[0].strip().lower()
+    content_type = TYPE_ALIASES.get(content_type, content_type)
+    if content_type in UNKNOWN_TYPES:
+        content_type = _sniff(body[:1024], filename or "") or content_type
     if content_type not in CHAT_TYPES:
         raise Unsupported(
             "That file type can't be sent. Try PDF, Office documents, ZIP, text, audio, video or images."

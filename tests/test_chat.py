@@ -433,3 +433,25 @@ def test_search_is_forgiving(pair):
     a.patch(f"/api/messages/{m3['id']}", json={"body": "Room 7C"}, headers=H)
     assert ids("level") == []
     assert ids("7c") == [m3["id"]]
+
+
+def test_audio_uploads_accept_other_type_names_and_untyped_files(pair):
+    """Phones label MP3s as audio/mp3 or send no type; the contents decide (your own music)."""
+    a, _ = pair
+    mp3 = b"ID3\x04\x00\x00\x00\x00\x01\x05" + b"\x00" * 64
+    for ctype in ("audio/mp3", "audio/x-mpeg", "application/octet-stream", ""):
+        r = upload(a, mp3, ctype, "song.mp3")
+        assert r.status_code == 200, (ctype, r.text)
+        f = r.json()["file"]
+        assert f.endswith(".mp3")
+        assert a.get(f"/media/{f}").headers["content-type"].startswith("audio/mpeg")
+    wav = b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 32
+    assert upload(a, wav, "audio/x-wav", "a.wav").json()["file"].endswith(".wav")
+    assert (
+        upload(a, b"\x00\x00\x00\x18ftypM4A " + b"\x00" * 32, "audio/x-m4a", "a.m4a")
+        .json()["file"]
+        .endswith(".m4a")
+    )
+    # still checked: a renamed program is refused whatever it claims to be
+    assert upload(a, b"MZ\x90\x00" + b"\x00" * 32, "application/octet-stream", "song.mp3").status_code == 415
+    assert upload(a, b"MZ\x90\x00" + b"\x00" * 32, "audio/mp3", "song.mp3").status_code == 415

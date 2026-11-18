@@ -19,13 +19,24 @@ export async function uploadPhoto(file, { caption = "", album = "", toChat = fal
   return api(`/api/photos?${qs}`, { method: "POST", raw: blob, type: blob.type || "image/jpeg" });
 }
 
+// Phones often send no type (or an unusual one) for files like MP3s: fall back on
+// the file's extension. The server checks the contents either way.
+const EXT_TYPES = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg",
+  weba: "audio/webm", mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", pdf: "application/pdf",
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", zip: "application/zip", txt: "text/plain", csv: "text/csv" };
+function typeFor(blob, name) {
+  const t = (blob.type || "").split(";")[0].trim().toLowerCase();
+  if (t && t !== "application/octet-stream") return t;
+  const ext = String(name || blob.name || "").split(".").pop().toLowerCase();
+  return EXT_TYPES[ext] || "application/octet-stream";
+}
 // Upload any chat attachment; reports progress 0–1. Resolves {file, mime, size, name}.
 export function uploadChatFile(blob, name = "", onProgress, { private: priv = false } = {}) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", priv ? "/api/chat/files?private=1" : "/api/chat/files");
     xhr.setRequestHeader("x-meowfee", "1");
-    xhr.setRequestHeader("content-type", (blob.type || "application/octet-stream").split(";")[0]);
+    xhr.setRequestHeader("content-type", typeFor(blob, name));
     xhr.setRequestHeader("x-file-name", encodeURIComponent(name || blob.name || ""));
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
     xhr.onload = () => {

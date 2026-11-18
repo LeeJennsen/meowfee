@@ -258,7 +258,7 @@ async def job_file(job_id: str, request: Request, user: UserDep, ctx: CtxDep):
         content_disposition_type="attachment",
         headers={
             "Cache-Control": "private, no-store",
-            "Content-Security-Policy": "sandbox; default-src 'none'",
+            "Content-Security-Policy": "sandbox; default-src 'none'; media-src 'self'; img-src 'self'; style-src 'unsafe-inline'",
             "X-Content-Type-Options": "nosniff",
         },
     )
