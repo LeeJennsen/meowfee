@@ -193,6 +193,34 @@ def test_single_person_has_no_partner_pet():
     assert c.post("/api/pet/visit", json={"on": True}, headers=H).status_code == 404
 
 
+def test_gentle_reminder_at_most_once_a_day_and_only_if_asked(client):
+    from meowfee.db import Pet
+    from meowfee.services.context import Ctx
+
+    c = solo()
+    uid = c.get("/api/pet").json()["user_id"]
+    st = client.app.state
+
+    async def go(now, starve=False):
+        async with st.db.session() as s:
+            if starve:
+                p = await s.get(Pet, uid)
+                p.needs_at = datetime.now(UTC) - timedelta(hours=30)
+                await s.commit()
+            ctx = Ctx(db=s, hub=st.hub, settings=st.settings, storage=st.storage, limiter=st.limiter)
+            await pets.check_reminders(ctx, now)
+            p = await s.get(Pet, uid)
+            await s.refresh(p)
+            return (p.data or {}).get("notified")
+
+    noon = datetime(2026, 11, 20, 12, 0)
+    assert client.portal.call(go, noon, True) is None  # off by default
+    c.post("/api/pet/notify", json={"on": True}, headers=H)
+    assert client.portal.call(go, datetime(2026, 11, 20, 22, 0), True) is None  # never at night
+    assert client.portal.call(go, noon, True) == "2026-11-20"
+    assert client.portal.call(go, datetime(2026, 11, 20, 15, 0)) == "2026-11-20"  # and once a day
+
+
 def test_catalogue_matches_the_app():
     """Every item the server sells has art in the app, and the other way round."""
     js = (Path(pets.__file__).parents[1] / "static/js/pet/catalog.js").read_text()

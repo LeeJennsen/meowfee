@@ -73,7 +73,7 @@ async function renderRoom(view) {
   const tools = h("div.room-tools",
     h("button.room-tool", { type: "button", onclick: () => doSleep(), "aria-label": s.asleep ? "Lights on" : "Lights off", title: "Lights" }, petIcon("bulb", "💡")),
     h("button.room-tool", { type: "button", onclick: startEdit, "aria-label": "Decorate the room", title: "Decorate" }, petIcon("decorate", "🖌️")));
-  roomBox.append(tools);
+  room.el.append(tools);
 
   let lastStroke = 0;
   function strokeLater() { if (Date.now() - lastStroke > 6000) { lastStroke = Date.now(); act("pet"); } }

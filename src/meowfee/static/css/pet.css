@@ -19,6 +19,7 @@
 /* the pet as a picture (header, Home card): same animations as in the room */
 .pet-sprite { width: 72px; height: 63px; flex: none; }
 .pet-sprite svg { width: 100%; height: 100%; overflow: visible; }
+.svgwrap :is(.zzz, .eye-closed, .paw-up) { display: none; }
 
 /* ── tabs inside the pet area ──────────────────────────────────────────── */
 .pet-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 2px; }
@@ -104,7 +105,7 @@
 @keyframes pet-bubble { from { transform: translateY(10px) scale(.3); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-60px) scale(1.1); opacity: 0; } }
 
 /* buttons on the room */
-.room-tools { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; gap: 6px; }
+.room-tools { position: absolute; top: 10px; right: 10px; z-index: 960; display: flex; gap: 6px; }
 .room-tool { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--rule); background: color-mix(in srgb, var(--raised) 88%, transparent); color: var(--ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 3px 0 var(--rule); font-size: 1.05rem; }
 .room-tool:focus-visible { outline: 3px solid var(--me); outline-offset: 2px; }
 
@@ -234,7 +235,7 @@
 }
 /* desktop: the room gets roomy, the care panel sits beside the needs */
 @media (min-width: 900px) {
-  .room { border-radius: 28px; max-width: min(100%, calc(66vh * 4 / 3)); margin: 0 auto; }
+  .room { border-radius: 28px; max-width: min(100%, calc(60vh * 4 / 3)); margin: 0 auto; }
 }
 
 /* motion: gentle and still */
