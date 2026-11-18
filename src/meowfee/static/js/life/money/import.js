@@ -8,16 +8,16 @@ import { mine } from "../common.js";
 import { ACCOUNT_TYPES, categories, canEdit, isLiability, accountBalance, curOf, linkPrivate, loadMoney } from "./shared.js";
 
 const ROLES = [["date", "Date"], ["desc", "Description"], ["desc2", "More description"], ["amount", "Amount (+/−)"], ["debit", "Money out (debit)"], ["credit", "Money in (credit)"], ["balance", "Balance"], ["sign", "DR / CR column"]];
-const TYPES = [["expense", "💸 Spending"], ["income", "💰 Income"], ["transfer", "🔁 Transfer"]];
+const TYPES = [["expense", "Spending"], ["income", "Income"], ["transfer", "Transfer"]];
 const PAGE = 150;
-const accName = (a) => `${a.emoji || ACCOUNT_TYPES[a.type]?.[0] || "🏦"} ${a.name}${a.joint ? " (ours)" : mine(a) ? "" : ` (${store.partner?.display_name || "partner"}'s)`}`;
+const accName = (a) => `${a.emoji ? a.emoji + " " : ""}${a.name}${a.joint ? " (ours)" : mine(a) ? "" : ` (${store.partner?.display_name || "partner"}'s)`}`;
 // "GRAB*RIDE KL 1234" -> "GRAB RIDE": the words that name the merchant, for a remembered rule.
 const keyOf = (desc) => (desc || "").toUpperCase().replace(/[^A-Z&' ]+/g, " ").split(/\s+/).filter((w) => w.length > 1).slice(0, 2).join(" ");
 
 export function importSheet(m, accountId = null) {
   const accounts = m.account.filter((a) => canEdit(a) && !a.archived);
   if (!accounts.length) return toast("Add the account first (in Accounts), then import its statement");
-  sheet("📥 Import a statement", (close) => {
+  sheet("Import a statement", (close) => {
     // No guessing the account: a statement in the wrong account would be wrong everywhere.
     const preset = accounts.some((a) => a.id === accountId) ? accountId : accounts.length === 1 ? accounts[0].id : null;
     const accSel = h("select", [h("option", { value: "", disabled: true, selected: preset == null }, "Which account is this statement for?"),

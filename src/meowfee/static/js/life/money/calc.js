@@ -5,20 +5,21 @@ import { mine } from "../common.js";
 import { fx, convert, futureValue, neededMonthly, pct, kpi, isLiability, accountBalance, curOf, CURRENCIES, payroll, payBody, cfgOf, flatToEIR, loanPayment, debtOwed, canEdit } from "./shared.js";
 import { countries } from "./salary.js";
 import { goalForm } from "./forms.js";
+import { card, list, row, glyph, button } from "../../ui/kit.js";
 
 const CALCS = [
-  ["compound", "📈", "Compound growth", "How savings and investments grow"],
-  ["goal", "🎯", "Savings goal", "How much a month to reach a target"],
-  ["loan", "🏦", "Loan & mortgage", "Repayments, interest, paying early"],
-  ["flat", "🔁", "Old flat-rate loan", "Flat rate → real rate (EIR), Rule of 78"],
-  ["house", "🏡", "Buying a home", "Deposit, stamp duty, fees, monthly"],
-  ["car", "🚙", "Car: loan & true cost", "EIR instalment plus everything else"],
-  ["retire", "🧓", "Retirement & FIRE", "How much is enough, are you on track"],
-  ["debt", "⛓️", "Debt payoff", "Avalanche vs snowball"],
-  ["fees", "🔍", "Fee impact", "What a 1–2% fee costs over years"],
-  ["inflation", "🎈", "Inflation", "What money will be worth"],
-  ["fx", "💱", "Currency converter", "Live rates plus your card's mark-up"],
-  ["salary", "🌏", "Compare job offers", "Take-home across countries"],
+  ["compound", "trending", "Compound growth", "How savings and investments grow"],
+  ["goal", "target", "Savings goal", "How much a month to reach a target"],
+  ["loan", "bank", "Loan & mortgage", "Repayments, interest, paying early"],
+  ["flat", "repeat", "Old flat-rate loan", "Flat rate → real rate (EIR), Rule of 78"],
+  ["house", "home", "Buying a home", "Deposit, stamp duty, fees, monthly"],
+  ["car", "receipt", "Car: loan & true cost", "EIR instalment plus everything else"],
+  ["retire", "coins", "Retirement & FIRE", "How much is enough, are you on track"],
+  ["debt", "chain", "Debt payoff", "Avalanche vs snowball"],
+  ["fees", "fees", "Fee impact", "What a 1–2% fee costs over years"],
+  ["inflation", "expense", "Inflation", "What money will be worth"],
+  ["fx", "swap", "Currency converter", "Live rates plus your card's mark-up"],
+  ["salary", "briefcase", "Compare job offers", "Take-home across countries"],
 ];
 
 // A calculator: labelled inputs on the left, results that update live.
@@ -218,9 +219,9 @@ const calcs = {
       box.replaceChildren(
         ...debts.map((d, i) => h("div.row.debt-row",
           ...[["name", "text"], ["bal", "number"], ["rate", "number"], ["min", "number"]].map(([k, t]) => { const x = h("input", { type: t, value: t === "number" ? Math.round(d[k] * 100) / 100 : d[k], "aria-label": k, step: "any" }); x.addEventListener("change", () => { d[k] = t === "number" ? Number(x.value) || 0 : x.value; draw(); }); return x; }),
-          h("button.icon-btn", { onclick: () => { debts.splice(i, 1); draw(); }, "aria-label": "Remove" }, "✕"))),
+          h("button.icon-btn", { onclick: () => { debts.splice(i, 1); draw(); }, "aria-label": "Remove" }, glyph("close")))),
         h("small.muted", "Name · balance · interest % · minimum payment"),
-        h("button.btn.small.ghost", { onclick: () => { debts.push({ name: "Debt", bal: 1000, rate: 10, min: 50 }); draw(); } }, "+ Debt"),
+        button("Debt", () => { debts.push({ name: "Debt", bal: 1000, rate: 10, min: 50 }); draw(); }, { icon: "add" }),
         (() => { const x = h("input", { type: "number", value: st.extra || 0 }); x.addEventListener("change", () => { st.extra = Number(x.value) || 0; draw(); }); return h("label.field", h("span", "Extra you can pay each month"), x); })(),
         av.months >= 600 ? h("p.bad", "The minimum payments don't cover the interest. Add more each month.") :
         h("div.kpis", kpi("Avalanche (highest rate first)", `${Math.floor(av.months / 12)}y ${av.months % 12}m`, { sub: `interest ${M(av.interest)}`, tone: "in" }),
@@ -324,14 +325,13 @@ export function calculators(m, state, draw) {
   if (!state.calc) {
     return h("div",
       h("p.muted", "Plan big decisions before you make them. Amounts are in whatever currency you type."),
-      h("div.money-grid", h("div.mg-row", CALCS.map(([k, icon, label, desc]) => h("button.mg", { onclick: () => { state.calc = k; draw(); window.scrollTo(0, 0); } },
-        h("span.mg-i", icon), h("b", label), h("small", desc))))));
+      card({}, list(CALCS.map(([k, icon, label, desc]) => row({ icon, title: label, sub: desc, chevron: true, onclick: () => { state.calc = k; draw(); window.scrollTo(0, 0); } })))));
   }
   const [k, icon, label, desc] = CALCS.find((c) => c[0] === state.calc);
   const st = (state.cs[k] ||= {});
   return h("div",
-    h("div.row.between", h("button.btn.small.ghost", { onclick: () => { state.calc = null; draw(); } }, "‹ All calculators"),
-      h("select", { "aria-label": "Switch calculator", onchange: (e) => { state.calc = e.target.value; draw(); } }, CALCS.map(([c, i, l]) => h("option", { value: c, selected: c === k }, `${i} ${l}`)))),
-    h("section.card", h("h3", `${icon} ${label}`), h("p.muted", desc), calcs[k](st, m)));
+    h("div.row.between.calc-bar", button("All calculators", () => { state.calc = null; draw(); }, { icon: "back" }),
+      h("select", { "aria-label": "Switch calculator", onchange: (e) => { state.calc = e.target.value; draw(); } }, CALCS.map(([c, , l]) => h("option", { value: c, selected: c === k }, l)))),
+    card({ title: label, icon }, h("p.muted", desc), calcs[k](st, m)));
 }
 

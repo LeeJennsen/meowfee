@@ -7,6 +7,7 @@ import { h, api, store, sheet, money, addItem, toast, fail, dayKey, dateLabel } 
 import { mine } from "../common.js";
 import { categories, cfgOf, fx, curOf, canEdit, isLiability } from "./shared.js";
 import { transactionForm } from "./forms.js";
+import { glyph } from "../../ui/kit.js";
 
 const CURS = { rm: "MYR", myr: "MYR", "s$": "SGD", sgd: "SGD", rp: "IDR", idr: "IDR", usd: "USD", "$": "USD", "us$": "USD", eur: "EUR", "€": "EUR", gbp: "GBP", "£": "GBP", thb: "THB", jpy: "JPY", "¥": "JPY" };
 const WORDS = [
@@ -113,13 +114,13 @@ export function quickAdd(m) {
       if (!parsed) return preview.replaceChildren(h("small.muted", "Type what happened: the amount, what for, and optionally the account, who it's for, and when."));
       const acc = m.account.find((a) => a.id === parsed.account), to = m.account.find((a) => a.id === parsed.to_account);
       const chips = [
-        [parsed.type === "income" ? "💰 Income" : parsed.type === "transfer" ? "🔁 Transfer" : "💸 Spending", ""],
+        [parsed.type === "income" ? "Income" : parsed.type === "transfer" ? "Transfer" : "Spending", ""],
         [parsed.amount ? money(parsed.amount, parsed.currency) : "amount?", parsed.amount ? "" : "warn"],
         [parsed.cat || "category?", parsed.cat ? "" : "warn"],
         [parsed.title, ""],
         parsed.type === "transfer" ? [`${acc?.name || "outside Meowfee"} → ${to?.name}`, ""] : [acc ? `${parsed.type === "income" ? "into" : "from"} ${acc.name}${parsed.guessedAccount ? " (as last time)" : ""}` : "no account", acc ? "" : "dim"],
         [parsed.date === dayKey() ? "today" : dateLabel(parsed.date), ""],
-        parsed.type === "expense" ? [parsed.split === "shared" ? "💞 50/50" : parsed.split === "for_partner" ? `for ${store.partner?.display_name}` : "just me", ""] : null,
+        parsed.type === "expense" ? [parsed.split === "shared" ? "50/50" : parsed.split === "for_partner" ? `for ${store.partner?.display_name}` : "just me", ""] : null,
       ].filter(Boolean);
       preview.replaceChildren(h("div.chips", chips.map(([t, tone]) => h("span.mpill" + (tone ? "." + tone : ""), t))));
     };
@@ -153,7 +154,7 @@ export function quickAdd(m) {
         h("button.btn.block", { onclick: save }, "Add"),
         h("button.btn.ghost.block", { onclick: () => { close(); transactionForm(m, parsed ? { type: parsed.type, amount: parsed.amount, currency: parsed.currency, title: parsed.title, cat: parsed.cat,
           account: parsed.account, to_account: parsed.to_account, split: parsed.split, date: parsed.date } : {}); } }, "More details")),
-      h("button.btn.small.ghost", { onclick: () => scan.click() }, "📷 Scan a receipt"), scan);
+      h("button.btn.small.ghost", { onclick: () => scan.click() }, glyph("photos"), " Scan a receipt"), scan);
   });
 }
 

@@ -7,21 +7,22 @@ import { h, money, sheet, formSheet, addItem, saveItem, removeItem, toast, fail,
 import { mine } from "../common.js";
 import { ASSET_TYPES, assetValue, assetEquity, assetsIn, curOf, fx, toBase, hasRate, pct, kpi, isLiability, currencyOptions,
   canEdit, ownerPill, sharingField, applySharing, view, inView } from "./shared.js";
+import { card, list as klist, row, kicon } from "../../ui/kit.js";
 
 const typeOf = (x) => ASSET_TYPES[x.type] || ASSET_TYPES.other;
 const LOAN_FOR = { home: ["home"], land: ["home", "personal", "business"], car: ["car"], motorbike: ["car", "personal"] };
 
 // One line per asset: worth now, and the change since it was bought.
+// Asset types with a drawn icon; the others show their emoji in every style.
+const ASSET_ICON = { home: "home", land: "sprout", jewellery: "sparkle", other: "grid" };
 function assetRow(m, x, onClick) {
   const cur = curOf(x), v = assetValue(x), [emoji, label] = typeOf(x);
   const change = x.purchase_price ? v - x.purchase_price : null;
   const eq = x.loan ? assetEquity(m, x) : null;
   const sub = [label, x.rate ? `${x.rate > 0 ? "+" : ""}${x.rate}% a year` : null, eq?.loan ? `equity ${money(eq.equity, cur)}` : null].filter(Boolean).join(" · ");
-  return h("li.tx", { tabindex: 0, onclick: onClick },
-    h("span.tx-i", emoji), h("div.grow", h("b", x.name), " ", ownerPill(x), h("br"), h("small.muted", sub)),
-    h("div.acc-r", h("b", money(v, cur)),
-      cur !== fx.base ? h("small.muted", hasRate(cur) ? `≈ ${money(toBase(v, cur))}` : "no rate") : null,
-      change != null ? h("small.tx-amt" + (change >= 0 ? ".in" : ".out"), `${change >= 0 ? "+" : "−"}${pct(Math.abs(change) / x.purchase_price, 0)} since bought`) : null));
+  const extra = [cur !== fx.base ? (hasRate(cur) ? `≈ ${money(toBase(v, cur))}` : "no rate") : null,
+    change != null ? `${change >= 0 ? "+" : "−"}${pct(Math.abs(change) / x.purchase_price, 0)} since bought` : null].filter(Boolean).join(" · ");
+  return row({ lead: kicon(ASSET_ICON[x.type] || "", { emoji }), title: x.name, badge: ownerPill(x), sub, value: money(v, cur), valueSub: extra || null, onclick: onClick });
 }
 
 // The card on Accounts (and wherever things you own are listed).
@@ -29,9 +30,8 @@ export function assetsCard(m, ctx) {
   const list = assetsIn(m).sort((a, b) => toBase(assetValue(b), curOf(b)) - toBase(assetValue(a), curOf(a)));
   const total = list.reduce((t, x) => t + toBase(assetValue(x), curOf(x)), 0);
   const sold = (m.asset || []).filter((x) => x.sold && inView(x)).length;
-  return h("section.card", { id: "acc-things" },
-    h("div.row.between", h("h3", "🏡 Things you own"), h("button.btn.small", { onclick: () => assetForm(m) }, "+ Add")),
-    list.length ? [h("ul.list", list.map((x) => assetRow(m, x, () => assetSheet(m, x)))),
+  return card({ id: "acc-things", title: "Things you own", icon: "home", action: { label: "Add", icon: "add", onclick: () => assetForm(m) } },
+    list.length ? [klist(list.map((x) => assetRow(m, x, () => assetSheet(m, x)))),
       h("div.row.between", { style: { marginTop: "6px" } }, h("small.muted", "Total worth now"), h("b", money(total)))]
       : h("p.muted", view.scope === "partner" ? "Nothing shared here yet." : "Add your home, car, land or anything valuable. They count in your net worth, and their value goes up or down each year."),
     sold ? h("small.muted", { style: { display: "block", marginTop: "6px" } }, `${sold} sold item${sold > 1 ? "s" : ""} kept in history.`) : null);
@@ -42,7 +42,7 @@ export function assetSheet(m, x) {
   const cur = curOf(x), M = (v) => money(v, cur), [emoji, label] = typeOf(x);
   const eq = assetEquity(m, x), editable = canEdit(x);
   const change = x.purchase_price ? eq.value - x.purchase_price : null;
-  sheet(`${emoji} ${x.name}`, (close) => {
+  sheet(x.name, (close) => {
     const val = h("input", { type: "number", min: 0, step: "any", placeholder: "Valuation or market price today", inputmode: "decimal" });
     return h("div.stack",
       ownerPill(x),

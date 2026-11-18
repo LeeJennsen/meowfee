@@ -17,9 +17,13 @@ const RELIEF_TIPS = {
   sspn: "SSPN savings for a child",
 };
 
+// Each suggestion: icon = a drawn icon name (app/icons.js), emoji = what the "Classic emoji" style shows.
+const ICON_NAME = { "⏰": "clock", "⏱️": "clock", "⚠️": "alert", "🚨": "alert", "⛓️": "chain", "🚗": "chain", "📉": "trending", "🌟": "sparkle", "💸": "coins", "🐷": "coins",
+  "🏷️": "receipt", "🧾": "receipt", "📝": "doc", "📱": "wallet", "🗓️": "bills", "🧮": "calculator", "⚖️": "scale", "💱": "swap", "💳": "creditcard", "🔍": "fees", "🔒": "lock" };
+
 export function suggestions(m, pay) {
   const out = [];
-  const add = (tone, icon, title, text, tab) => out.push({ tone, icon, title, text, tab });
+  const add = (tone, icon, title, text, tab) => out.push({ tone, icon: ICON_NAME[icon] || "bulb", emoji: icon, title, text, tab });
   const now = monthKey(), st = monthStats(m, now);
   const cfg = cfgOf(m);
   const day = new Date().getDate(), dim = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();

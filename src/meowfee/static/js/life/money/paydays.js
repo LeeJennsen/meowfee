@@ -6,6 +6,7 @@ import { h, store, money, sheet, post, loadItems, bus, saveItem, toast, fail, da
 import { mine } from "../common.js";
 import { fx, earnedByMe, isLiability, ACCOUNT_TYPES } from "./shared.js";
 import { recurringForm } from "./forms.js";
+import { kicon, glyph } from "../../ui/kit.js";
 
 const today = () => dayKey();
 const addDays = (key, n) => { const d = fromKey(key); d.setDate(d.getDate() + n); return dayKey(d); };
@@ -21,7 +22,7 @@ export function paydayPrompts(m) {
   return h("div.payday-prompts", list.map((r) => {
     const late = daysBetween(fromKey(r.next), new Date());
     return h("section.card.payday-ask",
-      h("div.grow", h("b", `💰 Has ${whose(r)} ${r.title} arrived?`), h("br"),
+      kicon("income"), h("div.grow", h("b", `Has ${whose(r)} ${r.title} arrived?`), h("br"),
         h("small.muted", `${late === 0 ? "Payday is today" : `Payday was ${dateLabel(r.next)} (${late} day${late > 1 ? "s" : ""} ago)`} · ${money(r.amount, r.currency || fx.base)}`)),
       h("div.row", h("button.btn.small", { onclick: () => receivedSheet(m, r) }, "Yes, it arrived"),
         h("button.btn.small.ghost", { onclick: () => delaySheet(m, r) }, "Not yet")));
@@ -37,10 +38,10 @@ export function incomeActions(m, r) {
       r.next ? (isHeld(r) ? `late: expected ${dateLabel(r.hold_until)} (payday was ${dateLabel(r.next)})` : n > 0 ? `next payday ${dateLabel(r.next)}` : n === 0 ? "payday is today" : `payday was ${dateLabel(r.next)}`) : null,
       r.auto === false ? "you confirm it each time" : "added automatically",
     ].filter(Boolean).join(" · ")),
-    r.active !== false && r.next ? h("button.btn.block", { onclick: () => { close(); receivedSheet(m, r); } }, n > 0 ? `✅ It came early: record it now` : "✅ It arrived") : null,
-    r.active !== false && r.next ? h("button.btn.ghost.block", { onclick: () => { close(); delaySheet(m, r); } }, isHeld(r) ? "⏳ Still not here: change the date" : "⏳ Not yet: it's late") : null,
-    isHeld(r) ? h("button.btn.ghost.block", { onclick: async () => { await saveItem("recurring", r.id, { hold_until: null }).catch(fail); toast("Delay removed"); close(); } }, "↩️ Remove the delay") : null,
-    h("button.btn.ghost.block", { onclick: () => { close(); recurringForm(m, r); } }, "✎ Edit")));
+    r.active !== false && r.next ? h("button.btn.block", { onclick: () => { close(); receivedSheet(m, r); } }, glyph("check"), n > 0 ? "It came early: record it now" : "It arrived") : null,
+    r.active !== false && r.next ? h("button.btn.ghost.block", { onclick: () => { close(); delaySheet(m, r); } }, glyph("clock"), isHeld(r) ? "Still not here: change the date" : "Not yet: it's late") : null,
+    isHeld(r) ? h("button.btn.ghost.block", { onclick: async () => { await saveItem("recurring", r.id, { hold_until: null }).catch(fail); toast("Delay removed"); close(); } }, glyph("undo"), "Remove the delay") : null,
+    h("button.btn.ghost.block", { onclick: () => { close(); recurringForm(m, r); } }, glyph("edit"), "Edit")));
 }
 
 // "It arrived": on which day, how much and where, with the transfers it sets off.
@@ -62,7 +63,7 @@ export function receivedSheet(m, r) {
       moves.replaceChildren(...transfers.map((t) => {
         const v = t.percent ? Math.round(amt * t.percent) / 100 : t.amount, c = t.percent ? cur : t.currency || fx.base;
         const to = m.account.find((a) => a.id === t.to_account);
-        return h("li", h("span.tx-i", "🔁"), h("div.grow", h("b", t.title), h("br"), h("small.muted", `to ${to?.name || "another account"}${t.percent ? ` · ${t.percent}%` : ""}`)), h("b", money(v, c)));
+        return h("li", h("span.tx-i", kicon("repeat")), h("div.grow", h("b", t.title), h("br"), h("small.muted", `to ${to?.name || "another account"}${t.percent ? ` · ${t.percent}%` : ""}`)), h("b", money(v, c)));
       }));
     };
     for (const el of [day, amount]) el.addEventListener("input", redraw);

@@ -7,6 +7,7 @@ import { catInfo, monthlyCost, pct, kpi, pill, fx, takeHomeBase, earnedByMe, toB
 import { setAsideCard } from "./setaside.js";
 import { incomeActions, receivedSheet, isHeld } from "./paydays.js";
 import { recurringForm } from "./forms.js";
+import { card, list as klist, row as krow, empty, disclosure, glyph } from "../../ui/kit.js";
 
 const EVERY = { weekly: "weekly", monthly: "monthly", quarterly: "every 3 months", yearly: "yearly" };
 const soonest = (a, b) => (a.next || "").localeCompare(b.next || "");
@@ -71,20 +72,22 @@ export function bills(m, state, draw, ctx) {
       : income && !held ? h("button.btn.small" + (n > 0 ? ".ghost" : ""), { onclick: () => receivedSheet(m, r) }, n > 0 ? "Came early?" : "Arrived?")
       : !income && !auto && n <= 3 ? h("button.btn.small", { onclick: () => postNow(r) }, "Paid")
       : held ? pill("Late", "warn") : auto ? pill("Auto", "") : pill(income ? "Ask first" : "Reminder", "warn");
-    return h("li.tx" + (r.active === false ? ".off" : ""),
-      h("span.tx-i", income ? catInfo(m, r.cat).emoji || "💰" : catInfo(m, r.cat).emoji),
-      h("div.grow", { onclick: () => (income ? incomeActions(m, r) : recurringForm(m, r)), style: { cursor: "pointer" }, tabindex: 0 },
-        h("b", r.title), r.private ? h("small.muted", " 🔒") : null, h("br"), h("small.muted", sub)),
-      h("div.acc-r",
-        h("b.tx-amt" + (income ? ".in" : ""), `${income ? "+" : ""}${money(r.amount, cur)}`),
-        cur !== fx.base ? h("small.muted", hasRate(cur) ? `≈ ${money(toBase(r.amount, cur))}` : "no rate") : null,
-        action));
+    const c = catInfo(m, r.cat);
+    return krow({
+      ...(c.emoji ? { emoji: c.emoji } : { icon: income ? "income" : "bills" }),
+      title: r.title, badge: r.private ? glyph("lock", { label: "Private" }) : null, sub,
+      value: `${income ? "+" : ""}${money(r.amount, cur)}`, tone: income ? "in" : null,
+      valueSub: cur !== fx.base ? (hasRate(cur) ? `≈ ${money(toBase(r.amount, cur))}` : "no rate") : null,
+      onclick: () => (income ? incomeActions(m, r) : recurringForm(m, r)),
+      trailing: action, cls: r.active === false ? "off" : null,
+    });
   };
   // One group inside a card, with its own monthly total.
   const group = (label, tone, list) => (list.length ? [
     h("div.bill-group", h("span.owner-pill." + tone, label), h("small.muted", `${money(list.reduce((t, r) => t + monthlyCost(r), 0))} a month`)),
-    h("ul.list", list.map(row)),
+    klist(list.map(row)),
   ] : null);
+  ctx.setAction?.({ label: "Add a bill", onclick: () => recurringForm(m, {}, { type: "expense" }) });
 
   return h("div.bills",
     h("div.kpis",
@@ -94,16 +97,15 @@ export function bills(m, state, draw, ctx) {
       kpi("Of take-home", takeHome ? pct(out / takeHome) : "—", { tone: takeHome && out / takeHome > 0.5 ? "out" : "", sub: takeHome ? `of ${money(takeHome)} a month` : "add your pay" }),
       inc.me + inc.partner ? kpi("Repeating income", money(inc.me + inc.partner), { tone: "in", sub: "a month" }) : null),
 
-    h("section.card",
-      h("div.row.between", h("h3", "💸 Bills & subscriptions"), h("button.btn.small", { onclick: () => recurringForm(m, {}, { type: "expense" }) }, "+ Bill")),
+    card({ title: "Bills & subscriptions", icon: "bills" },
       billList.length ? [
-        group("💞 Shared 50/50", "ours", billList.filter((r) => billOwner(r) === "ours")),
+        group("Shared 50/50", "ours", billList.filter((r) => billOwner(r) === "ours")),
         group("Yours", "me", billList.filter((r) => billOwner(r) === "me")),
         store.partner ? group(`${p}'s`, "partner", billList.filter((r) => billOwner(r) === "partner")) : null,
-      ] : h("p.muted", "Add rent, utilities, phone, insurance and subscriptions. Automatic ones are added to your transactions when they're due.")),
+      ] : empty({ icon: "bills", text: "Add rent, utilities, phone, insurance and subscriptions. Automatic ones are added to your transactions when they're due.",
+        action: { label: "Add a bill", onclick: () => recurringForm(m, {}, { type: "expense" }) } })),
 
-    h("section.card",
-      h("div.row.between", h("h3", "💰 Repeating income"), h("button.btn.small", { onclick: () => recurringForm(m, {}, { type: "income" }) }, "+ Income")),
+    card({ title: "Repeating income", icon: "income", action: { label: "Add", icon: "add", onclick: () => recurringForm(m, {}, { type: "income" }) } },
       incomeList.length ? [
         group("Yours", "me", incomeList.filter((r) => incomeOwner(r) === "me")),
         store.partner ? group(`${p}'s`, "partner", incomeList.filter((r) => incomeOwner(r) === "partner")) : null,
@@ -111,8 +113,8 @@ export function bills(m, state, draw, ctx) {
 
     setAsideCard(m),
 
-    Object.keys(byCat).length ? h("section.card", h("h3", "🧾 Where the fixed money goes"),
-      h("ul.list", Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => h("li", h("span.tx-i", catInfo(m, c).emoji), h("div.grow", c), h("b", money(v)), h("small.muted", pct(v / out)))))) : null,
+    Object.keys(byCat).length ? card({ title: "Where the fixed money goes", icon: "receipt" },
+      klist(Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => krow({ emoji: catInfo(m, c).emoji, title: c, value: money(v), valueSub: pct(v / out) })))) : null,
 
-    stopped.length ? h("details.card", h("summary", `Stopped (${stopped.length})`), h("ul.list", stopped.sort(soonest).map(row))) : null);
+    stopped.length ? disclosure(`Stopped (${stopped.length})`, { icon: "clock" }, klist(stopped.sort(soonest).map(row))) : null);
 }

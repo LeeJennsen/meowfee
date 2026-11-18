@@ -55,13 +55,15 @@
 //   }
 //   - Headings: card titles (h3) only; toolPage draws the section heading for More
 //     sections. No h2 inside a tool, no emoji in titles.
+//   - Small icons inside controls (a + on a button, an icon-btn) use glyph(name):
+//     like kicon(), but never a soft-colour tile.
 //   - Row icons: icon: "<icon name>" (see app/icons.js ICON_NAMES) or emoji: x.emoji
 //     for something the user picked. lead: <node> for anything else (avatar, chart).
 //   - Strings are plain English; add 中文 / Melayu for each new one to
 //     core/i18n-kit.js.
 //   - Keep data and calculations untouched; the kit is presentation only.
 import { h, sheet } from "../core.js";
-import { toolIcon, hasIcon } from "../app/icons.js";
+import { toolIcon, hasIcon, currentIconStyle } from "../app/icons.js";
 
 // ── icons ─────────────────────────────────────────────────────────────────────
 
@@ -75,6 +77,16 @@ export function kicon(name, { emoji, cat = "together", label } = {}) {
   const el = toolIcon(hasIcon(name) ? name : "", emoji || "", { cat });
   el.classList.add("k-ic");
   if (label) { el.removeAttribute("aria-hidden"); el.setAttribute("role", "img"); el.setAttribute("aria-label", label); }
+  return el;
+}
+/**
+ * A small icon inside a control (a chevron, the + on a button, a segment's icon): in
+ * the soft-colour style it is drawn as a plain line icon, a tile would be too busy.
+ */
+export function glyph(name, opts = {}) {
+  if (currentIconStyle() !== "soft" || !hasIcon(name)) return kicon(name, opts);
+  const el = toolIcon(name, "", { style: "line" });
+  el.classList.add("k-ic");
   return el;
 }
 // What goes in a row's or tile's icon slot: an icon name, the user's own emoji, or a node.
@@ -233,7 +245,7 @@ export function toolPage({ tool, sections, current, tabs = MAX_TABS, banners = n
     h("div.k-panel", { id: "k-panel", role: all.length > 1 ? "tabpanel" : null, "aria-labelledby": all.length > 1 ? `k-tab-${tool}-${sel}` : null },
       inMore && sec ? h("header.k-head",
         h("button.k-crumb", { type: "button", onclick: () => navigate(`${base(tool)}/more`, upOf() === "more" ? "back" : "replace") },
-          kicon("back", { cat: sec.cat }), "More"),
+          glyph("back", { cat: sec.cat }), "More"),
         h("h2.k-title", kicon(sec.icon, { emoji: sec.emoji, cat: sec.cat }), sec.label),
         sec.desc ? h("p.k-sub", sec.desc) : null) : null,
       banners, current === "more" ? moreList(tool, rest) : content),
@@ -251,7 +263,7 @@ export function header({ title, icon, emoji, sub, action } = {}) {
 function actionBtn(a) {
   if (!a) return null;
   if (a instanceof Node) return a;
-  return h("button.k-act", { type: "button", onclick: a.onclick, "aria-label": a.aria || null }, a.icon ? kicon(a.icon) : null, a.label, a.icon ? null : kicon("chevron"));
+  return h("button.k-act", { type: "button", onclick: a.onclick, "aria-label": a.aria || null }, a.icon ? glyph(a.icon) : null, a.label, a.icon ? null : glyph("chevron"));
 }
 
 /**
@@ -282,7 +294,7 @@ export function row({ icon, emoji, lead, cat, title, sub, extra, value, valueSub
     leadOf({ icon, emoji, lead, cat }) ? h("span.k-lead", leadOf({ icon, emoji, lead, cat })) : null,
     h("span.k-text", h("b.k-row-title", title, badge ? [" ", badge] : null), sub ? h("small.k-row-sub", sub) : null, extra || null),
     value != null || valueSub ? h("span.k-val" + (tone ? ".k-" + tone : ""), value != null ? h("b", value) : null, valueSub ? h("small", valueSub) : null) : null,
-    chevron ? h("span.k-chev", kicon("chevron")) : null,
+    chevron ? h("span.k-chev", glyph("chevron")) : null,
   ];
   const inner = href ? h("a.k-row-main", { href, "aria-current": current ? "page" : null }, main)
     : onclick ? h("button.k-row-main", { type: "button", onclick, "aria-label": label || null, "aria-current": current ? "page" : null }, main)
@@ -295,7 +307,7 @@ export const stats = (tiles, { cols } = {}) => h("div.kpis.k-stats" + (cols === 
 export function stat(label, value, { sub, tone, onclick, icon } = {}) {
   const v = String(value ?? "—");
   const size = v.length > 15 ? ".xlong" : v.length > 10 ? ".long" : "";
-  const body = [h("small", icon ? kicon(icon) : null, label), h("b", v), sub ? h("span", sub) : null];
+  const body = [h("small", icon ? glyph(icon) : null, label), h("b", v), sub ? h("span", sub) : null];
   return onclick ? h("button.kpi.k-stat.tap" + (tone ? "." + tone : "") + size, { type: "button", onclick }, body)
     : h("div.kpi.k-stat" + (tone ? "." + tone : "") + size, body);
 }
@@ -306,19 +318,19 @@ export function empty({ icon = "sparkle", emoji, title, text, action } = {}) {
     h("span.k-empty-i", leadOf({ icon, emoji })),
     title ? h("b", title) : null,
     text ? h("p", text) : null,
-    action ? h("button.btn", { type: "button", onclick: action.onclick }, action.icon !== false ? kicon(action.icon || "add") : null, action.label) : null);
+    action ? h("button.btn", { type: "button", onclick: action.onclick }, action.icon !== false ? glyph(action.icon || "add") : null, action.label) : null);
 }
 
 /** The page's one primary action (bottom right, icon and label). */
 export function fab({ label = "Add", icon = "add", onclick } = {}) {
-  return h("button.fab.k-fab", { type: "button", onclick, "aria-label": label }, kicon(icon), h("span.k-fab-l", label));
+  return h("button.fab.k-fab", { type: "button", onclick, "aria-label": label }, glyph(icon), h("span.k-fab-l", label));
 }
 
 /**
  * A segmented control: 2–5 views of the same thing. options: [[value, label, icon?], …].
  * Arrow keys move the choice (radio group). Many options scroll sideways.
  */
-export function segmented(options, value, onChange, { label = "View", small = false } = {}) {
+export function segmented(options, value, onChange, { label = "View", small = false, cls = "" } = {}) {
   const pick = (v) => { if (v !== value) onChange(v); };
   const onKey = (e) => {
     const i = options.findIndex(([v]) => v === value);
@@ -329,10 +341,10 @@ export function segmented(options, value, onChange, { label = "View", small = fa
     segFocus = label;
     pick(next);
   };
-  const el = h("div.k-seg" + (options.length > 5 ? ".scroll" : "") + (small ? ".small" : ""), { role: "radiogroup", "aria-label": label, onkeydown: onKey },
+  const el = h("div.k-seg" + (options.length > 5 ? ".scroll" : "") + (small ? ".small" : "") + (cls ? "." + cls : ""), { role: "radiogroup", "aria-label": label, onkeydown: onKey },
     options.map(([v, l, ic]) => h("button.k-seg-b", {
       type: "button", role: "radio", "aria-checked": String(v === value), tabindex: v === value ? "0" : "-1", onclick: () => pick(v),
-    }, ic ? kicon(ic) : null, h("span", l))));
+    }, ic ? glyph(ic) : null, h("span", l))));
   if (segFocus === label) requestAnimationFrame(() => { segFocus = null; el.querySelector("[aria-checked=true]")?.focus(); });
   return el;
 }
@@ -349,16 +361,16 @@ const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${Str
 export function monthSwitch(value, onChange, { future = true, label } = {}) {
   const now = thisMonth();
   return h("div.k-month", { role: "group", "aria-label": "Month" },
-    h("button.k-month-b", { type: "button", onclick: () => onChange(shift(value, -1)), "aria-label": "Previous month" }, kicon("back")),
+    h("button.k-month-b", { type: "button", onclick: () => onChange(shift(value, -1)), "aria-label": "Previous month" }, glyph("back")),
     h("div.k-month-l", h("b", label || monthLabelOf(value)),
       value !== now ? h("button.k-month-now", { type: "button", onclick: () => onChange(now) }, "This month") : null),
-    h("button.k-month-b.next", { type: "button", onclick: () => onChange(shift(value, 1)), "aria-label": "Next month", disabled: !future && value >= now }, kicon("chevron")));
+    h("button.k-month-b.next", { type: "button", onclick: () => onChange(shift(value, 1)), "aria-label": "Next month", disabled: !future && value >= now }, glyph("chevron")));
 }
 
 /** Fold away secondary detail: disclosure("History & goals", { open, onToggle, sub }, …kids). */
 export function disclosure(summary, { open = false, onToggle, sub, icon } = {}, ...kids) {
   return h("details.k-more", { open, ontoggle: onToggle ? (e) => onToggle(e.target.open) : null },
-    h("summary", icon ? kicon(icon) : null, h("span.k-more-l", h("b", summary), sub ? h("small", sub) : null), h("span.k-more-chev", kicon("chevron-down"))),
+    h("summary", icon ? kicon(icon) : null, h("span.k-more-l", h("b", summary), sub ? h("small", sub) : null), h("span.k-more-chev", glyph("chevron-down"))),
     h("div.k-more-body", kids));
 }
 
@@ -372,7 +384,7 @@ export function banner({ icon = "info", tone = "info", text, action } = {}) {
 /** A button with an icon in the user's style. kind: "" (primary), "ghost", "line". */
 export function button(label, onclick, { icon, kind = "ghost", small = true, block = false, aria } = {}) {
   return h("button.btn" + (kind ? "." + kind : "") + (small ? ".small" : "") + (block ? ".block" : ""), { type: "button", onclick, "aria-label": aria || null },
-    icon ? kicon(icon) : null, label);
+    icon ? glyph(icon) : null, label);
 }
 
 /** A sheet with a list of choices (for "more actions" menus): choose("Add", [{ icon, label, sub, onclick }]). */

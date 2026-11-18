@@ -2,7 +2,8 @@
 // maths: tax bands, contribution rates, ceilings, relief limits. Changes are
 // stored as overrides on top of the official set and can be reset any time.
 import { h, api, toast, fail, sheet, money } from "../../core.js";
-import { cfgOf, saveCfg, ruleState, deepMerge } from "./shared.js";
+import { cfgOf, saveCfg, ruleState, deepMerge, pill } from "./shared.js";
+import { disclosure } from "../../ui/kit.js";
 
 const NAMES = {
   rebate: "Tax rebate", "rebate.limit": "Rebate: chargeable income up to", "rebate.amount": "Rebate amount", "rebate.rate": "Rebate (% of tax)", "rebate.cap": "Rebate cap",
@@ -75,11 +76,11 @@ export async function rulesSheet(m, country, year) {
           sel.addEventListener("change", () => { y = sel.value; draw(); });
           return sel;
         })()) : null,
-        h("div.rules-meta", meta.status === "proposal" ? "🟡 Proposal: not law until passed" : "🟢 In force", ` · checked ${meta.updated || ""}`,
+        h("div.rules-meta", meta.status === "proposal" ? pill("Proposal: not law until passed", "warn") : pill("In force", "good"), ` · checked ${meta.updated || ""}`,
           h("ul", (meta.sources || []).map((src) => h("li", src)))),
         h("p.muted", "Change a number if a rate or limit has changed, or your situation differs. Changed values are highlighted, and only your household sees them."),
 
-        h("details.rules-group", { open: true }, h("summary", "Income tax bands (per year)"),
+        disclosure("Income tax bands (per year)", { open: true },
           h("table.slip.rules-bands", h("tr.head", h("td", "Up to"), h("td", "Rate")),
             bandRows.map((b, i) => {
               const up = h("input.num", { type: "number", value: b[0] ?? "", placeholder: "and above" });
@@ -88,17 +89,17 @@ export async function rulesSheet(m, country, year) {
               rt.addEventListener("input", () => { bandRows[i][1] = (Number(rt.value) || 0) / 100; edits.tax_bands = bandRows; });
               return h("tr", h("td", up), h("td", h("span.row", rt, h("small", "%"))));
             }))),
-        cpfRows.length ? h("details.rules-group", h("summary", "CPF rates by age"),
+        cpfRows.length ? disclosure("CPF rates by age", {},
           h("table.slip", h("tr.head", h("td", "Age up to"), h("td", "Employer"), h("td", "Employee")),
             cpfRows.map((r, i) => h("tr", ...r.map((v, j) => {
               const inp = h("input.num", { type: "number", step: "any", value: j ? +(v * 100).toFixed(3) : v });
               inp.addEventListener("input", () => { cpfRows[i][j] = j ? (Number(inp.value) || 0) / 100 : Number(inp.value) || 0; edits.cpf_rates = cpfRows; });
               return h("td", inp);
             }))))) : null,
-        ...Object.entries(groups).map(([g, list]) => h("details.rules-group", h("summary", g === "_" ? "Other settings" : NAMES[g] || g),
+        ...Object.entries(groups).map(([g, list]) => disclosure(g === "_" ? "Other settings" : NAMES[g] || g, {},
           h("ul.list", list.map(([p, v]) => h("li", h("div.grow", NAMES[p] || p.split(".").pop().replaceAll("_", " "),
             getIn(saved, p) !== undefined ? h("small.muted", ` (official ${isRate(p, v) ? (v * 100).toFixed(2) + "%" : money(v, cur)})`) : null), numInput(p, effective(p))))))),
-        official.reliefs ? h("details.rules-group", h("summary", "Relief limits"),
+        official.reliefs ? disclosure("Relief limits", {},
           h("ul.list", Object.entries(official.reliefs).map(([k, r]) => h("li", h("div.grow", r.label,
             r.info ? h("small.relief-info", r.info) : null), numInput(`reliefs.${k}.cap`, effective(`reliefs.${k}.cap`), { rate: false })))),
           official.relief_groups ? [h("h3", "Shared limits"), h("ul.list", Object.entries(official.relief_groups).map(([k, g]) => h("li", h("div.grow", g.label), numInput(`relief_groups.${k}.cap`, effective(`relief_groups.${k}.cap`), { rate: false }))))] : null) : null,

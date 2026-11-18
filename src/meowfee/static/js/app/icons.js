@@ -158,7 +158,7 @@ export const ICON_EMOJI = {
   chevron: "›", undo: "↩️", repeat: "🔁", swap: "🔁", income: "📥", expense: "📤", download: "📥", filter: "🔎", info: "ℹ️", alert: "⚠️",
   bulb: "💡", sparkle: "✨", clock: "🕒", user: "🙋", users: "👫", grid: "▦", gear: "⚙️", doc: "📜", cup: "☕", glass: "🥛",
   overview: "🏠", receipt: "🧾", bank: "🏦", chain: "⛓️", compass: "🧭", forecast: "🔮", envelope: "✉️", target: "🎯", calculator: "🧮",
-  fees: "🔍", live: "📡", trending: "📈", briefcase: "💼", report: "📊", sprout: "🌱", bills: "📆", "money-date": "💞", coins: "🪙",
+  fees: "🔍", live: "📡", trending: "📈", briefcase: "💼", report: "📊", sprout: "🌱", back: "‹", bills: "📆", "money-date": "💞", coins: "🪙",
   scale: "⚖️", creditcard: "💳", wallet: "👛",
 };
 

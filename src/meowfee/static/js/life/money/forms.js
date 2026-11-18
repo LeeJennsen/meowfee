@@ -2,6 +2,7 @@
 import { h, store, toast, fail, sheet, formSheet, confirmBox, addItem, saveItem, removeItem, dayKey, dateLabel, burst, money } from "../../core.js";
 import { mine } from "../common.js";
 import { rulesSheet } from "./rules.js";
+import { segmented, kicon, glyph } from "../../ui/kit.js";
 import { setAsideForm } from "./setaside.js";
 import { countries, ruleState, suggestRelief } from "./shared.js";
 import { ACCOUNT_TYPES, FEE_TYPES, CURRENCIES, MANUAL_ONLY, categories, cfgOf, saveCfg, isLiability, accountBalance, addPeriod, currencyOptions, fx, curOf, missingRates, canEdit, sharingOf, sharingFields, sharingField, applySharing, linkPrivate, revealLinked } from "./shared.js";
@@ -27,7 +28,7 @@ const incomeAccountOptions = (m, earner = "me") => {
 // Picking whose it is re-orders the accounts and moves to one of theirs.
 const earnerField = (x, m) => (store.partner ? { name: "earner", label: "Whose income", type: "chips",
   value: x.id ? (x.earner === "partner" ? (mine(x) ? "partner" : "me") : mine(x) ? "me" : "partner") : x.earner || "me",
-  options: [["me", "💰 Mine"], ["partner", `💰 ${(store.partner?.display_name ?? "your partner")}'s`]],
+  options: [["me", "Mine"], ["partner", `${(store.partner?.display_name ?? "your partner")}'s`]],
   onPick: (v, inputs) => {
     const sel = inputs.account; if (!sel) return;
     const opts = incomeAccountOptions(m, v);
@@ -60,7 +61,7 @@ export function transactionForm(m, x = {}, preset = {}) {
   const custom = cfgOf(m).fields || [];
   const goals = m.goal.filter((g) => !g.done);
   const fields = [
-    { name: "type", label: "Type", type: "chips", value: type, options: [["expense", "💸 Spending"], ["income", "💰 Income"], ["transfer", "🔁 Transfer"]],
+    { name: "type", label: "Type", type: "chips", value: type, options: [["expense", "Spending"], ["income", "Income"], ["transfer", "Transfer"]],
       onPick: (v) => { if (v !== type) { closeRef.close?.(); transactionForm(m, { ...x, type: v, id: x.id }); } } },
     { name: "amount", label: "Amount", type: "number", value: x.amount ?? "", required: true, inputmode: "decimal", min: 0 },
     { name: "currency", label: "Currency", type: "select", value: x.currency || defaultTxCurrency(m, x.account), options: currencyOptions() },
@@ -99,7 +100,7 @@ export function transactionForm(m, x = {}, preset = {}) {
   const autoMade = rec && rec.type === "transfer" && (rec.after || rec.purpose);
   if (autoMade) {
     const inc = rec.after ? m.recurring.find((r) => r.id === rec.after) : null;
-    fields.push({ type: "section", label: `🔁 Made by the auto-transfer “${rec.title}”${inc ? `, on ${inc.title} payday` : ""}` });
+    fields.push({ type: "section", label: `Made by the auto-transfer “${rec.title}”${inc ? `, on ${inc.title} payday` : ""}` });
   } else if (!x.id || !rec || recEditable) {
     fields.push({ type: "section", label: "Repeats" });
     fields.push({ name: "repeat", label: rec && rec.active !== false && rec.next ? `Repeats · next ${dateLabel(rec.next)}` : "Repeats", type: "select",
@@ -108,7 +109,7 @@ export function transactionForm(m, x = {}, preset = {}) {
     if (type === "income") fields.push({ name: "ask_first", label: "Ask me before adding each payment (pay can come early or late)", type: "checkbox", value: rec ? rec.auto === false : true });
     if (rec) fields.push({ name: "apply_future", label: "Also use these changes for the next ones (name, amount, account, category)", type: "checkbox", value: true });
   } else {
-    fields.push({ type: "section", label: "🔁 Repeats: only the person who set it up can change it" });
+    fields.push({ type: "section", label: "Repeats: only the person who set it up can change it" });
   }
   fields.push({ name: "private", label: "Only I can see this", type: "checkbox", value: x.private });
 
@@ -167,7 +168,7 @@ export function transactionForm(m, x = {}, preset = {}) {
     }
     if (note) toast(note);
   }, { submit: x.id ? "Save" : "Add", extra: x.id ? (_, close) => h("div",
-    autoMade && (mine(rec) || !rec.private) ? h("button.btn.ghost.block", { type: "button", style: { marginBottom: "10px" }, onclick: () => { close(); setAsideForm(m, rec); } }, "🔁 Edit the auto-transfer") : null,
+    autoMade && (mine(rec) || !rec.private) ? h("button.btn.ghost.block", { type: "button", style: { marginBottom: "10px" }, onclick: () => { close(); setAsideForm(m, rec); } }, glyph("repeat"), " Edit the auto-transfer") : null,
     mine(x) ? delBtn("Delete", "expense", x.id, close) : null) : null });
 }
 
@@ -202,9 +203,9 @@ export function accountForm(m, a = {}) {
     }
   }, { extra: a.id ? (_, closeIt) => delBtn("Delete account", "account", a.id, closeIt, "Delete this account? Its transactions stay, without an account.")
     : () => h("div.elsewhere", h("small.muted", "Something else?"),
-      h("button.chip", { type: "button", onclick: async () => { close(); (await import("./debts.js")).debtForm(m); } }, "💳 Card or loan → Debts"),
+      h("button.chip", { type: "button", onclick: async () => { close(); (await import("./debts.js")).debtForm(m); } }, glyph("creditcard"), " Card or loan → Debts"),
       h("button.chip", { type: "button", onclick: async () => { close(); (await import("./invest.js")).holdingForm(m, { asset: "pension" }, null, "value"); } }, "🧓 EPF, FD, funds → Investments"),
-      h("button.chip", { type: "button", onclick: async () => { close(); (await import("./assets.js")).assetForm(m); } }, "🏡 Home, car, land → Things you own")) });
+      h("button.chip", { type: "button", onclick: async () => { close(); (await import("./assets.js")).assetForm(m); } }, glyph("home"), " Home, car, land → Things you own")) });
 }
 
 export function adjustBalance(m, a) {
@@ -250,7 +251,7 @@ export function goalForm(m, g = {}) {
     // Who it's for: just me, visible to my partner, or a shared goal.
     const canShare = !g.id || mine(g);
     let sharing = g.id ? sharingOf(g) : "joint";
-    const shareRow = h("div.chips", [["private", "🔒 Just me"], ["visible", `👀 Mine, ${store.partner?.display_name || "partner"} can see`], ["joint", "💞 Shared goal"]].map(([k, l]) => {
+    const shareRow = h("div.chips", [["private", "Just me"], ["visible", `Mine, ${store.partner?.display_name || "partner"} can see`], ["joint", "Shared goal"]].map(([k, l]) => {
       const c = h("button.chip" + (sharing === k ? ".on" : ""), { type: "button", disabled: !canShare, onclick: () => { sharing = k; shareRow.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); } }, l);
       return c;
     }));
@@ -267,7 +268,7 @@ export function goalForm(m, g = {}) {
       h("small.muted", "Return: 0 for cash, roughly 2–4 for savings accounts and deposits; higher for investments, which can also fall."),
       accs.length || holds.length ? h("h3", "Money already set aside for it") : null,
       accs.length ? h("div.stack", accs.map((a) => check(linked, a.id, `${a.emoji || ACCOUNT_TYPES[a.type][0]} ${a.name} (${curOf(a)})`))) : null,
-      holds.length ? h("div.stack", holds.map((x) => check(linkedH, x.id, `📈 ${x.name}`))) : null,
+      holds.length ? h("div.stack", holds.map((x) => check(linkedH, x.id, x.name))) : null,
       h("h3", "Who is it for"), shareRow,
       g.id ? h("button.btn.line.block", { type: "button", onclick: async () => { if (await confirmBox("Delete this goal? Money already moved stays recorded.", { danger: true, ok: "Delete" })) { await removeItem("goal", g.id).catch(fail); close(); } } }, "Delete goal") : null,
       h("button.btn.block", { onclick: async () => {
@@ -299,7 +300,7 @@ export function contributeForm(m, g) {
     const purpose = /educat|school|uni|child|kid/.test(t) ? "education" : /house|home|condo|loan/.test(t) ? "home" : /emergenc|rainy/.test(t) ? "emergency"
       : /travel|trip|holiday|honeymoon/.test(t) ? "travel" : /retire/.test(t) ? "retirement" : "other";
     setAsideForm(m, {}, { goal: g.id, title: g.title, purpose, to_account: (g.accounts || [])[0] ?? null, currency: curOf(g) });
-  } }, "🔁 Do this automatically every payday") });
+  } }, glyph("repeat"), " Do this automatically every payday") });
 }
 
 // ── bills & subscriptions ──────────────────────────────────────────────────
@@ -310,7 +311,7 @@ export function recurringForm(m, r = {}, preset = {}) {
   const ref = {};
   const income = type === "income";
   const fields = [
-    { name: "type", label: "Type", type: "chips", value: type, options: [["expense", "💸 Bill or subscription"], ["income", "💰 Income"]],
+    { name: "type", label: "Type", type: "chips", value: type, options: [["expense", "Bill or subscription"], ["income", "Income"]],
       onPick: (v) => { if (v !== type) { ref.close?.(); recurringForm(m, { ...r, type: v, cat: undefined, split: undefined, fee_type: undefined }); } } },
     { name: "title", label: "Name", value: r.title || "", required: true, placeholder: income ? "Salary, rental income, freelance retainer…" : "Rent, Netflix, TNB, phone plan…" },
     ...(income && store.partner ? [earnerField(r, m)] : []),
@@ -326,7 +327,7 @@ export function recurringForm(m, r = {}, preset = {}) {
       options: income ? incomeAccountOptions(m, r.earner === "partner" && (!r.id || mine(r)) ? "partner" : "me") : accountOptions(m) },
     ...(income ? [] : [{ name: "split", label: "Who it's for", type: "select", value: r.split || "mine", options: [["mine", "Just me"], ["shared", "Shared 50/50"], ["for_partner", `For ${store.partner?.display_name || "my partner"}`]] }]),
     income ? { name: "mode", label: "How it's added", type: "chips", value: r.id ? (r.auto === false ? "ask" : "auto") : r.mode || "ask",
-      options: [["ask", "✋ Ask me first"], ["auto", "⚡ Automatically on payday"]],
+      options: [["ask", "Ask me first"], ["auto", "Automatically on payday"]],
       hint: "Pay can come a few days early or late. “Ask me first” waits until you confirm it arrived, on the day and amount it really came." }
       : { name: "auto", label: "Add it to transactions automatically when due", type: "checkbox", value: r.auto !== false },
     ...(r.id ? [{ name: "active", label: "Active", type: "checkbox", value: r.active !== false }] : []),
@@ -384,7 +385,7 @@ export function settingsSheet(m, onDone) {
       catList.replaceChildren(...visible.map((c) => h("div.cat-row",
         h("span.cat-e", c.emoji), h("span.cat-n", c.name),
         groupSelect(c.group, (g) => upsertCat(c, { group: g }), `${c.name} group`),
-        h("button.icon-btn.sm", { type: "button", title: "Hide", "aria-label": `Hide ${c.name}`, onclick: () => { upsertCat(c, { hidden: true }); drawCats(); } }, "✕"))));
+        h("button.icon-btn.sm", { type: "button", title: "Hide", "aria-label": `Hide ${c.name}`, onclick: () => { upsertCat(c, { hidden: true }); drawCats(); } }, glyph("close")))));
       const hidden = cats.filter((c) => c.hidden);
       hiddenList.replaceChildren(...(hidden.length ? hidden.map((c) => h("button.chip", { type: "button", onclick: () => { upsertCat(c, { hidden: false }); drawCats(); } }, `↺ ${c.emoji || ""} ${c.name}`))
         : [h("small.muted", "None hidden.")]));
@@ -399,8 +400,8 @@ export function settingsSheet(m, onDone) {
     // Custom fields.
     const fieldList = h("div.set-list");
     const drawFields = () => fieldList.replaceChildren(...(fields.length ? fields.map((f, i) => h("div.cat-row",
-      h("span.cat-e", "📝"), h("span.cat-n", f.key, h("small.muted", ` ${f.type}${f.options?.length ? `: ${f.options.join(", ")}` : ""}`)), h("span"),
-      h("button.icon-btn.sm", { type: "button", "aria-label": `Remove ${f.key}`, onclick: () => { fields.splice(i, 1); drawFields(); } }, "✕")))
+      h("span.cat-e", kicon("doc")), h("span.cat-n", f.key, h("small.muted", ` ${f.type}${f.options?.length ? `: ${f.options.join(", ")}` : ""}`)), h("span"),
+      h("button.icon-btn.sm", { type: "button", "aria-label": `Remove ${f.key}`, onclick: () => { fields.splice(i, 1); drawFields(); } }, glyph("close"))))
       : [h("small.muted", "None yet. Add things like Receipt no., Claimable, Project or Payment method.")]));
     const newField = { k: h("input", { placeholder: "Field name", maxlength: 40, "aria-label": "Field name" }),
       t: h("select", { "aria-label": "Field type" }, [["text", "Text"], ["number", "Number"], ["date", "Date"], ["select", "Choice"], ["checkbox", "Yes / no"]].map(([v, l]) => h("option", { value: v }, l))),
@@ -477,10 +478,10 @@ export function settingsSheet(m, onDone) {
     };
     const TABS = [["general", "General"], ["categories", "Categories"], ["fields", "Fields"], ["currencies", "Currencies"], ["rules", "Tax rules"]];
     const body = h("div.set-body");
-    const tabs = h("div.set-tabs", { role: "tablist" }, TABS.map(([k, l]) => h("button.chip", { type: "button", role: "tab", "data-k": k, onclick: () => show(k) }, l)));
+    const tabs = h("div.set-tabs");
     function show(k) {
       body.replaceChildren(panes[k]);
-      [...tabs.children].forEach((b) => { b.classList.toggle("on", b.dataset.k === k); b.setAttribute("aria-selected", String(b.dataset.k === k)); });
+      tabs.replaceChildren(segmented(TABS, k, show, { label: "Money settings", small: true }));
     }
     show(missingRates(m).length ? "currencies" : "general");
 

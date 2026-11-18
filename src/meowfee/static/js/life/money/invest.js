@@ -8,7 +8,8 @@
 import { h, api, toast, fail, sheet, formSheet, confirmBox, addItem, saveItem, removeItem, dayKey, money, donut, PALETTE, dateLabel, bars } from "../../core.js";
 import { mine } from "../common.js";
 import { ASSETS, trackOf, portfolio, position, curOf, fx, toBase, pct, kpi, pill, currencyOptions, futureValue, cfgOf, isLiability, ACCOUNT_TYPES, hasRate, livePrice, market,
-  canEdit, ownerPill, sharingField, applySharing, linkPrivate, inView, viewLabel, view } from "./shared.js";
+  canEdit, ownerPill, sharingField, applySharing, linkPrivate, inView, viewLabel, view, assetIcon, assetLead } from "./shared.js";
+import { card, list, row, empty, button, glyph } from "../../ui/kit.js";
 
 export { ASSETS };
 const UNIT_TX = [["buy", "Buy"], ["sell", "Sell"], ["dividend", "Dividend"], ["interest", "Interest"], ["fee", "Fee"], ["tax", "Tax"], ["split", "Split"]];
@@ -28,7 +29,7 @@ const cashAccounts = (m) => m.account.filter((a) => canEdit(a) && !a.archived &&
 // An investment record is as private as its holding, and visible whenever it
 // touches an account the partner can see (so both see the same balances).
 const itxPrivate = (m, hd, account) => !!hd.private && !hd.joint && linkPrivate(m, [account], true);
-const accountOptions = (m, none) => [["", none], ...cashAccounts(m).map((a) => [a.id, `${a.emoji || ACCOUNT_TYPES[a.type]?.[0] || ""} ${a.name}`])];
+const accountOptions = (m, none) => [["", none], ...cashAccounts(m).map((a) => [a.id, a.emoji ? `${a.emoji} ${a.name}` : a.name])];
 
 export function investments(m, state, draw, ctx) {
   const pf = portfolio(m);
@@ -51,9 +52,11 @@ export function investments(m, state, draw, ctx) {
   state.years ||= 10;
   state.add ??= Math.round(regular) || 500;
   const proj = [0, 1, 2, 3, 5, 10, 15, 20, 30].filter((y) => y <= Math.max(state.years, 5)).map((y) => ({ label: `${y}y`, a: Math.round(futureValue(pf.value, state.add, weighted, y * 12)) }));
+  const addOne = () => holdingForm(m, {}, ctx);
+  ctx?.setAction?.({ label: "Add investment", onclick: addOne });
 
   return h("div",
-    h("section.card.networth",
+    card({ cls: "networth" },
       h("small", `Investments · ${viewLabel()} (${fx.base})`), h("div.net", money(pf.value)),
       h("div.kpis",
         kpi("Put in (net)", money(pf.cost)),
@@ -63,33 +66,31 @@ export function investments(m, state, draw, ctx) {
         regular ? kpi("Added every month", money(regular), { sub: "regular contributions" }) : kpi("Yearly holding fees", money(pf.annualFee), { sub: pf.value ? `${pct(pf.annualFee / pf.value, 2)} of value` : "" })),
       Object.keys(byCur).length > 1 ? h("small.muted", `Shown in ${fx.base} at today's rates; currency moves change these too.`) : null),
 
-    h("section.card", h("div.row.between", h("h3", "Holdings"), h("button.btn.small", { onclick: () => holdingForm(m, {}, ctx) }, "+ Add")),
-      pf.rows.length ? h("ul.list", [...pf.rows].sort((a, b) => toBase(b.p.value, b.cur) - toBase(a.p.value, a.cur)).map(({ hd, p, cur }) => {
+    card({ title: "Holdings", icon: "trending" },
+      pf.rows.length ? list([...pf.rows].sort((a, b) => toBase(b.p.value, b.cur) - toBase(a.p.value, a.cur)).map(({ hd, p, cur }) => {
         const value = trackOf(hd, m) === "value";
         const sub = [ASSETS[hd.asset]?.[1], hd.platform,
           value ? (hd.rate ? `${hd.rate}% a year` : null) : p.units ? `${+p.units.toFixed(4)} units` : null,
           hd.monthly ? `+${money(hd.monthly, cur)}/mo${hd.monthly_from_pay ? " from pay" : ""}` : null,
           hd.maturity ? `matures ${dateLabel(hd.maturity)}` : null].filter(Boolean).join(" · ");
-        return h("li.tx", { onclick: () => holdingSheet(m, hd, ctx), tabindex: 0 },
-          h("span.tx-i", ASSETS[hd.asset]?.[0] || "📈"),
-          h("div.grow", h("b", hd.name), " ", ownerPill(hd), h("br"), h("small.muted", sub)),
-          h("div.acc-r", h("b", money(p.value, cur)),
-            hasRate(cur) && cur !== fx.base ? h("small.muted", `≈ ${money(toBase(p.value, cur))}`) : !hasRate(cur) ? h("small.bad-text", "no rate") : null,
-            p.cost || p.gain ? h("small.tx-amt" + (p.gain >= 0 ? ".in" : ".out"), `${p.gain >= 0 ? "+" : "−"}${p.cost ? pct(Math.abs(p.gain) / p.cost, 1) : money(Math.abs(p.gain), cur)}${p.xirr != null ? ` · ${pct(p.xirr, 1)}/yr` : ""}`) : null));
-      })) : h("div.empty-hint",
-        h("p", "Add anything you've put money into:"),
-        h("ul.small-list", h("li", "📊 Shares, ETFs, unit trusts, gold, crypto: track units and price"),
-          h("li", "🏦 Fixed deposits, 🧓 EPF / CPF / ASB, 🤝 a broker, fund-manager or robo account: just what you put in and what it's worth")),
-        h("button.btn.block", { onclick: () => holdingForm(m, {}, ctx) }, "+ Add an investment"))),
+        return row({
+          lead: assetLead(hd.asset), title: hd.name, badge: ownerPill(hd), sub, onclick: () => holdingSheet(m, hd, ctx),
+          value: money(p.value, cur),
+          valueSub: hasRate(cur) && cur !== fx.base ? `≈ ${money(toBase(p.value, cur))}` : !hasRate(cur) ? "no rate"
+            : p.cost || p.gain ? `${p.gain >= 0 ? "+" : "−"}${p.cost ? pct(Math.abs(p.gain) / p.cost, 1) : money(Math.abs(p.gain), cur)}${p.xirr != null ? ` · ${pct(p.xirr, 1)}/yr` : ""}` : null,
+          tone: p.gain < 0 ? "out" : null,
+        });
+      })) : empty({ icon: "trending", title: "No investments yet",
+        text: "Shares, ETFs, unit trusts, gold and crypto (units × price), or fixed deposits, EPF / CPF / ASB and broker or robo accounts (just what you put in and what it's worth).",
+        action: { label: "Add investment", onclick: addOne } })),
 
-    assets.length ? h("section.card", h("h3", "What you own"), h("div.row.wrap",
+    assets.length ? card({ title: "What you own", icon: "report" }, h("div.row.wrap",
       donut(assets.map(([, v], i) => ({ value: v, color: PALETTE[i % PALETTE.length] })), pf.value ? `${assets.length} type${assets.length > 1 ? "s" : ""}` : ""),
       h("ul.legend-list", assets.map(([k, v], i) => h("li", h("i", { style: { background: PALETTE[i % PALETTE.length] } }),
-        h("span.lg-name", `${ASSETS[k]?.[0] || ""} ${ASSETS[k]?.[1] || k}`), h("b", pf.value ? pct(v / pf.value) : "—"))))),
+        h("span.lg-name", ASSETS[k]?.[1] || k), h("b", pf.value ? pct(v / pf.value) : "—"))))),
       Object.keys(byCur).length > 1 ? h("p.muted", "By currency: " + Object.entries(byCur).map(([c, v]) => `${c} ${pf.value ? pct(v / pf.value) : "—"}`).join(" · ")) : null) : null,
 
-    h("section.card",
-      h("h3", "🔭 Where it could be"),
+    card({ title: "Where it could be", icon: "forecast" },
       h("div.grid2",
         (() => { const i = h("input", { type: "number", min: 0, value: state.add }); i.addEventListener("change", () => { state.add = Number(i.value) || 0; draw(); }); return h("label.field", h("span", `Add each month (${fx.base})`), i); })(),
         (() => { const i = h("select", [5, 10, 15, 20, 30].map((y) => h("option", { value: y, selected: state.years === y }, `${y} years`))); i.addEventListener("change", () => { state.years = Number(i.value); draw(); }); return h("label.field", h("span", "Look ahead"), i); })()),
@@ -97,7 +98,6 @@ export function investments(m, state, draw, ctx) {
       h("small.muted", `Grows at ${weighted.toFixed(1)}% a year: each holding's expected return (or its interest rate, or your default of ${cfg.default_return ?? 5}% from Settings) minus its yearly fee. Real returns vary and can be negative.`)),
   );
 }
-
 // ── add / edit a holding ──────────────────────────────────────────────────
 export function holdingForm(m, hd = {}, ctx = null, track = null) {
   track ||= hd.id ? trackOf(hd, m) : ASSETS[hd.asset || "etf"]?.[2] || "units";
@@ -105,9 +105,9 @@ export function holdingForm(m, hd = {}, ctx = null, track = null) {
   const value = track === "value";
   const pay = pensionMonthly(ctx?.pay);
   const fields = [
-    { name: "asset", label: "What is it", type: "chips", value: asset, options: Object.entries(ASSETS).map(([k, [e, l]]) => [k, `${e} ${l}`]),
+    { name: "asset", label: "What is it", type: "chips", value: asset, options: Object.entries(ASSETS).map(([k, [, l]]) => [k, l]),
       onPick: (v) => { if (!hd.id && ASSETS[v][2] !== track) { ref.close?.(); holdingForm(m, { ...hd, asset: v }, ctx, ASSETS[v][2]); } } },
-    { name: "track", label: "How do you track it", type: "chips", value: track, options: [["value", "💰 Just its value"], ["units", "🔢 Units × price"]],
+    { name: "track", label: "How do you track it", type: "chips", value: track, options: [["value", "Just its value"], ["units", "Units × price"]],
       onPick: (v) => { if (v !== track) { ref.close?.(); holdingForm(m, { ...hd, asset: hd.asset || asset }, ctx, v); } } },
     { name: "name", label: "Name", value: hd.name || "", required: true,
       placeholder: value ? "EPF, Maybank FD, StashAway, Kenanga fund…" : "VWRA, Maybank shares, Public Mutual…" },
@@ -255,8 +255,8 @@ function holdingSheet(m, hd, ctx) {
   const p = position(m, hd), cur = curOf(hd), M = (v) => money(v, cur), value = p.track === "value";
   const acct = (id) => m.account.find((a) => a.id === id)?.name;
   const editable = canEdit(hd);
-  sheet(`${ASSETS[hd.asset]?.[0] || ""} ${hd.name}`, (close) => {
-    const act = (label, kind, cls = "") => h("button.btn.small" + cls, { onclick: () => { close(); txForm(m, hd, {}, kind); } }, label);
+  sheet(hd.name, (close) => {
+    const act = (label, kind, cls = "", ic = null) => button(label, () => { close(); txForm(m, hd, {}, kind); }, { kind: cls ? "ghost" : "", icon: ic });
     const price = h("input", { type: "number", step: "any", value: hd.price || "", placeholder: "Latest price" });
     return h("div.stack",
       h("div.kpis",
@@ -272,13 +272,13 @@ function holdingSheet(m, hd, ctx) {
       ownerPill(hd),
       !editable ? h("small.muted", "View only: it's theirs to update.")
       : value
-        ? h("div.row.wrap", act("+ Add money", "deposit"), act("Take out", "withdraw", ".ghost"), act("Update value", "value", ".ghost"), act("Interest", "interest", ".ghost"))
+        ? h("div.row.wrap", act("Add money", "deposit", "", "add"),act("Take out", "withdraw", ".ghost"), act("Update value", "value", ".ghost"), act("Interest", "interest", ".ghost"))
         : h("div.stack",
           livePrice(hd) != null
-            ? h("p.muted", `📡 Live price ${M(livePrice(hd))}${market.quotes[hd.symbol.toUpperCase()]?.change_pct != null ? ` (${market.quotes[hd.symbol.toUpperCase()].change_pct >= 0 ? "+" : ""}${market.quotes[hd.symbol.toUpperCase()].change_pct.toFixed(2)}% today)` : ""}, updated automatically.`)
+            ? h("p.muted", glyph("live"), ` Live price ${M(livePrice(hd))}${market.quotes[hd.symbol.toUpperCase()]?.change_pct != null ? ` (${market.quotes[hd.symbol.toUpperCase()].change_pct >= 0 ? "+" : ""}${market.quotes[hd.symbol.toUpperCase()].change_pct.toFixed(2)}% today)` : ""}, updated automatically.`)
             : h("div.row", price, h("button.btn.small", { onclick: async () => { const v = Number(price.value); if (!(v >= 0)) return; await saveItem("holding", hd.id, { price: v, price_date: dayKey() }).catch(fail); close(); } }, "Update price")),
-          h("div.row.wrap", act("+ Buy", "buy"), act("Sell", "sell", ".ghost"), act("Dividend", "dividend", ".ghost"))),
-      editable ? h("button.btn.small.ghost", { onclick: () => { close(); holdingForm(m, hd, ctx); } }, "Edit details") : null,
+          h("div.row.wrap", act("Buy", "buy", "", "add"),act("Sell", "sell", ".ghost"), act("Dividend", "dividend", ".ghost"))),
+      editable ? button("Edit details", () => { close(); holdingForm(m, hd, ctx); }, { icon: "edit" }) : null,
       h("h3", "History"),
       p.txs.length ? h("ul.list", [...p.txs].reverse().slice(0, 60).map((t) => {
         const amount = t.type === "split" ? `×${t.ratio}` : M(t.units ? t.units * t.price : t.amount);

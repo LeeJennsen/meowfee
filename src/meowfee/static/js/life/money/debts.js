@@ -7,6 +7,12 @@ import { ASSET_TYPES, assetEquity, inView, view, viewLabel, canEdit, ownerPill, 
 import { accountForm, adjustBalance } from "./forms.js";
 import { assetSheet } from "./assets.js";
 import { simulate } from "./calc.js";
+import { card, list as klist, row, empty, disclosure, kicon } from "../../ui/kit.js";
+
+// Each kind's icon (the kind's emoji is what the "Classic emoji" style shows).
+const LOAN_ICON = { home: "home", car: "chain", personal: "briefcase", education: "doc", card: "creditcard", bnpl: "creditcard", family: "users", business: "briefcase", other: "receipt" };
+/** row() icon options for a kind of debt. */
+export const loanLead = (kind) => ({ lead: kicon(LOAN_ICON[kind] || "receipt", { emoji: LOAN_KINDS[kind]?.[0] || "🧾" }) });
 
 export const LOAN_KINDS = {
   home: ["🏡", "Home loan / mortgage"], car: ["🚗", "Car loan / hire purchase"], personal: ["💼", "Personal loan"], education: ["🎓", "Education loan (PTPTN etc.)"],
@@ -67,8 +73,9 @@ export function debts(m, state, draw, ctx) {
   state.extra ??= 0;
   const dsrTone = s.dsr == null ? "" : s.dsr > 0.6 ? "out" : s.dsr > 0.4 ? "" : "in";
   const dueSoon = list.filter((d) => d.due && d.due.days <= 7 && d.paidThisMonth < d.payment - 0.01).sort((x, y) => x.due.days - y.due.days);
+  ctx.setAction?.({ label: "Add a debt", onclick: () => debtForm(m) });
   return h("div",
-    h("section.card.networth",
+    card({ cls: "networth" },
       h("small", `Owed · ${viewLabel()} (${fx.base})`), h("div.net", money(s.owed)),
       h("div.kpis",
         kpi("Monthly repayments", money(s.monthly)),
@@ -76,24 +83,24 @@ export function debts(m, state, draw, ctx) {
         kpi("Interest a year", money(s.yearlyInterest), { tone: s.yearlyInterest ? "out" : "" }),
         kpi("Average rate", s.owed ? `${s.avgRate.toFixed(2)}%` : "—"),
         kpi("Debt-free by", s.freeOn ? fromKey(s.freeOn).toLocaleDateString([], { month: "short", year: "numeric" }) : "—"),
-        kpi("Paid this month", money(s.paidThisMonth), { tone: "in" }))),
-    s.dsr != null ? h("p.muted", s.dsr > 0.6 ? "Over 60% of take-home goes to debt. Many lenders stop approving new loans around 60–70%, and there's little room for emergencies."
-      : s.dsr > 0.4 ? "Between 40% and 60% of take-home goes to debt: manageable, but avoid taking on more." : "Under 40% of take-home goes to debt: comfortable for most lenders.") : null,
-    dueSoon.length ? h("section.card.alert", h("b", "⏰ Payments due this week"), h("ul.list", dueSoon.map((d) =>
-      h("li", h("div.grow", h("b", d.a.name), h("br"), h("small", d.due.days === 0 ? "Due today" : d.due.days === 1 ? "Due tomorrow" : `Due in ${d.due.days} days`)),
-        h("button.btn.small", { onclick: () => payDebt(m, d) }, `Pay ${money(d.payment - d.paidThisMonth, d.cur)}`))))) : null,
+        kpi("Paid this month", money(s.paidThisMonth), { tone: "in" })),
+      s.dsr != null ? h("small.muted", { style: { display: "block" } }, s.dsr > 0.6 ? "Over 60% of take-home goes to debt. Many lenders stop approving new loans around 60–70%, and there's little room for emergencies."
+        : s.dsr > 0.4 ? "Between 40% and 60% of take-home goes to debt: manageable, but avoid taking on more." : "Under 40% of take-home goes to debt: comfortable for most lenders.") : null),
+    dueSoon.length ? card({ tone: "warn", title: "Payments due this week", icon: "clock" }, klist(dueSoon.map((d) =>
+      row({ title: d.a.name, sub: d.due.days === 0 ? "Due today" : d.due.days === 1 ? "Due tomorrow" : `Due in ${d.due.days} days`,
+        trailing: h("button.btn.small", { onclick: () => payDebt(m, d) }, `Pay ${money(d.payment - d.paidThisMonth, d.cur)}`) })))) : null,
 
-    h("button.btn.block", { onclick: () => debtForm(m) }, "+ Add a debt"),
-    list.length ? list.sort((x, y) => y.rate - x.rate).map((d) => debtCard(m, d)) : h("div.empty", h("span.big", "⛓️"),
-      { partner: `${store.partner?.display_name || "Your partner"} hasn't shared any debts with you.`, ours: "No shared debts. Mark a loan as 💞 Shared to see it here." }[view.scope]
-        || "No debts yet. Add your home loan, car loan, PTPTN, credit cards, BNPL or money borrowed from family: what you owe now, the rate and what you pay each month."),
+    list.length ? list.sort((x, y) => y.rate - x.rate).map((d) => debtCard(m, d)) : card({}, empty({ icon: "chain",
+      text: { partner: `${store.partner?.display_name || "Your partner"} hasn't shared any debts with you.`, ours: "No shared debts. Mark a loan as 💞 Shared to see it here." }[view.scope]
+        || "No debts yet. Add your home loan, car loan, PTPTN, credit cards, BNPL or money borrowed from family: what you owe now, the rate and what you pay each month.",
+      action: view.scope === "partner" ? null : { label: "Add a debt", onclick: () => debtForm(m) } })),
 
     list.length > 1 ? strategyCard(list, state, draw) : null,
-    s.liquid > 0 && list.some((d) => isCardLike(d.kind) && d.owed > 0) ? h("section.card.tips", h("b", "💡 Cash vs card debt"),
+    s.liquid > 0 && list.some((d) => isCardLike(d.kind) && d.owed > 0) ? card({ title: "Cash vs card debt", icon: "bulb", cls: "tips" },
       h("p.muted", `You have ${money(s.liquid)} in cash and bank. Card interest (often 15–18% a year in Malaysia, 25%+ in Singapore) is far more than savings earn, so clearing card balances from savings, while keeping an emergency buffer, usually saves money.`)) : null,
-    done.length ? h("section.card", h("h3", "🎉 Paid off"), h("ul.list", done.map((d) => h("li", h("span.tx-i", d.a.emoji || LOAN_KINDS[d.kind]?.[0]), h("div.grow", h("b", d.a.name), h("br"),
-      h("small.muted", d.payments[0] ? `Last payment ${fromKey(txDay(d.payments[0])).toLocaleDateString()}` : "Cleared")), h("button.btn.small.ghost", { onclick: () => debtForm(m, d.a) }, "Edit"))))) : null,
-    h("section.card", h("h3", "Good to know"), h("ul.list.small-list",
+    done.length ? card({ title: "Paid off", icon: "check" }, klist(done.map((d) => row({ ...(d.a.emoji ? { emoji: d.a.emoji } : loanLead(d.kind)), title: d.a.name,
+      sub: d.payments[0] ? `Last payment ${fromKey(txDay(d.payments[0])).toLocaleDateString()}` : "Cleared", chevron: true, onclick: () => debtForm(m, d.a) })))) : null,
+    disclosure("Good to know", { icon: "info" }, h("ul.list.small-list",
       h("li", "Record each payment with “Record a payment” and the balance goes down. For loans that follow their schedule, the monthly instalment is counted automatically; record only extra payments."),
       h("li", "🇲🇾 Car loans signed from 1 June 2026 use reducing balance and EIR (Hire-Purchase (Amendment) Act 2026). Fixed-rate EIR is capped at 17% (up to 5 years) or 16% (longer). Older contracts stay flat-rate with Rule of 78."),
       h("li", "🇲🇾 Credit cards: minimum payment is 5% of the balance; interest is tiered 15% / 17% / 18% depending on your repayment record (BNM guidelines)."),
@@ -127,8 +134,8 @@ function debtCard(m, d) {
   const progress = isCardLike(d.kind) ? (a.credit_limit ? Math.min(1, d.owed / a.credit_limit) : null) : original ? Math.max(0, Math.min(1, 1 - d.owed / original)) : null;
   const legacy = st?.method === "flat";
   const missing = !d.payment ? "Add what you pay each month to see when it's paid off." : !a.rate && d.kind !== "family" ? "Add the interest rate to see what it really costs." : null;
-  return h("section.card.debt",
-    h("div.row", h("span.tx-i", a.emoji || icon), h("div.grow", h("b", a.name), " ", ownerPill(a), h("br"), h("small.muted", [label, a.institution, st ? "follows loan terms" : null].filter(Boolean).join(" · "))),
+  return card({ cls: "debt" },
+    h("div.row", h("span.k-lead", a.emoji ? h("span.k-emoji", a.emoji) : kicon(LOAN_ICON[d.kind] || "receipt", { emoji: icon })), h("div.grow", h("b", a.name), " ", ownerPill(a), h("br"), h("small.muted", [label, a.institution, st ? "follows loan terms" : null].filter(Boolean).join(" · "))),
       d.rate >= 15 ? pill(`${d.rate.toFixed(1)}%`, "bad") : d.rate ? pill(`${d.rate.toFixed(2)}%`, "") : pill(d.kind === "family" ? "0%" : "No rate", d.kind === "family" ? "" : "warn")),
     h("div.kpis",
       kpi("Owe now", M(d.owed), { sub: cur !== fx.base ? `≈ ${money(toBase(d.owed, cur))}` : "" }),
@@ -141,14 +148,14 @@ function debtCard(m, d) {
     ...(m.asset || []).filter((x) => x.loan === a.id && !x.sold).map((x) => {
       const eq = assetEquity(m, x), XM = (v) => money(v, curOf(x));
       return h("button.secured", { onclick: () => assetSheet(m, x) },
-        h("span", `${ASSET_TYPES[x.type]?.[0] || "📦"} ${x.name} is worth ${XM(eq.value)}`),
+        h("span", `${x.name} is worth ${XM(eq.value)}`),
         h("b" + (eq.equity >= 0 ? ".good-text" : ".bad-text"), `equity ${XM(eq.equity)}${eq.ltv != null ? ` · ${pct(eq.ltv)} owed` : ""}`));
     }),
     missing ? h("p.warn-text", missing) : null,
     legacy ? h("p.warn-text", `Flat rate ${a.rate}% = ${st.eir.toFixed(2)}% real (EIR). Settling today costs about ${M(st.settle)} after the Rule of 78 rebate of ${M(st.interestLeft)} unearned interest.`) : null,
     !legacy && st && a.lock_in && dayKey() <= a.lock_in ? h("p.warn-text", `In lock-in until ${fromKey(a.lock_in).toLocaleDateString()}: settling now costs about ${M(st.settle)} including the ${a.penalty || 0}% penalty.`) : null,
     isCardLike(d.kind) && d.owed > 0 ? cardCompare(d) : null,
-    d.payments.length ? h("details.debt-history", h("summary", `Payments (${d.payments.length})`), h("ul.list.small-list", d.payments.slice(0, 12).map((x) =>
+    d.payments.length ? disclosure(`Payments (${d.payments.length})`, { icon: "clock" }, h("ul.list.small-list", d.payments.slice(0, 12).map((x) =>
       h("li", h("div.grow", fromKey(txDay(x)).toLocaleDateString(), x.extra ? " · extra" : ""), h("b", M(x.value)))))) : null,
     canEdit(a) ? h("div.row.wrap", { style: { marginTop: "10px" } },
       h("button.btn.small", { onclick: () => payDebt(m, d) }, "Record a payment"),
@@ -219,7 +226,7 @@ export function debtForm(m, a = {}, kind = null) {
     }
     toast(a.id ? "Saved" : "Debt added");
   }, { submit: a.id ? "Save" : "Add debt", extra: a.id ? (_, close) => h("div.row.wrap", { style: { marginBottom: "10px" } },
-    h("button.btn.small.line", { type: "button", onclick: async () => { close(); await saveItem("account", a.id, { archived: !a.archived }).catch(fail); toast(a.archived ? "Moved back to your debts" : "Marked as paid off 🎉"); } }, a.archived ? "Not paid off yet" : "🎉 Mark as paid off"),
+    h("button.btn.small.line", { type: "button", onclick: async () => { close(); await saveItem("account", a.id, { archived: !a.archived }).catch(fail); toast(a.archived ? "Moved back to your debts" : "Marked as paid off 🎉"); } }, a.archived ? "Not paid off yet" : "Mark as paid off"),
     h("button.btn.small.line", { type: "button", onclick: () => { close(); accountForm(m, a); } }, "Account settings / delete")) : null });
 }
 
@@ -264,7 +271,7 @@ function strategyCard(list, state, draw) {
   const base = simulate(debtsIn.map((x) => ({ ...x })), 0, "avalanche");
   const extra = h("input", { type: "number", min: 0, value: state.extra });
   extra.addEventListener("change", () => { state.extra = Number(extra.value) || 0; draw(); });
-  return h("section.card", h("h3", "🏁 Fastest way out"),
+  return card({ title: "Fastest way out", icon: "trending" },
     h("label.field", h("span", `Extra you could pay each month (${fx.base})`), extra),
     h("div.kpis",
       kpi("Highest rate first", fmtMonths(av.months), { sub: `${money(av.interest)} interest`, tone: "in" }),

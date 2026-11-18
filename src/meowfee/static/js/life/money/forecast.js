@@ -4,7 +4,8 @@
 // and "can I afford this?". One engine, used by Overview and Cash flow.
 import { h, store, money, sheet, fromKey, dayKey, dateLabel, daysBetween } from "../../core.js";
 import { mine } from "../common.js";
-import { accountBalance, curOf, toBase, convert, fx, isLiquid, isLiability, inView, view, earnedByMe, setAsideAmount, paydayOf, txDay, amt, isSpend, cfgOf, kpi, debtOwed, ACCOUNT_TYPES } from "./shared.js";
+import { accountBalance, curOf, toBase, convert, fx, isLiquid, isLiability, inView, view, earnedByMe, setAsideAmount, paydayOf, txDay, amt, isSpend, cfgOf, kpi, debtOwed, ACCOUNT_TYPES, accountIcon } from "./shared.js";
+import { card, kicon, glyph, button, empty } from "../../ui/kit.js";
 
 export const HORIZON = 60;
 const MONTHS = { monthly: 1, quarterly: 3, yearly: 12 };
@@ -162,8 +163,8 @@ export function safeCard(m, ctx, scope = view.scope) {
         h("b." + (s.leftToday < 0 ? "out" : "in"), s.free < 0 ? "—" : `${s.leftToday < 0 ? "−" : ""}${money(Math.abs(s.leftToday))}`),
         s.spentToday ? h("small.muted", `spent ${money(s.spentToday)}`) : null)),
     s.free < 0 ? h("p.warn-text", `Bills and set-asides before payday are ${money(-s.free)} more than the money in your accounts.`) : null,
-    h("div.row", h("button.btn.small.ghost", { onclick: () => affordSheet(m, scope) }, "Can I afford it?"), h("button.btn.small.ghost", { onclick: () => explainSheet(m, scope) }, "How it's worked out"),
-      ctx ? h("button.btn.small.ghost", { onclick: () => ctx.go("flow") }, "Cash flow") : null));
+    h("div.row.wrap", button("Can I afford it?", () => affordSheet(m, scope), { icon: "calculator" }), button("How it's worked out", () => explainSheet(m, scope), { icon: "info" }),
+      ctx ? button("Cash flow", () => ctx.go("flow"), { icon: "forecast" }) : null));
 }
 
 function explainSheet(m, scope) {
@@ -198,7 +199,7 @@ export function affordSheet(m, scope = view.scope) {
     .sort((a, b) => (a.type === "card") - (b.type === "card") || toBase(accountBalance(m, b), curOf(b)) - toBase(accountBalance(m, a), curOf(a)));
   sheet("Can I afford it?", () => {
     const amt_ = h("input", { type: "number", min: 0, step: "any", inputmode: "decimal", placeholder: `Price (${fx.base})`, "aria-label": "Price" });
-    const from = h("select", { "aria-label": "Pay from" }, payFrom.map((a) => h("option", { value: a.id }, `${a.type === "card" ? "💳" : ACCOUNT_TYPES[a.type]?.[0] || "🏦"} ${a.name}`)));
+    const from = h("select", { "aria-label": "Pay from" }, payFrom.map((a) => h("option", { value: a.id }, a.name)));
     const out = h("div.afford-out");
     const usual = usualDaily(m, scope);
     const check = () => {
@@ -240,22 +241,20 @@ export function cashflow(m, state, draw, ctx) {
   const total = proj.reduce((t, p) => t + toBase(p.start, p.cur), 0), totalEnd = proj.reduce((t, p) => t + toBase(p.end, p.cur), 0);
   return h("div",
     safeCard(m, null),
-    h("section.card",
-      h("h3", "🔮 Next 60 days"),
+    card({ title: "Next 60 days", icon: "forecast" },
       h("div.kpis", kpi("In spendable accounts now", money(total)), kpi("Expected in 60 days", money(totalEnd), { tone: totalEnd >= total ? "in" : "out", sub: `${totalEnd >= total ? "+" : "−"}${money(Math.abs(totalEnd - total))}` })),
-      warns.length ? h("ul.list.flow-warn", warns.map((w) => h("li", h("span.tx-i", w.negative ? "🚨" : "⚠️"),
+      warns.length ? h("ul.list.flow-warn", warns.map((w) => h("li", h("span.tx-i", kicon("alert")),
         h("div.grow", h("b", `${w.a.name} ${w.negative ? "goes below zero" : "runs low"} ${w.today ? "today" : `on ${dateLabel(w.date)}`}`), h("br"),
           h("small.muted", `${money(w.balance, w.cur)}${w.payday ? `, before ${w.payTitle} on ${dateLabel(w.payday)}` : ""}. Move money in or delay a payment.`)))))
-        : h("p.muted", "✅ No account runs low in the next 60 days.")),
-    proj.map((p) => h("section.card",
-      h("div.row.between", h("h3", `${p.a.emoji || ACCOUNT_TYPES[p.a.type]?.[0] || "🏦"} ${p.a.name}`), h("small.muted", `lowest ${money(p.low.balance, p.cur)} on ${dateLabel(p.low.date)}`)),
+        : h("p.muted", glyph("check"), " No account runs low in the next 60 days.")),
+    proj.map((p) => card({ title: p.a.name, ...(p.a.emoji ? { emoji: p.a.emoji } : { icon: accountIcon(p.a.type) }), note: `lowest ${money(p.low.balance, p.cur)} on ${dateLabel(p.low.date)}` },
       flowChart(p),
       p.moves.length ? h("ul.list.flow-moves", p.moves.slice(0, 12).map((x) => h("li",
         h("small.muted.fdate", dateLabel(x.date)),
         h("div.grow", h("span", x.title), x.waiting ? h("small.muted", " · waiting for you to confirm") : null),
         h("b.tx-amt" + (x.delta > 0 ? ".in" : ""), `${x.delta > 0 ? "+" : "−"}${money(Math.abs(x.delta), p.cur)}`),
         h("small.muted.fbal", money(x.after, p.cur))))) : h("p.muted", "Nothing scheduled. Add bills, salary and auto-transfers in Bills to see where it's heading."))),
-    !proj.length ? h("p.muted", "Add your bank accounts and e-wallets in Accounts to see where their balances are heading.") : null,
+    !proj.length ? empty({ icon: "bank", title: "No accounts yet", text: "Add your bank accounts and e-wallets in Accounts to see where their balances are heading.", action: ctx ? { label: "Open Accounts", icon: "chevron", onclick: () => ctx.go("accounts") } : null }) : null,
     h("small.muted.center", { style: { display: "block" } }, "From your bills, repeating income and auto-transfers. One-off spending isn't predicted."));
 }
 

@@ -2,6 +2,7 @@
 // keeps costing you each year, and a checklist of the usual suspects.
 import { h, money, bars, toast, fail, addItem, dayKey } from "../../core.js";
 import { mine } from "../common.js";
+import { card, segmented, disclosure, glyph, button } from "../../ui/kit.js";
 import { FEE_TYPES, txDay, isSpend, myShare, amt, curOf, fx, toBase, portfolio, isLiability, accountBalance, monthlyCost, cfgOf, saveCfg,
   mySalary, payroll, pct, kpi, pill, debtOwed, inView, txInView, shareFor } from "./shared.js";
 
@@ -110,39 +111,39 @@ export async function fees(m, state, draw) {
   const toggle = async (id) => { const next = watch.has(id) ? [...watch].filter((x) => x !== id) : [...watch, id]; await saveCfg(m, { fee_watch: next }).catch(fail); };
 
   return h("div",
-    h("div.chips.range", [["ytd", `${year} so far`], ["12m", "Last 12 months"]].map(([k, l]) => h("button.chip" + (state.feeSpan === k ? ".on" : ""), { onclick: () => { state.feeSpan = k; draw(); } }, l))),
+    segmented([["ytd", `${year} so far`], ["12m", "Last 12 months"]], state.feeSpan, (k) => { state.feeSpan = k; draw(); }, { label: "Period" }),
     h("div.kpis",
       kpi("Fees you paid", money(paid), { tone: paid ? "out" : "" }),
       kpi("Hidden fees (estimated)", money(hidden), { sub: "FX mark-ups and fund fees" }),
       kpi("Investment taxes", money(invTax)),
       kpi("Income tax this year", money(incomeTax), { sub: "estimate from Pay & tax" })),
 
-    h("section.card", h("h3", "Where the fees went"),
+    card({ title: "Where the fees went", icon: "report" },
       rows.length ? [bars(rows.slice(0, 8).map(([k, v]) => ({ label: label(k).split(" ")[0], a: Math.round(v) }))),
         h("ul.list", rows.map(([k, v]) => h("li", h("div.grow", label(k)), h("b", money(v)))))]
         : h("p.muted", "No fees recorded yet. When you add a transaction, set “Is this a fee or charge?”, or use the Fees & charges category."),
       taxTx ? h("p.muted", `Plus ${money(taxTx)} recorded under the Tax category.`) : null),
 
-    h("section.card", h("h3", "🕵️ Hidden costs we can estimate"),
+    card({ title: "Hidden costs we can estimate", icon: "fees" },
       h("ul.list",
         h("li", h("div.grow", h("b", "Currency conversion on foreign spending"), h("br"), h("small.muted", `${foreign.length} transaction${foreign.length === 1 ? "" : "s"} in other currencies × ${pct(cfg.fx_markup ?? 0.02, 1)} mark-up (change it in Settings)`)), h("b", money(fxHidden))),
         h("li", h("div.grow", h("b", "Fund management fees"), h("br"), h("small.muted", `${pct(pf.value ? pf.annualFee / pf.value : 0, 2)} a year on ${money(pf.value)} invested, taken inside the funds`)), h("b", money(fundHidden))),
         h("li", h("div.grow", h("b", "Interest on debts (per year)"), h("br"), h("small.muted", debts.length ? debts.map((a) => `${a.name} ${a.rate}%`).join(", ") : "Add an interest rate to your cards and loans in Accounts")), h("b", money(interestYear))))),
 
-    h("section.card", h("h3", "📆 Fees you pay every year"),
+    card({ title: "Fees you pay every year", icon: "bills" },
       h("div.kpis", kpi("Repeating fees", money(recurringYear)), kpi("Fund fees", money(pf.annualFee)), kpi("Debt interest", money(interestYear)), kpi("Total a year", money(recurringYear + pf.annualFee + interestYear), { tone: "out" })),
       recurringFees.length ? h("ul.list", recurringFees.map((r) => h("li", h("div.grow", r.title, h("br"), h("small.muted", label(r.fee_type || "other"))), h("b", money(monthlyCost(r) * 12))))) : h("small.muted", "Add card annual fees, account fees and similar in Bills and mark them as fees.")),
 
-    h("section.card", h("h3", "✅ Hidden-fee checklist"),
+    card({ title: "Hidden-fee checklist", icon: "check" },
       h("p.muted", "Common charges people miss. Tick the ones that apply to you; anything with a fixed yearly cost can be added to Bills."),
-      ["ALL", ...codes].map((code) => h("details.relief-group", { open: code !== "ALL" },
-        h("summary", code === "ALL" ? "🌏 Anywhere" : { MY: "🇲🇾 Malaysia", SG: "🇸🇬 Singapore", ID: "🇮🇩 Indonesia" }[code], h("small.muted", ` ${HIDDEN_FEES[code].filter((f) => watch.has(f[0])).length}/${HIDDEN_FEES[code].length}`)),
+      ["ALL", ...codes].map((code) => disclosure(code === "ALL" ? "Anywhere" : { MY: "Malaysia", SG: "Singapore", ID: "Indonesia" }[code],
+        { open: code !== "ALL", sub: `${HIDDEN_FEES[code].filter((f) => watch.has(f[0])).length}/${HIDDEN_FEES[code].length}` },
         h("ul.list", HIDDEN_FEES[code].map(([id, title, typical, why, avoid]) => {
           const c = h("input", { type: "checkbox", checked: watch.has(id), "aria-label": `I pay this: ${title}` });
           c.addEventListener("change", () => toggle(id));
           return h("li.fee-item", h("label.row", c),
-            h("div.grow", h("b", title), h("br"), h("small", typical), why ? h("small.muted", h("br"), why) : null, avoid ? h("small.tip-line", h("br"), "💡 ", avoid) : null),
-            id === "my_card_sst" ? h("button.btn.small.ghost", { onclick: () => addItem("recurring", { title: "Card service tax (SST)", amount: 25, currency: "MYR", every: "yearly", next: `${Number(year) + (now.getMonth() > 0 ? 1 : 0)}-01-15`, cat: "Fees & charges", fee_type: "sst", auto: false }).then(() => toast("Added to Bills")).catch(fail) }, "+ Bill") : null);
+            h("div.grow", h("b", title), h("br"), h("small", typical), why ? h("small.muted", h("br"), why) : null, avoid ? h("small.tip-line", h("br"), glyph("bulb"), " ", avoid) : null),
+            id === "my_card_sst" ? button("Bill", () => addItem("recurring", { title: "Card service tax (SST)", amount: 25, currency: "MYR", every: "yearly", next: `${Number(year) + (now.getMonth() > 0 ? 1 : 0)}-01-15`, cat: "Fees & charges", fee_type: "sst", auto: false }).then(() => toast("Added to Bills")).catch(fail), { icon: "add" }) : null);
         })))),
       h("small.muted", "Typical ranges from bank fee schedules and regulators. Your bank's own tariff sheet is the final word.")),
     pill(`Amounts in ${fx.base}`),

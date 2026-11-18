@@ -5,6 +5,7 @@
 import { h, store, money, moneyShort, dayKey } from "../../core.js";
 import { mine } from "../common.js";
 import { monthKey, shiftMonth, lastMonths, monthStats, goalSaved, netWorth, isLiability, debtOwed, txDay, kpi } from "./shared.js";
+import { card, stats, stat } from "../../ui/kit.js";
 
 // Consecutive days (to today, or yesterday if nothing yet today) with something logged by either of you.
 function streak(m) {
@@ -81,18 +82,18 @@ export function garden(m) {
   const p = progress(m), into = (p.xp - p.prevAt) / Math.max(1, p.nextAt - p.prevAt);
   const earned = p.badges.filter((b) => b[3]);
   return h("div.garden",
-    h("section.card.center",
+    card({ cls: "center" },
       h("small.muted", store.partner ? `${store.me.display_name} & ${(store.partner?.display_name ?? "your partner")}'s garden` : "Your garden"),
       scene(p),
-      h("h3", `Level ${p.level}`),
+      h("b.garden-level", `Level ${p.level}`),
       h("div.progress.good", h("i", { style: { width: `${Math.round(into * 100)}%` } })),
       h("small.muted", `${p.nextAt - p.xp} more to level ${p.level + 1}`)),
-    h("div.kpis",
-      kpi("Streak", `🔥 ${p.days} day${p.days === 1 ? "" : "s"}`, { sub: p.days ? "keep logging daily" : "log today to start" }),
-      kpi("Saving months", `🌷 ${p.savedMonths}`, { sub: `${p.greatMonths} at 20%+` }),
-      kpi("Goal milestones", `🌳 ${p.goalSteps}`, { sub: "every 25% of a goal" }),
-      kpi("Badges", `${earned.length} / ${p.badges.length}`)),
-    h("section.card", h("h3", "🏅 Badges"),
+    stats([
+      stat("Streak", `${p.days} day${p.days === 1 ? "" : "s"}`, { icon: "habits", sub: p.days ? "keep logging daily" : "log today to start" }),
+      stat("Saving months", p.savedMonths, { icon: "sprout", sub: `${p.greatMonths} at 20%+` }),
+      stat("Goal milestones", p.goalSteps, { icon: "target", sub: "every 25% of a goal" }),
+      stat("Badges", `${earned.length} / ${p.badges.length}`, { icon: "star" })]),
+    card({ title: "Badges", icon: "star" },
       h("div.gbadges", p.badges.map(([icon, name, how, got]) => h("div.gbadge" + (got ? ".got" : ""), { title: how }, h("span", got ? icon : "🔒"), h("b", name), h("small.muted", how))))),
     h("p.muted.center", h("small", "The garden grows from what you already do. It never changes your numbers.")));
 }

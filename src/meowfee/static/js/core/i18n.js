@@ -9,8 +9,22 @@ import { TEXT as AUTH_TEXT } from "./i18n-auth.js";
 import { TEXT as LOOK_TEXT } from "./i18n-look.js";
 import { TEXT as PERIOD_TEXT, PATTERNS as PERIOD_PATTERNS } from "./i18n-period.js";
 import { TEXT as SOLO_TEXT } from "./i18n-solo.js";
-const TEXT = { ...BASE_TEXT, ...AUTH_TEXT, ...LOOK_TEXT, ...PERIOD_TEXT, ...SOLO_TEXT };
-const GEN_PATTERNS = { ...BASE_PATTERNS, ...PERIOD_PATTERNS };
+import { TEXT as KIT_TEXT, PATTERNS as KIT_PATTERNS } from "./i18n-kit.js";
+// Tool screens dropped the emoji in their headings, buttons and notes (icons follow the
+// chosen icon style now), so each "🎯 Goals" / "All square ✨" also counts without it.
+const EDGE_L = /^[^\p{L}\p{N}{"“‘'(¿¡]+\s*/u, EDGE_R = /\s*[^\p{L}\p{N}}"”’').!?:,…%]+$/u;
+function plainToo(dict) {
+  for (const [en, tr] of Object.entries(dict)) {
+    for (const re of [EDGE_L, EDGE_R]) {
+      const k = en.replace(re, "");
+      if (k !== en && /\p{L}/u.test(k) && !(k in dict)) dict[k] = tr.map((t) => t.replace(re, ""));
+    }
+  }
+  return dict;
+}
+// The kit file only fills gaps: an existing translation of the same text wins.
+const TEXT = plainToo({ ...KIT_TEXT, ...BASE_TEXT, ...AUTH_TEXT, ...LOOK_TEXT, ...PERIOD_TEXT, ...SOLO_TEXT });
+const GEN_PATTERNS = plainToo({ ...KIT_PATTERNS, ...BASE_PATTERNS, ...PERIOD_PATTERNS });
 import { flushPrefs } from "./prefsync.js";
 const KEY = "meowfee.lang";
 export const LANGS = [["en", "English"], ["zh", "简体中文"], ["ms", "Bahasa Melayu"]];

@@ -5,6 +5,7 @@ import { h, store, toast, fail, sheet, addItem, saveItem, dayKey, fromKey, bars,
 import { mine } from "../common.js";
 import { mySalary, payroll, pct, kpi, cfgOf, fx, toBase, currencyOptions, countries, taxYearOf, ruleState, pill, convert, TAX_CURRENCY, suggestRelief, yearOfTax, txDay } from "./shared.js";
 import { rulesSheet } from "./rules.js";
+import { card, empty, segmented, button, banner, disclosure, glyph } from "../../ui/kit.js";
 
 export { countries };
 const EPF_RATES = [0, 0.09, 0.11, 0.12, 0.13, 0.14, 0.15, 0.2];
@@ -16,15 +17,13 @@ export async function salary(m, state, draw) {
   state.who ||= "me";
   const s = state.who === "me" ? mySalary(m) : partnerS;
   const own = s && mine(s);
-  const chooser = partnerS ? h("div.chips", [["me", "You"], ["partner", (store.partner?.display_name ?? "your partner")]].map(([k, l]) =>
-    h("button.chip" + (state.who === k ? ".on" : ""), { onclick: () => { state.who = k; draw(); } }, l))) : null;
+  const chooser = partnerS ? segmented([["me", "You", "user"], ["partner", (store.partner?.display_name ?? "your partner"), "user"]], state.who, (k) => { state.who = k; draw(); }, { label: "Whose pay", small: true }) : null;
 
   if (!s) {
     return h("div", chooser,
-      h("section.card.center.pay-empty",
-        h("div.story-ring", "💼"),
-        h("h2", "What do you really take home?"),
-        h("p.muted", "Pick the country you work in and enter your pay. Meowfee works out the pension contributions (EPF, CPF or BPJS), social security, income tax and what you cost your employer. Working somewhere else? Enter that country's rules yourself."),
+      card({ cls: "pay-empty" },
+        empty({ icon: "briefcase", title: "What do you really take home?",
+          text: "Pick the country you work in and enter your pay. Meowfee works out the pension contributions (EPF, CPF or BPJS), social security, income tax and what you cost your employer. Working somewhere else? Enter that country's rules yourself." }),
         h("div.chips", { style: { justifyContent: "center" } }, list.map((c) => h("button.chip", { onclick: () => setupSheet(m, { country: c.code }, list) }, `${c.flag} ${c.code === "XX" ? "Other" : c.name}`)))),
       disclaimer());
   }
@@ -32,8 +31,7 @@ export async function salary(m, state, draw) {
   const country = list.find((c) => c.code === (s.country || "MY")) || list[0];
   let r;
   try { r = await payroll(s); } catch (e) {
-    return h("div", chooser, h("section.card.alert", h("b", "⚠️ Can't work out this pay yet"), h("p", e.message),
-      own ? h("button.btn.small", { onclick: () => setupSheet(m, s, list) }, "Edit pay") : null));
+    return h("div", chooser, card({ title: "Can't work out this pay yet", icon: "alert", tone: "bad", action: own ? { label: "Edit pay", icon: "edit", onclick: () => setupSheet(m, s, list) } : null }, h("p", e.message)));
   }
   const foreign = r.local_employer === false;
   const payCur = r.pay.currency, rate = r.pay.rate, converted = payCur !== r.currency;
@@ -49,19 +47,18 @@ export async function salary(m, state, draw) {
 
   return h("div",
     chooser,
-    s.resident === false ? h("section.card.alert",
-      h("b", "⚠️ You're set as a non-resident for tax"),
+    s.resident === false ? card({ title: "You're set as a non-resident for tax", icon: "alert", tone: "bad" },
       h("p", `Non-residents pay a flat ${pct(r.annual.marginal_rate)} with no reliefs. If you live and work in ${country.name} for 182 days or more this year, you're a resident and pay far less.`),
-      own ? h("button.btn.small", { onclick: () => saveItem("salary", s.id, { resident: true }).catch(fail) }, "I'm a resident: fix it") : null) : null,
+      own ? button("I'm a resident: fix it", () => saveItem("salary", s.id, { resident: true }).catch(fail), { kind: "" }) : null) : null,
     h("div.rules-bar",
       h("span", `${country.flag} ${r.year}`), r.status === "proposal" ? pill("Proposal", "warn") : pill("Official", "good"),
       overridden ? pill("Your changes", "warn") : null,
-      country.code !== "XX" ? h("button.btn.small.ghost", { onclick: () => rulesSheet(m, country, year) }, "Rules & sources") : null,
+      country.code !== "XX" ? button("Rules & sources", () => rulesSheet(m, country, year), { icon: "doc" }) : null,
       own && country.years?.length > 1 ? h("select", { "aria-label": "Tax year", onchange: (e) => saveItem("salary", s.id, { tax_year: e.target.value }).catch(fail) },
         country.years.map((y) => h("option", { value: y.key, selected: y.key === year }, `${y.label}${y.status === "proposal" ? " ✱" : ""}`))) : null),
     h("section.card.payslip",
       h("div.row.between", h("div", h("small", `${country.flag} Taxed in ${country.code === "XX" ? "your own rules" : country.name}${s.employer ? ` · ${s.employer}` : ""}${foreign ? ` · remote for a company ${s.employer_country ? `in ${s.employer_country}` : "abroad"}` : ""}`), h("h3", `${name} take-home`)),
-        own ? h("button.btn.small.ghost", { onclick: () => setupSheet(m, s, list) }, "Edit pay") : null),
+        own ? button("Edit pay", () => setupSheet(m, s, list), { icon: "edit" }) : null),
       h("div.net", M(mo.net - (mo.tax_reserve || 0)), h("small", " a month")),
       converted ? h("small.muted", `= ${P(mo.net - (mo.tax_reserve || 0))} in ${payCur}, the currency you're paid in`) : null,
       cur !== fx.base && payCur !== fx.base ? h("small.muted", h("br"), `≈ ${money(toBase(mo.net - (mo.tax_reserve || 0), cur))} in ${fx.base}`) : null,
@@ -77,17 +74,15 @@ export async function salary(m, state, draw) {
           noWithholding ? h("tr.ded", h("td", h("i", { style: { background: "#f0679a" } }), "Set aside for income tax"), h("td", "−" + M(mo.tax_reserve))) : null,
           noWithholding ? h("tr.total.net-row", h("td", "Yours to spend"), h("td", M(mo.net - mo.tax_reserve))) : null))),
 
-    h("section.card",
-      h("h3", "🏢 What the employer pays"),
+    card({ title: "What the employer pays", icon: "briefcase" },
       h("div.kpis", ...er.lines.map((l) => kpi(l.label, M(l.amount))), kpi("Total cost / month", M(er.total_cost))),
       h("small.muted", foreign ? `A company abroad pays no ${country.code === "XX" ? "local" : country.name} contributions for you, so your package is your pay: ${M(er.total_cost_year)} a year.`
         : `Your full package costs ${M(er.total_cost_year)} a year.`)),
 
-    s.bonus ? h("section.card", h("h3", "🎉 Bonus"),
+    s.bonus ? card({ title: "Bonus", icon: "sparkle" },
       h("div.kpis", kpi("Bonus", M(r.bonus.gross)), ...r.bonus.lines.map((l) => kpi(l.label, "−" + M(l.amount))), kpi("You get", M(r.bonus.net), { tone: "in" }))) : null,
 
-    h("section.card",
-      h("h3", `🧮 Income tax · ${r.year}`),
+    card({ title: `Income tax · ${r.year}`, icon: "calculator" },
       h("div.kpis",
         kpi("Tax for the year", M(an.tax_payable)), kpi("Effective rate", pct(an.effective_rate, 1), { sub: "of gross income" }),
         kpi("Top rate", pct(an.marginal_rate), { sub: "on your next unit of income" }),
@@ -111,7 +106,7 @@ export async function salary(m, state, draw) {
     own && country.reliefs.length ? reliefCard(s, r, country) : null,
     own ? incrementCard(m, s, r) : null,
     historyCard(m, s, own, cur),
-    own ? h("section.card", h("div.row.between", h("div", h("b", "Share with " + (store.partner?.display_name ?? "your partner")), h("br"), h("small.muted", s.private ? "Only you can see your pay." : `${(store.partner?.display_name ?? "your partner")} can see your pay and tax.`)),
+    own ? card({}, h("div.row.between", h("div", h("b", "Share with " + (store.partner?.display_name ?? "your partner")), h("br"), h("small.muted", s.private ? "Only you can see your pay." : `${(store.partner?.display_name ?? "your partner")} can see your pay and tax.`)),
       (() => { const inp = h("input", { type: "checkbox", checked: !s.private }); inp.addEventListener("change", () => saveItem("salary", s.id, { private: !inp.checked }).catch(fail)); return h("label.switch", inp, h("span")); })())) : null,
     disclaimer());
 }
@@ -124,7 +119,7 @@ function budget2027(s, r) {
   const box = h("section.card.tips", h("small.muted", "Checking Budget 2027…"));
   payroll({ ...s, tax_year: "YA2027" }, "MY").then((n) => {
     const d = r.annual.tax_payable - n.annual.tax_payable, M = (v) => money(v, "MYR");
-    box.replaceChildren(h("b", "🗓️ Budget 2027 (proposal) for you"),
+    box.replaceChildren(h("b", glyph("calendar"), " Budget 2027 (proposal) for you"),
       h("p.muted", d > 0 ? `From YA2027 your tax would drop from ${M(r.annual.tax_payable)} to ${M(n.annual.tax_payable)}: ${M(d)} less a year (about ${M(d / 12)} a month), from the RM12,000 personal relief${r.annual.chargeable > 70000 ? " and lower 18% / 24% bands" : ""}.`
         : "Budget 2027's changes don't lower your tax at your current income."));
   }).catch(() => box.remove());
@@ -158,8 +153,7 @@ function reliefSpendCard(m, s, r) {
   // Room left near the year end, on reliefs people spend towards anyway.
   const month = new Date().getMonth();
   const room = month >= 9 && new Date().getFullYear() === year ? ["lifestyle", "sports"].map((k) => [k, Math.max(0, (cat[k]?.cap || 0) - Math.max(tagged[k] || 0, Number(entered[k]) || 0))]).filter(([, v]) => v > 0) : [];
-  return h("section.card",
-    h("h3", `🧾 Reliefs from your spending · ${year}`),
+  return card({ title: `Reliefs from your spending · ${year}`, icon: "receipt" },
     keys.length ? h("ul.list", keys.map((k) => {
       const c = cat[k], used = Math.max(tagged[k] || 0, Number(entered[k]) || 0), p = c.cap ? Math.min(1, used / c.cap) : 0;
       return h("li", h("div.grow",
@@ -169,7 +163,7 @@ function reliefSpendCard(m, s, r) {
         h("b", pct(p)));
     })) : h("p.muted", "Tag spending that counts for tax relief (books, gadgets, internet, gym, dental, childcare, SSPN…) when you add or edit it, and Meowfee adds it up against each limit."),
     box,
-    maybe.length ? h("button.btn.small.ghost", { onclick: () => reliefReview(m, maybe, cat) }, `🔎 ${maybe.length} transaction${maybe.length > 1 ? "s" : ""} look claimable (${M(maybe.reduce((t, x) => t + toMYR(x), 0))})`) : null,
+    maybe.length ? h("button.btn.small.ghost", { onclick: () => reliefReview(m, maybe, cat) }, glyph("search"), ` ${maybe.length} transaction${maybe.length > 1 ? "s" : ""} look claimable (${M(maybe.reduce((t, x) => t + toMYR(x), 0))})`) : null,
     room.length && rate > 0 ? h("p.muted", `Before 31 Dec: ${room.map(([k, v]) => `${M(v)} of ${cat[k].label.split(":")[0].toLowerCase()} relief unused (about ${M(v * rate)} in tax)`).join("; ")}. Only worth it for things you'd buy anyway.`) : null,
     h("small.muted", "Keep receipts for 7 years. Suggestions are a guide: check each relief's conditions."));
 }
@@ -202,11 +196,9 @@ function reliefCard(s, r, country) {
   for (const x of r.reliefs?.length ? r.reliefs : country.reliefs) (groups[x.group] ||= []).push({ ...x, ...(byKey[x.key] || {}) });
   const rate = r.annual.marginal_rate, M = (v) => money(v, r.currency);
   const shared = r.relief_groups || {};
-  return h("section.card",
-    h("h3", "🧾 Tax reliefs"),
+  return card({ title: "Tax reliefs", icon: "receipt" },
     h("p.muted", rate > 0 ? `Claimed ${M(r.annual.reliefs)}. Each ${M(1000)} more in reliefs saves about ${M(1000 * rate)} at your top rate. Only claim what you actually spent, and keep the receipts.` : "Your income is below the taxable level, so more reliefs won't change your tax."),
-    Object.entries(groups).map(([g, list]) => h("details.relief-group", { open: g === "Personal" },
-      h("summary", g, h("small.muted", ` ${M(list.reduce((t, x) => t + (x.allowed || 0), 0))}`)),
+    Object.entries(groups).map(([g, list]) => disclosure(g, { open: g === "Personal", sub: M(list.reduce((t, x) => t + (x.allowed || 0), 0)) },
       h("ul.list", list.map((x) => {
         let input = null;
         if (x.kind === "flag") { input = h("input", { type: "checkbox", checked: !!values[x.key] }); input.addEventListener("change", () => { values[x.key] = input.checked ? 1 : 0; }); }
@@ -256,14 +248,14 @@ function incrementCard(m, s, r) {
             raise < infl ? ` With inflation at about ${pct(infl, 1)}, a raise below that is a pay cut in real terms.` : ` That's ${pct(raise - infl, 1)} above inflation (${pct(infl, 1)}).`,
             ` It costs your employer ${M(nr.employer.total_cost - r.employer.total_cost)} more a month, which is useful to know when negotiating.`,
           ].join("")),
-          h("button.btn.small.ghost", { onclick: () => incrementSheet(s, basic) }, "Record this raise"));
+          button("Record this raise", () => incrementSheet(s, basic), { icon: "add" }));
       } catch (e) { if (mineSeq === seq) out.replaceChildren(h("small.muted", e.message)); }
     }, 200);
   };
   slider.addEventListener("input", () => { label.textContent = `${slider.value}%`; newBasic.value = ""; run(Math.round(s.basic * (1 + slider.value / 100) * 100) / 100); });
   newBasic.addEventListener("input", () => { const v = Number(newBasic.value); if (v > 0) run(v); });
   run(Math.round(s.basic * 1.05 * 100) / 100);
-  return h("section.card", h("h3", "📈 What would a raise give me?"), h("div.row", h("span", "Raise"), slider, label), newBasic, out);
+  return card({ title: "What would a raise give me?", icon: "trending" }, h("div.row", h("span", "Raise"), slider, label), newBasic, out);
 }
 
 // ── history (across countries and currencies) ──────────────────────────────
@@ -284,8 +276,7 @@ function historyCard(m, s, own, cur) {
         kpi("After inflation", pct((1 + cagr) / (1 + infl) - 1, 1), { tone: cagr >= infl ? "in" : "out" }));
     }
   }
-  return h("section.card",
-    h("div.row.between", h("h3", "🪜 Pay history"), own ? h("button.btn.small", { onclick: () => incrementSheet(s) }, "+ Pay change") : null),
+  return card({ title: "Pay history", icon: "report", action: own ? { label: "Pay change", icon: "add", onclick: () => incrementSheet(s) } : null },
     stats,
     hist.length ? [
       hist.length > 1 ? bars(hist.slice(-10).map((x) => ({ label: fromKey(x.date).toLocaleDateString([], { month: "short", year: "2-digit" }), a: Math.round(inBase(x)) })), { fmt: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v) }) : null,
@@ -364,7 +355,7 @@ export function setupSheet(m, s = {}, list = []) {
       ...custom.deductions.map((d, i) => {
         const f = (k, ph, w) => { const x = h("input", { type: k === "name" ? "text" : "number", step: "any", value: k === "name" ? d.name || "" : d[k] != null ? (k === "cap" ? d[k] : d[k] * 100) : "", placeholder: ph, style: { width: w } }); x.addEventListener("input", () => { d[k] = k === "name" ? x.value : k === "cap" ? Number(x.value) || null : (Number(x.value) || 0) / 100; }); return x; };
         const ded = h("input", { type: "checkbox", checked: !!d.deductible }); ded.addEventListener("change", () => { d.deductible = ded.checked; });
-        return h("div.allow-row", h("div.row", f("name", "Name", "100%"), h("button.icon-btn", { type: "button", onclick: () => { custom.deductions.splice(i, 1); drawCustom(); } }, "✕")),
+        return h("div.allow-row", h("div.row", f("name", "Name", "100%"), h("button.icon-btn", { type: "button", onclick: () => { custom.deductions.splice(i, 1); drawCustom(); } }, glyph("close"))),
           h("div.row", f("employee", "You %", "30%"), f("employer", "Employer %", "30%"), f("cap", "Wage cap", "40%")), h("label.row", ded, h("small", "Reduces taxable income")));
       }),
       h("button.btn.small.ghost", { type: "button", onclick: () => { custom.deductions.push({ name: "", employee: 0, employer: 0 }); drawCustom(); } }, "+ Deduction"),
@@ -372,7 +363,7 @@ export function setupSheet(m, s = {}, list = []) {
       ...custom.brackets.map((b, i) => {
         const up = h("input", { type: "number", value: b.upto ?? "", placeholder: "and above" }); up.addEventListener("input", () => { b.upto = up.value === "" ? null : Number(up.value); });
         const rt = h("input", { type: "number", step: "any", value: b.rate != null ? b.rate * 100 : "", placeholder: "%" }); rt.addEventListener("input", () => { b.rate = (Number(rt.value) || 0) / 100; });
-        return h("div.row", h("small", "Up to"), up, rt, h("small", "%"), h("button.icon-btn", { type: "button", onclick: () => { custom.brackets.splice(i, 1); drawCustom(); } }, "✕"));
+        return h("div.row", h("small", "Up to"), up, rt, h("small", "%"), h("button.icon-btn", { type: "button", onclick: () => { custom.brackets.splice(i, 1); drawCustom(); } }, glyph("close")));
       }),
       h("button.btn.small.ghost", { type: "button", onclick: () => { custom.brackets.push({ upto: null, rate: 0 }); drawCustom(); } }, "+ Bracket"),
       (() => { const a = h("input", { type: "number", min: 0, value: custom.allowance || "" }); a.addEventListener("input", () => { custom.allowance = Number(a.value) || 0; }); return h("label.field", h("span", "Tax-free allowance / standard deduction per year"), a); })(),
@@ -418,7 +409,7 @@ export function setupSheet(m, s = {}, list = []) {
       const v = h("input", { type: "number", min: 0, value: a.amount || "", placeholder: "Amount", inputmode: "decimal" }); v.addEventListener("input", () => { a.amount = Number(v.value) || 0; });
       const tx = h("input", { type: "checkbox", checked: a.taxable !== false }); tx.addEventListener("change", () => { a.taxable = tx.checked; });
       const ep = h("input", { type: "checkbox", checked: a.epf !== false }); ep.addEventListener("change", () => { a.epf = ep.checked; });
-      return h("div.allow-row", h("div.row", n, v, h("button.icon-btn", { type: "button", onclick: () => { allowances.splice(i, 1); drawAllow(); }, "aria-label": "Remove" }, "✕")),
+      return h("div.allow-row", h("div.row", n, v, h("button.icon-btn", { type: "button", onclick: () => { allowances.splice(i, 1); drawAllow(); }, "aria-label": "Remove" }, glyph("close"))),
         h("div.row", h("label.row", tx, h("small", "Taxable")), h("label.row", ep, h("small", "Pension applies"))));
     }));
     drawAllow(); drawExtra();

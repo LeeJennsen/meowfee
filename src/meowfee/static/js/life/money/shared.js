@@ -1,6 +1,7 @@
 // life/money/shared — data loading, currencies and the arithmetic every money screen shares.
 import { h, api, store, loadItems, addItem, saveItem, dayKey, fromKey, pad, money, defaultCurrency } from "../../core.js";
 import { itemDay, mine } from "../common.js";
+import { kicon, glyph } from "../../ui/kit.js";
 
 export const KINDS = ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"];
 
@@ -73,19 +74,20 @@ export async function revealLinked(m, accountId) {
 }
 // A small badge saying whose something is.
 export function ownerPill(x) {
-  const p = store.partner?.display_name || "Partner";
-  const [text, tone] = x.joint ? ["💞 Ours", "ours"] : mine(x) ? (x.private ? ["🔒 Mine", "me"] : [`👀 Mine · ${p} can see`, "me"]) : [`${p}'s`, "partner"];
-  return h("span.owner-pill." + tone, text);
+  if (!store.partner) return null;   // on your own, everything is yours: no tag
+  const p = store.partner.display_name || "Partner";
+  const [text, tone] = x.joint ? ["Ours", "ours"] : mine(x) ? (x.private ? ["Mine", "me"] : [`Mine · ${p} can see`, "me"]) : [`${p}'s`, "partner"];
+  return h("span.owner-pill." + tone, mine(x) && x.private && !x.joint ? [glyph("lock"), " "] : null, text);
 }
 // The "who is it for" choice on a form. Only the owner can change it (the
 // server enforces that too); for anyone else it just explains.
 export function sharingField(x = {}, fallback = "private") {
   const p = store.partner?.display_name || "your partner";
-  if (x.id && !mine(x)) return { type: "section", label: x.joint ? `💞 Shared by both of you` : `Belongs to ${p}` };
+  if (x.id && !mine(x)) return { type: "section", label: x.joint ? `Shared by both of you` : `Belongs to ${p}` };
   // Adding something while looking at "Ours" starts it as shared.
   if (!x.id && view.scope === "ours") fallback = "joint";
   return { name: "sharing", label: "Who is it for", type: "chips", value: x.id ? sharingOf(x) : fallback,
-    options: [["private", "🔒 Just me"], ["visible", `👀 Mine, ${p} can see`], ["joint", "💞 Shared (ours)"]] };
+    options: [["private", "Just me"], ["visible", `Mine, ${p} can see`], ["joint", "Shared (ours)"]] };
 }
 // Turn the form's choice into fields to save (only when the owner chose).
 export const applySharing = (out, d, x = {}) => (d.sharing && (!x.id || mine(x)) ? Object.assign(out, sharingFields(d.sharing)) : out);
@@ -782,6 +784,15 @@ export const rm = (v, cur = "MYR") => money(v, cur);
 export const kpi = (label, value, opts = {}) => h("div.kpi" + (opts.tone ? "." + opts.tone : "") + (String(value).length > 15 ? ".xlong" : String(value).length > 10 ? ".long" : ""),
   h("small", label), h("b", value), opts.sub ? h("span", opts.sub) : null);
 export const pill = (text, tone = "") => h("span.mpill" + (tone ? "." + tone : ""), text);
+// Icons (app/icons.js names) for the built-in kinds, so they follow the icon style.
+export const ASSET_ICON = { stock: "trending", etf: "trending", fund: "report", managed: "briefcase", fd: "bank", pension: "coins", bond: "doc",
+  reit: "home", gold: "coins", crypto: "coins", property: "home", cash: "wallet", other: "sparkle" };
+export const assetIcon = (asset) => ASSET_ICON[asset] || "trending";
+/** The icon node for an investment kind (its emoji in the "Classic emoji" style). */
+export const assetLead = (asset) => kicon(assetIcon(asset), { emoji: ASSETS[asset]?.[0] });
+// Same mapping as typeicons.js (account types).
+export const ACCOUNT_ICON = { bank: "bank", cash: "coins", ewallet: "wallet", investment: "trending", retirement: "clock", property: "home", card: "creditcard", loan: "receipt", other: "grid" };
+export const accountIcon = (type) => ACCOUNT_ICON[type] || "bank";
 export const currencySelect = (value, opts = {}) => h("select", { name: opts.name || "currency", "aria-label": "Currency" },
   CURRENCIES.map((c) => h("option", { value: c, selected: (value || fx.base) === c }, c + (c === fx.base ? " (base)" : ""))));
 export const currencyOptions = () => CURRENCIES.map((c) => [c, c + (c === fx.base ? " (base)" : "")]);

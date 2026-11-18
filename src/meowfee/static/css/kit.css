@@ -102,6 +102,9 @@ button.k-row-main:focus-visible, a.k-row-main:focus-visible { outline: 2px solid
 .k-chev .ticon-emoji { color: var(--ink-soft); }
 .k-trail { flex: none; display: flex; align-items: center; gap: 6px; }
 .k-emoji { line-height: 1; }
+/* a kit row inside an older ul.list: the row brings its own spacing */
+.list > li.k-row { padding: 0; gap: 6px; }
+.k-text .owner-pill, .k-row-title .mpill { font-size: .7rem; vertical-align: 1px; }
 /* rows directly on the page (not in a card) sit on a raised sheet */
 .k-panel > .k-list, .k-more-list .k-list {
   background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r, 18px); padding: 2px 12px; box-shadow: var(--shadow, none);
@@ -110,6 +113,7 @@ button.k-row-main:focus-visible, a.k-row-main:focus-visible { outline: 2px solid
 /* ── numbers ────────────────────────────────────────────────────────────────── */
 .k-stat small { display: flex; align-items: center; gap: 5px; }
 .k-stat small .k-ic { font-size: 1.05em; }
+.k-big { font-family: var(--display); font-size: 1.7rem; line-height: 1.2; margin: 0 0 2px; color: var(--ink); }
 .k-stat.tap { font: inherit; text-align: left; color: inherit; cursor: pointer; }
 .k-stat.tap:focus-visible { outline: 2px solid var(--me-strong); outline-offset: 2px; }
 
@@ -141,8 +145,8 @@ button.k-row-main:focus-visible, a.k-row-main:focus-visible { outline: 2px solid
   display: flex; gap: 2px; padding: 3px; margin: 0 0 12px; border-radius: var(--r-pill, 99px);
   background: var(--paper-2); border: 1px solid var(--rule); max-width: 100%;
 }
-.k-seg.scroll { overflow-x: auto; scrollbar-width: none; }
-.k-seg.scroll::-webkit-scrollbar { display: none; }
+.k-seg { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.k-seg::-webkit-scrollbar { display: none; }
 .k-seg-b {
   flex: 1 1 0; min-width: max-content; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   min-height: 36px; padding: 5px 12px; border: 0; border-radius: var(--r-pill, 99px); background: none; cursor: pointer;
@@ -220,3 +224,29 @@ body.simple .k-act { min-height: 44px; }
 @media (min-width: 700px) {
   .k-tabs:not(.scroll) .k-tabs-row { grid-auto-columns: minmax(96px, 128px); }
 }
+
+/* money (fork A) */
+.k-row.off { opacity: .6; }
+.alloc-l .k-ic, .alloc-cell small .k-ic { font-size: 1.05em; vertical-align: -.15em; }
+.goal-ring .ticon-line { font-size: 1.3rem; }
+.goal-ring .ticon-soft { font-size: 1.1rem; }
+.garden-level { display: block; font-family: var(--display); font-size: 1.05rem; margin: 6px 0 4px; }
+.date-step .k-act { display: flex; width: fit-content; margin: 2px 0 0 -10px; }
+.plan-seg { min-width: 0; }
+.plan-seg .k-seg { overflow-x: auto; scrollbar-width: none; }
+.plan-seg .k-seg::-webkit-scrollbar { display: none; }
+.date-step b .k-ic { vertical-align: -.15em; }
+.nw-split button small .k-ic { vertical-align: -.15em; }
+.payday-ask > .k-ic { font-size: 1.4rem; }
+.env-list li.env .k-lead { width: 2.2rem; height: 2.2rem; }
+.btn > .k-ic { font-size: 1.15em; }
+
+/* money (fork B) */
+.set-tabs { display: block; }
+.set-tabs .k-seg { overflow-x: auto; scrollbar-width: none; }
+.set-tabs .k-seg::-webkit-scrollbar { display: none; }
+a.chip.k-dl { display: inline-flex; align-items: center; gap: 4px; }
+.owner-pill .k-ic, .tip-line .k-ic, p > .k-ic, b > .k-ic { vertical-align: -.15em; }
+.calc-bar { margin-bottom: 12px; }
+.calc-bar select { max-width: 55%; }
+.qrow .tx-i .ticon-soft { font-size: 1.3rem; }

@@ -5,21 +5,23 @@
 // are checked and applied.
 import { h, api, store, money, sheet, addItem, saveItem, toast, fail } from "../../core.js";
 import { mine } from "../common.js";
-import { fx, market, loadQuotes, quotePrice, convert, livePrice, position, curOf, inView, pct, kpi, ruleState, saveCfg, cfgOf, ASSETS, trackOf, canEdit, isLiability } from "./shared.js";
+import { fx, market, loadQuotes, quotePrice, convert, livePrice, position, curOf, inView, pct, kpi, ruleState, saveCfg, cfgOf, ASSETS, trackOf, canEdit, isLiability, assetIcon, assetLead } from "./shared.js";
+import { card, kicon, glyph, segmented, button, banner, disclosure, empty } from "../../ui/kit.js";
 
 // ── what the boards show ───────────────────────────────────────────────────
 const CURS = ["USD", "SGD", "EUR", "GBP", "JPY", "CNY", "AUD", "HKD", "IDR", "THB", "KRW", "INR", "MYR", "CHF", "NZD", "TWD"];
 const INDICES = [["^KLSE", "FBM KLCI", "🇲🇾"], ["^STI", "Straits Times", "🇸🇬"], ["^JKSE", "Jakarta Composite", "🇮🇩"], ["^GSPC", "S&P 500", "🇺🇸"],
   ["^IXIC", "Nasdaq", "🇺🇸"], ["^DJI", "Dow Jones", "🇺🇸"], ["^N225", "Nikkei 225", "🇯🇵"], ["^HSI", "Hang Seng", "🇭🇰"], ["000001.SS", "Shanghai", "🇨🇳"], ["^FTSE", "FTSE 100", "🇬🇧"]];
-const COMMODITIES = [["GC=F", "Gold", "🥇"], ["SI=F", "Silver", "🥈"], ["CL=F", "Crude oil (WTI)", "🛢️"], ["BZ=F", "Brent crude", "🛢️"], ["NG=F", "Natural gas", "🔥"], ["HG=F", "Copper", "🟫"]];
-const CRYPTO = [["BTC-USD", "Bitcoin", "₿"], ["ETH-USD", "Ethereum", "Ξ"], ["SOL-USD", "Solana", "◎"], ["XRP-USD", "XRP", "✕"], ["BNB-USD", "BNB", "🔶"], ["USDT-USD", "Tether", "₮"]];
-const TABS = [["watch", "⭐ Watchlist"], ["fx", "💱 Currencies"], ["indices", "📊 Indices"], ["commod", "🥇 Gold & oil"], ["crypto", "₿ Crypto"], ["mine", "💼 My investments"], ["rules", "📜 Tax rules"]];
+const COMMODITIES = [["GC=F", "Gold", "coins"], ["SI=F", "Silver", "coins"], ["CL=F", "Crude oil (WTI)", "glass"], ["BZ=F", "Brent crude", "glass"], ["NG=F", "Natural gas", "sparkle"], ["HG=F", "Copper", "coins"]];
+const CRYPTO = [["BTC-USD", "Bitcoin", "₿"], ["ETH-USD", "Ethereum", "Ξ"], ["SOL-USD", "Solana", "◎"], ["XRP-USD", "XRP", "✕"], ["BNB-USD", "BNB", "◆"], ["USDT-USD", "Tether", "₮"]];
+const TABS = [["watch", "Watchlist", "star"], ["fx", "Currencies", "swap"], ["indices", "Indices", "report"], ["commod", "Gold & oil", "coins"], ["crypto", "Crypto", "coins"], ["mine", "My investments", "briefcase"], ["rules", "Tax rules", "doc"]];
 const OZ = 31.1034768; // grams in a troy ounce
 const REFRESH = 60_000;
 
 const pairOf = (c) => `${c}${fx.base}=X`; // 1 c = price in base
-const fxRows = () => CURS.filter((c) => c !== fx.base).map((c) => ({ symbol: pairOf(c), name: `${c} → ${fx.base}`, icon: "💱", sub: `1 ${c} in ${fx.base}`, fx: c }));
-const listRows = (list) => list.map(([symbol, name, icon]) => ({ symbol, name, icon }));
+const fxRows = () => CURS.filter((c) => c !== fx.base).map((c) => ({ symbol: pairOf(c), name: `${c} → ${fx.base}`, kicon: "swap", sub: `1 ${c} in ${fx.base}`, fx: c }));
+// [symbol, name, flag or symbol glyph | icon name]
+const listRows = (list) => list.map(([symbol, name, icon]) => (/^[a-z-]+$/.test(icon) ? { symbol, name, kicon: icon } : { symbol, name, icon }));
 
 // ── my watchlist (one private document each) ───────────────────────────────
 const myWatch = (m) => (m.watch || []).find(mine) || null;
@@ -33,7 +35,7 @@ export async function toggleWatch(m, symbol, name) {
   const on = list.includes(symbol);
   try {
     await saveWatch(m, { symbols: on ? list.filter((s) => s !== symbol) : [...list, symbol].slice(-60), names: { ...(w?.names || {}), ...(name ? { [symbol]: name.slice(0, 120) } : {}) } });
-    toast(on ? "Removed from your watchlist" : "Added to your watchlist ⭐");
+    toast(on ? "Removed from your watchlist" : "Added to your watchlist");
   } catch (e) { fail(e); }
 }
 
@@ -70,7 +72,7 @@ function quoteRow(m, row, onOpen) {
   const up = (q?.change ?? 0) >= 0;
   const base = row.fx || isIndex(q) || !q?.currency || q.currency === fx.base ? null : quotePrice(q, fx.base);
   return h("li.qrow", { tabindex: 0, onclick: () => onOpen(row), onkeydown: (e) => e.key === "Enter" && onOpen(row) },
-    h("span.tx-i", row.icon || "📈"),
+    h("span.tx-i", row.icon ? h("span.k-emoji", { "aria-hidden": "true" }, row.icon) : kicon(row.kicon || "trending", { emoji: row.emoji })),
     h("div.grow.q-name", h("b", row.name || q?.short || row.symbol), h("small.muted", [row.sub || row.symbol, q?.exchange && !row.fx ? q.exchange : null].filter(Boolean).join(" · ")), stateBadge(q)),
     sparkline(q?.spark, q?.prev_close),
     h("div.q-price", h("b", q?.price == null ? (q?.unknown ? "unknown" : "…") : row.fx ? num(q.price) : priceText(q)),
@@ -92,8 +94,8 @@ export async function live(m, state, draw, ctx) {
   const holdings = allHoldings.filter((hd) => hd.symbol && trackOf(hd, m) !== "value");
   const unlinked = allHoldings.filter((hd) => !holdings.includes(hd));
   const rowsFor = (tab) => tab === "fx" ? fxRows() : tab === "indices" ? listRows(INDICES) : tab === "commod" ? listRows(COMMODITIES) : tab === "crypto" ? listRows(CRYPTO)
-    : tab === "mine" ? holdings.map((hd) => ({ symbol: hd.symbol.toUpperCase(), name: hd.name, icon: ASSETS[hd.asset]?.[0] || "📈", hd }))
-    : tab === "watch" ? (w?.symbols || []).map((s) => ({ symbol: s, name: w.names?.[s] || "", icon: "⭐" })) : [];
+    : tab === "mine" ? holdings.map((hd) => ({ symbol: hd.symbol.toUpperCase(), name: hd.name, kicon: assetIcon(hd.asset), emoji: ASSETS[hd.asset]?.[0], hd }))
+    : tab === "watch" ? (w?.symbols || []).map((s) => ({ symbol: s, name: w.names?.[s] || "", kicon: "star" })) : [];
   const tab = state.liveTab;
   let rows = rowsFor(tab);
   // Load the shown tab's prices (plus gold & USD for the derived rows).
@@ -132,9 +134,9 @@ export async function live(m, state, draw, ctx) {
       try {
         const { results: found } = await api(`/api/market/search?q=${encodeURIComponent(q)}`);
         const ws = myWatch(m)?.symbols || [];
-        results.replaceChildren(...(found.length ? found.slice(0, 8).map((x) => h("li", h("div.grow", { onclick: () => open({ symbol: x.symbol, name: x.name, icon: "🔎" }), style: { cursor: "pointer" } },
+        results.replaceChildren(...(found.length ? found.slice(0, 8).map((x) => h("li", h("div.grow", { onclick: () => open({ symbol: x.symbol, name: x.name, kicon: "search" }), style: { cursor: "pointer" } },
           h("b", x.name), h("br"), h("small.muted", [x.symbol, x.exchange, x.type].filter(Boolean).join(" · "))),
-          h("button.btn.small" + (ws.includes(x.symbol) ? ".ghost" : ""), { onclick: async () => { await toggleWatch(m, x.symbol, x.name); state.liveTab = "watch"; } }, ws.includes(x.symbol) ? "★ Watching" : "☆ Watch")))
+          button(ws.includes(x.symbol) ? "Watching" : "Watch", async () => { await toggleWatch(m, x.symbol, x.name); state.liveTab = "watch"; }, { icon: "star", kind: ws.includes(x.symbol) ? "ghost" : "" })))
           : [h("li.muted", "Nothing found. Try the company name or its ticker.")]));
       } catch (e) { results.replaceChildren(h("li.muted", e.message)); }
     }, 300);
@@ -142,29 +144,23 @@ export async function live(m, state, draw, ctx) {
 
   const extra = tab === "fx" ? converter() : tab === "commod" ? goldInBase() : tab === "mine" ? holdingsSummary(m, holdings, allHoldings) : null;
   const body = tab === "rules" ? await rulesCard(m, draw)
-    : h("section.card",
+    : card({},
       extra,
-      tab === "mine" && rows.length ? h("small.muted", "📡 Priced live") : null,
+      tab === "mine" && rows.length ? h("small.muted", "Priced live") : null,
       rows.length ? h("ul.list.q-list", rows.map((r) => quoteRow(m, r, open)))
-        : h("p.muted", tab === "watch" ? "Your watchlist is empty. Search above, or tap any price and ☆ Watch it. You can set alerts for each one."
-          : tab === "mine" ? (unlinked.length ? "" : "No investments yet. Add them in Investments; give shares and funds a ticker to price them live.")
-          : f ? "Nothing matches that filter." : "No prices yet."),
+        : tab === "watch" ? empty({ icon: "star", title: "Your watchlist is empty", text: "Search above, or tap any price and watch it. You can set alerts for each one." })
+        : tab === "mine" ? (unlinked.length ? null : empty({ icon: "trending", title: "No investments yet", text: "Give shares and funds a ticker to price them live.", action: { label: "Open Investments", icon: "chevron", onclick: () => ctx?.go("invest") } }))
+        : h("p.muted", f ? "Nothing matches that filter." : "No prices yet."),
       tab === "mine" && unlinked.length ? unlinkedList(m, unlinked, draw, f) : null);
 
   return h("div.live-board",
     h("div.live-status",
       h("span.dot" + (market.on && !state.livePaused ? ".on" : "")), h("b", state.livePaused ? "Paused" : market.on ? "Live" : "Off"),
       h("small.muted.when", market.checked ? `updated ${new Date(market.checked).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""),
-      h("button.btn.small.ghost", { onclick: () => { state.livePaused = !state.livePaused; draw(); } }, state.livePaused ? "▶ Resume" : "⏸ Pause")),
-    !market.on ? h("p.warn-text", "Live prices are switched off on this server (MEOWFEE_MARKET_URL is empty).") : null,
+      button(state.livePaused ? "Resume" : "Pause", () => { state.livePaused = !state.livePaused; draw(); })),
+    !market.on ? banner({ icon: "alert", tone: "warn", text: "Live prices are switched off on this server (MEOWFEE_MARKET_URL is empty)." }) : null,
     searchBox, results,
-    h("div.chips.live-tabs", TABS.map(([k, l]) => h("button.chip" + (tab === k ? ".on" : ""), { onclick: (e) => {
-      if (state.liveTab === k) return;
-      state.liveTab = k;
-      e.currentTarget.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === e.currentTarget)); // instant feedback
-      draw();
-    } },
-      k === "watch" && w?.alerts?.some((a) => !a.fired) ? `${l} 🔔` : l))),
+    segmented(TABS.map(([k, l, ic]) => [k, l, k === "watch" && w?.alerts?.some((a) => !a.fired) ? "bell" : ic]), tab, (k) => { state.liveTab = k; draw(); }, { label: "Markets" }),
     tab !== "rules" ? h("div.row.live-tools",
       (() => { const i = h("input", { type: "search", placeholder: "Filter this list", value: state.liveFilter, "aria-label": "Filter" }); i.addEventListener("input", () => { state.liveFilter = i.value; clearTimeout(t); t = setTimeout(draw, 250); }); return i; })(),
       h("select", { "aria-label": "Sort", onchange: (e) => { state.liveSort = e.target.value; draw(); } },
@@ -186,16 +182,16 @@ function unlinkedList(m, list, draw, f) {
       const why = byValue ? `${ASSETS[hd.asset]?.[1] || "Tracked by value"}${hd.rate ? ` · grows ${hd.rate}% a year` : ""} · no market price`
         : hd.symbol ? `ticker ${hd.symbol} isn't found` : "no ticker yet";
       return h("li.qrow.unpriced", { tabindex: 0 },
-        h("span.tx-i", ASSETS[hd.asset]?.[0] || "📈"),
+        h("span.tx-i", assetLead(hd.asset)),
         h("div.grow.q-name", h("b", hd.name), h("small.muted", [hd.platform, why].filter(Boolean).join(" · "))),
         h("div.q-price", h("b", money(p.value, cur)), cur !== fx.base ? h("small.muted", `≈ ${money(convert(p.value, cur, fx.base))}`) : null,
-          !byValue && canEdit(hd) ? h("button.btn.small", { onclick: () => linkTicker(m, hd, draw) }, "🔗 Link ticker") : null));
+          !byValue && canEdit(hd) ? button("Link ticker", () => linkTicker(m, hd, draw), { kind: "" }) : null));
     }))];
 }
 
 // Find an investment's ticker by its name and save it, so it's priced live.
 function linkTicker(m, hd, draw) {
-  sheet(`🔗 ${hd.name}: find its ticker`, (close) => {
+  sheet(`${hd.name}: find its ticker`, (close) => {
     const q = h("input", { type: "search", value: hd.symbol || hd.name || "", placeholder: "Company, fund or ticker" });
     const list = h("ul.list.q-results");
     let t = null;
@@ -258,15 +254,17 @@ function detailSheet(m, row, draw) {
   sheet(row.name || sym, (close) => {
     const head = h("div.q-head"), chartBox = h("div.q-chart"), info = h("div.kpis");
     let range = "1d";
-    const ranges = h("div.chips", [["1d", "1D"], ["5d", "5D"], ["1mo", "1M"], ["6mo", "6M"], ["1y", "1Y"], ["5y", "5Y"]].map(([k, l]) =>
-      h("button.chip" + (k === range ? ".on" : ""), { onclick: (e) => { range = k; [...ranges.children].forEach((c) => c.classList.toggle("on", c === e.target)); loadChart(); } }, l)));
+    const ranges = h("div");
+    const drawRanges = () => ranges.replaceChildren(segmented([["1d", "1D"], ["5d", "5D"], ["1mo", "1M"], ["6mo", "6M"], ["1y", "1Y"], ["5y", "5Y"]], range,
+      (k) => { range = k; drawRanges(); loadChart(); }, { label: "Chart range", small: true }));
+    drawRanges();
     // "I own this" appears once the live price is in (it pre-fills the price).
     const ownBox = h("div");
     const drawOwn = () => {
       const q = market.quotes[sym];
       ownBox.replaceChildren(q?.price > 0 && !String(sym).endsWith("=X") && !isIndex(q)
-        ? h("button.btn.block", { onclick: () => { close(); ownForm(m, sym, row.name || q.name || sym, draw); } },
-          (m.holding || []).some((x) => (x.symbol || "").toUpperCase() === sym && canEdit(x)) ? "💼 I bought more" : "💼 I own this: add to my investments") : "");
+        ? button((m.holding || []).some((x) => (x.symbol || "").toUpperCase() === sym && canEdit(x)) ? "I bought more" : "I own this: add to my investments",
+          () => { close(); ownForm(m, sym, row.name || q.name || sym, draw); }, { kind: "", small: false, block: true, icon: "briefcase" }) : "");
     };
     const drawHead = () => {
       drawOwn();
@@ -294,8 +292,8 @@ function detailSheet(m, row, draw) {
       head, ranges, chartBox, info,
       hd ? h("p.muted", (() => { const p = position(m, hd); return `You hold ${p.units} units, worth ${money(p.value, curOf(hd))} at ${livePrice(hd) != null ? "the live price" : "your last price"}.`; })()) : null,
       h("div.row",
-        h("button.btn.small" + (watching ? ".ghost" : ""), { onclick: async () => { await toggleWatch(m, sym, row.name || market.quotes[sym]?.name); close(); } }, watching ? "★ Remove from watchlist" : "☆ Add to watchlist"),
-        h("button.btn.small.ghost", { onclick: () => { close(); alertForm(m, sym, row.name || market.quotes[sym]?.short || sym); } }, "🔔 Price alert")),
+        button(watching ? "Remove from watchlist" : "Add to watchlist", async () => { await toggleWatch(m, sym, row.name || market.quotes[sym]?.name); close(); }, { icon: "star", kind: watching ? "ghost" : "" }),
+        button("Price alert", () => { close(); alertForm(m, sym, row.name || market.quotes[sym]?.short || sym); }, { icon: "bell" })),
       ownBox);
   });
 }
@@ -336,14 +334,14 @@ function ownForm(m, sym, name, draw) {
   const existing = (m.holding || []).find((x) => (x.symbol || "").toUpperCase() === sym && canEdit(x));
   const asset = /^(GC|SI)=F$/.test(sym) ? "gold" : KIND[q.type] || (/REIT/i.test(name) ? "reit" : "stock");
   const fromAccounts = m.account.filter((a) => canEdit(a) && !a.archived && !isLiability(a));
-  sheet(existing ? `💼 Bought more ${existing.name}` : `💼 ${name}`, (close) => {
+  sheet(existing ? `Bought more ${existing.name}` : name, (close) => {
     const units = h("input", { type: "number", min: 0, step: "any", inputmode: "decimal", placeholder: "e.g. 100" });
     const price = h("input", { type: "number", min: 0, step: "any", inputmode: "decimal", value: +live.toFixed(6) });
     const day = h("input", { type: "date", value: new Date().toLocaleDateString("en-CA"), max: new Date().toLocaleDateString("en-CA") });
     const fees = h("input", { type: "number", min: 0, step: "any", inputmode: "decimal", placeholder: "0" });
     const platform = h("input", { value: existing?.platform || "", placeholder: "Moomoo, Rakuten Trade, M+, IBKR…" });
     const from = h("select", [h("option", { value: "" }, "Not from an account here"), ...fromAccounts.map((a) => h("option", { value: a.id }, a.name))]);
-    const share = h("select", [["private", "🔒 Just me"], ["visible", `👀 Mine, ${store.partner?.display_name || "partner"} can see`], ["joint", "💞 Shared (ours)"]].map(([v, l]) => h("option", { value: v, selected: v === "visible" }, l)));
+    const share = h("select", [["private", "Just me"], ["visible", `Mine, ${store.partner?.display_name || "partner"} can see`], ["joint", "Shared (ours)"]].map(([v, l]) => h("option", { value: v, selected: v === "visible" }, l)));
     const total = h("small.muted");
     const calc = () => { const u = Number(units.value) || 0, p = Number(price.value) || 0, f = Number(fees.value) || 0; total.textContent = u && p ? `Cost ${money(u * p + f, cur)} · worth ${money(u * live, cur)} now` : ""; };
     for (const e of [units, price, fees]) e.addEventListener("input", calc);
@@ -378,10 +376,11 @@ function ownForm(m, sym, name, draw) {
 // ── price alerts ───────────────────────────────────────────────────────────
 function alertForm(m, symbol, name) {
   const q = market.quotes[symbol];
-  sheet(`🔔 Alert for ${name}`, (close) => {
+  sheet(`Alert for ${name}`, (close) => {
     let op = "above";
-    const ops = h("div.chips", [["above", "Goes above"], ["below", "Drops below"]].map(([k, l]) =>
-      h("button.chip" + (k === op ? ".on" : ""), { onclick: (e) => { op = k; [...ops.children].forEach((c) => c.classList.toggle("on", c === e.target)); } }, l)));
+    const ops = h("div");
+    const drawOps = () => ops.replaceChildren(segmented([["above", "Goes above"], ["below", "Drops below"]], op, (k) => { op = k; drawOps(); }, { label: "When" }));
+    drawOps();
     const price = h("input", { type: "number", step: "any", min: 0, inputmode: "decimal", placeholder: q?.price ? `now ${num(q.price)}` : "price" });
     const note = h("input", { maxlength: 120, placeholder: "Note (optional): e.g. time to buy more" });
     return h("div.stack",
@@ -401,13 +400,13 @@ function alertForm(m, symbol, name) {
 function alertsCard(m, w, draw) {
   const list = w.alerts.map((a, i) => ({ ...a, i }));
   const update = async (alerts) => { try { await saveWatch(m, { alerts }); } catch (e) { fail(e); } };
-  return h("section.card", h("h3", "🔔 Price alerts"),
+  return card({ title: "Price alerts", icon: "bell" },
     h("ul.list", list.map((a) => h("li",
       h("div.grow", h("b", `${w.names?.[a.symbol] || a.symbol} ${a.op === "above" ? "above" : "below"} ${num(a.price)}`), h("br"),
-        h("small.muted", a.fired ? `✅ Hit ${num(a.fired_price)}${a.fired_at ? ` on ${new Date(a.fired_at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : ""}` : `waiting · now ${priceText(market.quotes[a.symbol])}`),
+        h("small.muted", a.fired ? `Hit ${num(a.fired_price)}${a.fired_at ? ` on ${new Date(a.fired_at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : ""}` : `waiting · now ${priceText(market.quotes[a.symbol])}`),
         a.note ? h("small.muted", ` · ${a.note}`) : null),
       a.fired ? h("button.btn.small.ghost", { onclick: () => update(w.alerts.map((x, j) => (j === a.i ? { ...x, fired: false, fired_at: null, fired_price: null } : x))) }, "Re-arm") : null,
-      h("button.icon-btn", { "aria-label": "Delete alert", onclick: () => update(w.alerts.filter((_, j) => j !== a.i)) }, "✕")))),
+      h("button.icon-btn", { "aria-label": "Delete alert", onclick: () => update(w.alerts.filter((_, j) => j !== a.i)) }, glyph("close"))))),
     h("small.muted", "Turn on notifications in Settings to get them with the app closed."));
 }
 
@@ -417,7 +416,7 @@ const pretty = (path) => path.split(".").map((p) => RULE_NAMES[p] || p.replaceAl
 const val = (v) => (v == null ? "—" : typeof v === "number" ? (v > 0 && v < 1 ? `${+(v * 100).toFixed(3)}%` : v.toLocaleString()) : JSON.stringify(v));
 export async function rulesCard(m, draw) {
   let feed;
-  try { feed = await api("/api/finance/rules-feed"); } catch (e) { return h("section.card", h("p.muted", e.message)); }
+  try { feed = await api("/api/finance/rules-feed"); } catch (e) { return card({ title: "Tax rules", icon: "doc" }, h("p.muted", e.message)); }
   const applied = cfgOf(m).rules_feed_version || 0;
   const fresh = feed.version > applied && feed.changes.length;
   const apply = async () => {
@@ -427,8 +426,7 @@ export async function rulesCard(m, draw) {
       toast("Tax rules updated. Pay & tax now uses them."); draw();
     } catch (e) { fail(e); }
   };
-  return h("section.card.rules-feed",
-    h("h3", "📜 Tax rules"),
+  return card({ title: "Tax rules", icon: "doc", cls: "rules-feed" },
     h("p.muted", `Checked ${feed.checked ? new Date(feed.checked * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—"} from ${feed.source}. ${feed.error || ""}`),
     fresh ? [
       h("div.alert-box", h("b", `New rules available${feed.title ? `: ${feed.title}` : ""}`), h("small.muted", ` (version ${feed.version}${feed.updated ? `, ${feed.updated}` : ""})`)),
@@ -438,9 +436,9 @@ export async function rulesCard(m, draw) {
         c.source ? h("small", h("a", { href: c.source, target: "_blank", rel: "noopener" }, "Official source")) : null)))),
       h("button.btn.block", { onclick: apply }, "Apply these rules"),
       h("small.muted", "Your own changes in Settings › Rules still come first. You can undo by resetting there."),
-    ] : h("p", applied ? `✅ Up to date (version ${applied}).` : "✅ You're on the rules built into this version of meowfee."),
-    feed.problems?.length ? h("details", h("summary", `${feed.problems.length} change${feed.problems.length > 1 ? "s" : ""} couldn't be used`), h("ul", feed.problems.map((p) => h("li", h("small", p))))) : null,
-    applied && !fresh ? h("button.btn.small.ghost", { onclick: async () => { await saveCfg(m, { rules_official: {}, rules_feed_version: 0 }).catch(fail); ruleState.official = {}; draw(); } }, "Go back to the built-in rules") : null);
+    ] : h("p", glyph("check"), " ", applied ? `Up to date (version ${applied}).` : "You're on the rules built into this version of meowfee."),
+    feed.problems?.length ? disclosure(`${feed.problems.length} change${feed.problems.length > 1 ? "s" : ""} couldn't be used`, {}, h("ul", feed.problems.map((p) => h("li", h("small", p))))) : null,
+    applied && !fresh ? button("Go back to the built-in rules", async () => { await saveCfg(m, { rules_official: {}, rules_feed_version: 0 }).catch(fail); ruleState.official = {}; draw(); }, { icon: "undo" }) : null);
 }
 
 

@@ -6,6 +6,7 @@ import { h, store, money, formSheet, addItem, saveItem, removeItem, toast, fail,
 import { mine } from "../common.js";
 import { ACCOUNT_TYPES, isLiability, canEdit, linkPrivate, fx, currencyOptions, curOf, setAsideAmount, paydayOf, nextRun, monthlyCost,
   isAutoTransfer, earnedByMe } from "./shared.js";
+import { card, list as klist, row as krow, kicon, glyph } from "../../ui/kit.js";
 
 // Common reasons to set money aside, each with a sensible name.
 export const PURPOSES = [
@@ -18,6 +19,9 @@ export const PURPOSES = [
   ["other", "📦", "Something else"],
 ];
 const purposeOf = (r) => PURPOSES.find(([k]) => k === r.purpose) || PURPOSES[PURPOSES.length - 1];
+const PURPOSE_ICON = { education: "doc", home: "home", emergency: "alert", household: "heart", retirement: "clock", travel: "compass", other: "repeat" };
+// An account's name for a row (no emoji: the row has its own icon).
+const plainName = (a) => (a ? `${a.name}${a.joint ? " (ours)" : mine(a) ? "" : ` (${partnerName()}'s)`}` : "an account outside Meowfee");
 const partnerName = () => store.partner?.display_name || "Partner";
 const accName = (a) => (a ? `${a.emoji || ACCOUNT_TYPES[a.type]?.[0] || "🏦"} ${a.name}${a.joint ? " (ours)" : mine(a) ? "" : ` (${partnerName()}'s)`}` : "an account outside Meowfee");
 
@@ -46,18 +50,17 @@ export function setAsideCard(m) {
     const { when, amount, currency } = describe(m, r), nxt = nextRun(m, r), broken = r.after && !paydayOf(m, r);
     const nextText = !nxt ? null : nxt < dayKey() ? "runs when the pay is recorded" : `next ${dateLabel(nxt)}`;
     const [, emoji] = purposeOf(r);
-    return h("li.tx" + (r.active === false || broken ? ".off" : ""),
-      h("span.tx-i", emoji),
-      h("div.grow", { onclick: () => setAsideForm(m, r), style: { cursor: "pointer" }, tabindex: 0 },
-        h("b", r.title), r.private ? h("small.muted", " 🔒") : null, h("br"),
-        h("small.muted", [when, r.active === false ? "paused" : broken ? "⚠️ its income was deleted: edit it" : nextText].filter(Boolean).join(" · ")), h("br"),
-        h("small.muted", `${accName(from)} → ${accName(to)}${goal ? ` · 🎯 ${goal.title}` : ""}${to && isLiability(to) ? " · pays the loan down" : ""}`)),
-      h("div.acc-r", h("b.tx-amt.mv", money(amount, currency)), r.percent ? h("small.muted", `${r.percent}% of pay`) : null));
+    return krow({
+      lead: kicon(PURPOSE_ICON[r.purpose] || "repeat", { emoji }), title: r.title, badge: r.private ? glyph("lock", { label: "Private" }) : null,
+      sub: [h("span", [when, r.active === false ? "paused" : broken ? "its income was deleted: edit it" : nextText].filter(Boolean).join(" · ")), h("br"),
+        h("span", `${plainName(from)} → ${plainName(to)}${goal ? ` · ${goal.title}` : ""}${to && isLiability(to) ? " · pays the loan down" : ""}`)],
+      value: money(amount, currency), tone: "muted", valueSub: r.percent ? `${r.percent}% of pay` : null,
+      onclick: () => setAsideForm(m, r), cls: r.active === false || broken ? "off" : null,
+    });
   };
-  return h("section.card", { id: "set-aside" },
-    h("div.row.between", h("h3", "🔁 Auto-transfers"), h("button.btn.small", { onclick: () => setAsideForm(m) }, "+ Transfer")),
+  return card({ id: "set-aside", title: "Auto-transfers", icon: "repeat", action: { label: "Add", icon: "add", onclick: () => setAsideForm(m) } },
     list.length ? [
-      h("ul.list", list.map(row)),
+      klist(list.map(row)),
       h("div.row.between", { style: { marginTop: "6px" } }, h("small.muted", "Set aside a month"), h("b", money(total))),
     ] : h("p.muted", "Move part of each paycheck automatically: to a shared account for the children's education, to the account your home loan is paid from, or to savings. It happens on payday, as soon as the salary is recorded."));
 }

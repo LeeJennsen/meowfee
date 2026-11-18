@@ -6,6 +6,7 @@
 import { h, store, money, sheet, addItem, saveItem, removeItem, toast, fail, confirmBox } from "../../core.js";
 import { mine } from "../common.js";
 import { monthKey, shiftMonth, monthLabel, monthStats, categories, isSpend, shareFor, txDay, amt, inView, view, canEdit, toBase, curOf, isLiquid, isLiability, viewLabel, lastMonths, kpi, earnedByMe, accountBalance } from "./shared.js";
+import { card, empty, banner, monthSwitch, kicon, glyph } from "../../ui/kit.js";
 
 const scopeOf = (e) => (e.joint ? "all" : mine(e) ? "me" : "partner"); // whose spending an envelope pays for
 const months = (from, to) => { const out = []; for (let k = from; k <= to && out.length < 240; k = shiftMonth(k, 1)) out.push(k); return out; };
@@ -89,14 +90,11 @@ export function envelopes(m, state, draw, ctx) {
   const outside = Object.entries(monthStats(m, key).byCat).filter(([c, v]) => !covered.has(c) && v > 0.005);
   const over = rows.filter((r) => r.available < -0.005);
 
-  if (!list.length) return h("div",
-    h("section.card.center",
-      h("div.story-ring", "✉️"),
-      h("h2", "Give every ringgit a job"),
-      h("p.muted", "Envelopes split the money you have into jobs: rent, food, petrol, the kids, fun. Spending comes out of its envelope; whatever's left rolls into next month. When “ready to assign” is zero, every ringgit has a job."),
-      h("div.row", { style: { justifyContent: "center" } },
-        h("button.btn", { onclick: () => starter(m, draw) }, "Start with suggested envelopes"),
-        h("button.btn.ghost", { onclick: () => envelopeForm(m) }, "+ Envelope"))));
+  ctx?.setAction?.({ label: "New envelope", onclick: () => envelopeForm(m) });
+  if (!list.length) return card({},
+    empty({ icon: "envelope", title: "Give every ringgit a job",
+      text: "Envelopes split the money you have into jobs: rent, food, petrol, the kids, fun. Spending comes out of its envelope; whatever's left rolls into next month. When “ready to assign” is zero, every ringgit has a job.",
+      action: { label: "Start with suggested envelopes", icon: "sparkle", onclick: () => starter(m, draw) } }));
 
   const assign = (r) => {
     const inp = h("input.num", { type: "number", step: "any", value: r.assigned || "", placeholder: "0", inputmode: "decimal", "aria-label": `Assign to ${r.e.name}`, disabled: !canEdit(r.e) });
@@ -107,36 +105,34 @@ export function envelopes(m, state, draw, ctx) {
     return inp;
   };
   return h("div.envelopes",
-    h("div.month-nav", h("button.icon-btn", { onclick: () => { state.month = shiftMonth(key, -1); draw(); }, "aria-label": "Previous month" }, "‹"),
-      h("b", monthLabel(key)), h("button.icon-btn", { onclick: () => { state.month = shiftMonth(key, 1); draw(); }, "aria-label": "Next month" }, "›")),
-    h("section.card.rta." + (Math.abs(rta.ready) < 0.005 ? "zero" : rta.ready > 0 ? "pos" : "neg"),
+    monthSwitch(key, (k) => { state.month = k; draw(); }),
+    card({ cls: "rta." + (Math.abs(rta.ready) < 0.005 ? "zero" : rta.ready > 0 ? "pos" : "neg") },
       h("small.muted", `Ready to assign · ${viewLabel()}`),
       h("div.rta-big", money(rta.ready)),
-      h("small", Math.abs(rta.ready) < 0.005 ? "✅ Every ringgit has a job." : rta.ready > 0 ? "Give this money a job: put it in envelopes below." : "You've assigned more than came in. Take some back from an envelope."),
+      h("small", Math.abs(rta.ready) < 0.005 ? "Every ringgit has a job." : rta.ready > 0 ? "Give this money a job: put it in envelopes below." : "You've assigned more than came in. Take some back from an envelope."),
       h("div.row", { style: { marginTop: "8px", gap: "6px", flexWrap: "wrap" } },
         h("button.btn.small", { onclick: () => fillUsual(m, list, key, rta.ready) }, "Fill with usual amounts"),
-        h("button.btn.small.ghost", { onclick: () => moveSheet(m, rows, key) }, "Move money"),
-        h("button.btn.small.ghost", { onclick: () => envelopeForm(m) }, "+ Envelope"))),
+        h("button.btn.small.ghost", { onclick: () => moveSheet(m, rows, key) }, "Move money"))),
     h("div.kpis",
       kpi("Assigned this month", money(rows.reduce((t, r) => t + r.assigned, 0))),
       kpi("Spent from envelopes", money(rows.reduce((t, r) => t + r.spent, 0))),
-      kpi("Age of money", age != null ? `${age} days` : "—", { sub: age != null ? (age >= 30 ? "spending last month's money 👍" : "living close to payday") : "needs a few weeks of data", tone: age >= 30 ? "in" : "" })),
-    over.length ? h("div.rate-alert", h("span", `⚠️ ${over.map((r) => r.e.name).join(", ")} ${over.length > 1 ? "are" : "is"} overspent by ${money(-over.reduce((t, r) => t + r.available, 0))}.`),
-      h("button.btn.small", { onclick: () => moveSheet(m, rows, key, over[0].e.id) }, "Cover it")) : null,
-    h("section.card",
+      kpi("Age of money", age != null ? `${age} days` : "—", { sub: age != null ? (age >= 30 ? "spending last month's money" : "living close to payday") : "needs a few weeks of data", tone: age >= 30 ? "in" : "" })),
+    over.length ? banner({ icon: "alert", tone: "warn", text: `${over.map((r) => r.e.name).join(", ")} ${over.length > 1 ? "are" : "is"} overspent by ${money(-over.reduce((t, r) => t + r.available, 0))}.`,
+      action: { label: "Cover it", onclick: () => moveSheet(m, rows, key, over[0].e.id) } }) : null,
+    card({},
       h("ul.list.env-list", rows.map((r) => {
         const base = Math.max(0, r.carry + r.assigned), p = base > 0 ? Math.min(1, r.spent / base) : r.spent > 0 ? 1 : 0;
         return h("li.env",
-          h("span.tx-i", r.e.emoji || "✉️"),
+          h("span.k-lead", r.e.emoji ? h("span.k-emoji", r.e.emoji) : kicon("envelope")),
           h("div.grow",
             h("div.row.between", h("b", { onclick: () => canEdit(r.e) && envelopeForm(m, r.e), style: { cursor: "pointer" } }, r.e.name), h("b.env-avail." + (r.available < -0.005 ? "out" : r.available > 0.005 ? "in" : ""), money(r.available))),
             h("div.progress.thin" + (p >= 1 ? ".bad" : ""), h("i", { style: { width: `${p * 100}%` } })),
-            h("small.muted", [r.carry ? `${r.carry > 0 ? "+" : "−"}${money(Math.abs(r.carry))} from before` : null, `spent ${money(r.spent)}`, (r.e.cats || []).slice(0, 3).join(", ") + ((r.e.cats || []).length > 3 ? "…" : ""), r.e.joint ? "💞 ours" : !mine(r.e) ? `${store.partner?.display_name}'s` : null].filter(Boolean).join(" · "))),
+            h("small.muted", [r.carry ? `${r.carry > 0 ? "+" : "−"}${money(Math.abs(r.carry))} from before` : null, `spent ${money(r.spent)}`, (r.e.cats || []).slice(0, 3).join(", ") + ((r.e.cats || []).length > 3 ? "…" : ""), r.e.joint ? "ours" : !mine(r.e) ? `${store.partner?.display_name}'s` : null].filter(Boolean).join(" · "))),
           h("label.env-assign", h("small.muted", "Assign"), assign(r)));
       }))),
-    outside.length ? h("section.card", h("h3", "Spent outside envelopes"),
+    outside.length ? card({ title: "Spent outside envelopes", icon: "alert" },
       h("p.muted", "These categories aren't in any envelope, so this spending isn't planned for:"),
-      h("ul.list", outside.map(([c, v]) => h("li", h("div.grow", c), h("b", money(v)), h("button.btn.small.ghost", { onclick: () => envelopeForm(m, {}, { name: c, cats: [c] }) }, "+ Envelope"))))) : null,
+      h("ul.list", outside.map(([c, v]) => h("li", h("div.grow", c), h("b", money(v)), h("button.btn.small.ghost", { onclick: () => envelopeForm(m, {}, { name: c, cats: [c] }) }, glyph("add"), "Envelope"))))) : null,
     h("small.muted.center", { style: { display: "block" } }, `Ready to assign = ${money(rta.start)} in your accounts when envelopes began, + ${money(rta.income)} that came in since, − ${money(rta.assigned)} assigned${rta.outside ? `, − ${money(rta.outside)} spent outside envelopes` : ""}. Pay still waiting to be confirmed isn't counted yet.`));
 }
 
