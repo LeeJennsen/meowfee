@@ -139,3 +139,21 @@ def test_settings_follow_the_account_and_stay_private(pair):
     assert a.get("/api/me").json()["account"]["prefs"] == prefs
     assert "prefs" not in a.get("/api/me").json()["user"]["profile"]
     assert "prefs" not in b.get("/api/me").json()["partner"]["profile"]  # your partner never gets them
+
+
+def test_profile_keeps_holidays_you_skip():
+    """Calendar → Holidays: the holidays your work doesn't give you are saved as a list."""
+    c = user("hol")
+    r = c.patch(
+        "/api/me",
+        json={
+            "profile": {
+                "holiday_country": "MY",
+                "holiday_region": "Selangor",
+                "holiday_skip": ["Diwali", "Thaipusam"],
+            }
+        },
+        headers=H,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["profile"]["holiday_skip"] == ["Diwali", "Thaipusam"]

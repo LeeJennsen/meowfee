@@ -88,31 +88,79 @@ const TZ_COUNTRY = { "Asia/Kuala_Lumpur": "MY", "Asia/Kuching": "MY", "Asia/Sing
 export function holidayPrefs() {
   const p = store.me?.profile || {};
   let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
-  return { country: p.holiday_country || TZ_COUNTRY[tz] || "MY", show: p.holiday_show || "public,regional" };
+  return { country: p.holiday_country || TZ_COUNTRY[tz] || "MY", show: p.holiday_show || "public,regional",
+    region: p.holiday_region || "", skip: new Set(Array.isArray(p.holiday_skip) ? p.holiday_skip : []) };
 }
 const holCache = new Map();
-async function holidayEvents() {
-  const { country, show } = holidayPrefs();
-  if (show === "none") return [];
+const holidayList = (country) => {
   if (!holCache.has(country)) holCache.set(country, api(`/api/holidays?country=${country}`).then((r) => r.items).catch(() => { holCache.delete(country); return []; }));
-  const kinds = new Set(show.split(","));
+  return holCache.get(country);
+};
+// Which holidays count for you: the kinds you show, your state's regional ones,
+// minus the ones you don't get off (companies don't give every holiday).
+const forYou = (x, { show, region, skip }) => new Set(show.split(",")).has(x.kind)
+  && !(region && x.kind === "regional" && x.regions?.length && !x.regions.includes(region)) && !skip.has(x.name);
+async function holidayEvents() {
+  const prefs = holidayPrefs();
+  if (prefs.show === "none") return [];
   const look = { public: ["🎌", "#e05d6f"], regional: ["📍", "#d39a4b"], observance: ["✨", "#9a8fc4"] };
-  return (await holCache.get(country)).filter((x) => kinds.has(x.kind)).map((x) => ({
-    title: x.kind === "regional" && x.regions.length ? `${x.name} (${x.regions.join(", ")})` : x.name,
+  return (await holidayList(prefs.country)).filter((x) => forYou(x, prefs)).map((x) => ({
+    title: x.kind === "regional" && x.regions.length && !prefs.region ? `${x.name} (${x.regions.join(", ")})` : x.name,
     date: x.date, emoji: look[x.kind][0], color: look[x.kind][1], builtin: true, src: "holiday", category: "holiday", kind: x.kind,
   }));
 }
+// Country, which kinds, your state, and a tick list of the holidays you actually get off.
 export function holidaySheet(draw) {
-  const { country, show } = holidayPrefs();
-  api("/api/holidays/countries").then((list) => formSheet("Holidays on the calendar", [
-    { name: "holiday_country", label: "Country", type: "select", value: country, options: list.map((c) => [c.code, c.name]) },
-    { name: "holiday_show", label: "Show", type: "select", value: show, options: [
-      ["public", "National public holidays"], ["public,regional", "Public + state/regional holidays"],
-      ["public,regional,observance", "Everything, incl. observances (Valentine's, Ramadan start…)"], ["none", "No holidays"]] },
-  ], async (d) => {
-    const r = await patch("/api/me", { profile: d });
-    store.me = r.user; holCache.clear(); draw?.();
-  }, { submit: "Show on calendar" })).catch(fail);
+  const prefs = holidayPrefs();
+  Promise.all([api("/api/holidays/countries"), holidayList(prefs.country)]).then(([countries, items]) => sheet("Holidays on the calendar", (close) => {
+    const st = { country: prefs.country, show: prefs.show, region: prefs.region, skip: new Set(prefs.skip), items };
+    const body = h("div.stack.hol-sheet");
+    const select = (label, value, options, onchange) => {
+      const el = h("select", options.map(([v, l]) => h("option", { value: v, selected: v === value }, l)));
+      el.addEventListener("change", () => onchange(el.value));
+      return h("label.field", h("span", label), el);
+    };
+    const draw2 = () => {
+      const regions = [...new Set(st.items.flatMap((x) => x.kind === "regional" ? x.regions || [] : []))].sort();
+      const kinds = new Set(st.show.split(","));
+      const today = dayKey(), year = today.slice(0, 4);
+      // each holiday once (by name), its next date this year or next
+      const byName = new Map();
+      for (const x of st.items) {
+        if (!kinds.has(x.kind) || (st.region && x.kind === "regional" && x.regions?.length && !x.regions.includes(st.region))) continue;
+        if (x.date < `${year}-01-01`) continue;
+        const cur = byName.get(x.name);
+        if (!cur || (cur.date < today && x.date >= today) || (x.date >= today && x.date < cur.date)) byName.set(x.name, x);
+      }
+      const names = [...byName.values()].sort((a, b) => (a.date < today) - (b.date < today) || a.date.localeCompare(b.date));   // upcoming first
+      const tick = (x) => {
+        const i = h("input", { type: "checkbox", checked: !st.skip.has(x.name), "aria-label": x.name });
+        i.addEventListener("change", () => { i.checked ? st.skip.delete(x.name) : st.skip.add(x.name); count.textContent = `${names.filter((n) => !st.skip.has(n.name)).length} of ${names.length} on`; });
+        return h("label.hol-tick", i, h("span.grow", h("b", x.name), h("small.muted", `${dateLabel(x.date)}${x.kind === "regional" && x.regions?.length && !st.region ? ` · ${x.regions.join(", ")}` : ""}`)));
+      };
+      const count = h("small.muted", `${names.filter((n) => !st.skip.has(n.name)).length} of ${names.length} on`);
+      body.replaceChildren(
+        select("Country", st.country, countries.map((c) => [c.code, c.name]), async (v) => { st.country = v; st.region = ""; st.skip = new Set(); st.items = await holidayList(v); draw2(); }),
+        select("Show", st.show, [["public", "National public holidays"], ["public,regional", "Public + state/regional holidays"],
+          ["public,regional,observance", "Everything, incl. observances (Valentine's, Ramadan start…)"], ["none", "No holidays"]], (v) => { st.show = v; draw2(); }),
+        regions.length && kinds.has("regional") ? select("Your state", st.region, [["", "All states"], ...regions.map((r) => [r, r])], (v) => { st.region = v; draw2(); }) : null,
+        st.show === "none" ? null : h("div.field",
+          h("div.row.between", h("span", "Holidays you get off"), count),
+          h("small.muted", "Untick the ones your work doesn't give you. They won't show on your calendar."),
+          h("div.row", { style: { gap: "6px" } },
+            button("Tick all", () => { st.skip = new Set(); draw2(); }, { kind: "ghost", icon: "check" }),
+            button("Untick all", () => { st.skip = new Set(names.map((n) => n.name)); draw2(); }, { kind: "ghost", icon: "close" })),
+          names.length ? h("div.hol-list", names.map(tick)) : h("p.muted", "No holidays found for this choice.")),
+        h("button.btn.block", { type: "button", onclick: async () => {
+          try {
+            const r = await patch("/api/me", { profile: { holiday_country: st.country, holiday_show: st.show, holiday_region: st.region, holiday_skip: [...st.skip].slice(0, 60) } });
+            store.me = r.user; close(); draw?.(); toast("Holidays updated");
+          } catch (e) { fail(e); }
+        } }, "Save"));
+    };
+    draw2();
+    return body;
+  })).catch(fail);
 }
 
 // Things that belong on the calendar without being added: birthdays, the

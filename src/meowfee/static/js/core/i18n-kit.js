@@ -4,6 +4,14 @@
 // Headings that only lost their emoji need nothing here: i18n.js also matches
 // every existing "🎯 Goals" as "Goals".
 export const TEXT = {
+  "Your state": ["你的州属", "Negeri anda"],
+  "All states": ["所有州属", "Semua negeri"],
+  "Holidays you get off": ["你放假的节日", "Cuti yang anda dapat"],
+  "Untick the ones your work doesn't give you. They won't show on your calendar.": ["取消勾选你的工作不放假的节日，它们不会显示在日历上。", "Nyahtanda cuti yang tempat kerja anda tidak beri. Ia tidak akan muncul dalam kalendar."],
+  "Tick all": ["全选", "Tanda semua"],
+  "Untick all": ["全部取消", "Nyahtanda semua"],
+  "No holidays found for this choice.": ["没有找到符合的节日。", "Tiada cuti untuk pilihan ini."],
+  "Holidays updated": ["节日已更新", "Cuti dikemas kini"],
   "Show tools as": ["工具显示方式", "Tunjuk alat sebagai"],
   "Plans": ["计划", "Rancangan"],
   "Holidays": ["节假日", "Cuti"],
@@ -206,6 +214,7 @@ export const TEXT = {
   "For two": ["两人玩", "Untuk berdua"],
 };
 export const PATTERNS = {
+  "{1} of {2} on": ["已选 {1} / {2}", "{1} daripada {2} dipilih"],
   "{1} hidden": ["已隐藏 {1} 项", "{1} disembunyikan"],
   "{1}, {2} on the calendar": ["{1}，日历上有 {2} 项", "{1}, {2} dalam kalendar"],
   "{1}'s period expected": ["{1} 的预计经期", "Haid {1} dijangka"],
