@@ -26,7 +26,6 @@ import {
 } from "../core.js";
 import { lockSupported, lockEnabled, lockAfter, setPin, setLockAfter, clearPin } from "./lock.js";
 import { homeSections, homeHidden, setHomeHidden } from "./home.js";
-import { simpleMode, setSimpleMode } from "./solo.js";
 import { THEMES } from "../data.js";
 import { authScreen, logout, refreshMe, providerButton } from "./session.js";
 import { themeGet, themeSet, lookGet, ensureCalmFonts } from "./theme.js";
@@ -115,7 +114,6 @@ export function renderSettings(view) {
     group("Account",
       row("👤", "Personal info", "Name, gender, birthday, nationality, address", "#/settings/profile"),
       row("🔑", "Sign-in & security", [acc.email ? "Email" : null, acc.linked?.length ? acc.linked.map((x) => x.provider[0].toUpperCase() + x.provider.slice(1)).join(", ") : null, "password, devices, app lock"].filter(Boolean).join(" · "), "#/settings/account")),
-    simpleCard(view),
     group(store.partner ? "You & your partner" : "Share Meowfee",
       row("💞", store.partner ? `Linked with ${store.partner.display_name}` : "Link a partner", store.partner ? "Couple name, anniversary, uncouple" : "Optional: chat, plan and play together", "#/settings/partner"),
       store.partner ? row("📍", "What you share", "Location, battery, activity, last seen", sharingSheet) : null),
@@ -132,15 +130,6 @@ export function renderSettings(view) {
     h("button.btn.ghost.block", { onclick: logout }, "Sign out"),
     h("p.center.muted", h("small", "Meowfee · your data stays on your own server")),
   );
-}
-
-// ── simple mode ────────────────────────────────────────────────────────────
-function simpleCard(view) {
-  const inp = h("input", { type: "checkbox", checked: simpleMode(), "aria-label": "Simple mode" });
-  inp.addEventListener("change", () => { setSimpleMode(inp.checked); toast(inp.checked ? "Simple mode on" : "Simple mode off"); bus.emit("prefs"); });
-  return h("div.card.set-group.simple-card",
-    h("label.set-row", h("span.ic", "🌱"), h("span.tx", h("b", "Simple mode"), h("small", "Fewer tabs, bigger buttons")),
-      h("span.switch", inp, h("span"))));
 }
 
 // ── personal info ──────────────────────────────────────────────────────────
@@ -722,7 +711,7 @@ function lockCard(view) {
 // ── home layout ────────────────────────────────────────────────────────────
 function homeCard(view) {
   const hidden = homeHidden();
-  return h("div.card", h("h3", "🏠 Home screen"), h("p.muted", simpleMode() ? "Choose what shows on Home. Simple mode keeps it short: turn it off in Settings for more." : "Choose what shows on Home."),
+  return h("div.card", h("h3", "🏠 Home screen"), h("p.muted", "Choose what shows on Home."),
     h("ul.list", homeSections().map(([k, label]) => {
       const inp = h("input", { type: "checkbox", checked: !hidden.includes(k) });
       inp.addEventListener("change", () => {

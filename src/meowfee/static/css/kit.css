@@ -212,10 +212,6 @@ button.k-row-main:focus-visible, a.k-row-main:focus-visible { outline: 2px solid
 :root[data-density="compact"] .k-empty { padding: 18px 12px 16px; }
 :root[data-contrast="more"] .k-tab { color: var(--ink); }
 :root[data-contrast="more"] .k-tab[aria-selected="true"]::after { height: 4px; background: var(--ink); }
-body.simple .k-tab { min-height: 60px; font-size: .8rem; }
-body.simple .k-row-main { min-height: 56px; }
-body.simple .k-seg-b { min-height: 44px; }
-body.simple .k-act { min-height: 44px; }
 /* in the café look the tabs get the café's bolder line */
 [data-look="cafe"] .k-tab[aria-selected="true"]::after { height: 4px; background: var(--me); }
 [data-look="cafe"] .k-title { font-weight: 400; }

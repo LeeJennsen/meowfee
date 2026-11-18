@@ -26,7 +26,7 @@ import { nextCountdownDate } from "../life/countdowns.js";
 import { miniMap, updateMiniMap, distanceKm } from "../map.js";
 import { partnerCycleCard } from "../life/period.js";
 import { topTools, todayCalories, monthSpend } from "../life.js";
-import { single, simpleMode, us, inviteHidden, hideInvite, forMe } from "./solo.js";
+import { single, us, inviteHidden, hideInvite, forMe } from "./solo.js";
 import { rerender } from "./router.js";
 import { avatarFill } from "./layout.js";
 import { mountCafe } from "../fx/index.js";
@@ -42,10 +42,9 @@ export const HOME_SECTIONS = [
 // Sections that only mean something with a partner.
 const DUO_SECTIONS = ["nudges", "news", "idea"];
 // Simple mode keeps Home short: the essentials only.
-export const SIMPLE_SECTIONS = ["partner", "pet", "today", "upcoming", "tools"];
 /** The sections that can show for who's here and the mode they're in. */
 export function homeSections() {
-  return HOME_SECTIONS.filter(([k]) => (!single() || !DUO_SECTIONS.includes(k)) && (!simpleMode() || SIMPLE_SECTIONS.includes(k)))
+  return HOME_SECTIONS.filter(([k]) => (!single() || !DUO_SECTIONS.includes(k)))
     .map(([k, l]) => [k, k === "partner" && single() ? "Invite card" : l]);
 }
 const HIDE_KEY = "meowfee.home.hidden";
@@ -264,7 +263,7 @@ export async function renderHome(view) {
 
       // Shortcuts to your own tools only (the full list is one tap away in Life).
       show("tools") ? [h("div.row.between", h("h2.section-title", "Your tools"), h("a.btn.small.ghost", { href: "#/life" }, "All tools")),
-        h("div.tiles", topTools(simpleMode() ? 4 : 6).map((t) => h("a.tile", { href: `#/life/${t.key}` }, h("span.i", toolIcon(t.key, t.icon)), t.name)))] : null,
+        h("div.tiles", topTools(6).map((t) => h("a.tile", { href: `#/life/${t.key}` }, h("span.i", toolIcon(t.key, t.icon)), t.name)))] : null,
 
       show("idea") ? h("p.idea", "An idea for your next date", h("b", DATE_IDEAS[Math.floor(Math.random() * DATE_IDEAS.length)])) : null,
     );

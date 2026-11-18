@@ -24,7 +24,7 @@ import { initSleepDetect } from "../life/sleepdetect.js";
 import { initFabLayer } from "./fablayer.js";
 import { watchAlarms } from "../life/alarms.js";
 import { initMediaDock } from "./mediadock.js";
-import { single, simpleMode, applySimple } from "./solo.js";
+import { single } from "./solo.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 // Every place, with its name for who's here: on your own, Chat is your private
@@ -38,7 +38,7 @@ const navLabel = (k, l) => (single() ? { chat: "Notes", map: "My places" }[k] ||
 //   on your own:    Home · Notes · Pet · Life   (your places and Play are in the menu)
 //   simple mode:    Home · Chat/Notes · Pet · Life · More
 function dockItems() {
-  const keys = simpleMode() || single() ? ["home", "chat", "pet", "life"] : ["home", "chat", "pet", "map", "life"];
+  const keys = single() ? ["home", "chat", "pet", "life"] : ["home", "chat", "pet", "map", "life"];
   return keys.map((k) => [k, navLabel(k, NAV.find((x) => x[0] === k)[2])]);
 }
 export const routes = { home: { title: () => "Meowfee", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/home" },
@@ -136,15 +136,9 @@ function sidebar() {
     h("div.side-head",
       h("a.side-brand", { href: "#/home", onclick: sameClose }, h("span.side-title", h("img.side-icon", { src: "/static/icon.svg", alt: "" }), h("span.side-logo", wordmark())), store.partner ? h("span.l.side-sub", `you & ${store.partner.display_name}`) : null),
       h("button.side-collapse", { onclick: toggleSidebar, "aria-label": "Collapse or expand the menu", title: "Collapse menu" }, "«")),
-    h("nav.side-nav", NAV.map(([k, , l]) => (SUBS[k] && !simpleMode() ? group(k, navLabel(k, l)) : link(k, navLabel(k, l)))), link("feedback", "Feedback")),
+    h("nav.side-nav", NAV.map(([k, , l]) => (SUBS[k] ? group(k, navLabel(k, l)) : link(k, navLabel(k, l)))), link("feedback", "Feedback")),
     h("div.side-sep"),
     h("a.side-me", { href: "#/settings", onclick: sameClose, "data-k": "settings" }, h("span.avatar.sm", avatarFill(me)), h("span.l", me?.display_name || ""), h("span.side-me-sub", "Settings")));
-}
-// The dock's "More": opens the full menu (simple mode keeps the dock to 4).
-function moreIcon() {
-  const el = h("span.i", { "aria-hidden": "true" });
-  el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg>';
-  return el;
 }
 
 // The icon style changed (Settings → Appearance): redraw the menu so its icons follow.
@@ -179,11 +173,10 @@ addEventListener("resize", () => fitTitle());
 document.fonts?.addEventListener?.("loadingdone", () => fitTitle());
 document.fonts?.ready.then(() => fitTitle());
 function navBar() {
-  return h("nav.nav", { "aria-label": "Main" }, dockItems().map(([k, l]) => h("a", { href: `#/${k}`, "data-k": k }, placeIcon(k), l, k === "chat" ? h("span.badge.hidden", { id: "chat-badge" }) : null)),
-    simpleMode() ? h("a.more", { href: "#", role: "button", "aria-label": "More places", onclick: (e) => { e.preventDefault(); toggleSidebar(); } }, moreIcon(), "More") : null);
+  return h("nav.nav", { "aria-label": "Main" }, dockItems().map(([k, l]) => h("a", { href: `#/${k}`, "data-k": k }, placeIcon(k), l, k === "chat" ? h("span.badge.hidden", { id: "chat-badge" }) : null)));
 }
 export function shell() {
-  applySimple();
+  document.body.classList.remove("simple");   // simple mode is gone; clear it for anyone who had it on
   clear(app).append(
     sidebar(),
     h("div.drawer-bg", { onclick: closeDrawer }),

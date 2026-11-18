@@ -17,13 +17,6 @@ export const forMe = (list) => (store.partner ? list : list.filter((x) => !ABOUT
 // ── simple mode ────────────────────────────────────────────────────────────
 // Fewer tabs, bigger buttons, a short Home and the tools you use first.
 // Saved to the account (see core/prefsync.js), on by default for new accounts.
-const SIMPLE_KEY = "meowfee.simple";
-export function simpleMode() { try { return localStorage.getItem(SIMPLE_KEY) === "1"; } catch { return false; } }
-export function setSimpleMode(on) {
-  try { localStorage.setItem(SIMPLE_KEY, on ? "1" : "0"); } catch {}
-  applySimple();
-}
-export function applySimple() { document.body.classList.toggle("simple", simpleMode()); }
 
 // ── a dismissible invitation (Home), never a wall ───────────────────────────
 const INVITE_KEY = "meowfee.invite.hidden";

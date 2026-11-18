@@ -8,7 +8,6 @@ import { logo } from "../ui/brand.js";
 import { themeGet, themeSet } from "./theme.js";
 import { startApp } from "./router.js";
 import { stopDevice } from "./device.js";
-import { setSimpleMode } from "./solo.js";
 
 export const app = document.getElementById("app");
 
@@ -334,15 +333,13 @@ function forgotSheet(prefill = "", onDone) {
 
 // ── first run: your own space, or join your partner's ────────────────────────
 // Starting on your own is the main path (everything works); a code from someone
-// is the second, smaller one. Simple mode starts on for new people.
+// is the second, smaller one.
 export { single } from "./solo.js";
 export function pairScreen() {
   const code = h("input", { type: "text", placeholder: "6-letter code", maxlength: 6, autocapitalize: "characters", "aria-label": "Their 6-letter code", style: { textAlign: "center", letterSpacing: ".3em", fontWeight: 800 } });
-  const simple = h("input", { type: "checkbox", checked: true });
-  const keepSimple = () => setSimpleMode(simple.checked);
   // after refreshMe (which brings the account's saved settings down), so the choice sticks
-  const start = async () => { try { await post("/api/couple"); await refreshMe(); keepSimple(); startApp(); } catch (e) { fail(e); } };
-  const join = async () => { try { await post("/api/couple/join", { code: code.value }); await refreshMe(); keepSimple(); burst("💞"); startApp(); } catch (e) { fail(e); } };
+  const start = async () => { try { await post("/api/couple"); await refreshMe(); startApp(); } catch (e) { fail(e); } };
+  const join = async () => { try { await post("/api/couple/join", { code: code.value }); await refreshMe(); burst("💞"); startApp(); } catch (e) { fail(e); } };
   const joinBox = h("div.stack.hidden", code, h("button.btn.ghost.block", { onclick: join }, "Link up"));
   clear(app).append(h("div.auth",
     logo(),
@@ -350,7 +347,6 @@ export function pairScreen() {
     h("p.center.muted", "Your notes, plans, habits, money and memories, all in one calm place."),
     h("div.spacer"),
     h("button.btn.block", { onclick: start }, "Let's start"),
-    h("label.simple-pick", simple, h("span", h("b", "Keep it simple"), h("small.muted", "Fewer buttons and a short Home. Change it any time in Settings."))),
     h("div.spacer"),
     h("p.center", h("button.linkish", { onclick: (e) => { joinBox.classList.remove("hidden"); e.currentTarget.remove(); code.focus(); } }, "Someone gave me a code")),
     joinBox,

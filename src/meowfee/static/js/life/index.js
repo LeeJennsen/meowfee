@@ -29,7 +29,7 @@ import { health } from "./health.js";
 import { news, newsSummary } from "./news.js";
 import { media } from "./media.js";
 import { period, periodMode } from "./period.js";
-import { us, single, simpleMode } from "../app/solo.js";
+import { us, single } from "../app/solo.js";
 
 export const TOOLS = [
   { key: "story", icon: "💞", get name() { return us("Our story", "My story"); }, get desc() { return us("Days together, milestones, your timeline", "Milestones and memories on one timeline"); }, render: story },
@@ -218,18 +218,6 @@ export function hub(view, _params, { filter = "", all = false } = {}) {
   const groups = toolGroups().map(([title, keys]) => [title, toolsIn(keys).filter(match)]).filter(([, ts]) => ts.length);
   // Groups use compact rows (icon, name, one line) so the whole list fits in a few screens.
   const grouped = groups.map(([title, ts]) => h("section", h("h2.section-title", title), h("div.tool-grid.compact", ts.map(tile))));
-  // Simple mode (or no search): your tools first; everything else folded under
-  // "All tools" until you want it.
-  if (simpleMode() && !q) {
-    const top = topTools(6);
-    const more = h("details.all-tools", { open: openAll, ontoggle: (e) => { openAll = e.target.open; } },
-      h("summary", h("b", "All tools"), h("small.muted", ` ${TOOLS.length}`)), grouped);
-    view.append(bar,
-      h("section", h("h2.section-title", "Your tools"), h("div.tool-grid", top.map(tile)),
-        h("small.muted.tip", "Tap the star on any tool to keep it here.")),
-      more);
-    return;
-  }
   const pinnedTools = toolsIn(pinned).filter(match);
   view.append(...[
     bar,
