@@ -60,6 +60,7 @@ const PATHS = {
   story: heart(9.5, 8, 13, F) + heart(18, 2.6, 5.2),
   weather: '<circle cx="8" cy="8.2" r="2.8"/><path d="M8 3.9V2.7M3.7 8.2H2.5M4.96 5.16l-.86-.86M11.04 5.16l.86-.86M4.96 11.24l-.86.86M12.3 8.2h1.2"/>'
     + '<path class="f" d="M9 20h8.5a3.5 3.5 0 0 0 .5-6.96A4.5 4.5 0 0 0 9.6 13.6 3.2 3.2 0 0 0 9 20z"/>',
+  media: '<path class="f" d="M5.5 5.5h13a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"/><path d="m10.2 9.3 4.6 2.7-4.6 2.7zM7 3.5v2M17 3.5v2M7 18.5v2M17 18.5v2"/>',
   news: '<path class="f" d="M6.5 4.5h12a1.5 1.5 0 0 1 1.5 1.5v12a2 2 0 0 1-2 2H6a2.5 2.5 0 0 1-2.5-2.5V8.5a1 1 0 0 1 1-1h2z"/><path d="M6.5 4.5v13a2 2 0 0 1-2 2M10 9h6M10 12.5h6M10 16h3.5"/>',
   outfit: '<path class="f" d="M9 3.8 4.2 6.2l-1.7 4.3 3 1.3L7 10.2v10.3h10V10.2l1.5 1.6 3-1.3-1.7-4.3L15 3.8a3 3 0 0 1-6 0z"/>',
   alarms: '<circle class="f" cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.3 1.5M3.8 6.8l2.8-2.8M20.2 6.8l-2.8-2.8M7.2 18.6l-1.6 1.9M16.8 18.6l1.6 1.9"/>',
@@ -177,7 +178,7 @@ const PATHS = {
 
 // The emoji each icon stands for in the "Classic emoji" style (when the caller gives none).
 export const ICON_EMOJI = {
-  news: "📰", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
+  media: "🎬", news: "📰", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
   add: "➕", edit: "✏️", delete: "🗑️", share: "📤", lock: "🔒", more: "⋯", pin: "📌", star: "⭐", heart: "💗", check: "✔️", close: "✖️",
   chevron: "›", undo: "↩️", repeat: "🔁", swap: "🔁", income: "📥", expense: "📤", download: "📥", filter: "🔎", info: "ℹ️", alert: "⚠️",
   bulb: "💡", sparkle: "✨", clock: "🕒", user: "🙋", users: "👫", grid: "▦", gear: "⚙️", doc: "📜", cup: "☕", glass: "🥛",
@@ -212,7 +213,7 @@ export const ICON_CATS = {
   together: ["budget", "lists", "habits", "wishes"],
   body: ["health", "period", "food", "exercise", "sleep", "water", "weight"],
   words: ["diary", "memos", "moods"],
-  day: ["weather", "news", "outfit", "alarms"],
+  day: ["weather", "news", "media", "outfit", "alarms"],
   play: ["pet", "watch", "ttt", "c4", "draw", "memory", "wyr", "cards", "rps", "word"],
 };
 const CAT_OF = Object.fromEntries(Object.entries(ICON_CATS).flatMap(([c, ks]) => ks.map((k) => [k, c])));
