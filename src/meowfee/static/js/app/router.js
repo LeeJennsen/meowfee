@@ -84,7 +84,7 @@ export function startApp() {
     watchAlarms();
     initMediaDock();
     loadItems("sound").then(() => syncMyMusic()).catch(() => {});   // your own music for "My music"
-    bus.on("prefs", () => { if (document.querySelector(".topbar")) { shell(); route(); } });   // settings arrived from your account
+    bus.on("prefs", () => { if (document.querySelector(".topbar")) { shell(); route({ keepScroll: true }); } });   // settings arrived from your account: redraw in place
   }
   initLayout();
   startI18n();
@@ -146,7 +146,7 @@ function sidebar() {
 addEventListener("meowfee:look", () => {
   const old = document.querySelector("aside.sidebar"); if (old) old.replaceWith(sidebar());
   const nav = document.querySelector("nav.nav"); if (nav) { nav.replaceWith(navBar()); updateBadge(); }
-  if (document.querySelector("#view") && !location.hash.startsWith("#/settings")) route();   // settings redraws itself
+  if (document.querySelector("#view") && !location.hash.startsWith("#/settings")) route({ keepScroll: true });   // settings redraws itself
 });
 // Long titles ("Appearance") shrink step by step until they fit beside the top-bar
 // buttons, instead of being cut off; short ones keep the full size. Refit when the
@@ -213,7 +213,9 @@ export function sharingPill() {
 }
 export function updatePill() { const p = $("#sharing-pill"); if (p) p.replaceWith(sharingPill()); }
 
-export function route() {
+// keepScroll: the same page drawn again (settings changed): stay where you were.
+export function route({ keepScroll = false } = {}) {
+  const y = keepScroll ? scrollY : 0;
   const parts = (location.hash.slice(2) || "home").split("/");
   let key = parts[0], params = parts.slice(1);
   if (parts.length > 1 && routes[`${parts[0]}/${parts[1]}`]) { key = `${parts[0]}/${parts[1]}`; params = parts.slice(2); }
@@ -224,6 +226,12 @@ export function route() {
   if (!view) return;
   clear(view);
   window.scrollTo(0, 0);
+  const backTo = () => {
+    if (!y) return;
+    let n = 0;
+    const tryScroll = () => { if (document.documentElement.scrollHeight - innerHeight >= y - 2 || ++n > 40) scrollTo(0, y); else requestAnimationFrame(tryScroll); };
+    requestAnimationFrame(tryScroll);
+  };
   current = key;
   $(".topbar .title").textContent = r.title(params);
   $(".topbar .title").classList.toggle("brand", key === "home");
@@ -239,15 +247,16 @@ export function route() {
   try { result = r.render(view, params); } catch (e) { console.error(e); view.append(h("p", "Something went wrong: " + e.message)); }
   // A screen may return its cleanup function directly, or a promise of one.
   if (typeof result?.then === "function") {
-    result.then((c) => { if (current === key && typeof c === "function") cleanup = c; else if (typeof c === "function") c(); enter(view); })
+    result.then((c) => { if (current === key && typeof c === "function") cleanup = c; else if (typeof c === "function") c(); if (!keepScroll) enter(view); backTo(); })
       .catch((e) => { console.error(e); fail(e); });
   } else {
     if (typeof result === "function") cleanup = result;
-    enter(view);
+    if (!keepScroll) enter(view);
+    backTo();
   }
 }
 export const currentRoute = () => current;
-export function rerender() { route(); }
+export function rerender() { route({ keepScroll: true }); }
 
 export function updateBadge() {
   for (const b of [$("#chat-badge"), $("#side-chat-badge")]) {

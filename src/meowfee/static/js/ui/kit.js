@@ -112,12 +112,18 @@ export function sectionKey(params, sections) {
 
 // Scroll positions per page, so Back lands where you left off.
 const positions = new Map();
-let restore = null, fromHash = "", tick = 0;
+let restore = null, fromHash = "", tick = 0, shown = "";
 addEventListener("scroll", () => {
   if (tick) return;
   tick = requestAnimationFrame(() => { tick = 0; positions.set(location.hash, scrollY); });
 }, { passive: true });
-addEventListener("popstate", () => { restore = { hash: location.hash, y: positions.get(location.hash) ?? 0 }; });
+// Only a real Back to another page restores that page's place. Closing a sheet also pops a
+// history entry, but the page stays the same: it must keep where you are, not jump back to
+// a position saved earlier (or the top) on the next redraw.
+addEventListener("popstate", () => {
+  if (location.hash === shown) { restore = null; return; }
+  restore = { hash: location.hash, y: positions.get(location.hash) ?? 0 };
+});
 addEventListener("hashchange", (e) => { fromHash = e.oldURL ? new URL(e.oldURL).hash : ""; });
 
 // History entries made here carry kitUp: where Back goes — true: the tool's home,
@@ -235,7 +241,10 @@ export function toolPage({ tool, sections, current, tabs = MAX_TABS, banners = n
   const items = rest.length ? [...tabbed, { key: "more", label: "More", icon: "grid" }] : tabbed;
   const sel = inMore ? "more" : current;
   const sec = all.find((s) => s.key === current);
-  if (restore && restore.hash === location.hash) {
+  const arrived = shown !== location.hash;
+  shown = location.hash;
+  if (restore && (restore.hash !== location.hash || !arrived)) restore = null; // a redraw of the same page keeps its place
+  if (restore) {
     const { y } = restore; restore = null;
     let n = 0;
     const tryScroll = () => { if (document.documentElement.scrollHeight - innerHeight >= y - 2 || ++n > 40) scrollTo(0, y); else requestAnimationFrame(tryScroll); };
@@ -351,7 +360,7 @@ export function segmented(options, value, onChange, { label = "View", small = fa
     options.map(([v, l, ic]) => h("button.k-seg-b", {
       type: "button", role: "radio", "aria-checked": String(v === value), tabindex: v === value ? "0" : "-1", onclick: () => pick(v),
     }, ic ? glyph(ic) : null, h("span", l))));
-  if (segFocus === label) requestAnimationFrame(() => { segFocus = null; el.querySelector("[aria-checked=true]")?.focus(); });
+  if (segFocus === label) requestAnimationFrame(() => { segFocus = null; el.querySelector("[aria-checked=true]")?.focus({ preventScroll: true }); });
   return el;
 }
 let segFocus = null;
