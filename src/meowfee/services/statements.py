@@ -726,6 +726,23 @@ TRANSFER_WORDS = re.compile(
 )
 
 
+# Money sent to or received from someone (not between your own accounts): the Transfer
+# category. Pay, bonuses, dividends and refunds that arrive by transfer keep their own.
+PERSON_TRANSFER = re.compile(
+    r"\bTRANSFER(RED)?\b|\bTRF\b|\bIBG\b|\bIBFT\b|DUITNOW[ _]?(TRANSFER|TRANS|RECEIVED?|RECEI)|\bRECEIVE[DS]? FROM\b|"
+    r"\bFROM WALLET\b|\bTO WALLET\b|\bPINDAHAN\b|\bMONEY SENT\b|\bSEND MONEY\b|\bINTERBANK\b",
+    re.I,
+)
+NOT_A_PLAIN_TRANSFER = re.compile(
+    r"SALARY|GAJI|PAYROLL|BONUS|DIVIDEN|INTEREST|FAEDAH|HIBAH|REFUND|CASH ?BACK|REVERSAL|\bQR\b|RELOAD|TOP ?UP|ZAKAT",
+    re.I,
+)
+
+
+def is_person_transfer(text: str) -> bool:
+    return bool(PERSON_TRANSFER.search(text or "")) and not NOT_A_PLAIN_TRANSFER.search(text or "")
+
+
 # Account names that say nothing about where money went ("Cash" would match "eWallet Cash Out").
 GENERIC = {"CASH", "SAVINGS", "SAVING", "WALLET", "EWALLET", "E-WALLET", "BANK", "ACCOUNT", "CURRENT", "MAIN", "SPENDING",
            "DEBIT", "CREDIT", "CARD", "MY", "THE", "JOINT", "PERSONAL", "OUR", "OURS"}  # fmt: skip
@@ -784,6 +801,12 @@ def suggest(
                     "to_account": a["id"],
                     "why": f"looks like a transfer {'to' if amount < 0 else 'from'} {a.get('name')}",
                 }
+    if is_person_transfer(up):
+        return {
+            "type": "income" if amount > 0 else "expense",
+            "cat": "Transfer",
+            "why": "a transfer to or from someone",
+        }
     for pat, cat, typ in DEFAULT_RULES:
         if re.search(pat, up):
             if typ == "income" and amount < 0:

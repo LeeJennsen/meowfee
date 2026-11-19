@@ -10,11 +10,19 @@ import { transactionForm } from "./forms.js";
 
 export function transactions(m, state, draw) {
   const f = (state.f ||= { q: "", type: "all", who: "all", cat: "", account: "", tag: "", all: false });
+  f.tkind ||= "all";
+  // Transfers: between your own accounts (internal), or to and from other people (external:
+  // spending or income in the Transfer category, e.g. "DuitNow transfer to Ali").
+  const internal = (x) => x.type === "transfer";
+  const external = (x) => (x.type === "expense" || x.type === "income" || !x.type) && x.cat === "Transfer";
+  const ofType = (x) => f.type === "all" || (f.type === "expense" ? isSpend(x)
+    : f.type === "transfer" ? (f.tkind === "internal" ? internal(x) : f.tkind === "external" ? external(x) : internal(x) || external(x))
+    : x.type === f.type);
   const tags = [...new Set(m.expense.flatMap((x) => x.tags || []))].sort();
   const q = f.q.trim().toLowerCase();
   const list = (f.type === "invest" ? [] : m.expense).filter((x) =>
     (f.all || txDay(x).startsWith(state.month)) &&
-    (f.type === "all" || (f.type === "expense" ? isSpend(x) : x.type === f.type)) &&
+    ofType(x) &&
     txInView(m, x) &&
     (!f.cat || x.cat === f.cat) && (!f.account || x.account === Number(f.account) || x.to_account === Number(f.account)) &&
     (!f.tag || (x.tags || []).includes(f.tag)) &&
@@ -58,9 +66,11 @@ export function transactions(m, state, draw) {
     h("div.row.tx-tools", search, button("Import", () => importSheet(m, f.account ? Number(f.account) : null), { icon: "download", aria: "Import a bank or e-wallet statement" })),
     segmented([["all", "All"], ["expense", "Spending"], ["income", "Income"], ["transfer", "Transfers"], ["invest", "Investments"], ["settle", "Settle-ups"]], f.type,
       (v) => { f.type = v; draw(); }, { label: "Kind of transaction", small: true }),
+    f.type === "transfer" ? segmented([["all", "All transfers"], ["internal", "Between my accounts"], ["external", "To & from others"]], f.tkind,
+      (v) => { f.tkind = v; draw(); }, { label: "Kind of transfer", small: true }) : null,
     disclosure("Filters", { open: !!state.txFilters || active > 0, onToggle: (o) => { state.txFilters = o; }, icon: "filter", sub: active ? "Some filters are on" : "Category, account, tag, all time" },
       h("div.filters",
-        sel("cat", [["", "Any category"], ...[...categories(m, "expense"), ...categories(m, "income")].map((c) => [c.name, `${c.emoji} ${c.name}`])], "Category"),
+        sel("cat", [["", "Any category"], ...[...categories(m, "expense"), ...categories(m, "income")].filter((c, i, all) => all.findIndex((d) => d.name === c.name) === i).map((c) => [c.name, `${c.emoji} ${c.name}`])], "Category"),
         sel("account", [["", "Any account"], ...m.account.filter((a) => inView(a)).map((a) => [a.id, a.name])], "Account"),
         tags.length ? sel("tag", [["", "Any tag"], ...tags.map((t) => [t, "#" + t])], "Tag") : null,
         h("button.btn.small.ghost", { onclick: () => { f.all = !f.all; draw(); } }, f.all ? "This month" : "All time"))),

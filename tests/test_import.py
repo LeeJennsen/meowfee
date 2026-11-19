@@ -396,3 +396,13 @@ def test_tng_tables_through_the_endpoint(pair):
         f"/api/finance/import/preview?account={tng}&name=t.pdf&table=GO%2B", content=pdf, headers=H
     ).json()
     assert pv["table"] == "GO+" and [r["amount"] for r in pv["rows"]] == [0.04, 100.0]
+
+
+@pytest.mark.parametrize(("desc", "amount", "typ", "cat"), [
+    ("DuitNow transfer to SITI AMINAH", -300, "expense", "Transfer"), ("Transfer to Wallet ALI", -13, "expense", "Transfer"),
+    ("Receive from Wallet ALI BIN ABU", 30, "income", "Transfer"), ("DuitNow received from SITI", 50, "income", "Transfer"),
+    ("TRANSFER TO NASIR", -20, "expense", "Transfer"),  # not "Food" for the NASI in Nasir
+    ("IBG TRANSFER FROM ACME SALARY", 6000, "income", "Salary"), ("DuitNow QR KEDAI MAMAK", -8, "expense", "Food")])  # fmt: skip
+def test_transfers_with_people_go_under_transfer(desc, amount, typ, cat):
+    s = st.suggest(desc, amount, [], [], 1)
+    assert (s["type"], s["cat"]) == (typ, cat)

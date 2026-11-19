@@ -18,10 +18,10 @@ export const DEFAULT_CATS = [
   ["🧾", "Fees & charges", "needs"], ["🏛️", "Tax", "needs"],
   ["🍔", "Food", "wants"], ["🎬", "Fun", "wants"], ["🛍️", "Shopping", "wants"], ["✈️", "Travel", "wants"], ["🎁", "Gifts", "wants"],
   ["💕", "Dates", "wants"], ["📱", "Subscriptions", "wants"], ["🤲", "Charity & zakat", "wants"], ["👨‍👩‍👧", "Family support", "needs"],
-  ["🐷", "Savings", "savings"], ["📈", "Investment", "savings"], ["📦", "Other", "wants"],
+  ["🐷", "Savings", "savings"], ["📈", "Investment", "savings"], ["↔️", "Transfer", "wants"], ["📦", "Other", "wants"],
 ];
 export const DEFAULT_INCOME = [["💰", "Salary", "income"], ["🎉", "Bonus", "income"], ["💸", "Side income", "income"], ["🏘️", "Rental", "income"],
-  ["📈", "Dividends", "income"], ["🏦", "Interest", "income"], ["🎁", "Gift", "income"], ["↩️", "Refund", "income"], ["📦", "Other income", "income"]];
+  ["📈", "Dividends", "income"], ["🏦", "Interest", "income"], ["🎁", "Gift", "income"], ["↩️", "Refund", "income"], ["↔️", "Transfer", "income"], ["📦", "Other income", "income"]];
 
 export const FEE_TYPES = [
   ["bank", "Bank / account fee"], ["card", "Card annual fee"], ["sst", "Service tax / GST / VAT on fees"], ["fx", "Currency conversion"],
