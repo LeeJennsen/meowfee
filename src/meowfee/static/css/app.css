@@ -2111,3 +2111,15 @@ details.suggest .chips { padding-top: 6px; }
 .inst-missing { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 14px; background: var(--me-tint, var(--paper-2)); }
 .inst-missing > .inst-logo { width: 2.4rem; height: 2.4rem; flex: none; border-radius: 10px; padding: 3px; box-sizing: border-box; }
 .inst-missing p { margin: 0 0 6px; }
+
+/* A button with a count on it lets the count sit over its edge instead of cutting it off
+   (round buttons otherwise clip their contents for the tap ripple). */
+.icon-btn:has(> .badge:not(.hidden)) { overflow: visible; }
+.badge { line-height: 1; white-space: nowrap; z-index: 2; }
+
+/* A profile photo fills its circle edge to edge: no coloured rim or 3D offset under it,
+   just a soft shadow, so it sits flat instead of floating. */
+.avatar:has(> .av-img), .avatar.sm:has(> .av-img), .avatar.you:has(> .av-img) {
+  background: var(--paper-2); box-shadow: 0 0 0 2px var(--raised), 0 2px 6px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.avatar > .av-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; border-radius: 50%; }
