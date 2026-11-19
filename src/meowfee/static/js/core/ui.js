@@ -59,6 +59,7 @@ export function formSheet(title, fields, onSubmit, { submit = "Save", extra } = 
           if (f.type === "checkbox") data[f.name] = el.checked;
           else if (f.type === "number" || f.type === "range") data[f.name] = el.value === "" ? null : Number(el.value);
           else if (f.type === "chips") data[f.name] = el.dataset.value || "";
+          else if (f.type === "custom") data[f.name] = el.get?.() ?? "";
           else data[f.name] = el.value.trim();
           if (f.required && (data[f.name] === "" || data[f.name] == null)) { toast(`${f.label} is needed`); el.focus?.(); return; }
         }
@@ -83,13 +84,15 @@ export function formSheet(title, fields, onSubmit, { submit = "Save", extra } = 
         form.append(h("label.row", { style: { margin: "6px 0 12px" } }, input, h("span", f.label)));
         inputs[f.name] = input;
         continue;
+      } else if (f.type === "custom") {
+        input = f.render(inputs); // a node with get() for its value
       } else if (f.type === "chips") {
         input = h("div.chips");
         input.dataset.value = f.value ?? "";
         for (const o of f.options) {
           const [v, l] = Array.isArray(o) ? o : [o, o];
           const c = h("button.chip" + (String(v) === String(f.value ?? "") ? ".on" : ""), {
-            type: "button",
+            type: "button", "data-v": v,
             onclick: () => { input.dataset.value = v; input.querySelectorAll(".chip").forEach((x) => x.classList.remove("on")); c.classList.add("on"); f.onPick?.(v, inputs); },
           }, l);
           input.append(c);

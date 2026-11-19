@@ -7,6 +7,7 @@ import { accountForm, adjustBalance } from "./forms.js";
 import { debtInfo, LOAN_KINDS, loanLead } from "./debts.js";
 import { assetsCard } from "./assets.js";
 import { importSheet } from "./import.js";
+import { relinkPrompt } from "./institutions.js";
 import { card, list, row, glyph, disclosure, button } from "../../ui/kit.js";
 import { accountLead, leadIcon } from "./typeicons.js";
 
@@ -30,6 +31,7 @@ export function accounts(m, state, draw, ctx) {
     ownerPill(a),
     button("See its transactions", () => { close(); state.f = { q: "", type: "all", who: "all", cat: "", account: String(a.id), tag: "", all: true }; ctx.go("tx"); }, { icon: "receipt", kind: "", small: false, block: true }),
     canEdit(a) ? button("Import a statement (CSV, Excel, PDF)", () => { close(); importSheet(m, a.id); }, { icon: "download", small: false, block: true }) : null,
+    canEdit(a) ? button("Find its transfers saved as spending or income", () => { close(); relinkPrompt(a, { quiet: false }); }, { icon: "chain", small: false, block: true }) : null,
     canEdit(a) ? button("Update the balance to match the bank", () => { close(); adjustBalance(m, a); }, { icon: "scale", small: false, block: true }) : null,
     canEdit(a) ? button("Edit, share or archive", () => { close(); accountForm(m, a); }, { icon: "edit", small: false, block: true }) : h("small.muted", "View only: it's theirs to update.")));
 

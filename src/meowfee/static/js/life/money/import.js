@@ -5,6 +5,7 @@
 // before, and checks the balance against the statement's closing balance.
 import { h, api, store, sheet, money, toast, fail, loadItems, bus, addItem, dateLabel } from "../../core.js";
 import { mine } from "../common.js";
+import { logo, relinkPrompt } from "./institutions.js";
 import { ACCOUNT_TYPES, categories, canEdit, isLiability, accountBalance, curOf, linkPrivate, loadMoney } from "./shared.js";
 
 const ROLES = [["date", "Date"], ["desc", "Description"], ["desc2", "More description"], ["amount", "Amount (+/−)"], ["debit", "Money out (debit)"], ["credit", "Money in (credit)"], ["balance", "Balance"], ["sign", "DR / CR or type column"], ["status", "Status (failed lines skipped)"]];
@@ -35,7 +36,7 @@ export function importSheet(m, accountId = null) {
         if (table) q.set("table", table);
         const pv = await api(`/api/finance/import/preview?${q}`, { method: "POST", raw: bytes, type: "application/octet-stream" });
         mapping = pv.mapping; table = pv.table || "";
-        box.replaceChildren(review(m, pv, close, (newMap) => { mapping = newMap; read(); }, (t) => { table = t; read(); }));
+        box.replaceChildren(review(m, pv, close, (newMap) => { mapping = newMap; read(); }, (t) => { table = t; read(); }, read));
       } catch (e) { box.replaceChildren(h("p.warn-text", e.message), h("small.muted", "Tip: from your bank's website, download the transaction history as CSV or Excel; PDF e-statements work too unless they're scanned images.")); }
     };
     file.addEventListener("change", async () => {
@@ -61,7 +62,7 @@ export function importSheet(m, accountId = null) {
 }
 
 // The preview: what will be added, linked or skipped, each line editable.
-function review(m, pv, close, remap, retable) {
+function review(m, pv, close, remap, retable, reread) {
   const acc = m.account.find((a) => a.id === pv.account), cur = pv.currency || curOf(acc);
   const others = m.account.filter((a) => a.id !== pv.account && !a.archived);
   const catsFor = (t) => (t === "income" ? categories(m, "income") : categories(m, "expense")).map((c) => c.name);
@@ -119,7 +120,7 @@ function review(m, pv, close, remap, retable) {
   const refresh = () => {
     const add = rows.filter((r) => r.status === "new" && r.keep).length, link = rows.filter((r) => r.status === "match" && r.link).length;
     const missing = rows.filter(needsCat).length, noTo = rows.filter((r) => r.keep && r.type === "transfer" && !r.to_account).length;
-    counts.textContent = `${pv.rows.length} lines: ${pv.counts.new} new, ${pv.counts.match} already typed in, ${pv.counts.imported} imported before${pv.skipped ? `, ${pv.skipped} other line${pv.skipped > 1 ? "s" : ""} skipped (headings, opening balance…)` : ""}.`
+    counts.textContent = `${pv.rows.length} lines: ${pv.counts.new} new, ${pv.counts.match} already in Meowfee, ${pv.counts.imported} imported before${pv.skipped ? `, ${pv.skipped} other line${pv.skipped > 1 ? "s" : ""} skipped (headings, opening balance…)` : ""}.`
       + (missing ? ` ${missing} without a category will go under Other.` : "");
     go.textContent = add + link ? `Add ${add}${link ? ` and link ${link}` : ""}` : "Nothing to add";
     go.disabled = !(add + link) || noTo > 0;
@@ -162,8 +163,31 @@ function review(m, pv, close, remap, retable) {
       s.addEventListener("change", () => retable(s.value));
       return s;
     })()) : null;
+  // Accounts this statement moves money to and from that aren't in Meowfee yet: add them
+  // here, and those lines become transfers instead of spending and income.
+  const missing = (pv.missing || []).map((x) => {
+    const add = h("button.btn.small", `Add a ${x.name} account`);
+    add.addEventListener("click", async () => {
+      add.disabled = true; add.textContent = "Adding…";
+      try {
+        const shared = acc?.joint ? { joint: true, private: false } : { private: true };
+        const made = await addItem("account", { name: x.name, type: x.type, inst: x.inst, institution: x.name, currency: cur || curOf(acc),
+          opening: x.opening != null && x.table ? x.opening : 0, ...shared });
+        if (!m.account.some((a) => a.id === made.id)) m.account.push(made);
+        toast(`Added ${x.name}${x.table ? `. Import this same file into ${x.name} afterwards for its own table (${x.table})` : ""}`);
+        await relinkPrompt(made); // lines from an earlier import that belong to it
+        reread();
+      } catch (e) { fail(e); add.disabled = false; add.textContent = `Add a ${x.name} account`; }
+    });
+    const what = [x.lines ? `moves money to and from ${x.name} on ${x.lines} line${x.lines > 1 ? "s" : ""}` : null,
+      x.table ? `has a separate ${x.table} table (${x.table_lines || 0} lines)` : null].filter(Boolean).join(" and ");
+    return h("div.inst-missing", logo(x.inst), h("div.grow", h("p", `This statement ${what}, but there's no ${x.name} account in Meowfee. `,
+      x.lines ? "Add it and those lines become transfers, not spending and income." : ""),
+      x.table && x.opening != null ? h("small.muted", `It starts with ${money(x.opening, cur)} in it (from the ${x.table} table).`) : null, add));
+  });
   draw();
   return h("div.stack",
+    ...missing,
     tablePick,
     counts,
     pv.signs_unknown ? h("p.warn-text", "This file doesn't say which lines are money in. They're all counted as spending: change the ones that were money in to Income or Transfer.")

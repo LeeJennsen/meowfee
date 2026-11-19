@@ -726,6 +726,27 @@ TRANSFER_WORDS = re.compile(
 )
 
 
+# Account names that say nothing about where money went ("Cash" would match "eWallet Cash Out").
+GENERIC = {"CASH", "SAVINGS", "SAVING", "WALLET", "EWALLET", "E-WALLET", "BANK", "ACCOUNT", "CURRENT", "MAIN", "SPENDING",
+           "DEBIT", "CREDIT", "CARD", "MY", "THE", "JOINT", "PERSONAL", "OUR", "OURS"}  # fmt: skip
+
+
+def _name_keys(a: dict[str, Any]) -> list[str]:
+    keys = []
+    for k in (a.get("name"), a.get("institution")):
+        words = re.findall(r"[A-Z0-9+&'-]+", str(k or "").upper())
+        if len(str(k or "").strip()) >= 3 and words and not all(w in GENERIC for w in words):
+            keys.append(" ".join(words))
+    return keys
+
+
+def _says(up: str, key: str) -> bool:
+    """The words of `key`, as whole words, in the line."""
+    return bool(
+        re.search(r"(?<![A-Z0-9])" + r"\W*".join(re.escape(w) for w in key.split()) + r"(?![A-Z0-9])", up)
+    )
+
+
 def suggest(
     desc: str, amount: float, rules: list[dict[str, Any]], accounts: list[dict[str, Any]], account_id: int
 ) -> dict[str, Any]:
@@ -749,9 +770,13 @@ def suggest(
         for a in accounts:
             if a["id"] == account_id:
                 continue
-            keys = [k for k in (a.get("name"), a.get("institution")) if k and len(k) >= 3]
-            if any(k.upper() in up for k in keys) or (
-                re.search(r"TNG|TOUCH ?N ?GO", up) and re.search(r"TOUCH|TNG", str(a.get("name", "")).upper())
+            if (
+                any(_says(up, k) for k in _name_keys(a))
+                or any(p.search(up) for p in a.get("_pats", []))
+                or (
+                    re.search(r"TNG|TOUCH ?N ?GO", up)
+                    and re.search(r"TOUCH|TNG", str(a.get("name", "")).upper())
+                )
             ):
                 return {
                     "type": "transfer",
@@ -797,11 +822,20 @@ def effect(x: dict[str, Any], account_id: int) -> float | None:
 def preview(items: list[dict[str, Any]], existing: list[dict[str, Any]], account_id: int, rules: list[dict[str, Any]],
             accounts: list[dict[str, Any]]) -> list[dict[str, Any]]:  # fmt: skip
     """Each line with its reference, suggestion and any duplicate it matches."""
-    imported = {x.get("import_ref") for x in existing if x.get("import_ref")}
-    # Transactions typed in by hand on this account that a line can match (each once).
+    imported = {r for x in existing for r in (x.get("import_ref"), x.get("import_ref_to")) if r}
+    # Transactions a line can match (each once): typed in by hand on this account, or a
+    # transfer imported from the other account's statement (the wallet's "eWallet Cash Out"
+    # is the same money as GO+'s "GO+ Cash In").
     pool = []
     for x in existing:
-        if x.get("import_ref") or not x.get("date"):
+        if not x.get("date"):
+            continue
+        other_side = (
+            x.get("type") == "transfer"
+            and x.get("import_acc") not in (None, account_id)
+            and not x.get("import_ref_to")
+        )
+        if x.get("import_ref") and not other_side:
             continue
         e = effect(x, account_id)
         if e is not None:

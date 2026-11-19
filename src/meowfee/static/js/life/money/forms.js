@@ -4,6 +4,7 @@ import { mine } from "../common.js";
 import { rulesSheet } from "./rules.js";
 import { segmented, kicon, glyph } from "../../ui/kit.js";
 import { setAsideForm } from "./setaside.js";
+import { instPicker, relinkPrompt } from "./institutions.js";
 import { countries, ruleState, suggestRelief } from "./shared.js";
 import { ACCOUNT_TYPES, FEE_TYPES, CURRENCIES, MANUAL_ONLY, categories, cfgOf, saveCfg, isLiability, accountBalance, addPeriod, currencyOptions, fx, curOf, missingRates, canEdit, sharingOf, sharingFields, sharingField, applySharing, linkPrivate, revealLinked } from "./shared.js";
 
@@ -179,13 +180,21 @@ const EVERYDAY = ["bank", "cash", "ewallet", "other"];
 export function accountForm(m, a = {}) {
   const liab = isLiability(a);
   const types = Object.entries(ACCOUNT_TYPES).filter(([k]) => EVERYDAY.includes(k) || k === a.type);
+  let picker = null;
+  // Picking "Maybank" fills in the name (if empty) and the type.
+  const picked = (inputs) => (x) => {
+    if (inputs.name && !inputs.name.value.trim()) inputs.name.value = x.name;
+    const chip = inputs.type?.querySelector(`.chip[data-v="${x.type}"]`);
+    if (chip) chip.click();
+  };
   const close = formSheet(a.id ? "Edit account" : "Add an account", [
     { name: "name", label: "Name", value: a.name || "", required: true, placeholder: "Maybank savings, Touch 'n Go, cash…" },
     { name: "type", label: "Type", type: "chips", value: a.type || "bank", options: types.map(([k, [e, l]]) => [k, `${e} ${l}`]) },
     { name: "opening", label: liab ? "Amount owed when you started" : "Balance when you started", type: "number", value: a.id ? Math.abs(a.opening || 0) : "", inputmode: "decimal",
       hint: "Transactions you add with this account move the balance from here." },
     { name: "currency", label: "Currency", type: "select", value: a.currency || fx.base, options: currencyOptions() },
-    { name: "institution", label: "Bank / provider (optional)", value: a.institution || "", placeholder: "Maybank, DBS, BCA, Wise…" },
+    { name: "institution", label: "Bank / e-wallet (optional)", type: "custom", render: (inputs) => (picker = instPicker(a, picked(inputs))),
+      hint: "Pick it from the list for its logo, and so imported statements know which lines are moves to or from it." },
     { name: "rate", label: liab ? "Interest charged (% a year)" : "Interest earned (% a year, optional)", type: "number", value: a.rate ?? "", step: "0.01", inputmode: "decimal" },
     sharingField(a, "private"),
     { name: "emoji", label: "Icon (optional)", value: a.emoji || "" },
@@ -194,9 +203,12 @@ export function accountForm(m, a = {}) {
     const owed = ACCOUNT_TYPES[d.type]?.[2] === "liability";
     const out = { ...d, opening: (owed ? -1 : 1) * Math.abs(d.opening || 0), rate: d.rate === null ? null : d.rate };
     delete out.sharing;
+    out.inst = picker?.inst || null;
     if (!a.id) out.private = true;
     applySharing(out, d, a);
-    a.id ? await saveItem("account", a.id, out) : await addItem("account", out);
+    const saved = a.id ? await saveItem("account", a.id, out) : await addItem("account", out);
+    // A new account, or one now named differently: were moves to or from it imported before it existed?
+    if (!a.id || out.inst !== (a.inst || null) || out.name !== a.name) setTimeout(() => relinkPrompt(saved), 300);
     if (a.id && a.private && out.private === false) {
       const n = await revealLinked(m, a.id);
       if (n) toast(`Shared. Its ${n} transaction${n > 1 ? "s are" : " is"} now visible to both of you.`);

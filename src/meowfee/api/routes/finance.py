@@ -2,7 +2,7 @@ import re
 from datetime import date, timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from meowfee.api.deps import CtxDep, UserDep
@@ -10,7 +10,7 @@ from meowfee.core.errors import BadRequest, NotFound
 from meowfee.core.time import utcnow
 from meowfee.finance import payroll
 from meowfee.finance.rules import RuleError
-from meowfee.services import checkin, finance, fx, imports, receipts, rules_feed
+from meowfee.services import checkin, finance, fx, imports, institutions, receipts, rules_feed
 
 router = APIRouter(prefix="/api/finance", tags=["finance"])
 
@@ -179,6 +179,42 @@ async def import_preview(
         _phone_today(today, ctx.settings.tz_offset_hours),
         table[:40] or None,
     )
+
+
+@router.get("/institutions")
+async def institution_list(user: UserDep):
+    """Banks, e-wallets and platforms for the account picker."""
+    return {"institutions": institutions.public()}
+
+
+@router.get("/logo/{inst_id}")
+async def institution_logo(inst_id: str, user: UserDep, ctx: CtxDep):
+    """An institution's official logo, read from its website once and kept on this server."""
+    got = await institutions.logo(inst_id[:40], ctx.settings.media_dir.parent / "logos")
+    if got is None:
+        raise NotFound("No logo")
+    return Response(
+        got[0],
+        media_type=got[1],
+        headers={"Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.get("/relink")
+async def relink_preview(account: int, user: UserDep, ctx: CtxDep):
+    """Transactions already saved elsewhere that moved money to or from this account."""
+    return await imports.relink_candidates(ctx, user, account)
+
+
+class RelinkIn(BaseModel):
+    account: int
+    ids: Annotated[list[int], Field(max_length=5000)]
+
+
+@router.post("/relink")
+async def relink_apply(body: RelinkIn, user: UserDep, ctx: CtxDep):
+    """Turn them into transfers with this account."""
+    return await imports.relink(ctx, user, body.account, body.ids)
 
 
 class ImportLine(BaseModel):
