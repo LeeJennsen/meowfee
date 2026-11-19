@@ -359,8 +359,6 @@ STATUS_LEAD = re.compile(r"^(SUCCESS(FUL)?|COMPLETED?|PENDING|PROCESSING)\b\s*",
 DIRECTION: list[tuple[re.Pattern[str], int]] = [
     (re.compile(p, re.I), s)
     for p, s in [
-        (r"GO\s*\+?\s*CASH\s*-?\s*IN", -1),  # wallet -> GO+
-        (r"GO\s*\+?\s*CASH\s*-?\s*OUT", 1),  # GO+ -> wallet
         (
             r"\b(TRANSFER(RED)?|PAYMENT|PAY|SEN[DT]|MONEY SENT)\s+TO\b|\bTO WALLET\b|\bDUITNOW\s*(QR|PAY|TRANSFER(?!\s+FROM))\b",
             -1,
@@ -383,11 +381,41 @@ DIRECTION: list[tuple[re.Pattern[str], int]] = [
 ]
 
 
+# Touch 'n Go GO+: money moved from the wallet into GO+ is money out of the wallet, and back
+# (or GO+ earnings) is money in. The words can be split up when a PDF wraps the line
+# ("GO+ Cash" ... "In"), so they're looked for anywhere in it.
+GO_PLUS = re.compile(r"\bGO\s*\+|\bGO\s*PLUS\b|\bGOPLUS\b", re.I)
+GO_PLUS_IN = re.compile(
+    r"\bCASH\W*OUT\b|\bWITHDRAW\w*|\bREDEEM\w*|\bREDEMPTION\b|\bFROM\s+GO\b|\bEARNINGS?\b|\bRETURNS?\b|\bPROFIT\b|\bINTEREST\b",
+    re.I,
+)
+GO_PLUS_OUT = re.compile(
+    r"\bCASH\W*IN\b|\bTOP\W*UP\b|\bDEPOSIT\b|\bINVEST\w*|\bSUBSCRI\w*|\bTO\s+GO\b|\bAUTO\W*CASH\W*IN\b", re.I
+)
+
+
+def _go_plus(t: str) -> int | None:
+    if not GO_PLUS.search(t):
+        return None
+    if GO_PLUS_IN.search(t):
+        return 1
+    if GO_PLUS_OUT.search(t):
+        return -1
+    if re.search(r"\bCASH\b", t, re.I):  # "GO+ Cash ... In" / "... Out", wrapped apart
+        if re.search(r"\bOUT\b", t, re.I):
+            return 1
+        if re.search(r"\bIN\b", t, re.I):
+            return -1
+    return None
+
+
 def direction(text: str) -> int | None:
     """+1 money in, −1 money out, None if the words don't say."""
     t = str(text or "").strip()
     if not t:
         return None
+    if (g := _go_plus(t)) is not None:
+        return g
     for pat, sign in DIRECTION:
         if pat.search(t):
             return sign

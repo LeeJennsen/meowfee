@@ -311,3 +311,26 @@ def test_preview_and_commit_endpoints(pair):
         ).status_code
         == 404
     )
+
+
+@pytest.mark.parametrize(("text", "sign"), [
+    ("GO+ Cash In", -1), ("GO + Cash-In", -1), ("GOplus Cash In", -1), ("Cash In to GO+", -1), ("GO+ Auto Cash In", -1),
+    ("GO+ Top Up", -1), ("GO+ Deposit", -1), ("GO+ Cash 123 GO+ In", -1),  # a PDF wrapped "In" onto the next line
+    ("GO+ Cash Out", 1), ("GO+ Withdrawal", 1), ("GO+ Daily Earnings", 1), ("Reload", 1), ("Payment", -1)])  # fmt: skip
+def test_go_plus_direction(text, sign):
+    assert st.direction(text) == sign
+
+
+def test_go_plus_cash_in_wrapped_in_pdf_with_wallet_unchanged():
+    # Cashed in to GO+ straight from a card: the wallet balance doesn't move, the words decide.
+    lines = [
+        "Date Status Transaction Type Reference Description Details Amount (RM) Wallet Balance",
+        "16/11/2026 Success GO+ Cash 9101 GO+ RM 200.00 RM 50.00",
+        "In",
+        "15/11/2026 Success Payment 9100 KFC RM 12.00 RM 50.00",
+        "14/11/2026 Success Reload 9099 Maybank RM 62.00 RM 62.00",
+    ]
+    header, rows = st.read(_pdf(lines), "tng.pdf")
+    out = st.normalise(header, rows, st.guess_mapping(header, rows), date(2026, 11, 19))
+    go = next(x for x in out["items"] if "GO+" in x["desc"])
+    assert go["amount"] == -200.0 and not go.get("uncertain")
