@@ -165,6 +165,9 @@ async function renderMap(view) {
     stage, info);
 
   const map = L.map(box, { zoomControl: true }).setView([20, 0], 2);
+  // Set when you leave the map: anything still waiting (the server, your location, a timer)
+  // must not touch a map that's been taken down.
+  let gone = false;
   tiles(map).addTo(map);
   const layers = { partner: null, partnerAcc: null, me: null, link: null, trail: null, places: L.layerGroup().addTo(map) };
   // Your own dot from this device, even if you don't share your location with your partner.
@@ -180,6 +183,7 @@ async function renderMap(view) {
   }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 
   function drawPins() {
+    if (gone) return;
     const p = store.live.partner?.location, me = here || store.live.me?.location;
     for (const k of ["partner", "partnerAcc", "me", "link"]) if (layers[k]) { map.removeLayer(layers[k]); layers[k] = null; }
     if (p) {
@@ -235,13 +239,14 @@ async function renderMap(view) {
     if (which === "partner" && p) map.setView([p.lat, p.lng], 16);
     else if (which === "me" && (here || me)) map.setView([(here || me).lat, (here || me).lng], 16);
     else if (which === "both" && p && me) map.fitBounds([[p.lat, p.lng], [me.lat, me.lng]], { padding: [40, 40], maxZoom: 16 });
-    else if (which === "me" && navigator.geolocation) navigator.geolocation.getCurrentPosition((pos) => map.setView([pos.coords.latitude, pos.coords.longitude], 15), () => toast("Couldn't get your location"));
+    else if (which === "me" && navigator.geolocation) navigator.geolocation.getCurrentPosition((pos) => !gone && map.setView([pos.coords.latitude, pos.coords.longitude], 15), () => toast("Couldn't get your location"));
     else toast("No location yet");
   }
   async function drawTrail() {
     if (layers.trail) { map.removeLayer(layers.trail); layers.trail = null; }
     if (!showTrail) return;
     const pts = await api("/api/locations?who=partner&hours=24");
+    if (gone) return;
     if (pts.length < 2) { toast("No trail for today yet"); return; }
     layers.trail = L.layerGroup([
       L.polyline(pts.map((x) => [x.lat, x.lng]), { color: accent(), weight: 4, opacity: .7 }),
@@ -252,6 +257,7 @@ async function renderMap(view) {
   async function drawPlaces() {
     layers.places.clearLayers();
     const places = await loadItems("place");
+    if (gone) return;
     for (const pl of places) {
       L.circle([pl.lat, pl.lng], { radius: pl.radius || 150, color: "#8b5cf6", weight: 1, fillOpacity: 0.1 }).addTo(layers.places);
       L.marker([pl.lat, pl.lng], { icon: L.divIcon({ className: "", html: `<div style="font-size:22px">${esc(String(pl.emoji || "⭐").slice(0, 8))}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }) })
@@ -280,7 +286,7 @@ async function renderMap(view) {
 
   drawPins(); drawPlaces();
   focus(store.live.partner?.location && store.live.me?.location ? "both" : store.live.partner?.location ? "partner" : "me");
-  setTimeout(() => map.invalidateSize(), 200);
+  setTimeout(() => !gone && map.invalidateSize(), 200);
   const offs = [bus.on("live", drawPins), bus.on("mylocation", drawPins), bus.on("items", ({ kind }) => kind === "place" && drawPlaces())];
-  return () => { nav.destroy(); offs.forEach((o) => o()); if (watch != null) navigator.geolocation.clearWatch(watch); map.remove(); };
+  return () => { gone = true; nav.destroy(); offs.forEach((o) => o()); if (watch != null) navigator.geolocation.clearWatch(watch); map.remove(); };
 }

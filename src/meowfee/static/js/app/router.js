@@ -214,7 +214,10 @@ export function sharingPill() {
 export function updatePill() { const p = $("#sharing-pill"); if (p) p.replaceWith(sharingPill()); }
 
 // keepScroll: the same page drawn again (settings changed): stay where you were.
+// Every page change gets a number; only the newest one may show anything or keep its cleanup.
+let navSeq = 0;
 export function route({ keepScroll = false } = {}) {
+  const seq = ++navSeq;
   const y = keepScroll ? scrollY : 0;
   const parts = (location.hash.slice(2) || "home").split("/");
   let key = parts[0], params = parts.slice(1);
@@ -222,9 +225,13 @@ export function route({ keepScroll = false } = {}) {
   const r = routes[key] || routes.home;
   if (typeof cleanup === "function") { try { cleanup(); } catch (e) { console.error(e); } }
   cleanup = null;
-  const view = $("#view");
-  if (!view) return;
-  clear(view);
+  const old = $("#view");
+  if (!old) return;
+  // A brand-new screen area for every page: a page you left while it was still loading
+  // (Money waiting on exchange rates…) finishes into the old, discarded one instead of
+  // drawing over the page you went to.
+  const view = h("main", { id: "view" });
+  old.replaceWith(view);
   window.scrollTo(0, 0);
   const backTo = () => {
     if (!y) return;
@@ -243,17 +250,24 @@ export function route({ keepScroll = false } = {}) {
   const grp = document.querySelector(`.side-group[data-k="${key.split("/")[0]}"]`);
   if (grp && key.includes("/") && !grp.classList.contains("open")) toggleGroup(grp.dataset.k, grp);
   if (coupleOnly(key)) { forTwo(view, key); enter(view); return; }
+  const latest = () => seq === navSeq;
+  // A page that couldn't load says so where it would have been, with a way to try again.
+  const broke = (e) => {
+    console.error(e);
+    if (!latest()) return;
+    view.replaceChildren(h("div.card.center", h("p", "This page didn't load."), h("small.muted", String(e?.message || e || "")), h("div.spacer"),
+      h("button.btn", { onclick: () => route() }, "Try again")));
+  };
   let result;
-  try { result = r.render(view, params); } catch (e) { console.error(e); view.append(h("p", "Something went wrong: " + e.message)); }
-  // A screen may return its cleanup function directly, or a promise of one.
-  if (typeof result?.then === "function") {
-    result.then((c) => { if (current === key && typeof c === "function") cleanup = c; else if (typeof c === "function") c(); if (!keepScroll) enter(view); backTo(); })
-      .catch((e) => { console.error(e); fail(e); });
-  } else {
-    if (typeof result === "function") cleanup = result;
-    if (!keepScroll) enter(view);
-    backTo();
-  }
+  try { result = r.render(view, params); } catch (e) { broke(e); }
+  // A screen may return its cleanup function directly, or a promise of one. If you've
+  // already moved on, it's cleaned up straight away instead of lingering.
+  const settle = (c) => {
+    if (latest()) { if (typeof c === "function") cleanup = c; if (!keepScroll) enter(view); backTo(); }
+    else if (typeof c === "function") { try { c(); } catch (e) { console.error(e); } }
+  };
+  if (typeof result?.then === "function") result.then(settle, broke);
+  else settle(result);
 }
 export const currentRoute = () => current;
 export function rerender() { route({ keepScroll: true }); }
