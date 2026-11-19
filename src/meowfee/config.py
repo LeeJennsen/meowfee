@@ -70,6 +70,12 @@ class Settings(BaseSettings):
         default=60, description="Finished media jobs and their files are deleted after this long"
     )
     media_jobs_per_hour: int = Field(default=10, description="Media jobs each person may start per hour")
+    media_unlock_tries_per_file: int = Field(
+        default=5, description="Wrong passwords allowed per uploaded file per hour (Unlock)"
+    )
+    media_unlock_wrong_per_hour: int = Field(
+        default=20, description="Wrong passwords allowed per person per hour (Unlock)"
+    )
 
     # Sign-up and the Android app
     registration: Literal["open", "code", "closed"] = Field(

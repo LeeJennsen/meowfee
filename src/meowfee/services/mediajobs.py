@@ -36,7 +36,7 @@ MAX_STORED_PER_USER = 5  # finished or running jobs a person can keep at once (d
 class Job:
     id: str
     user_id: int
-    kind: str  # "download" | "convert"
+    kind: str  # "download" | "convert" | "unlock"
     label: str  # the site (download) or the original file name (convert)
     to: str  # target format
     mode: str = ""  # download: audio | video
@@ -44,6 +44,7 @@ class Job:
     progress: float | None = None
     error: str | None = None
     name: str | None = None  # result file name shown to the person
+    note: str = ""  # a short remark about the result ("Restrictions removed")
     path: Path | None = None
     size: int = 0
     dir: Path | None = None
@@ -197,6 +198,7 @@ class MediaJobs:
             "position": self.position(job),
             "error": job.error,
             "name": job.name,
+            "note": job.note,
             "size": job.size if job.status == "done" else None,
             "created_at": datetime.fromtimestamp(job.created, UTC).isoformat(),
             "expires_at": datetime.fromtimestamp(job.expires, UTC).isoformat() if job.expires else None,

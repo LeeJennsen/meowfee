@@ -276,6 +276,26 @@ export const TEXT = {
   "That didn't work.": ["没有成功。", "Tidak berjaya."],
   "That didn't work. Try again.": ["没有成功，请再试一次。", "Tidak berjaya. Cuba lagi."],
   "Expires in a minute": ["1 分钟后到期", "Tamat dalam seminit"],
+  // media: unlock
+  "Unlock": ["解锁", "Buka kunci"],
+  "Unlock a file": ["解锁文件", "Buka kunci fail"],
+  "Password": ["密码", "Kata laluan"],
+  "File password": ["文件密码", "Kata laluan fail"],
+  "Unlocking": ["正在解锁", "Membuka kunci"],
+  "Password removed": ["已移除密码", "Kata laluan dialih keluar"],
+  "Restrictions removed": ["已移除限制", "Sekatan dialih keluar"],
+  "Only unlock files you're allowed to open. Your password isn't saved.": ["只解锁你有权打开的文件。你的密码不会被保存。", "Hanya buka kunci fail yang anda dibenarkan buka. Kata laluan anda tidak disimpan."],
+  "PDF, Word, Excel, PowerPoint or ZIP files that have a password.": ["带密码的 PDF、Word、Excel、PowerPoint 或 ZIP 文件。", "Fail PDF, Word, Excel, PowerPoint atau ZIP yang ada kata laluan."],
+  "Unlocking works for PDF, Word/Excel/PowerPoint and ZIP files": ["解锁适用于 PDF、Word/Excel/PowerPoint 和 ZIP 文件", "Buka kunci berfungsi untuk fail PDF, Word/Excel/PowerPoint dan ZIP"],
+  "That kind of file can't be unlocked here.": ["这里无法解锁这种文件。", "Jenis fail ini tidak boleh dibuka kuncinya di sini."],
+  "That password isn't right": ["密码不正确", "Kata laluan tidak betul"],
+  "Type the file's password": ["请输入文件密码", "Taip kata laluan fail"],
+  "Too many wrong passwords. Try again later.": ["密码错误次数过多，请稍后再试。", "Terlalu banyak kata laluan salah. Cuba lagi nanti."],
+  "That file isn't password protected, so there is nothing to unlock": ["这个文件没有设置密码，无需解锁", "Fail ini tiada kata laluan, jadi tiada apa untuk dibuka kuncinya"],
+  "This ZIP has file names that aren't safe, so it was not opened": ["这个 ZIP 的文件名不安全，因此没有打开", "Fail ZIP ini mempunyai nama fail yang tidak selamat, jadi ia tidak dibuka"],
+  "Couldn't unlock that file": ["无法解锁这个文件", "Tidak dapat membuka kunci fail ini"],
+  "Couldn't unlock that PDF": ["无法解锁这个 PDF", "Tidak dapat membuka kunci PDF ini"],
+  "Couldn't unlock that ZIP": ["无法解锁这个 ZIP", "Tidak dapat membuka kunci ZIP ini"],
 };
 Object.assign(TEXT, {   // Muji café branding
   "Muji café": ["Muji 咖啡馆", "Kafe Muji"],
@@ -287,6 +307,10 @@ Object.assign(TEXT, {   // Muji café branding
 });
 export const PATTERNS = {
   // media
+  "Unlocking {1}": ["正在解锁 {1}", "Membuka kunci {1}"],
+  "This ZIP has more than {1} files": ["这个 ZIP 的文件超过 {1} 个", "Fail ZIP ini mempunyai lebih daripada {1} fail"],
+  "This ZIP unpacks to more than {1} MB": ["这个 ZIP 解压后超过 {1} MB", "Fail ZIP ini dibuka melebihi {1} MB"],
+  "PDF, Word, Excel, PowerPoint or ZIP, up to {1} MB.": ["PDF、Word、Excel、PowerPoint 或 ZIP，最大 {1} MB。", "PDF, Word, Excel, PowerPoint atau ZIP, sehingga {1} MB."],
   "Works best with {1} and similar sites. YouTube often blocks servers, so it may not work.": ["{1} 等类似网站效果最好。YouTube 常常屏蔽服务器，可能无法使用。", "Paling berkesan dengan {1} dan laman serupa. YouTube sering menyekat pelayan, jadi mungkin tidak berfungsi."],
   "Only download things you have the right to. Up to {1} MB, {2} min of video or {3} h of audio.": ["只下载你有权下载的内容。最大 {1} MB，视频最长 {2} 分钟，音频最长 {3} 小时。", "Muat turun hanya perkara yang anda berhak. Sehingga {1} MB, video {2} min atau audio {3} jam."],
   "Audio, video, images or PDF, up to {1} MB.": ["音频、视频、图片或 PDF，最大 {1} MB。", "Audio, video, imej atau PDF, sehingga {1} MB."],

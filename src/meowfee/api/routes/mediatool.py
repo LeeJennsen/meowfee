@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import mimetypes
 from pathlib import Path
 from typing import Literal
@@ -12,8 +13,9 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from meowfee.api.deps import CtxDep, UserDep
-from meowfee.core.errors import BadRequest, NotFound, TooLarge, TooMany, Unsupported
+from meowfee.core.errors import AppError, BadRequest, NotFound, TooLarge, TooMany, Unsupported
 from meowfee.services import mediatool as mt
+from meowfee.services import mediaunlock as mu
 from meowfee.services.mediajobs import MediaJobs
 
 router = APIRouter(tags=["media tool"])
@@ -57,13 +59,14 @@ async def _claim(request: Request, ctx, user) -> MediaJobs:
 async def info(request: Request, user: UserDep, ctx: CtxDep):
     s = ctx.settings
     if not s.media_tool:
-        return {"enabled": False, "download": False, "convert": False}
+        return {"enabled": False, "download": False, "convert": False, "unlock": False}
     c = _caps()
     download = c["ffmpeg"] and c["yt_dlp"]
     return {
         "enabled": True,
         "download": download,
         "convert": bool(c["audio"] or c["video"] or c["image"]),
+        "unlock": True,
         "available": c,
         "download_formats": {
             "audio": [f for f in mt.TARGETS["audio"]] if download else [],
@@ -120,19 +123,24 @@ async def start_download(body: DownloadIn, request: Request, user: UserDep, ctx:
     return {"job": jobs.out(job)}
 
 
+MAX_TEXT_FIELD = 1024  # bytes: the longest "format" or password we accept
+
+
 class _TooBig(Exception):
     pass
 
 
-async def _read_upload(request: Request, dest: Path, limit: int) -> tuple[str, str]:
+async def _read_upload(
+    request: Request, dest: Path, limit: int, text_fields: tuple[str, ...] = ("format",)
+) -> tuple[str, dict[str, str]]:
     """Stream a multipart body to `dest` (never in memory), stopping at `limit` bytes.
-    Returns (original file name, the "format" field)."""
+    Returns (original file name, the short text fields asked for, e.g. "format" or "password")."""
     from python_multipart.multipart import MultipartParser, parse_options_header
 
     ctype, params = parse_options_header(request.headers.get("content-type", ""))
     if ctype != b"multipart/form-data" or b"boundary" not in params:
         raise BadRequest("Send the file as a form upload", field="file")
-    st = {"hname": b"", "hval": b"", "headers": {}, "disp": {}, "size": 0, "filename": "", "fmt": b""}
+    st = {"hname": b"", "hval": b"", "headers": {}, "disp": {}, "size": 0, "filename": "", "text": {}}
     out = dest.open("wb")
     target: dict = {"w": None}
 
@@ -155,8 +163,9 @@ async def _read_upload(request: Request, dest: Path, limit: int) -> tuple[str, s
         if name == "file":
             st["filename"] = opts.get(b"filename", b"").decode("utf-8", "replace")
             target["w"] = "file"
-        elif name == "format":
-            target["w"] = "format"
+        elif name in text_fields:
+            target["w"] = name
+            st["text"].setdefault(name, bytearray())
 
     def on_part_data(data, start, end):
         chunk = data[start:end]
@@ -165,8 +174,10 @@ async def _read_upload(request: Request, dest: Path, limit: int) -> tuple[str, s
             if st["size"] > limit:
                 raise _TooBig
             out.write(chunk)
-        elif target["w"] == "format" and len(st["fmt"]) < 32:
-            st["fmt"] += chunk
+        elif target["w"]:
+            buf = st["text"][target["w"]]
+            if len(buf) <= MAX_TEXT_FIELD:
+                buf += chunk
 
     parser = MultipartParser(
         params[b"boundary"],
@@ -191,7 +202,12 @@ async def _read_upload(request: Request, dest: Path, limit: int) -> tuple[str, s
         out.close()
     if not st["size"]:
         raise BadRequest("Choose a file first", field="file")
-    return st["filename"], st["fmt"].decode("utf-8", "replace").strip()
+    fields = {}
+    for k, buf in st["text"].items():
+        if len(buf) > MAX_TEXT_FIELD:
+            raise BadRequest("That is too long", field=k)
+        fields[k] = buf.decode("utf-8", "replace")
+    return st["filename"], fields
 
 
 @router.post("/api/media/convert")
@@ -206,8 +222,8 @@ async def start_convert(request: Request, user: UserDep, ctx: CtxDep):
     job = jobs.new_job(user.id, "convert", "file", "")
     src = job.dir / "input"
     try:
-        filename, fmt = await _read_upload(request, src, limit)
-        to = mt.normalise_target(fmt)
+        filename, fields = await _read_upload(request, src, limit)
+        to = mt.normalise_target(fields.get("format", "").strip())
         orig = Path(filename.replace("\\", "/")).name
         job.label = mt.clean_name(orig, "file")[:80]
         c = _caps()
@@ -232,6 +248,87 @@ async def start_convert(request: Request, user: UserDep, ctx: CtxDep):
     def work(guard: mt.Guard):
         path, _kind = mt.convert(src, to, job.dir / "out", stem=stem, src_ext=ext, guard=guard)
         return path, path.name
+
+    jobs.start(job, work)
+    return {"job": jobs.out(job)}
+
+
+def _unlock_error(e: mt.MediaError) -> AppError:
+    """A friendly HTTP error for something that went wrong while looking at / unlocking a file."""
+    if isinstance(e, mt.UnsupportedFormatError):
+        return Unsupported(str(e), field="file")
+    if isinstance(e, mt.LimitError):
+        return TooLarge(str(e), field="file")
+    return BadRequest(str(e), field=e.field or "file")
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while chunk := f.read(1 << 20):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+@router.post("/api/media/unlock")
+async def start_unlock(request: Request, user: UserDep, ctx: CtxDep):
+    """Multipart form: `file` and `password`. Makes an unlocked copy of a PDF, Office or ZIP file with the
+    password the person typed (one try; never a guess). The password is only held in memory until the job
+    has used it: it is not logged, stored, or sent back."""
+    _enabled(ctx)
+    s = ctx.settings
+    jobs = _jobs(request)
+    jobs.check_room(user.id)
+    limit = jobs.max_bytes
+    if int(request.headers.get("content-length") or 0) > limit + 1024 * 1024:
+        raise TooLarge(f"That file is larger than {s.media_max_mb} MB", field="file")
+    job = jobs.new_job(user.id, "unlock", "file", "")
+    src = job.dir / "input"
+    box: dict[str, str] = {}  # holds the password until the job has used it
+    try:
+        filename, fields = await _read_upload(request, src, limit, ("password",))
+        box["pw"] = fields.get("password", "")
+        orig = Path(filename.replace("\\", "/")).name
+        job.label = mt.clean_name(orig, "file")[:80]
+        ext = Path(orig).suffix.lstrip(".")
+        try:
+            info = await asyncio.to_thread(mu.inspect, src, ext, limit)
+        except mt.MediaError as e:
+            raise _unlock_error(e) from e
+        job.to = info.ext
+        if info.needs_password:
+            # wrong passwords are limited per uploaded file (its content) and per person
+            fkey = f"unlock-file:{user.id}:{await asyncio.to_thread(_sha256, src)}"
+            ukey = f"unlock-user:{user.id}"
+            if (
+                await ctx.limiter.used(fkey, 3600) >= s.media_unlock_tries_per_file
+                or await ctx.limiter.used(ukey, 3600) >= s.media_unlock_wrong_per_hour
+            ):
+                raise TooMany("Too many wrong passwords. Try again later.", field="password")
+            try:
+                await asyncio.to_thread(mu.check_password, src, info, box["pw"])
+            except mu.WrongPasswordError as e:
+                if box["pw"]:  # leaving it empty is a reminder, not a guess
+                    await ctx.limiter.hit(fkey, s.media_unlock_tries_per_file, 3600)
+                    await ctx.limiter.hit(ukey, s.media_unlock_wrong_per_hour, 3600)
+                raise _unlock_error(e) from e
+            except mt.MediaError as e:
+                raise _unlock_error(e) from e
+        if not await ctx.limiter.hit(f"media:{user.id}", limit=s.media_jobs_per_hour, window_s=3600):
+            raise TooMany(f"You can start {s.media_jobs_per_hour} jobs an hour. Try again a bit later.")
+    except BaseException:
+        box.clear()
+        jobs.delete(user.id, job.id)
+        raise
+    stem = Path(job.label).stem or "file"
+
+    def work(guard: mt.Guard):
+        try:
+            path, name, note = mu.unlock(src, job.dir / "out", info, box.get("pw", ""), stem, guard)
+        finally:
+            box.clear()  # the password is not needed any more
+        job.note = note
+        return path, name
 
     jobs.start(job, work)
     return {"job": jobs.out(job)}

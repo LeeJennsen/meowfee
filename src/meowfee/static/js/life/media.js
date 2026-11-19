@@ -1,7 +1,7 @@
 // life/media — download audio or video from a link, and convert files between formats.
 // The server does the work (yt-dlp, ffmpeg, Pillow, poppler) one job at a time and keeps the
 // results for an hour; this page starts jobs, shows their progress and hands the files back.
-// Download · Convert · My files. Polling (every 1.5 s) runs only while a job is running and stops
+// Download · Convert · Unlock · My files. Polling (every 1.5 s) runs only while a job is running and stops
 // when you leave the page; it updates the progress bars in place, so nothing you typed is lost.
 import { h, api, confirmBox, toast } from "../core.js";
 import { toolPage, sectionKey, card, list, row, empty, segmented, banner, button } from "../ui/kit.js";
@@ -10,6 +10,7 @@ import { formKit, busy } from "../core/forms.js";
 const SECTIONS = [
   { key: "download", label: "Download", icon: "download", cat: "day" },
   { key: "convert", label: "Convert", icon: "repeat", cat: "day" },
+  { key: "unlock", label: "Unlock", icon: "unlock", cat: "day" },
   { key: "files", label: "My files", icon: "doc", cat: "day" },
 ];
 const running = (j) => j.status === "queued" || j.status === "running";
@@ -34,13 +35,13 @@ function kindOf(file) {
 }
 
 // Upload with progress (fetch can't report it). Rejects with an Error that carries .field like api() does.
-function upload(file, format, onProgress) {
+function upload(file, format, onProgress, { url = "/api/media/convert", field = "format" } = {}) {
   return new Promise((resolve, reject) => {
     const fd = new FormData();
-    fd.append("format", format);
+    fd.append(field, format);   // the target format (convert) or the password (unlock): sent in the body, never in the URL
     fd.append("file", file, file.name);
     const x = new XMLHttpRequest();
-    x.open("POST", "/api/media/convert");
+    x.open("POST", url);
     x.setRequestHeader("x-meowfee", "1");
     x.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
     x.onerror = () => { const e = new Error("Can't reach the server. Check your connection and try again."); e.status = 0; reject(e); };
@@ -58,17 +59,17 @@ function upload(file, format, onProgress) {
 
 // One job as a row: title, status line, progress bar while it runs, and Download / Delete.
 function jobRow(j, { onDelete }) {
-  const title = j.status === "done" ? j.name : j.kind === "download" ? `${j.mode === "audio" ? "Audio" : "Video"} from ${j.label}` : `${j.label} to ${j.format.toUpperCase()}`;
+  const title = j.status === "done" ? j.name : j.kind === "download" ? `${j.mode === "audio" ? "Audio" : "Video"} from ${j.label}` : j.kind === "unlock" ? `Unlocking ${j.label}` : `${j.label} to ${j.format.toUpperCase()}`;
   let sub;
   if (j.status === "queued") sub = j.position > 1 ? `Waiting in line (${j.position} ahead)` : "Waiting for its turn";
   else if (j.status === "running") sub = j.progress ? `Working, ${Math.round(j.progress)}%` : "Starting";
   else if (j.status === "failed") sub = j.error || "That didn't work.";
-  else sub = [mb(j.size || 0), j.expires_at ? expiresIn(j.expires_at) : ""].filter(Boolean).join(" · ");
+  else sub = [j.note, mb(j.size || 0), j.expires_at ? expiresIn(j.expires_at) : ""].filter(Boolean).join(" · ");
   const bar = running(j) ? h("div.progress", { role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(j.progress || 0) }, h("i", { style: `width:${Math.max(4, Math.round(j.progress || 0))}%` })) : null;
   const act = [];
   if (j.status === "done") act.push(h("a.btn.small", { href: `/api/media/jobs/${j.id}/file`, download: j.name || "" }, "Download"));
   act.push(button("", () => onDelete(j), { icon: "delete", aria: running(j) ? "Cancel" : "Delete" }));
-  return row({ icon: j.status === "failed" ? "alert" : j.kind === "download" ? "download" : "repeat", title, sub, extra: bar, trailing: h("span", { style: "display:flex;gap:6px;align-items:center" }, act), tone: j.status === "failed" ? "bad" : null });
+  return row({ icon: j.status === "failed" ? "alert" : j.kind === "download" ? "download" : j.kind === "unlock" ? "unlock" : "repeat", title, sub, extra: bar, trailing: h("span", { style: "display:flex;gap:6px;align-items:center" }, act), tone: j.status === "failed" ? "bad" : null });
 }
 
 export async function media(params, state, draw) {
@@ -81,7 +82,7 @@ export async function media(params, state, draw) {
     return toolPage({ tool: "media", sections: [SECTIONS[0]], current: "download", cls: "life-tool media" },
       empty({ icon: "info", title: "Media is turned off", text: "The person who runs this server has turned this tool off." }));
   }
-  const sections = SECTIONS.filter((s) => (s.key === "download" ? info.download : s.key === "convert" ? info.convert : true));
+  const sections = SECTIONS.filter((s) => (s.key === "download" ? info.download : s.key === "convert" ? info.convert : s.key === "unlock" ? info.unlock : true));
   const key = sectionKey(params, sections);
 
   // ── live updates: panels register a sink; one timer fetches the jobs and feeds them ──
@@ -197,6 +198,46 @@ export async function media(params, state, draw) {
       h("label.f-field", h("span.f-label", "Convert to"), fmt),
       up, h("div", { style: "margin-top:12px" }, go));
     body = [card({ title: "Convert a file" }, form), cur.box];
+  } else if (key === "unlock") {
+    const f = formKit();
+    const cur = current();
+    const ACCEPT = new Set(["pdf", "docx", "xlsx", "pptx", "doc", "xls", "ppt", "zip"]);
+    const hint = `PDF, Word, Excel, PowerPoint or ZIP, up to ${L.max_mb} MB.`;
+    let file = null;
+    const pick = h("input", { type: "file", id: "media-unlock-file", accept: ".pdf,.docx,.xlsx,.pptx,.doc,.xls,.ppt,.zip", "aria-label": "Choose a file" });
+    const fileNote = h("p.muted", { style: "margin:6px 0" }, hint);
+    const pw = f.password("password", { label: "File password", autocomplete: "off" });
+    const up = h("div", { hidden: true });
+    const go = h("button.btn", { type: "submit", disabled: true }, "Unlock");
+    const okType = () => file && ACCEPT.has((file.name.split(".").pop() || "").toLowerCase());
+    pick.addEventListener("change", () => {
+      file = pick.files[0] || null;
+      f.clearBanner();
+      go.disabled = !okType();
+      fileNote.textContent = !file ? hint : !okType() ? "That kind of file can't be unlocked here."
+        : `${file.name} · ${mb(file.size)}${file.size > L.max_mb * 1048576 ? `. That is over the ${L.max_mb} MB limit.` : ""}`;
+    });
+    const form = h("form", { novalidate: true, autocomplete: "off", onsubmit: async (e) => {
+      e.preventDefault();
+      f.clearBanner();
+      if (!okType()) return f.showBanner("Choose a file first.");
+      if (file.size > L.max_mb * 1048576) return f.showBanner(`That file is over the ${L.max_mb} MB limit.`);
+      busy(go, true, "Uploading");
+      up.hidden = false;
+      const bar = h("i", { style: "width:4%" });
+      up.replaceChildren(h("p.muted", { style: "margin:0 0 6px" }, "Uploading…"), h("div.progress", bar));
+      try {
+        const r = await upload(file, pw.value(), (p) => { bar.style.width = Math.max(4, p) + "%"; }, { url: "/api/media/unlock", field: "password" });
+        up.hidden = true;
+        pick.value = ""; file = null; pw.input.value = ""; fileNote.textContent = hint;
+        cur.set(r.job);
+      } catch (err) { up.hidden = true; f.fail(err); } finally { busy(go, false); go.disabled = !okType(); }
+    } }, f.banner,
+      h("label.f-field", h("span.f-label", "File"), pick), fileNote,
+      pw.el,
+      h("p.muted", { style: "margin:10px 0" }, "Only unlock files you're allowed to open. Your password isn't saved."),
+      up, h("div", { style: "margin-top:12px" }, go));
+    body = [card({ title: "Unlock a file" }, form), cur.box];
   } else {
     const box = h("div");
     const show = (jobs) => {

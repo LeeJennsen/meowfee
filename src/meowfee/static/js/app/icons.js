@@ -104,6 +104,7 @@ const PATHS = {
   delete: '<path d="M4.5 6.5h15M9.5 6.5V4.5h5v2"/><path class="f" d="M6.5 6.5l.9 12.2A1.5 1.5 0 0 0 8.9 20h6.2a1.5 1.5 0 0 0 1.5-1.3l.9-12.2"/><path d="M10.2 10.5v6M13.8 10.5v6"/>',
   share: '<path d="M12 14.5V3.5M8 7.5l4-4 4 4"/><path class="f" d="M8.5 10.5h-2A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5h-2"/>',
   lock: '<rect class="f" x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/>',
+  unlock: '<rect class="f" x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7M12 14.5v2"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="2.8"/>',
   pin: '<path class="f" d="M9 3.5h6M10 3.5v5L7 12v1.5h10V12l-3-3.5v-5"/><path d="M12 13.5v7"/>',
@@ -191,7 +192,7 @@ const PATHS = {
 // The emoji each icon stands for in the "Classic emoji" style (when the caller gives none).
 export const ICON_EMOJI = {
   media: "🎬", feedback: "💌", news: "📰", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
-  add: "➕", edit: "✏️", delete: "🗑️", share: "📤", lock: "🔒", more: "⋯", pin: "📌", star: "⭐", heart: "💗", check: "✔️", close: "✖️",
+  add: "➕", edit: "✏️", delete: "🗑️", share: "📤", lock: "🔒", unlock: "🔓", more: "⋯", pin: "📌", star: "⭐", heart: "💗", check: "✔️", close: "✖️",
   chevron: "›", undo: "↩️", repeat: "🔁", swap: "🔁", income: "📥", expense: "📤", download: "📥", filter: "🔎", info: "ℹ️", alert: "⚠️",
   bulb: "💡", sparkle: "✨", clock: "🕒", user: "🙋", users: "👫", grid: "▦", gear: "⚙️", doc: "📜", cup: "☕", glass: "🥛",
   overview: "🏠", receipt: "🧾", bank: "🏦", chain: "⛓️", compass: "🧭", forecast: "🔮", envelope: "✉️", target: "🎯", calculator: "🧮",
