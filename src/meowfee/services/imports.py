@@ -66,7 +66,7 @@ async def preview(ctx: Ctx, user: User, account_id: int, data: bytes, name: str,
     return {
         "account": account_id, "currency": (acc.data or {}).get("currency"), "header": header, "mapping": use, "guessed": guessed,
         "sample": rows[:5], "rows": lines, "skipped": norm["skipped"], "signs_from_balance": norm["signs_from_balance"],
-        "signs_unknown": norm["signs_unknown"], "closing_balance": norm["closing_balance"],
+        "signs_unknown": norm["signs_unknown"], "unsure": norm["unsure"], "closing_balance": norm["closing_balance"],
         "counts": {s: sum(1 for x in lines if x["status"] == s) for s in ("new", "match", "imported")},
     }  # fmt: skip
 

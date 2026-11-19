@@ -7,7 +7,7 @@ import { h, api, store, sheet, money, toast, fail, loadItems, bus, addItem, date
 import { mine } from "../common.js";
 import { ACCOUNT_TYPES, categories, canEdit, isLiability, accountBalance, curOf, linkPrivate, loadMoney } from "./shared.js";
 
-const ROLES = [["date", "Date"], ["desc", "Description"], ["desc2", "More description"], ["amount", "Amount (+/−)"], ["debit", "Money out (debit)"], ["credit", "Money in (credit)"], ["balance", "Balance"], ["sign", "DR / CR column"]];
+const ROLES = [["date", "Date"], ["desc", "Description"], ["desc2", "More description"], ["amount", "Amount (+/−)"], ["debit", "Money out (debit)"], ["credit", "Money in (credit)"], ["balance", "Balance"], ["sign", "DR / CR or type column"], ["status", "Status (failed lines skipped)"]];
 const TYPES = [["expense", "Spending"], ["income", "Income"], ["transfer", "Transfer"]];
 const PAGE = 150;
 const accName = (a) => `${a.emoji ? a.emoji + " " : ""}${a.name}${a.joint ? " (ours)" : mine(a) ? "" : ` (${store.partner?.display_name || "partner"}'s)`}`;
@@ -157,8 +157,17 @@ function review(m, pv, close, remap) {
   draw();
   return h("div.stack",
     counts,
-    pv.signs_unknown ? h("p.warn-text", "This file doesn't say which lines are money in. They're all counted as spending: change the ones that were money in to Income or Transfer.") : null,
-    pv.signs_from_balance ? h("small.muted", "Money in and out was worked out from the running balance.") : null,
+    pv.signs_unknown ? h("p.warn-text", "This file doesn't say which lines are money in. They're all counted as spending: change the ones that were money in to Income or Transfer.")
+      : pv.unsure ? h("p.warn-text", `${pv.unsure} line${pv.unsure > 1 ? "s" : ""} couldn't be worked out as money in or out and ${pv.unsure > 1 ? "are" : "is"} counted as spending: see “To check”.`) : null,
+    pv.signs_from_balance ? h("small.muted", "Money in and out was worked out from the running balance and the transaction types.") : null,
+    pv.unsure ? h("div.row", h("small.muted", "All lines to check are: "),
+      ...[["expense", "Spending"], ["income", "Income"]].map(([t, l]) => h("button.btn.small.ghost", { onclick: () => {
+        rows.filter((r) => r.uncertain && r.status === "new").forEach((r) => {
+          r.type = t; r.amount = Math.abs(r.amount) * (t === "income" ? 1 : -1);
+          if (!catsFor(t).includes(r.cat)) r.cat = null;
+        });
+        draw();
+      } }, l))) : null,
     mapBox,
     h("div.chips", [["all", "All"], ["new", "New"], ["cat", "Need a category"], ["match", "Already in Meowfee"], ["check", "To check"]].map(([k, l]) =>
       h("button.chip" + (filter === k ? ".on" : ""), { onclick: (e) => { filter = k; shown = PAGE; e.target.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === e.target)); draw(); } }, l))),

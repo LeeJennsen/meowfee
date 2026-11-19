@@ -9,8 +9,10 @@ A statement is read into rows of (date, description, signed amount, balance):
   Tarikh, Description / Keterangan, Debit / Credit, Amount, Balance / Baki…)
   or, without headings, by their contents. You can override the guess.
 * Money in vs out comes from separate debit / credit columns, a minus sign,
-  brackets, a DR / CR marker, or (when only unsigned amounts are given) from
-  how the running balance moves.
+  brackets, a DR / CR or transaction-type column, or (when only unsigned
+  amounts are given) from how the running balance moves, line by line, then
+  from the words on the line (Reload, Receive from Wallet, Payment…).
+  Failed transactions are skipped.
 * Dates are read day-first (Malaysia), unless the file can only be
   month-first.
 
@@ -28,6 +30,7 @@ import hashlib
 import io
 import re
 from datetime import date, datetime, timedelta
+from itertools import pairwise
 from typing import Any
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -115,6 +118,7 @@ HEADINGS = {
     "amount": ["transaction amount", "amount", "amaun", "value", "total"],
     "balance": ["running balance", "available balance", "balance", "baki", "wallet balance"],
     "sign": ["dr/cr", "cr/dr", "debit/credit", "transaction type", "txn type", "type", "jenis", "jenis transaksi"],
+    "status": ["status", "transaction status", "txn status"],
 }  # fmt: skip
 
 
@@ -345,6 +349,67 @@ def guess_mapping(header: list[str], rows: list[list[str]]) -> dict[str, int | N
     return mapping
 
 
+# A status (column, or the first word of a PDF line) saying the transaction didn't go through.
+FAILED = re.compile(
+    r"^\s*(FAIL(ED|URE)?|UNSUCCESSFUL|CANCELL?ED|DECLINED|REJECTED|EXPIRED|VOID(ED)?)\b", re.I
+)
+STATUS_LEAD = re.compile(r"^(SUCCESS(FUL)?|COMPLETED?|PENDING|PROCESSING)\b\s*", re.I)
+# Which way money went, from the words on the line (Touch 'n Go's transaction types and
+# common bank wording). Checked in order; the first match wins.
+DIRECTION: list[tuple[re.Pattern[str], int]] = [
+    (re.compile(p, re.I), s)
+    for p, s in [
+        (r"GO\s*\+?\s*CASH\s*-?\s*IN", -1),  # wallet -> GO+
+        (r"GO\s*\+?\s*CASH\s*-?\s*OUT", 1),  # GO+ -> wallet
+        (
+            r"\b(TRANSFER(RED)?|PAYMENT|PAY|SEN[DT]|MONEY SENT)\s+TO\b|\bTO WALLET\b|\bDUITNOW\s*(QR|PAY|TRANSFER(?!\s+FROM))\b",
+            -1,
+        ),
+        (
+            r"\bRECEIVE[DS]?\b|\bFROM WALLET\b|\b(TRANSFER(RED)?|PAYMENT|RECEIVED)\s+FROM\b|DUITNOW_RECEIVE|\bINCOMING\b|\bMONEY IN\b",
+            1,
+        ),
+        (
+            r"\b(RELOAD|AUTO ?RELOAD|TOP ?UP|TOPUP|REFUND(ED)?|CASH ?BACK|REVERSAL|REVERSED|REBATE|REWARDS?|EARNINGS?|INTEREST|"
+            r"DIVIDENDS?|SALARY|GAJI|DEPOSIT|CASH ?IN|CREDITED|CREDIT|CR)\b",
+            1,
+        ),
+        (
+            r"\b(PAYMENT|PAY|PAID|PURCHASE|PEMBAYARAN|QR|WITHDRAWAL|WITHDRAW|CASH ?OUT|DEBITED|DEBIT|DR|TOLL|PARKING|FEE|CHARGES?|"
+            r"BILL|SPENT|TRANSFER|PINDAHAN)\b",
+            -1,
+        ),
+    ]
+]
+
+
+def direction(text: str) -> int | None:
+    """+1 money in, −1 money out, None if the words don't say."""
+    t = str(text or "").strip()
+    if not t:
+        return None
+    for pat, sign in DIRECTION:
+        if pat.search(t):
+            return sign
+    return None
+
+
+def _sign_word(text: str) -> int | None:
+    """A DR / CR (or Transaction Type) cell -> +1 / −1."""
+    t = str(text or "").strip().upper()
+    if t in ("DR", "D", "DEBIT", "-", "OUT", "D/R"):
+        return -1
+    if t in ("CR", "C", "CREDIT", "+", "IN", "C/R"):
+        return 1
+    return direction(t)
+
+
+def _explicit(text: str) -> bool:
+    """Does an amount cell itself say which way: a + or − sign, brackets, DR / CR?"""
+    t = str(text or "").strip()
+    return bool(re.match(r"^[-+(]", t) or re.search(r"[-+)]$", t) or re.search(r"\b(DR|CR|D)\b", t, re.I))
+
+
 def normalise(
     header: list[str], rows: list[list[str]], mapping: dict[str, int | None], today: date | None = None
 ) -> dict[str, Any]:
@@ -356,68 +421,86 @@ def normalise(
         raise StatementError("Pick which column has the amount (or the debit and credit columns)")
     col = lambda r, k: r[mapping[k]] if mapping.get(k) is not None and mapping[k] < len(r) else ""  # noqa: E731
     dates = _dates([col(r, "date") for r in rows], today)
-    items, skipped = [], 0
+    items: list[dict[str, Any]] = []
+    anchors: list[dict[str, Any]] = []  # dated lines with a balance but no amount (opening balance…)
+    skipped = 0
     for idx, (r, d) in enumerate(zip(rows, dates, strict=True)):
         if d is None:
             skipped += 1  # headings repeated on each page, totals, notes…
-            continue
-        if mapping.get("debit") is not None or mapping.get("credit") is not None:
-            dr, cr = money(col(r, "debit")), money(col(r, "credit"))
-            if dr is None and cr is None:  # noqa: SIM108 - clearer than a nested ternary
-                amt = money(col(r, "amount")) if mapping.get("amount") is not None else None
-            else:
-                amt = (abs(cr) if cr else 0.0) - (abs(dr) if dr else 0.0)
-        else:
-            amt = money(col(r, "amount"))
-            sign = str(col(r, "sign")).strip().upper()
-            if amt is not None and sign:
-                if sign.startswith(("DR", "D", "DEBIT", "OUT", "WITHDRAW", "PAYMENT")):
-                    amt = -abs(amt)
-                elif sign.startswith(("CR", "C", "CREDIT", "IN", "DEPOSIT", "RECEIVE", "RELOAD", "TOP")):
-                    amt = abs(amt)
-        if amt is None or amt == 0:
-            skipped += 1
             continue
         parts = [
             str(col(r, "desc")).strip(),
             str(col(r, "desc2")).strip() if mapping.get("desc2") is not None else "",
         ]
-        desc = re.sub(r"\s+", " ", " ".join(p for p in parts if p))[:200] or "(no description)"
-        items.append(
-            {
-                "date": d,
-                "desc": desc,
-                "amount": round(amt, 2),
-                "balance": money(col(r, "balance")) if mapping.get("balance") is not None else None,
-                "i": idx,
-            }
+        desc = re.sub(r"\s+", " ", " ".join(p for p in parts if p))
+        status = str(col(r, "status")).strip()
+        if FAILED.match(status) or (not status and FAILED.match(desc)):
+            skipped += 1  # a failed payment never moved any money
+            continue
+        desc = (STATUS_LEAD.sub("", desc) if not status else desc)[:200] or "(no description)"
+        known, raw_neg = False, False
+        if mapping.get("debit") is not None or mapping.get("credit") is not None:
+            dr, cr = money(col(r, "debit")), money(col(r, "credit"))
+            if dr is None and cr is None:
+                raw = col(r, "amount") if mapping.get("amount") is not None else ""
+                amt, known = money(raw), _explicit(raw)
+            else:
+                amt, known = (abs(cr) if cr else 0.0) - (abs(dr) if dr else 0.0), True
+        else:
+            raw = col(r, "amount")
+            amt = money(raw)
+            known = _explicit(raw)
+            raw_neg = known and amt is not None and amt < 0
+        if amt is not None and not known and mapping.get("sign") is not None:
+            s = _sign_word(col(r, "sign"))
+            if s:
+                amt, known = abs(amt) * s, True
+        bal = money(col(r, "balance")) if mapping.get("balance") is not None else None
+        if amt is None or amt == 0:
+            if bal is not None:
+                anchors.append({"i": idx, "date": d, "amount": None, "balance": bal, "known": True})
+            skipped += 1
+            continue
+        hint = " ".join(
+            p for p in (str(col(r, "sign")) if mapping.get("sign") is not None else "", desc) if p
         )
-    explicit = bool(
-        mapping.get("debit") is not None
-        or mapping.get("credit") is not None
-        or mapping.get("sign") is not None
-    ) or any(x["amount"] < 0 for x in items)
-    signed_by_balance = False if explicit else _signs_from_balance(items)
-    # Nothing tells money in from out: count everything as spending and say so.
-    unknown = not explicit and not signed_by_balance and bool(items)
-    if unknown:
+        items.append({"date": d, "desc": desc, "amount": round(amt, 2), "balance": bal, "i": idx, "known": known,
+                      "raw_neg": raw_neg, "hint": hint})  # fmt: skip
+    # A file that marks money out with a minus sign: its unsigned amounts are money in.
+    if any(x["raw_neg"] for x in items):
         for x in items:
-            x["amount"] = -abs(x["amount"])
+            if not x["known"]:
+                x["amount"], x["known"] = abs(x["amount"]), True
+    by_balance = _signs_from_balance(items, anchors)
+    has_balance = sum(1 for x in items if x["balance"] is not None) >= 2
+    for x in items:
+        if x["known"]:
+            continue
+        s = direction(x["hint"])
+        x["amount"] = round(abs(x["amount"]) * (s or -1), 2)
+        # No clue at all, or the balance disagreed with the words: ask to check.
+        if s is None or (has_balance and x.get("moved")):
             x["uncertain"] = True
-    closing = _closing(items)
-    items.sort(key=lambda x: (x["date"], x["i"]))
+    unsure = sum(1 for x in items if x.get("uncertain"))
+    closing = _closing(items + anchors)
+    for x in items:
+        for k in ("known", "raw_neg", "hint", "moved"):
+            x.pop(k, None)
+    newest_first = len(items) > 1 and items[0]["date"] > items[-1]["date"]
+    items.sort(key=lambda x: (x["date"], -x["i"] if newest_first else x["i"]))  # same day: oldest first too
     return {
         "items": items,
         "skipped": skipped,
-        "signs_from_balance": signed_by_balance,
-        "signs_unknown": unknown,
+        "signs_from_balance": by_balance > 0,
+        "signs_unknown": bool(items) and unsure == len(items),
+        "unsure": unsure,
         "closing_balance": closing,
     }
 
 
 def _closing(items: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The statement's last balance: the newest line's, in the file's own order."""
-    with_bal = [x for x in items if x["balance"] is not None]
+    with_bal = sorted((x for x in items if x["balance"] is not None), key=lambda x: x["i"])
     if not with_bal:
         return None
     newest = max(x["date"] for x in with_bal)
@@ -427,36 +510,49 @@ def _closing(items: list[dict[str, Any]]) -> dict[str, Any] | None:
     return {"date": newest.isoformat(), "balance": last["balance"]}
 
 
-def _signs_from_balance(items: list[dict[str, Any]]) -> bool:
-    """Only unsigned amounts but a running balance: the balance tells in from out."""
-    if (
-        not items
-        or any(x["amount"] < 0 for x in items)
-        or sum(1 for x in items if x["balance"] is not None) < 2
-    ):
-        return False
-    for order in (items, list(reversed(items))):  # statements run oldest- or newest-first
-        prev = None
-        signs = []
-        ok = True
-        for x in order:
-            if x["balance"] is None or prev is None:
-                signs.append(None)
-            else:
-                diff = round(x["balance"] - prev, 2)
-                if abs(abs(diff) - x["amount"]) > 0.011:
-                    ok = False
+def _signs_from_balance(items: list[dict[str, Any]], anchors: list[dict[str, Any]] | None = None) -> int:
+    """Unsigned amounts with a running balance: each line's sign from how the balance moved.
+
+    Line by line, not all-or-nothing: a line is compared with the balance just
+    before it; if that doesn't add up (two payments in the same minute listed
+    the other way round, a GO+ line or failed payment that didn't move the
+    wallet, a misread line), with the balances a few lines earlier and later.
+    Lines nothing adds up for are left for the words on the line to decide.
+    Returns how many lines got their sign this way."""
+    seq = sorted((x for x in [*items, *(anchors or [])] if x["balance"] is not None), key=lambda x: x["i"])
+    if len(seq) < 2 or all(x["known"] for x in items):
+        return 0
+
+    def fits(x: dict[str, Any], before: float) -> int | None:
+        diff = round(x["balance"] - before, 2)
+        if diff and abs(abs(diff) - abs(x["amount"])) < 0.011:
+            return 1 if diff > 0 else -1
+        return None
+
+    # Oldest-first or newest-first? Whichever way more lines add up (dates break a tie).
+    def score(order: list[dict[str, Any]]) -> int:
+        return sum(1 for a, b in pairwise(order) if b["amount"] is not None and fits(b, a["balance"]))
+
+    fwd, back = score(seq), score(seq[::-1])
+    order = seq if fwd > back or (fwd == back and seq[0]["date"] <= seq[-1]["date"]) else seq[::-1]
+    done = 0
+    for k, x in enumerate(order):
+        if x["amount"] is None or x["known"]:
+            continue
+        s = fits(x, order[k - 1]["balance"]) if k > 0 else None
+        for dist in range(1, 5):  # nearby lines, before and after
+            if s is not None:
+                break
+            for j in (k - dist - 1, k + dist):
+                if 0 <= j < len(order) and j != k and (s := fits(x, order[j]["balance"])) is not None:
                     break
-                signs.append(1 if diff > 0 else -1)
-            prev = x["balance"] if x["balance"] is not None else prev
-        if ok and any(s is not None for s in signs):
-            for x, s in zip(order, signs, strict=True):
-                # The first line has no earlier balance: count it as spending and flag it to check.
-                x["amount"] = round(x["amount"] * (s if s is not None else -1), 2)
-                if s is None:
-                    x["uncertain"] = True  # the first line has no earlier balance to compare with
-            return True
-    return False
+        if s is None:
+            if k > 0:
+                x["moved"] = order[k - 1]["balance"] != x["balance"]
+            continue
+        x["amount"], x["known"] = round(abs(x["amount"]) * s, 2), True
+        done += 1
+    return done
 
 
 # ── suggestions ────────────────────────────────────────────────────────────

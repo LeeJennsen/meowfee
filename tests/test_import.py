@@ -83,6 +83,51 @@ def test_unsigned_amounts_take_their_sign_from_the_balance():
     ]  # first line: no earlier balance
 
 
+# Touch 'n Go history as read from its PDF: unsigned "RM" amounts, newest first, a failed
+# payment, a GO+ earnings line that doesn't move the wallet, and two payments in the same
+# minute listed the other way round. One odd line must not throw the rest off.
+TNG_PDF_LINES = [
+    "TNG WALLET TRANSACTION HISTORY",
+    "Date Status Transaction Type Reference Description Details Amount (RM) Wallet Balance",
+    "15/11/2026 Success Receive from Wallet 9001 ALI BIN ABU RM 30.00 RM 141.20",
+    "14/11/2026 Success DuitNow QR 9000 KEDAI MAMAK RM 8.80 RM 111.20",
+    "14/11/2026 Success Payment 8999 PLUS TOLL RM 2.50 RM 117.50",  # really before the mamak
+    "14/11/2026 Success GO+ Daily Earnings 8998 GO+ RM 0.01 RM 120.00",
+    "13/11/2026 Failed Payment 8997 SHOPEE RM 99.00 RM 120.00",
+    "13/11/2026 Success Reload 8996 Maybank FPX RM 100.00 RM 120.00",
+    "12/11/2026 Success Payment 8995 99 SPEEDMART RM 5.00 RM 20.00",
+]
+
+
+def test_tng_pdf_line_by_line_from_balance():
+    header, rows = st.read(_pdf(TNG_PDF_LINES), "tng.pdf")
+    out = st.normalise(header, rows, st.guess_mapping(header, rows), date(2026, 11, 19))
+    got = [(x["desc"], x["amount"], bool(x.get("uncertain"))) for x in out["items"]]
+    assert got == [
+        ("Payment 8995 99 SPEEDMART", -5.0, False),  # first line: no earlier balance, "Payment" says out
+        ("Reload 8996 Maybank FPX", 100.0, False),
+        ("GO+ Daily Earnings 8998 GO+", 0.01, False),  # wallet didn't move; the words say in
+        ("Payment 8999 PLUS TOLL", -2.5, False),  # same minute, listed the other way round
+        ("DuitNow QR 9000 KEDAI MAMAK", -8.8, False),
+        ("Receive from Wallet 9001 ALI BIN ABU", 30.0, False),
+    ]
+    assert out["skipped"] == 1 and out["signs_from_balance"] and not out["signs_unknown"]
+    assert not any(x["desc"].startswith(("Success", "Failed")) for x in out["items"])
+    assert out["closing_balance"] == {"date": "2026-11-15", "balance": 141.2}
+
+
+def test_tng_csv_unsigned_with_status_and_type_words():
+    data = b"""Date,Status,Transaction Type,Reference,Description,Details,Amount (RM),Wallet Balance
+13/11/2026 08:12,Success,Transfer to Wallet,AB13,Transfer,Siti,RM10.00,RM87.50
+13/11/2026 08:10,Failed,Payment,AB12,Toll,PLUS Highway,RM2.50,RM97.50
+12/11/2026 19:40,Success,Receive from Wallet,AB11,Transfer,Ali,RM60.00,RM97.50
+12/11/2026 19:00,Success,GO+ Daily Earnings,AB10,GO+,,RM0.02,RM37.50
+"""
+    out = rows_of(data)
+    assert [x["amount"] for x in out["items"]] == [0.02, 60.0, -10.0]
+    assert out["skipped"] == 1 and not any(x.get("uncertain") for x in out["items"])
+
+
 def test_no_way_to_tell_in_from_out_counts_as_spending_and_says_so():
     out = rows_of(b"Date,Description,Amount\n01/11/2026,Coffee,5.00\n02/11/2026,Book,30.00\n")
     assert out["signs_unknown"] is True and [x["amount"] for x in out["items"]] == [-5.0, -30.0]
@@ -161,8 +206,8 @@ def test_pdf_statement_lines_and_wrapped_descriptions():
     got = {x["desc"]: x["amount"] for x in out["items"]}
     assert got["SHOPEE PAY"] == -45.9 and got["GRABFOOD"] == -23.0  # signs from the falling balance
     assert (
-        got["DUITNOW TRANSFER FROM LEE SALARY"] == -2500.0
-    )  # first line: no earlier balance, flagged to check
+        got["DUITNOW TRANSFER FROM LEE SALARY"] == 2500.0
+    )  # first line: no earlier balance, the words say money in
     assert out["closing_balance"]["balance"] == 2931.10
 
 
