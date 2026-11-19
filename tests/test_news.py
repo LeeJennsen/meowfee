@@ -97,5 +97,26 @@ def test_empty_topic_in_a_language_falls_back_to_english(monkeypatch):
 def test_local_without_a_national_section_shows_top_stories(monkeypatch):
     news._cache.clear()
     monkeypatch.setattr(news, "_fetch", lambda url: EMPTY if "topic/NATION" in url else RSS)
-    r = asyncio.run(news.news("BN", "en", "NATION"))
+    r = asyncio.run(news.news("KE", "en", "NATION"))
     assert len(r["items"]) == 2 and r["topic"] == ""
+
+
+def test_editions_language_and_countries_without_one():
+    # Your language where the country has it, else English, else its own language.
+    assert "ceid=MY%3Ams" in news.build_url("MY", "ms") and "ceid=IN%3Aen" in news.build_url("IN", "zh")
+    assert "ceid=FR%3Afr" in news.build_url("FR", "en")  # France's edition is French only
+    assert "ceid=SG%3Azh-Hans" in news.build_url("SG", "zh")
+    # No edition (asking would silently give the US feed): a search for stories about it.
+    u = news.build_url("AL", "en", "BUSINESS", place="Albania")
+    assert "/search?q=Albania+business" in u and "gl=US" in u
+    assert "/search?q=Brunei&" in news.build_url("BN", "en", place="Brunei")
+
+
+def test_country_without_an_edition_says_so(monkeypatch):
+    news._cache.clear()
+    seen = []
+    monkeypatch.setattr(news, "_fetch", lambda url: seen.append(url) or RSS)
+    r = asyncio.run(news.news("AL", "en", place="Albania<script>"))
+    assert r["about"] == "Albania script" and "q=Albania+script" in seen[0]  # only a name goes in the query
+    r = asyncio.run(news.news("FR", "en"))
+    assert r["about"] is None and r["lang"] == "fr"

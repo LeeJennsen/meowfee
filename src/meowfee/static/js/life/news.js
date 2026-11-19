@@ -22,9 +22,13 @@ const remember = (patch) => { try { localStorage.setItem(LS, JSON.stringify({ ..
 const newsLang = () => (["ms", "zh"].includes(lang()) ? lang() : "en");
 // fresh: Refresh was tapped, so ask Google again instead of using the server's recent copy.
 let fresh = false;
+// place: the country's English name, for countries Google News has no edition for (the
+// server then searches for stories about it).
+const enName = (c) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(c); } catch { return c; } };
 const feed = ({ region, topic = "", q = "" }) =>
-  api(`/api/news?${new URLSearchParams({ region, lang: newsLang(), ...(topic ? { topic } : {}), ...(q ? { q } : {}), ...(fresh ? { fresh: "1" } : {}) })}`);
-const LANG_NAME = { ms: "Malay", zh: "Chinese" };
+  api(`/api/news?${new URLSearchParams({ region, lang: newsLang(), ...(topic ? { topic } : {}), ...(q ? { q } : {}), ...(fresh ? { fresh: "1" } : {}),
+    ...(region !== "WORLD" ? { place: enName(region) } : {}) })}`);
+const langName = (code) => { try { return new Intl.DisplayNames([lang() || "en"], { type: "language" }).of(code); } catch { return code; } };
 
 // Home summary: the top headline for the remembered region.
 export async function newsSummary() {
@@ -48,7 +52,8 @@ export async function news(params, state, draw) {
   const lines = (r, none) => r.error
     ? [banner({ icon: "alert", tone: "warn", text: r.error, action: { label: "Try again", onclick: refresh } })]
     : [r.stale ? banner({ icon: "info", text: "Couldn't reach the news just now: showing the last stories we got." }) : null,
-      r.lang && r.lang !== newsLang() && r.items.length ? h("small.muted", `No ${LANG_NAME[newsLang()] || ""} stories here right now, so these are in English.`) : null,
+      r.about && r.items.length ? h("small.muted", `Google News has no ${r.about} edition, so these are stories about ${r.about} from around the world.`) : null,
+      r.lang && r.lang !== newsLang() && r.items.length ? h("small.muted", `These stories are in ${langName(r.lang)}: it's the language this edition is published in.`) : null,
       r.items.length ? list(r.items.map(story)) : empty({ icon: "news", title: "Nothing to show", text: none }),
       r.fetched ? h("small.muted.center", { style: "display:block;margin-top:8px" }, `Updated ${ago(r.fetched)} · Google News`) : null];
 

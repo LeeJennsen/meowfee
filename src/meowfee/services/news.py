@@ -32,14 +32,121 @@ _cache: dict[tuple[str, str, str], tuple[float, list[dict[str, Any]]]] = {}
 _TAG = re.compile(r"<[^>]*>")
 
 
-def build_url(region: str, lang: str, topic: str = "", q: str = "") -> str:
-    """The Google News feed URL. region: ISO-2 country or "WORLD" (US English edition)."""
+# Google News editions, checked against the live feeds (asking for a country or language Google
+# has no edition for silently returns the US feed): country -> [(hl, ceid language)]. The first
+# is used when neither your app language nor English is offered.
+EDITIONS = {
+    "AR": [("es-419", "es-419")],
+    "AU": [("en-AU", "en")],
+    "AT": [("de", "de")],
+    "BD": [("bn", "bn")],
+    "BE": [("fr", "fr"), ("nl", "nl")],
+    "BW": [("en-BW", "en")],
+    "BR": [("pt-BR", "pt-419")],
+    "BG": [("bg", "bg")],
+    "CA": [("en-CA", "en"), ("fr-CA", "fr")],
+    "CL": [("es-419", "es-419")],
+    "CN": [("zh-CN", "zh-Hans")],
+    "CO": [("es-419", "es-419")],
+    "CU": [("es-419", "es-419")],
+    "CZ": [("cs", "cs")],
+    "EG": [("ar", "ar")],
+    "ET": [("en-ET", "en")],
+    "FR": [("fr", "fr")],
+    "DE": [("de", "de")],
+    "GH": [("en-GH", "en")],
+    "GR": [("el", "el")],
+    "HK": [("zh-HK", "zh-Hant")],
+    "HU": [("hu", "hu")],
+    "IN": [
+        ("en-IN", "en"),
+        ("hi", "hi"),
+        ("bn", "bn"),
+        ("ml", "ml"),
+        ("mr", "mr"),
+        ("ta", "ta"),
+        ("te", "te"),
+    ],
+    "ID": [("id", "id"), ("en-ID", "en")],
+    "IE": [("en-IE", "en")],
+    "IL": [("he", "he"), ("en-IL", "en")],
+    "IT": [("it", "it")],
+    "JP": [("ja", "ja")],
+    "KE": [("en-KE", "en")],
+    "LV": [("lv", "lv"), ("en-LV", "en")],
+    "LB": [("ar", "ar")],
+    "LT": [("lt", "lt")],
+    "MY": [("en-MY", "en"), ("ms", "ms"), ("zh-CN", "zh-Hans")],
+    "MX": [("es-419", "es-419")],
+    "MA": [("fr", "fr")],
+    "NA": [("en-NA", "en")],
+    "NL": [("nl", "nl")],
+    "NZ": [("en-NZ", "en")],
+    "NG": [("en-NG", "en")],
+    "NO": [("no", "no")],
+    "PK": [("en-PK", "en")],
+    "PE": [("es-419", "es-419")],
+    "PH": [("en-PH", "en")],
+    "PL": [("pl", "pl")],
+    "PT": [("pt-PT", "pt-150")],
+    "RO": [("ro", "ro")],
+    "RU": [("ru", "ru")],
+    "SA": [("ar", "ar")],
+    "SN": [("fr", "fr")],
+    "SG": [("en-SG", "en"), ("zh-CN", "zh-Hans")],
+    "SK": [("sk", "sk")],
+    "SI": [("sl", "sl")],
+    "ZA": [("en-ZA", "en")],
+    "KR": [("ko", "ko")],
+    "ES": [("es", "es")],
+    "SE": [("sv", "sv")],
+    "CH": [("de", "de"), ("fr", "fr")],
+    "TW": [("zh-TW", "zh-Hant")],
+    "TZ": [("en-TZ", "en")],
+    "TH": [("th", "th")],
+    "TR": [("tr", "tr")],
+    "UG": [("en-UG", "en")],
+    "UA": [("uk", "uk"), ("ru", "ru")],
+    "AE": [("ar", "ar")],
+    "GB": [("en-GB", "en")],
+    "US": [("en-US", "en"), ("es-419", "es-419")],
+    "VE": [("es-419", "es-419")],
+    "VN": [("vi", "vi")],
+    "ZW": [("en-ZW", "en")],
+}
+TOPIC_WORDS = {"BUSINESS": "business", "TECHNOLOGY": "technology", "SPORTS": "sport", "ENTERTAINMENT": "entertainment",
+               "SCIENCE": "science", "HEALTH": "health", "WORLD": "", "NATION": ""}  # fmt: skip
+
+
+def edition(region: str, lang: str) -> tuple[str, str, str] | None:
+    """(gl, hl, ceid language) for a country in your language, else English, else its own; None
+    if Google News has no edition for the country."""
     if region == "WORLD":
-        gl, lang = "US", "en"
+        return ("US", "en", "en")
+    eds = EDITIONS.get(region)
+    if not eds:
+        return None
+    want = {"zh": "zh"}.get(lang, lang)
+    for hl, cl in eds:
+        if cl.split("-")[0] == want:
+            return (region, hl, cl)
+    for hl, cl in eds:
+        if cl == "en":
+            return (region, hl, cl)
+    return (region, *eds[0])
+
+
+def build_url(region: str, lang: str, topic: str = "", q: str = "", place: str = "") -> str:
+    """The Google News feed URL. region: ISO-2 country or "WORLD" (US English edition). A country
+    with no edition of its own: a search for stories about it (its name, and the topic)."""
+    ed = edition(region, lang)
+    if ed is None:
+        gl, hl, cl = "US", "en-US", "en"
+        if not q:
+            q = " ".join(x for x in (place or region, TOPIC_WORDS.get(topic, "")) if x)
     else:
-        gl = region
-    hl, ceid_lang = LANGS[lang]
-    qs = {"hl": hl, "gl": gl, "ceid": f"{gl}:{ceid_lang}"}
+        gl, hl, cl = ed
+    qs = {"hl": hl, "gl": gl, "ceid": f"{gl}:{cl}"}
     if q:
         return f"{BASE}/search?" + urllib.parse.urlencode({"q": q, **qs})
     if topic:
@@ -94,15 +201,15 @@ def _fetch(url: str) -> str:
 
 
 async def _get(
-    region: str, lang: str, topic: str, q: str, fresh: bool
+    region: str, lang: str, topic: str, q: str, fresh: bool, place: str = ""
 ) -> tuple[list[dict[str, Any]], float, bool, bool]:
     """(items, fetched at, stale, failed) for one feed, from the cache when it's recent enough."""
-    key = (region, lang, f"q:{q.lower()}" if q else topic)
+    key = (region, lang, f"q:{q.lower()}" if q else f"{topic}|{place.lower()}")
     hit = _cache.get(key)
     if hit and time.time() - hit[0] < (FRESH_MIN if fresh else TTL):
         return hit[1], hit[0], False, False
     try:
-        items = parse_rss(await asyncio.to_thread(_fetch, build_url(region, lang, topic, q)))
+        items = parse_rss(await asyncio.to_thread(_fetch, build_url(region, lang, topic, q, place)))
     except Exception:
         return (hit[1], hit[0], True, False) if hit else ([], 0.0, True, True)  # the last good copy, if any
     _cache[key] = (time.time(), items)
@@ -113,7 +220,7 @@ async def _get(
 
 
 async def news(
-    region: str = "MY", lang: str = "en", topic: str = "", q: str = "", fresh: bool = False
+    region: str = "MY", lang: str = "en", topic: str = "", q: str = "", fresh: bool = False, place: str = ""
 ) -> dict[str, Any]:
     region = (region or "MY").strip().upper()
     if region != "WORLD" and not re.fullmatch(r"[A-Z]{2}", region):
@@ -127,18 +234,21 @@ async def news(
     q = " ".join((q or "").split())
     if len(q) > 100:
         raise BadRequest("Search is too long")
+    place = " ".join(re.sub(r"[^\w .'()-]", " ", place or "").split())[
+        :60
+    ]  # the country's name, for a search
     if q:
         topic = ""
-    items, at, stale, failed = await _get(region, lang, topic, q, fresh)
+    items, at, stale, failed = await _get(region, lang, topic, q, fresh, place)
     used_lang, used_topic = lang, topic
     # Google has no stories for some topics in some languages (Malay Tech, Chinese Business…):
     # show that topic in English rather than nothing.
     if not items and not failed and lang != "en" and region != "WORLD":
-        items, at, stale, failed = await _get(region, "en", topic, q, fresh)
+        items, at, stale, failed = await _get(region, "en", topic, q, fresh, place)
         used_lang = "en"
     # A country without a national section: its top stories instead.
     if not items and not failed and topic == "NATION":
-        items, at, stale, failed = await _get(region, used_lang, "", "", fresh)
+        items, at, stale, failed = await _get(region, used_lang, "", "", fresh, place)
         used_topic = ""
     if failed:
         return {
@@ -147,5 +257,8 @@ async def news(
             "error": "News is unavailable right now. Try again in a moment.",
             "fetched": None,
         }
-    return {"items": items, "stale": stale, "error": None, "fetched": at or None, "lang": "en" if region == "WORLD" else used_lang,
-            "topic": used_topic}  # fmt: skip
+    ed = edition(region, used_lang)
+    # lang: the language the stories are in; about: a country with no edition, so these are a
+    # search for stories that mention it.
+    return {"items": items, "stale": stale, "error": None, "fetched": at or None, "lang": ed[2].split("-")[0] if ed else "en",
+            "topic": used_topic, "about": None if ed or q else (place or region)}  # fmt: skip
