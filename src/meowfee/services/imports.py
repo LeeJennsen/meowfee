@@ -46,10 +46,12 @@ async def _cfg(ctx: Ctx, user: User) -> Item | None:
 
 
 async def preview(ctx: Ctx, user: User, account_id: int, data: bytes, name: str, mapping: dict[str, Any] | None,
-                  today: date | None = None) -> dict[str, Any]:  # fmt: skip
+                  today: date | None = None, table: str | None = None) -> dict[str, Any]:  # fmt: skip
     acc, accounts = await _account(ctx, user, account_id)
     try:
         header, rows = st.read(data, name)
+        tables = st.tables(header, rows)
+        table, rows = st.pick_table(header, rows, table, {**(acc.data or {})})
         guessed = st.guess_mapping(header, rows)
         use = {
             k: (int(v) if v not in (None, "") else None)
@@ -66,7 +68,7 @@ async def preview(ctx: Ctx, user: User, account_id: int, data: bytes, name: str,
     return {
         "account": account_id, "currency": (acc.data or {}).get("currency"), "header": header, "mapping": use, "guessed": guessed,
         "sample": rows[:5], "rows": lines, "skipped": norm["skipped"], "signs_from_balance": norm["signs_from_balance"],
-        "signs_unknown": norm["signs_unknown"], "unsure": norm["unsure"], "closing_balance": norm["closing_balance"],
+        "signs_unknown": norm["signs_unknown"], "unsure": norm["unsure"], "tables": tables, "table": table, "closing_balance": norm["closing_balance"],
         "counts": {s: sum(1 for x in lines if x["status"] == s) for s in ("new", "match", "imported")},
     }  # fmt: skip
 

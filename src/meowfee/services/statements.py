@@ -158,13 +158,41 @@ def _table(rows: list[list[str]]) -> tuple[list[str], list[list[str]]]:
 DATE_START = re.compile(
     r"^\s*(\d{1,2}[/\-.]\d{1,2}(?:[/\-.]\d{2,4})?|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-z]{3,9}(?:\s+\d{2,4})?|[A-Za-z]{3}\s+\d{1,2},?\s+\d{4})\b"
 )
-MONEY = r"[-+]?\(?(?:RM\s?)?\d{1,3}(?:,\d{3})*(?:\.\d{2})\)?(?:\s?(?:DR|CR|Dr|Cr|-|\+))?"
+MONEY = r"[-+]?\(?(?:RM\s?)?\d{1,3}(?:,\d{3})*(?:\.\d{2,4})\)?(?:\s?(?:DR|CR|Dr|Cr|-|\+))?"
 AMOUNTS_END = re.compile(rf"((?:\s+{MONEY}){{1,3}})\s*$")
 # Page furniture that must never be glued onto a transaction's description.
 NOT_DESC = re.compile(
     r"\b(page|halaman|muka surat|balance|baki|total|jumlah|statement|penyata|date|tarikh|account|akaun|continued|bersambung)\b",
     re.I,
 )
+# Lines that are never part of a transaction: e-mail footers, table titles.
+FURNITURE = re.compile(
+    r"system generated|do not reply|customer service|operating hours|careline|public holidays|^\+?\d[\d ]{6,}\.|^[A-Z0-9+&' ]+ TRANSACTION( HISTORY)?$",
+    re.I,
+)
+# A table's heading row, e.g. "Date Status ... Amount (RM) Wallet Balance": names the table.
+TABLE_HEAD = re.compile(r"^\s*(date|tarikh)\b.*?([\w+]+)\s+(balance|baki)\s*$", re.I)
+# Reference numbers wrapped into the description: "20251120101 10000010000 TNGOW3MY1 941".
+REF_TOKEN = re.compile(r"^(\d{3,}|(?=[A-Z0-9_]*\d[A-Z0-9_]*\d)[A-Z0-9_]{7,})$")
+
+
+# Touch 'n Go's internal type codes (often wrapped mid-word by the PDF) -> plain words.
+TNG_CODES = {
+    "DUITNOW_TRANSFERTO": "DuitNow transfer to", "DUITNOW_TRANSFER": "DuitNow transfer",
+    "DUITNOW_RECEIVEFROM": "DuitNow received from", "DUITNOW_RECEIVE": "DuitNow received",
+    "CARDISSUANCE_PAYMENT": "Card payment", "MONEY_PACKET_REFUND": "Money packet refund", "MONEY_PACKET": "Money packet",
+}  # fmt: skip
+TNG_CODE_RE = [
+    (re.compile(r"\s?".join(re.escape(c) for c in code)), label) for code, label in TNG_CODES.items()
+]
+
+
+def _clean_desc(text: str) -> str:
+    text = re.sub(r"([a-z])((?:[A-Z]{2,4})?\d{6,})", r"\1 \2", text)  # "EarningsMMF2025112", "Wallet2025…"
+    out = " ".join(w for w in text.split() if not REF_TOKEN.match(w))
+    for pat, label in TNG_CODE_RE:
+        out = pat.sub(label + " ", out)
+    return re.sub(r"\s+", " ", out).strip() or text.strip()
 
 
 def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
@@ -184,9 +212,19 @@ def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
     rows: list[list[str]] = []
     pending: list[str] | None = None  # the last complete row (its description may continue)
     partial: list[str] | None = None  # a dated line whose amounts are on the next line
+    # Some statements hold more than one table, each with its own balance (Touch 'n Go:
+    # the wallet, then GO+). Each row remembers which table it came from.
+    section = ""
     for ln in lines:
         ln = ln.strip()
-        if not ln:
+        if not ln or FURNITURE.search(ln):
+            continue
+        if (partial is not None or pending is not None) and (ln.isdigit() or REF_TOKEN.match(ln)):
+            continue  # a piece of a reference number wrapped onto its own line ("941", "16")
+        if head := TABLE_HEAD.match(ln):
+            name = head.group(2)
+            section = "" if name.lower() in ("running", "available", "closing", "ledger", "date") else name
+            pending = partial = None
             continue
         m = DATE_START.match(ln)
         rest = ln[m.end() :] if m else ln
@@ -197,7 +235,7 @@ def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
                 desc = (" " + rest)[: tail.start()].strip()
                 when, desc = (m.group(1), desc) if m else (partial[0], f"{partial[1]} {desc}".strip())
                 amount, balance = (amounts[-2], amounts[-1]) if len(amounts) >= 2 else (amounts[0], "")
-                pending, partial = [when, desc, amount, balance], None
+                pending, partial = [when, desc, amount, balance, section], None
                 rows.append(pending)
                 continue
             if m:
@@ -218,7 +256,33 @@ def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
         raise StatementError(
             "No transactions found in this PDF. If it's a scanned image, export the statement as CSV or Excel from your bank's website instead."
         )
-    return ["Date", "Description", "Amount", "Balance"], rows[:MAX_ROWS]
+    for r in rows:
+        r[1] = _clean_desc(r[1])
+    if len({r[4] for r in rows}) > 1:
+        return ["Date", "Description", "Amount", "Balance", "Table"], rows[:MAX_ROWS]
+    return ["Date", "Description", "Amount", "Balance"], [r[:4] for r in rows][:MAX_ROWS]
+
+
+def tables(header: list[str], rows: list[list[str]]) -> list[str]:
+    """The tables a statement holds (e.g. ["Wallet", "GO+"]), in order; [] for one table."""
+    if not header or header[-1] != "Table":
+        return []
+    return list(dict.fromkeys(r[-1] for r in rows))
+
+
+def pick_table(
+    header: list[str], rows: list[list[str]], want: str | None, account: dict[str, Any]
+) -> tuple[str | None, list[list[str]]]:
+    """Only the rows of one table: the one asked for, else the one the account's name points to
+    (a "GO+" account gets the GO+ table), else the first (the wallet)."""
+    names = tables(header, rows)
+    if not names:
+        return None, rows
+    if want not in names:
+        label = f"{account.get('name', '')} {account.get('institution', '')}".upper().replace(" ", "")
+        want = next((n for n in names if n.upper().replace(" ", "") in label and n.upper() != "WALLET"), None)
+        want = want or next((n for n in names if "WALLET" in n.upper()), names[0])
+    return want, [r for r in rows if r[-1] == want]
 
 
 # ── understanding values ───────────────────────────────────────────────────
@@ -381,30 +445,39 @@ DIRECTION: list[tuple[re.Pattern[str], int]] = [
 ]
 
 
-# Touch 'n Go GO+: money moved from the wallet into GO+ is money out of the wallet, and back
-# (or GO+ earnings) is money in. The words can be split up when a PDF wraps the line
-# ("GO+ Cash" ... "In"), so they're looked for anywhere in it.
+# Touch 'n Go wording. "eWallet Cash Out" moves money from the wallet into GO+; the GO+
+# table then shows it as "GO+ Cash In" (money into GO+), with GO+'s daily earnings. A
+# PDF can wrap the words apart ("GO+ Cash" ... "In"), so they're looked for anywhere.
 GO_PLUS = re.compile(r"\bGO\s*\+|\bGO\s*PLUS\b|\bGOPLUS\b", re.I)
 GO_PLUS_IN = re.compile(
-    r"\bCASH\W*OUT\b|\bWITHDRAW\w*|\bREDEEM\w*|\bREDEMPTION\b|\bFROM\s+GO\b|\bEARNINGS?\b|\bRETURNS?\b|\bPROFIT\b|\bINTEREST\b",
+    r"\bCASH\W*IN\b|\bTOP\W*UP\b|\bDEPOSIT\b|\bINVEST\w*|\bSUBSCRI\w*|\bEARNINGS?\b|\bINTEREST\b|\bRETURNS?\b|\bPROFIT\b",
     re.I,
 )
-GO_PLUS_OUT = re.compile(
-    r"\bCASH\W*IN\b|\bTOP\W*UP\b|\bDEPOSIT\b|\bINVEST\w*|\bSUBSCRI\w*|\bTO\s+GO\b|\bAUTO\W*CASH\W*IN\b", re.I
-)
+GO_PLUS_OUT = re.compile(r"\bCASH\W*OUT\b|\bWITHDRAW\w*|\bREDEEM\w*|\bREDEMPTION\b", re.I)
+TNG_TYPES: list[tuple[re.Pattern[str], int]] = [
+    (re.compile(r"\bE-?WALLET\s+CASH\W*OUT\b", re.I), -1),  # wallet -> GO+
+    (re.compile(r"\bE-?WALLET\s+CASH\W*IN\b", re.I), 1),
+    (re.compile(r"DUITNOW_\s*TRANS", re.I), -1),  # DUITNOW_TRANSFER
+    (re.compile(r"DUITNOW_\s*RECEI", re.I), 1),  # DUITNOW_RECEIVEFROM
+]
 
 
-def _go_plus(t: str) -> int | None:
-    if not GO_PLUS.search(t):
+def _tng(t: str) -> int | None:
+    for pat, sign in TNG_TYPES:
+        if pat.search(t):
+            return sign
+    if not GO_PLUS.search(t) or re.search(
+        r"\bRELOAD\b", t, re.I
+    ):  # "Quick Reload (via GO+ Balance)": into the wallet
         return None
     if GO_PLUS_IN.search(t):
         return 1
     if GO_PLUS_OUT.search(t):
         return -1
     if re.search(r"\bCASH\b", t, re.I):  # "GO+ Cash ... In" / "... Out", wrapped apart
-        if re.search(r"\bOUT\b", t, re.I):
-            return 1
         if re.search(r"\bIN\b", t, re.I):
+            return 1
+        if re.search(r"\bOUT\b", t, re.I):
             return -1
     return None
 
@@ -414,7 +487,7 @@ def direction(text: str) -> int | None:
     t = str(text or "").strip()
     if not t:
         return None
-    if (g := _go_plus(t)) is not None:
+    if (g := _tng(t)) is not None:
         return g
     for pat, sign in DIRECTION:
         if pat.search(t):
@@ -484,7 +557,7 @@ def normalise(
             if s:
                 amt, known = abs(amt) * s, True
         bal = money(col(r, "balance")) if mapping.get("balance") is not None else None
-        if amt is None or amt == 0:
+        if amt is None or round(amt, 2) == 0:  # nothing, or a GO+ earning under half a sen
             if bal is not None:
                 anchors.append({"i": idx, "date": d, "amount": None, "balance": bal, "known": True})
             skipped += 1
@@ -500,19 +573,17 @@ def normalise(
             if not x["known"]:
                 x["amount"], x["known"] = abs(x["amount"]), True
     by_balance = _signs_from_balance(items, anchors)
-    has_balance = sum(1 for x in items if x["balance"] is not None) >= 2
     for x in items:
         if x["known"]:
             continue
         s = direction(x["hint"])
         x["amount"] = round(abs(x["amount"]) * (s or -1), 2)
-        # No clue at all, or the balance disagreed with the words: ask to check.
-        if s is None or (has_balance and x.get("moved")):
+        if s is None:  # no clue at all: ask to check
             x["uncertain"] = True
     unsure = sum(1 for x in items if x.get("uncertain"))
     closing = _closing(items + anchors)
     for x in items:
-        for k in ("known", "raw_neg", "hint", "moved"):
+        for k in ("known", "raw_neg", "hint"):
             x.pop(k, None)
     newest_first = len(items) > 1 and items[0]["date"] > items[-1]["date"]
     items.sort(key=lambda x: (x["date"], -x["i"] if newest_first else x["i"]))  # same day: oldest first too
@@ -558,8 +629,14 @@ def _signs_from_balance(items: list[dict[str, Any]], anchors: list[dict[str, Any
         return None
 
     # Oldest-first or newest-first? Whichever way more lines add up (dates break a tie).
+    # A line adding up only counts if its words (if any) agree: GO+ earns nearly the same
+    # each day, so its balance adds up read either way round, but "Earnings" is money in.
     def score(order: list[dict[str, Any]]) -> int:
-        return sum(1 for a, b in pairwise(order) if b["amount"] is not None and fits(b, a["balance"]))
+        n = 0
+        for a, b in pairwise(order):
+            if b["amount"] is not None and (s := fits(b, a["balance"])) is not None:
+                n += direction(b.get("hint", "")) in (None, s)
+        return n
 
     fwd, back = score(seq), score(seq[::-1])
     order = seq if fwd > back or (fwd == back and seq[0]["date"] <= seq[-1]["date"]) else seq[::-1]
@@ -567,16 +644,22 @@ def _signs_from_balance(items: list[dict[str, Any]], anchors: list[dict[str, Any
     for k, x in enumerate(order):
         if x["amount"] is None or x["known"]:
             continue
+        if _tng(x.get("hint", "")) is not None:
+            continue  # Touch 'n Go's own transaction type says which way, whatever the balance did
         s = fits(x, order[k - 1]["balance"]) if k > 0 else None
-        for dist in range(1, 5):  # nearby lines, before and after
-            if s is not None:
-                break
-            for j in (k - dist - 1, k + dist):
-                if 0 <= j < len(order) and j != k and (s := fits(x, order[j]["balance"])) is not None:
-                    break
         if s is None:
-            if k > 0:
-                x["moved"] = order[k - 1]["balance"] != x["balance"]
+            for dist in range(1, 5):  # nearby lines, before and after
+                for j in (k - dist - 1, k + dist):
+                    if 0 <= j < len(order) and j != k and (s := fits(x, order[j]["balance"])) is not None:
+                        break
+                if s is not None:
+                    break
+            # A nearby line can add up by chance (GO+ earns about the same every day); if the
+            # line's own words (Daily Earnings, Payment…) say otherwise, the words win.
+            words = direction(x.get("hint", ""))
+            if s is not None and words is not None and words != s:
+                s = None
+        if s is None:
             continue
         x["amount"], x["known"] = round(abs(x["amount"]) * s, 2), True
         done += 1

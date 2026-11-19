@@ -24,7 +24,7 @@ export function importSheet(m, accountId = null) {
       ...accounts.map((a) => h("option", { value: a.id, selected: a.id === preset }, accName(a)))]);
     const file = h("input", { type: "file", accept: ".csv,.txt,.xlsx,.xlsm,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     const box = h("div.stack");
-    let bytes = null, fname = "", mapping = null;
+    let bytes = null, fname = "", mapping = null, table = "";
     const read = async () => {
       if (!bytes) return;
       if (!accSel.value) { box.replaceChildren(h("p.warn-text", "Pick the account this statement is for.")); accSel.focus(); return; }
@@ -32,19 +32,20 @@ export function importSheet(m, accountId = null) {
       try {
         const q = new URLSearchParams({ account: accSel.value, name: fname, today: new Date().toLocaleDateString("en-CA") });
         if (mapping) q.set("mapping", JSON.stringify(mapping));
+        if (table) q.set("table", table);
         const pv = await api(`/api/finance/import/preview?${q}`, { method: "POST", raw: bytes, type: "application/octet-stream" });
-        mapping = pv.mapping;
-        box.replaceChildren(review(m, pv, close, (newMap) => { mapping = newMap; read(); }));
+        mapping = pv.mapping; table = pv.table || "";
+        box.replaceChildren(review(m, pv, close, (newMap) => { mapping = newMap; read(); }, (t) => { table = t; read(); }));
       } catch (e) { box.replaceChildren(h("p.warn-text", e.message), h("small.muted", "Tip: from your bank's website, download the transaction history as CSV or Excel; PDF e-statements work too unless they're scanned images.")); }
     };
     file.addEventListener("change", async () => {
       const f = file.files?.[0];
       if (!f) return;
       if (f.size > 5 * 1024 * 1024) return toast("The file is larger than 5 MB");
-      bytes = await f.arrayBuffer(); fname = f.name; mapping = null;
+      bytes = await f.arrayBuffer(); fname = f.name; mapping = null; table = "";
       read();
     });
-    accSel.addEventListener("change", () => { mapping = null; read(); });
+    accSel.addEventListener("change", () => { mapping = null; table = ""; read(); });
     return h("div.stack.import",
       h("label.field", h("span", "Into account"), accSel),
       h("label.field", h("span", "Statement file (CSV, Excel or PDF)"), file),
@@ -60,7 +61,7 @@ export function importSheet(m, accountId = null) {
 }
 
 // The preview: what will be added, linked or skipped, each line editable.
-function review(m, pv, close, remap) {
+function review(m, pv, close, remap, retable) {
   const acc = m.account.find((a) => a.id === pv.account), cur = pv.currency || curOf(acc);
   const others = m.account.filter((a) => a.id !== pv.account && !a.archived);
   const catsFor = (t) => (t === "income" ? categories(m, "income") : categories(m, "expense")).map((c) => c.name);
@@ -154,8 +155,16 @@ function review(m, pv, close, remap) {
       remap(map);
     } }, "Read again with these columns"));
 
+  // Touch 'n Go's file holds two tables, the wallet and GO+: one goes into this account.
+  const tablePick = pv.tables?.length > 1 ? h("label.field", h("span", "This file has more than one table. Import:"),
+    (() => {
+      const s = h("select", pv.tables.map((t) => h("option", { value: t, selected: t === pv.table }, /wallet/i.test(t) ? `${t} transactions` : `${t} transactions (a separate account)`)));
+      s.addEventListener("change", () => retable(s.value));
+      return s;
+    })()) : null;
   draw();
   return h("div.stack",
+    tablePick,
     counts,
     pv.signs_unknown ? h("p.warn-text", "This file doesn't say which lines are money in. They're all counted as spending: change the ones that were money in to Income or Transfer.")
       : pv.unsure ? h("p.warn-text", `${pv.unsure} line${pv.unsure > 1 ? "s" : ""} couldn't be worked out as money in or out and ${pv.unsure > 1 ? "are" : "is"} counted as spending: see “To check”.`) : null,

@@ -104,12 +104,12 @@ def test_tng_pdf_line_by_line_from_balance():
     out = st.normalise(header, rows, st.guess_mapping(header, rows), date(2026, 11, 19))
     got = [(x["desc"], x["amount"], bool(x.get("uncertain"))) for x in out["items"]]
     assert got == [
-        ("Payment 8995 99 SPEEDMART", -5.0, False),  # first line: no earlier balance, "Payment" says out
-        ("Reload 8996 Maybank FPX", 100.0, False),
-        ("GO+ Daily Earnings 8998 GO+", 0.01, False),  # wallet didn't move; the words say in
-        ("Payment 8999 PLUS TOLL", -2.5, False),  # same minute, listed the other way round
-        ("DuitNow QR 9000 KEDAI MAMAK", -8.8, False),
-        ("Receive from Wallet 9001 ALI BIN ABU", 30.0, False),
+        ("Payment 99 SPEEDMART", -5.0, False),  # first line: no earlier balance, "Payment" says out
+        ("Reload Maybank FPX", 100.0, False),
+        ("GO+ Daily Earnings GO+", 0.01, False),  # wallet didn't move; the words say in
+        ("Payment PLUS TOLL", -2.5, False),  # same minute, listed the other way round
+        ("DuitNow QR KEDAI MAMAK", -8.8, False),
+        ("Receive from Wallet ALI BIN ABU", 30.0, False),
     ]
     assert out["skipped"] == 1 and out["signs_from_balance"] and not out["signs_unknown"]
     assert not any(x["desc"].startswith(("Success", "Failed")) for x in out["items"])
@@ -180,7 +180,8 @@ def test_excel():
 
 def _pdf(lines: list[str]) -> bytes:
     """A minimal one-page text PDF."""
-    body = "BT /F1 9 Tf 40 800 Td 12 TL " + " ".join(f"({ln}) '" for ln in lines) + " ET"
+    esc = lambda t: t.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")  # noqa: E731
+    body = "BT /F1 9 Tf 40 800 Td 12 TL " + " ".join(f"({esc(ln)}) '" for ln in lines) + " ET"
     objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
             f"<< /Length {len(body)} >>\nstream\n{body}\nendstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]  # fmt: skip
@@ -313,24 +314,85 @@ def test_preview_and_commit_endpoints(pair):
     )
 
 
+# Touch 'n Go wording, each from the point of view of the table it appears in: "eWallet
+# Cash Out" in the wallet table (wallet -> GO+), "GO+ Cash In" in the GO+ table (into GO+).
 @pytest.mark.parametrize(("text", "sign"), [
-    ("GO+ Cash In", -1), ("GO + Cash-In", -1), ("GOplus Cash In", -1), ("Cash In to GO+", -1), ("GO+ Auto Cash In", -1),
-    ("GO+ Top Up", -1), ("GO+ Deposit", -1), ("GO+ Cash 123 GO+ In", -1),  # a PDF wrapped "In" onto the next line
-    ("GO+ Cash Out", 1), ("GO+ Withdrawal", 1), ("GO+ Daily Earnings", 1), ("Reload", 1), ("Payment", -1)])  # fmt: skip
-def test_go_plus_direction(text, sign):
+    ("eWallet Cash Out Via eWallet to GO+", -1), ("eWallet Cash In", 1),
+    ("Reload Quick Reload Payment (via GO+ Balance)", 1),  # GO+ -> wallet
+    ("GO+ Cash In Via eWallet to GO+", 1), ("GO + Cash-In", 1), ("GOplus Cash In", 1), ("GO+ Cash 123 GO+ In", 1),  # wrapped
+    ("GO+ Cash Out", -1), ("GO+ Withdrawal", -1), ("GO+ Daily Earnings Daily Interest", 1),
+    ("DUITNOW_TRANS FERTO SITI", -1), ("DUITNOW_RECEI VEFROM ALI", 1), ("Reload", 1), ("Payment", -1)])  # fmt: skip
+def test_tng_direction(text, sign):
     assert st.direction(text) == sign
 
 
-def test_go_plus_cash_in_wrapped_in_pdf_with_wallet_unchanged():
-    # Cashed in to GO+ straight from a card: the wallet balance doesn't move, the words decide.
-    lines = [
-        "Date Status Transaction Type Reference Description Details Amount (RM) Wallet Balance",
-        "16/11/2026 Success GO+ Cash 9101 GO+ RM 200.00 RM 50.00",
-        "In",
-        "15/11/2026 Success Payment 9100 KFC RM 12.00 RM 50.00",
-        "14/11/2026 Success Reload 9099 Maybank RM 62.00 RM 62.00",
+# Shaped like Touch 'n Go's real PDF (made-up names and numbers): every transaction spread
+# over several lines (the reference number wrapped), an e-mail footer between pages, then a
+# second table for GO+ with its own balance and four-decimal earnings.
+TNG_TWO_TABLES = [
+    "TNG WALLET TRANSACTION HISTORY",
+    "TNG WALLET TRANSACTION",
+    "Date Status Transaction Type Reference Description Details Amount (RM) Wallet Balance",
+    "20/11/2025 Success Payment 20251120101", "10000010000", "TNGOW3MY1", "71951933011", "941",
+    "KEDAI MAMAK ALI 202511202112128001001719515082", "89813", "RM11.00 RM89.00",
+    "20/11/2025 Success Reload 20251120101", "10000010000", "TNGOW3MY1", "71951933394", "817",
+    "Quick Reload Payment (via GO+", "Balance)", "202511211310030618811030900950 RM36.70 RM125.70",
+    "*This is a system generated email. Please do not reply to this email. For further enquiry, kindly contact our customer service",
+    "+603 5555 0000. The operating hours are Monday to Sunday, 7.00am to 10.00pm (including public holidays). Thank you.",
+    "21/11/2025 Success DUITNOW_TRANS 20251121111", "FERTO SITI AMINAH 2025112110110000010000TNGOW3", "MY171951933369092",
+    "RM20.00 RM105.70",
+    "21/11/2025 Success PayDirect Payment 20251121101", "TNGOW3MY1", "Lotus Mutiara 21/11/2025 10:00 PM RM0.00 RM105.70",
+    "22/11/2025 Success eWallet Cash Out 20251122131", "00309388717", "33700950",
+    "Via eWallet to GO+ 202511221310040918486578200950 RM100.00 RM5.70",
+    "Date Status Transaction Type Reference Description Details Amount (RM) GO+ Balance",
+    "20/11/2025 Success GO+ Daily EarningsMMF2025112", "01310030617", "52995100095", "0",
+    "Daily Interest 202511201310040608027823400950 RM0.0400 RM500.04",
+    "21/11/2025 Success GO+ Daily EarningsMMF2025112", "11310030618", "0",
+    "Daily Interest 202511211310040608857971200950 RM0.0021 RM463.38",  # under half a sen: skipped
+    "22/11/2025 Success GO+ Cash In MMF2025112", "21310030622", "0",
+    # GO+ also paid the RM36.70 reload, which isn't in this table: the balance can fall by
+    # exactly a cash-in's amount by chance. The words still say money in.
+    "Via eWallet to GO+ 202511221310040613045069800950 RM100.00 RM563.38",
+    "GO+ TRANSACTION",
+]  # fmt: skip
+
+
+def test_tng_pdf_wallet_and_go_plus_tables():
+    header, rows = st.read(_pdf(TNG_TWO_TABLES), "tng.pdf")
+    assert st.tables(header, rows) == ["Wallet", "GO+"]
+    table, wallet = st.pick_table(header, rows, None, {"name": "Touch n Go eWallet"})
+    assert table == "Wallet"
+    out = st.normalise(header, wallet, st.guess_mapping(header, wallet), date(2026, 11, 19))
+    assert [(x["desc"], x["amount"]) for x in out["items"]] == [
+        ("Payment KEDAI MAMAK ALI", -11.0),
+        ("Reload Quick Reload Payment (via GO+ Balance)", 36.7),
+        ("DuitNow transfer to SITI AMINAH", -20.0),
+        ("eWallet Cash Out Via eWallet to GO+", -100.0),
     ]
-    header, rows = st.read(_pdf(lines), "tng.pdf")
-    out = st.normalise(header, rows, st.guess_mapping(header, rows), date(2026, 11, 19))
-    go = next(x for x in out["items"] if "GO+" in x["desc"])
-    assert go["amount"] == -200.0 and not go.get("uncertain")
+    assert out["unsure"] == 0 and out["skipped"] == 1  # the RM0.00 line
+    assert out["closing_balance"] == {"date": "2025-11-22", "balance": 5.7}
+    # A GO+ account gets the GO+ table; or ask for it by name.
+    assert st.pick_table(header, rows, None, {"name": "TNG GO+"})[0] == "GO+"
+    table, go = st.pick_table(header, rows, "GO+", {"name": "Touch n Go eWallet"})
+    out = st.normalise(header, go, st.guess_mapping(header, go), date(2026, 11, 19))
+    assert [(x["desc"], x["amount"]) for x in out["items"]] == [
+        ("GO+ Daily Earnings Daily Interest", 0.04),
+        ("GO+ Cash In Via eWallet to GO+", 100.0),
+    ]
+    assert out["unsure"] == 0 and out["skipped"] == 1
+
+
+def test_tng_tables_through_the_endpoint(pair):
+    a, _ = pair
+    tng = a.post(
+        "/api/items/account", json={"name": "Touch n Go eWallet", "type": "ewallet"}, headers=H
+    ).json()["id"]
+    pdf = _pdf(TNG_TWO_TABLES)
+    pv = a.post(
+        f"/api/finance/import/preview?account={tng}&name=t.pdf&today=2026-11-19", content=pdf, headers=H
+    ).json()
+    assert pv["tables"] == ["Wallet", "GO+"] and pv["table"] == "Wallet" and len(pv["rows"]) == 4
+    pv = a.post(
+        f"/api/finance/import/preview?account={tng}&name=t.pdf&table=GO%2B", content=pdf, headers=H
+    ).json()
+    assert pv["table"] == "GO+" and [r["amount"] for r in pv["rows"]] == [0.04, 100.0]

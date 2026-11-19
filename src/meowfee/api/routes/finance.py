@@ -149,6 +149,7 @@ async def import_preview(
     name: str = "",
     mapping: str = "",
     today: date | None = None,
+    table: str = "",
 ):
     """Read a statement file (raw body: CSV, Excel or PDF) and show what importing it would do."""
     import json
@@ -176,6 +177,7 @@ async def import_preview(
         name,
         cols if isinstance(cols, dict) else None,
         _phone_today(today, ctx.settings.tz_offset_hours),
+        table[:40] or None,
     )
 
 
