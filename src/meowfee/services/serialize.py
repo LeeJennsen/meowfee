@@ -8,7 +8,7 @@ from meowfee.core.time import epoch
 from meowfee.db import Couple, Item, Message, User
 
 # Profile keys only you ever get (your partner's copy leaves them out).
-OWN_ONLY = frozenset({"prefs", "wallpaper", "wall_dim"})
+OWN_ONLY = frozenset({"prefs", "wallpaper", "wall_dim", "wall_off"})
 
 
 def user_out(u: User, partner: bool = False) -> dict[str, Any]:

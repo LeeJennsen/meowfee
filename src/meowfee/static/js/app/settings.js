@@ -30,7 +30,7 @@ import { THEMES } from "../data.js";
 import { authScreen, logout, refreshMe, providerButton } from "./session.js";
 import { themeGet, themeSet, lookGet, ensureCalmFonts } from "./theme.js";
 import { toolIcon } from "./icons.js";
-import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper } from "./layout.js";
+import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper, safeMedia } from "./layout.js";
 import { devicesCard } from "./devices.js";
 import { mediaPrefs, setMediaPrefs } from "./mediadock.js";
 import { setMyMusic, FX_EVENTS, anyRingTone } from "../fx/sound.js";
@@ -395,11 +395,17 @@ function lookPage(view) {
       h("div.theme-swatches", THEMES.filter((x) => x[5] === "pastel").map(swatch)),
       h("div.theme-swatches", THEMES.filter((x) => x[5] === "cafe").map(swatch)),
       h("div.theme-group", "Light or dark"),
-      h("div.chips", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) =>
+      h("div.chips", [["light", "Light"], ["dark", "Dark"]].map(([k, l]) =>
         h("button.chip" + ((t.mode || "light") === k ? ".on" : ""), { "aria-pressed": String((t.mode || "light") === k), onclick: () => { themeSet({ mode: k }); again(); } }, l)))),
     h("div.card", h("h3", "Background"),
-      h("div.ap-bgs", BG_PATTERNS.map(([k, name]) => h("button.ap-bg" + (o.bg === k ? ".on" : ""), { "aria-pressed": String(o.bg === k), onclick: () => set({ bg: k }) },
-        h("span.ap-bg-sample", { "data-sample": k === "auto" ? (look === "cafe" ? "gingham" : current === "muji" ? "linen" : "dots") : k }), h("small", name)))),
+      h("div.ap-bgs",
+        // Your own photo is one of the choices: picking a pattern switches to it (the photo
+        // stays saved), and picking the photo again switches back.
+        photoBg() ? h("button.ap-bg" + (photoOn() ? ".on" : ""), { "aria-pressed": String(photoOn()), onclick: () => usePhotoBg(true, again) },
+          h("span.ap-bg-sample.photo", { style: { backgroundImage: `url("${photoBg()}")` } }), h("small", "Your photo")) : null,
+        BG_PATTERNS.map(([k, name]) => { const on = o.bg === k && !photoOn(); return h("button.ap-bg" + (on ? ".on" : ""), { "aria-pressed": String(on),
+          onclick: () => { set({ bg: k }); if (photoOn()) usePhotoBg(false, again); } },
+        h("span.ap-bg-sample", { "data-sample": k === "auto" ? (look === "cafe" ? "gingham" : current === "muji" ? "linen" : "dots") : k }), h("small", name)); })),
       backgroundRow(view, again)),
     h("div.card", h("h3", "Icons"),
       h("div.ap-opts.three",
@@ -659,6 +665,14 @@ async function changePicture(kind, view) {
   } catch (e) { fail(e); }
 }
 
+const photoBg = () => safeMedia(store.me?.profile?.wallpaper);
+const photoOn = () => !!photoBg() && !store.me?.profile?.wall_off;
+function usePhotoBg(on, again) {
+  store.me.profile = { ...(store.me.profile || {}), wall_off: on ? 0 : 1 };
+  applyWallpaper(); again?.();
+  patch("/api/me", { profile: { wall_off: on ? 0 : 1 } }).catch(fail);
+}
+
 function backgroundRow(view) {
   const p = store.me.profile || {};
   const dim = h("input", { type: "range", min: 0.1, max: 0.9, step: 0.05, value: p.wall_dim ?? 0.55, "aria-label": "Photo dimming" });
@@ -669,7 +683,8 @@ function backgroundRow(view) {
     h("div.chips",
       h("button.chip", { onclick: () => changePicture("wallpaper", view) }, p.wallpaper ? "Change photo" : "Use my photo"),
       p.wallpaper ? h("button.chip", { onclick: async () => { await removePicture("wallpaper").catch(fail); applyWallpaper(); rerender(); } }, "Remove photo") : null),
-    p.wallpaper ? h("label.field", h("span", "Dim the photo so text stays easy to read"), dim) : h("small.muted", "A photo goes behind everything instead of the pattern. Only you see it."));
+    p.wallpaper && !p.wall_off ? h("label.field", h("span", "Dim the photo so text stays easy to read"), dim)
+      : h("small.muted", p.wallpaper ? "Tap “Your photo” above to use it again." : "A photo goes behind everything instead of the pattern. Only you see it."));
 }
 
 

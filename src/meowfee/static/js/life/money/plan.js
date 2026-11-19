@@ -73,16 +73,29 @@ export function plan(m, state, draw, ctx) {
   const avg = avgSpend(m), nw = netWorth(m), target = avg * (cfg.emergency_months || 6);
 
   const setPlan = async (k) => { try { await saveCfg(m, { plan: k }); } catch (e) { fail(e); } };
-  const custom = cfg.plan === "custom" ? h("div.grid3", BUCKETS.map(([k, label]) => {
-    const inp = h("input", { type: "number", min: 0, max: 100, value: Math.round(split[k] * 100), "aria-label": `${label} %` });
-    inp.addEventListener("change", async () => {
-      const next = { ...split, [k]: Math.max(0, Math.min(100, Number(inp.value) || 0)) / 100 };
-      const sum = next.needs + next.wants + next.savings;
-      if (Math.abs(sum - 1) > 0.001) return toast(`Your split adds up to ${Math.round(sum * 100)}%. Make it 100%.`);
-      await saveCfg(m, { plan_custom: next }).catch(fail);
-    });
-    return h("label.field", h("span", label + " %"), inp);
-  })) : null;
+  // Custom split: the three boxes are checked together, as you type them (not each one
+  // against the saved split), with a running total; saved as soon as they make 100%.
+  const custom = cfg.plan === "custom" ? (() => {
+    const boxes = {}, total = h("small.split-total");
+    const read = () => Object.fromEntries(BUCKETS.map(([k]) => [k, Math.max(0, Math.min(100, Number(boxes[k].value) || 0))]));
+    const check = async (save) => {
+      const pct = read(), sum = pct.needs + pct.wants + pct.savings;
+      total.textContent = sum === 100 ? "Adds up to 100% ✓" : `Adds up to ${sum}%: ${sum > 100 ? `take off ${sum - 100}%` : `add ${100 - sum}%`} to make 100%.`;
+      total.classList.toggle("warn-text", sum !== 100);
+      const same = BUCKETS.every(([k]) => Math.round(split[k] * 100) === pct[k]);
+      if (save && sum === 100 && !same) {
+        await saveCfg(m, { plan_custom: { needs: pct.needs / 100, wants: pct.wants / 100, savings: pct.savings / 100 } }).catch(fail);
+      }
+    };
+    const grid = h("div.grid3", BUCKETS.map(([k, label]) => {
+      const inp = (boxes[k] = h("input", { type: "number", min: 0, max: 100, step: 1, inputmode: "numeric", value: Math.round(split[k] * 100), "aria-label": `${label} %` }));
+      inp.addEventListener("input", () => check(false));
+      inp.addEventListener("change", () => check(true));
+      return h("label.field", h("span", label + " %"), inp);
+    }));
+    check(false);
+    return h("div", grid, total);
+  })() : null;
 
   // Budget suggestions: average of the last 3 full months, rounded up to 10.
   const suggestBudgets = async () => {

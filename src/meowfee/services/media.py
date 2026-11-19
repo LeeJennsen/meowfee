@@ -292,6 +292,8 @@ async def set_picture(ctx: Ctx, user: User, kind: str, content_type: str, body: 
             )
         )
         user.profile = {**(user.profile or {}), kind: f"/media/{name}"}
+        if kind == "wallpaper":
+            user.profile["wall_off"] = 0  # a new background photo is the one you want to see
         await ctx.db.commit()
     except Exception:
         await ctx.storage.delete(name)  # no orphan files

@@ -9,7 +9,7 @@ const root = document.documentElement;
 const SIDE_KEY = "meowfee.side";
 
 // ── avatars ────────────────────────────────────────────────────────────────
-const safeMedia = (u) => (typeof u === "string" && /^\/media\/[a-f0-9]{32}\.(jpg|png|webp|gif)$/.test(u) ? u : null);
+export const safeMedia = (u) => (typeof u === "string" && /^\/media\/[a-f0-9]{32}\.(jpg|png|webp|gif)$/.test(u) ? u : null);
 /** Content for a .avatar: the profile picture if there is one, else emoji/initial. */
 export function avatarFill(user) {
   const src = safeMedia(user?.profile?.avatar);
@@ -26,7 +26,8 @@ export function avatarHTML(user) {
 // ── background photo ───────────────────────────────────────────────────────
 export function applyWallpaper() {
   const p = store.me?.profile || {};
-  const src = safeMedia(p.wallpaper);
+  // wall_off: you picked a pattern instead; the photo stays saved to switch back to.
+  const src = p.wall_off ? "" : safeMedia(p.wallpaper);
   root.classList.toggle("has-wall", !!src);
   if (src) {
     root.style.setProperty("--wall", `url("${src}")`);

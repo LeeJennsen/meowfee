@@ -28,6 +28,9 @@ export function sheet(title, build, { onClose } = {}) {
   document.addEventListener("keydown", onKey);
   const content = build(close);
   add(box, [content]);
+  // Opened from something full-screen (a photo, a call): show on top of it, not hidden behind.
+  const over = [...document.querySelectorAll(".viewer, .call, .sheet-bg")].map((e) => Number(getComputedStyle(e).zIndex) || 0);
+  if (over.length) bg.style.zIndex = String(Math.max(60, ...over) + 1);
   document.body.append(bg);
   setTimeout(() => box.querySelector("input:not([type=hidden]),textarea")?.focus(), 250);
   return close;

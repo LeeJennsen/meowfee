@@ -14,8 +14,7 @@
   } catch (e) {}
   try {
     var t = JSON.parse(localStorage.getItem("meowfee.theme") || "{}");
-    var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
-    var mode = t.mode === "auto" ? (dark ? "dark" : "light") : t.mode === "dark" ? "dark" : "light";  // default: light
+    var mode = t.mode === "dark" ? "dark" : "light";  // light unless you chose dark (no following the phone)
     document.documentElement.dataset.theme = t.theme || "muji";
     document.documentElement.dataset.look = t.look || "calm";
     document.documentElement.dataset.mode = mode;

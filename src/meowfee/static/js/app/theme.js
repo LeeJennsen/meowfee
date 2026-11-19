@@ -36,10 +36,12 @@ export function lookGet(t = themeGet()) { return Object.fromEntries(Object.keys(
 export function themeSet(t) {
   const before = themeGet().icons;
   const cur = { ...themeGet(), ...t };
+  // Light unless you chose dark. (There's no "follow the phone" any more: phones that switch
+  // dark mode on a schedule or with battery saver flipped the app's colours mid-use.)
+  if (cur.mode !== "dark") cur.mode = "light";
   if (cur.icons !== before) queueMicrotask(() => dispatchEvent(new CustomEvent("meowfee:look")));
   try { localStorage.setItem("meowfee.theme", JSON.stringify(cur)); } catch {}
-  // Not chosen yet: the light Muji café look. "auto" follows the device.
-  const mode = cur.mode === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : cur.mode === "dark" ? "dark" : "light";
+  const mode = cur.mode;
   // Themes from before the redesign (rose, ocean, …) fall back to the default pair.
   const th = THEMES.find((x) => x[0] === cur.theme) || THEMES[0];
   const root = document.documentElement;
@@ -58,4 +60,3 @@ export function themeSet(t) {
   const paper = document.body ? getComputedStyle(document.body).backgroundColor : "";   // resolved colour, not the var() formula
   document.querySelector('meta[name="theme-color"]').content = paper || (mode === "dark" ? "#262220" : "#f6f3ee");
 }
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => themeSet({}));

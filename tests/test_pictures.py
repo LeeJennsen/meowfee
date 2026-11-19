@@ -39,3 +39,15 @@ def test_picture_validation(pair):
         a.post("/api/me/picture/avatar", content=PNG, headers={"content-type": "image/png"}).status_code
         == 403
     )
+
+
+def test_switching_away_from_the_photo_keeps_it_and_a_new_one_switches_back(pair):
+    a, b = pair
+    a.post("/api/me/picture/wallpaper", content=PNG, headers=IMG)
+    # Picking a pattern instead: the photo stays saved, just switched off (and private).
+    assert a.patch("/api/me", json={"profile": {"wall_off": 1}}, headers=H).status_code == 200
+    me = a.get("/api/me").json()["user"]["profile"]
+    assert me["wall_off"] == 1 and me["wallpaper"]
+    assert "wall_off" not in b.get("/api/me").json()["partner"]["profile"]
+    # Uploading a new background photo is the one you want to see.
+    assert a.post("/api/me/picture/wallpaper", content=PNG, headers=IMG).json()["profile"]["wall_off"] == 0
