@@ -423,7 +423,7 @@ export function mountRoom(host, opts) {
     n.addEventListener("pointerdown", (e) => {
       e.preventDefault(); select(i);
       const r = el.getBoundingClientRect(), it = room.items[i], start = { x: e.clientX, y: e.clientY, ix: it.x, iy: it.y };
-      n.setPointerCapture?.(e.pointerId); n.classList.add("drag");
+      try { n.setPointerCapture?.(e.pointerId); } catch { /* a pointer that's already gone */ } n.classList.add("drag");
       const mv = (ev) => {
         const dx = ((ev.clientX - start.x) / r.width) * RW, dy = ((ev.clientY - start.y) / r.height) * RH;
         moveTo(i, start.ix + dx, start.iy + dy, true);
@@ -507,7 +507,8 @@ export function mountRoom(host, opts) {
       if (o.room && !editing) { room = clone(o.room); drawBack(); drawItems(); }
       if ("guest" in o) setGuest(o.guest);
     },
-    edit: (...a) => { endMode(); return ctlEdit(...a); },
+    // The decorating controls (start, stop, add, move…). Opening them puts away any toy that's out.
+    get edit() { endMode(); return ctlEdit; },
     destroy() { endMode(); alive = false; cancelAnimationFrame(raf); clearInterval(tick); el.remove(); },
   };
 

@@ -25,6 +25,7 @@ TOPICS = ("WORLD", "NATION", "BUSINESS", "TECHNOLOGY", "ENTERTAINMENT", "SPORTS"
 # app language -> (hl, ceid language)
 LANGS = {"en": ("en", "en"), "ms": ("ms", "ms"), "zh": ("zh-CN", "zh-Hans")}
 TTL = 15 * 60
+FRESH_MIN = 60  # Refresh asks Google again, but at most once a minute per feed
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ITEMS = 40
 _cache: dict[tuple[str, str, str], tuple[float, list[dict[str, Any]]]] = {}
@@ -92,7 +93,28 @@ def _fetch(url: str) -> str:
     return data.decode("utf-8", "replace")
 
 
-async def news(region: str = "MY", lang: str = "en", topic: str = "", q: str = "") -> dict[str, Any]:
+async def _get(
+    region: str, lang: str, topic: str, q: str, fresh: bool
+) -> tuple[list[dict[str, Any]], float, bool, bool]:
+    """(items, fetched at, stale, failed) for one feed, from the cache when it's recent enough."""
+    key = (region, lang, f"q:{q.lower()}" if q else topic)
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < (FRESH_MIN if fresh else TTL):
+        return hit[1], hit[0], False, False
+    try:
+        items = parse_rss(await asyncio.to_thread(_fetch, build_url(region, lang, topic, q)))
+    except Exception:
+        return (hit[1], hit[0], True, False) if hit else ([], 0.0, True, True)  # the last good copy, if any
+    _cache[key] = (time.time(), items)
+    if len(_cache) > 300:
+        for k in sorted(_cache, key=lambda k: _cache[k][0])[:100]:
+            del _cache[k]
+    return items, _cache[key][0], False, False
+
+
+async def news(
+    region: str = "MY", lang: str = "en", topic: str = "", q: str = "", fresh: bool = False
+) -> dict[str, Any]:
     region = (region or "MY").strip().upper()
     if region != "WORLD" and not re.fullmatch(r"[A-Z]{2}", region):
         raise BadRequest("Unknown country")
@@ -107,18 +129,23 @@ async def news(region: str = "MY", lang: str = "en", topic: str = "", q: str = "
         raise BadRequest("Search is too long")
     if q:
         topic = ""
-    key = (region, lang, f"q:{q.lower()}" if q else topic)
-    hit = _cache.get(key)
-    if hit and time.time() - hit[0] < TTL:
-        return {"items": hit[1], "stale": False, "error": None}
-    try:
-        items = parse_rss(await asyncio.to_thread(_fetch, build_url(region, lang, topic, q)))
-    except Exception:
-        if hit:  # last good copy
-            return {"items": hit[1], "stale": True, "error": None}
-        return {"items": [], "stale": True, "error": "News is unavailable right now. Try again in a moment."}
-    _cache[key] = (time.time(), items)
-    if len(_cache) > 300:
-        for k in sorted(_cache, key=lambda k: _cache[k][0])[:100]:
-            del _cache[k]
-    return {"items": items, "stale": False, "error": None}
+    items, at, stale, failed = await _get(region, lang, topic, q, fresh)
+    used_lang, used_topic = lang, topic
+    # Google has no stories for some topics in some languages (Malay Tech, Chinese Business…):
+    # show that topic in English rather than nothing.
+    if not items and not failed and lang != "en" and region != "WORLD":
+        items, at, stale, failed = await _get(region, "en", topic, q, fresh)
+        used_lang = "en"
+    # A country without a national section: its top stories instead.
+    if not items and not failed and topic == "NATION":
+        items, at, stale, failed = await _get(region, used_lang, "", "", fresh)
+        used_topic = ""
+    if failed:
+        return {
+            "items": [],
+            "stale": True,
+            "error": "News is unavailable right now. Try again in a moment.",
+            "fetched": None,
+        }
+    return {"items": items, "stale": stale, "error": None, "fetched": at or None, "lang": "en" if region == "WORLD" else used_lang,
+            "topic": used_topic}  # fmt: skip

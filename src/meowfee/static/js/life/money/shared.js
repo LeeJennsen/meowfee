@@ -681,11 +681,23 @@ export function netWorthAt(m, key, scope = view.scope) {
   return { key, cash, invest, things, debts, net: cash + invest + things - debts };
 }
 
+/**
+ * Spending between two days ("YYYY-MM-DD", both included), counted exactly the way Money
+ * counts it: real spending only (no transfers, no balance adjustments), each in its own
+ * currency converted to the household's base currency, and each person's share (half of
+ * what's shared). Loads the base currency and rates first, so Home and Insights never add
+ * up rupiah as ringgit. -> { me, partner, base }
+ */
+export async function spendBetween(from, to) {
+  const [ex, cfgs] = await Promise.all([loadItems("expense"), loadItems("fincfg").catch(() => [])]);
+  await loadFx(cfgOf({ fincfg: cfgs }));
+  const xs = ex.filter((x) => isSpend(x) && txDay(x) >= from && txDay(x) <= to);
+  return { me: xs.reduce((s, x) => s + myShare(x), 0), partner: xs.reduce((s, x) => s + shareFor(x, "partner"), 0), base: fx.base };
+}
 export async function monthSpend() {
-  const ex = await loadItems("expense");
+  // My share of everything this month, including my half of what my partner paid.
   const k = dayKey().slice(0, 7);
-  // My share of everything, including my half of what my partner paid.
-  return ex.filter((x) => isSpend(x) && txDay(x).startsWith(k)).reduce((s, x) => s + myShare(x), 0);
+  return (await spendBetween(`${k}-01`, `${k}-31`)).me;
 }
 
 // Average monthly spending over the last `n` complete months (falls back to this month).

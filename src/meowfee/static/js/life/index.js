@@ -64,7 +64,7 @@ export const lifeRoutes = {
   ...Object.fromEntries(TOOLS.map((t) => [`life/${t.key}`, { title: () => t.name, back: "#/life", render: (v, p) => withRefresh(v, p, t) }])),
 };
 
-export const KINDS = { story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
+export const KINDS = { story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food", "fincfg"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
   water: ["water"], weight: ["weight"], diary: ["diary"], memos: ["memo"], lists: ["list"], photos: ["photo"], moods: ["mood"],
   countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish", "gift"], outfit: ["outfit", "garment"], alarms: ["alarm"], health: ["medicine", "dose", "symptom"], period: ["cycle", "cycle_share"] };
 

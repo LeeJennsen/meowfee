@@ -100,11 +100,13 @@ async def holiday_countries(user: UserDep):
 
 
 @router.get("/api/news")
-async def get_news(user: UserDep, region: str = "", lang: str = "en", topic: str = "", q: str = ""):
+async def get_news(
+    user: UserDep, region: str = "", lang: str = "en", topic: str = "", q: str = "", fresh: bool = False
+):
     """Headlines for a country or the world (Google News RSS, cached; fetched by the server)."""
     if not region:
         region = (user.profile or {}).get("country") or "MY"
-    return await newsmod.news(region, lang, topic, q)
+    return await newsmod.news(region, lang, topic, q, fresh)
 
 
 @router.get("/api/food/search")

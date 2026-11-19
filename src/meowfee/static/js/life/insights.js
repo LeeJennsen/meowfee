@@ -1,11 +1,13 @@
 // life/insights — the two of you in numbers, side by side, over a chosen period.
 // On your own: your numbers, plainly, with no empty partner column.
-import { h, api, store, money, fromKey, bars, initial, loadItems, dayKey } from "../core.js";
+import { h, api, store, money, fromKey, bars, loadItems, dayKey } from "../core.js";
 import { daysBack, avg, round, correlation } from "./kit.js";
 import { waterGoal, mlOf } from "./water.js";
 import { MOODS } from "../data.js";
 import { single } from "../app/solo.js";
 import { toolPage, sectionKey, keep, card, list, row, stats, stat, segmented, disclosure } from "../ui/kit.js";
+import { avatarFill } from "../app/layout.js";
+import { spendBetween } from "./money/shared.js";
 
 // Overview (wellbeing, you and your partner) · Trends (moods, messages) · Data (all time, export). See ui/kit.js.
 const SECTIONS = [
@@ -26,7 +28,7 @@ const ROWS = [
   ["workouts", "Workouts", (v) => v ?? 0],
   ["water_avg", "Water per day", (v) => (v == null ? "—" : `${v.toFixed(1)} L`), 3],
   ["kcal_avg", "Calories per day", (v) => (v == null ? "—" : v.toLocaleString())],
-  ["spent", "Spent", (v) => money(v || 0)],
+  ["spent", "Spent (your share)", (v) => money(v || 0)],
   ["messages", "Messages sent", (v) => (v ?? 0).toLocaleString()],
   ["nudges", "Nudges sent", (v) => v ?? 0],
   ["photos", "Photos added", (v) => v ?? 0],
@@ -36,9 +38,11 @@ const ROWS = [
 export async function insights(params, state, draw) {
   keep("insights", state, ["days"]);
   state.days ||= 30;
-  const data = await api(`/api/insights?days=${state.days}`);
-  const me = data.people[String(store.me.id)] || {};
-  const them = data.people[String(store.partner?.id)] || {};
+  const range = daysBack(state.days);
+  const [data, spend] = await Promise.all([api(`/api/insights?days=${state.days}`), spendBetween(range[0], range[range.length - 1]).catch(() => null)]);
+  // Spending the way Money counts it (your currency, your share), not a raw sum of amounts.
+  const me = { ...(data.people[String(store.me.id)] || {}), ...(spend ? { spent: spend.me } : {}) };
+  const them = { ...(data.people[String(store.partner?.id)] || {}), ...(spend ? { spent: spend.partner } : {}) };
   const name = (store.partner?.display_name ?? "your partner");
   const t = data.totals;
   const msgs = data.series.reduce((s, x) => s + x.messages, 0);
@@ -62,7 +66,7 @@ export async function insights(params, state, draw) {
       stats([stat("Check-in streak", `${data.together_streak} days`, { icon: "heart", sub: "both of you checked in" }), stat("Messages", msgs.toLocaleString(), { icon: "chat", sub: `this ${period}` })]),
       await wellbeing(state.days),
       card({ title: "You and " + name, icon: "users", cls: "compare" },
-        h("div.compare-head", h("span.avatar.sm", store.me.profile?.emoji || initial(store.me)), h("span.grow"), h("span.avatar.sm.you", store.partner?.profile?.emoji || initial(store.partner))),
+        h("div.compare-head", h("span.avatar.sm", avatarFill(store.me)), h("span.grow"), h("span.avatar.sm.you", avatarFill(store.partner))),
         ROWS.map(([k, label, fmt, cap]) => {
           const a = me[k] ?? 0, b = them[k] ?? 0;
           const top = cap || Math.max(1, a, b);

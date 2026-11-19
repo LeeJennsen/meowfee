@@ -67,3 +67,35 @@ def test_validation():
 def test_never_fetches_other_hosts():
     with pytest.raises(ValueError):
         news._fetch("https://example.com/rss")
+
+
+EMPTY = """<?xml version="1.0"?><rss><channel></channel></rss>"""
+
+
+def test_refresh_asks_again_but_not_more_than_once_a_minute(monkeypatch):
+    news._cache.clear()
+    calls = []
+    monkeypatch.setattr(news, "_fetch", lambda url: calls.append(url) or RSS)
+    asyncio.run(news.news("MY"))
+    asyncio.run(news.news("MY", fresh=True))
+    assert len(calls) == 1  # just fetched: Refresh doesn't hammer Google
+    k = next(iter(news._cache))
+    news._cache[k] = (news._cache[k][0] - 120, news._cache[k][1])  # two minutes old
+    r = asyncio.run(news.news("MY", fresh=True))
+    assert (
+        len(calls) == 2 and r["fetched"]
+    )  # Refresh brings new stories (the plain view would still use the copy)
+
+
+def test_empty_topic_in_a_language_falls_back_to_english(monkeypatch):
+    news._cache.clear()
+    monkeypatch.setattr(news, "_fetch", lambda url: EMPTY if "hl=ms" in url else RSS)
+    r = asyncio.run(news.news("MY", "ms", "TECHNOLOGY"))
+    assert len(r["items"]) == 2 and r["lang"] == "en"
+
+
+def test_local_without_a_national_section_shows_top_stories(monkeypatch):
+    news._cache.clear()
+    monkeypatch.setattr(news, "_fetch", lambda url: EMPTY if "topic/NATION" in url else RSS)
+    r = asyncio.run(news.news("BN", "en", "NATION"))
+    assert len(r["items"]) == 2 and r["topic"] == ""

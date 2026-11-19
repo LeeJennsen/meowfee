@@ -6,7 +6,8 @@ import { lang } from "../core/i18n.js";
 import { toolPage, sectionKey, keep, list, row, empty, segmented, button, banner } from "../ui/kit.js";
 import { REGIONS, regionName } from "../app/settings.js";
 
-const home = () => store.me?.profile?.country || "MY";
+// Your country (a two-letter code from Settings), else Malaysia.
+const home = () => { const c = String(store.me?.profile?.country || "").toUpperCase(); return /^[A-Z]{2}$/.test(c) ? c : "MY"; };
 const SECTIONS = [
   { key: "top", label: "Top", icon: "news", cat: "day" },
   { key: "world", label: "World", icon: "news", cat: "day" },
@@ -19,8 +20,11 @@ const LS = "meowfee.news";
 const saved = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } };
 const remember = (patch) => { try { localStorage.setItem(LS, JSON.stringify({ ...saved(), ...patch })); } catch {} };
 const newsLang = () => (["ms", "zh"].includes(lang()) ? lang() : "en");
+// fresh: Refresh was tapped, so ask Google again instead of using the server's recent copy.
+let fresh = false;
 const feed = ({ region, topic = "", q = "" }) =>
-  api(`/api/news?${new URLSearchParams({ region, lang: newsLang(), ...(topic ? { topic } : {}), ...(q ? { q } : {}) })}`);
+  api(`/api/news?${new URLSearchParams({ region, lang: newsLang(), ...(topic ? { topic } : {}), ...(q ? { q } : {}), ...(fresh ? { fresh: "1" } : {}) })}`);
+const LANG_NAME = { ms: "Malay", zh: "Chinese" };
 
 // Home summary: the top headline for the remembered region.
 export async function newsSummary() {
@@ -40,17 +44,20 @@ export async function news(params, state, draw) {
   state.topic ||= s.topic || TOPICS[0][0];
   state.q ??= "";
   const key = sectionKey(params, SECTIONS);
+  const refresh = () => { fresh = true; draw(); };
   const lines = (r, none) => r.error
-    ? [banner({ icon: "alert", tone: "warn", text: r.error, action: { label: "Try again", onclick: draw } })]
-    : [r.stale ? banner({ icon: "info", text: "Showing the last news we could get." }) : null,
-      r.items.length ? list(r.items.map(story)) : empty({ icon: "news", title: "Nothing to show", text: none })];
+    ? [banner({ icon: "alert", tone: "warn", text: r.error, action: { label: "Try again", onclick: refresh } })]
+    : [r.stale ? banner({ icon: "info", text: "Couldn't reach the news just now: showing the last stories we got." }) : null,
+      r.lang && r.lang !== newsLang() && r.items.length ? h("small.muted", `No ${LANG_NAME[newsLang()] || ""} stories here right now, so these are in English.`) : null,
+      r.items.length ? list(r.items.map(story)) : empty({ icon: "news", title: "Nothing to show", text: none }),
+      r.fetched ? h("small.muted.center", { style: "display:block;margin-top:8px" }, `Updated ${ago(r.fetched)} · Google News`) : null];
 
   const picker = h("label", { style: "display:flex;gap:8px;align-items:center" }, h("span.muted", "Edition"),
     h("select", { "aria-label": "Edition", onchange: (e) => { state.region = e.target.value; remember({ region: state.region }); draw(); } },
       [["WORLD", "World"], ...REGIONS.map((c) => [c, regionName(c)]).sort((a, b) => a[1].localeCompare(b[1]))]
         .map(([v, l]) => h("option", { value: v, selected: v === state.region }, l))));
   const bar = (pick) => h("div", { style: "display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px" },
-    pick || h("span"), button("Refresh", draw, { icon: "repeat", small: true }));
+    pick || h("span"), button("Refresh", refresh, { icon: "repeat", small: true }));
 
   let body;
   try {
@@ -71,7 +78,8 @@ export async function news(params, state, draw) {
           : [empty({ icon: "search", title: "Search the news", text: "Type a word or a name, then press Search." })])];
     }
   } catch {
-    body = [banner({ icon: "alert", tone: "warn", text: "Couldn't load the news. Check your connection.", action: { label: "Try again", onclick: draw } })];
+    body = [banner({ icon: "alert", tone: "warn", text: "Couldn't load the news. Check your connection.", action: { label: "Try again", onclick: refresh } })];
   }
+  fresh = false;
   return safeLinks(toolPage({ tool: "news", sections: SECTIONS, current: key, cls: "life-tool news" }, ...body.filter(Boolean)));
 }
