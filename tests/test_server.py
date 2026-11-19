@@ -259,3 +259,14 @@ def test_sessions_list_and_revoke(new_client):
     phone.patch("/api/me", json={"old_password": "tulip-garden-42", "password": "password456"}, headers=H)
     assert laptop.get("/api/me").status_code == 401
     assert phone.get("/api/me").status_code == 200
+
+
+def test_mail_test_command_explains_missing_settings(capsys):
+    from types import SimpleNamespace
+
+    from meowfee.cli import mail_test
+
+    s = SimpleNamespace(smtp_host=None, smtp_port=587, smtp_user=None, smtp_password=None, smtp_from=None)
+    assert mail_test(s, "a@example.com") == 1
+    out = capsys.readouterr().out
+    assert "Not configured" in out and "docker restart doesn't" in out
