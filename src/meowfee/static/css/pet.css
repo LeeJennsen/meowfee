@@ -98,9 +98,12 @@
 .room-pop.drop { animation: pet-drop .6s cubic-bezier(.4, 0, .9, .6) both; }
 .room-pop.toy { width: 7%; }
 @keyframes pet-drop { from { transform: translateY(-90px); opacity: 0; } 30% { opacity: 1; } to { transform: none; } }
-.room-ball { position: absolute; width: 4.5%; aspect-ratio: 1; transition: left .7s cubic-bezier(.3, .7, .4, 1), top .7s cubic-bezier(.5, -0.6, .6, 1.4); }
-.room-ball svg { width: 100%; height: 100%; animation: spin .6s linear infinite; }
-.room-laser { position: absolute; width: 2.2%; aspect-ratio: 1; border-radius: 50%; background: #ff3b5c; box-shadow: 0 0 8px 3px rgba(255, 59, 92, .55); transition: left .12s linear, top .12s linear; }
+/* Toys are moved with transform every frame (no layout, no lag); left/top stay at 0. */
+.room-ball { position: absolute; left: 0; top: 0; width: 4.5%; aspect-ratio: 1; will-change: transform; }
+.room-ball svg { width: 100%; height: 100%; }
+.room-ball.rolling svg { animation: spin .45s linear infinite; }
+.room-laser { position: absolute; left: 0; top: 0; width: 2.2%; aspect-ratio: 1; border-radius: 50%; background: #ff3b5c; box-shadow: 0 0 8px 3px rgba(255, 59, 92, .55); will-change: transform; }
+.room-laser.auto { transition: transform .35s ease-in-out; }   /* only when it wanders by itself */
 .room-bubble { position: absolute; width: calc(4% * var(--s, 1)); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fff 0 18%, rgba(201, 228, 246, .55) 40%, rgba(255, 255, 255, .25) 70%); border: 1px solid rgba(134, 179, 214, .6); animation: pet-bubble 2.2s ease-out both; }
 @keyframes pet-bubble { from { transform: translateY(10px) scale(.3); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-60px) scale(1.1); opacity: 0; } }
 

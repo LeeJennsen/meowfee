@@ -322,10 +322,22 @@ class Cat {
     this.say("gonna get it!", 1200); this.voice("trill");
     this.state = "chase"; this.el.className = "cat chase walk"; this.until = performance.now() + seconds * 1000;
     const dot = document.createElement("div"); dot.className = "cat-laser"; document.body.append(dot);
-    const move = (e) => { this.chaseX = e.clientX; dot.style.transform = `translate(${e.clientX - 8}px, ${e.clientY - 8}px)`; };
+    // Every finger position, drawn on the next frame; it starts just in front of the cat.
+    let px = this.x + W / 2 + 60, py = floor().y + H - 20, raf = 0;
+    const draw = () => { raf = 0; dot.style.transform = `translate(${px - 8}px, ${py - 8}px)`; };
+    const move = (e) => { px = e.clientX; py = e.clientY; this.chaseX = px; if (!raf) raf = requestAnimationFrame(draw); };
+    // While the laser is out, a finger drag moves it instead of scrolling the page (a
+    // scroll would take the touch away and the dot would stop following).
+    const noScroll = (e) => { if (e.touches?.length === 1) e.preventDefault(); };
+    draw(); this.chaseX = px;
     addEventListener("pointermove", move, { passive: true });
     addEventListener("pointerdown", move, { passive: true });
-    setTimeout(() => { removeEventListener("pointermove", move); removeEventListener("pointerdown", move); dot.remove(); }, seconds * 1000);
+    addEventListener("touchmove", noScroll, { passive: false });
+    setTimeout(() => {
+      cancelAnimationFrame(raf);
+      removeEventListener("pointermove", move); removeEventListener("pointerdown", move); removeEventListener("touchmove", noScroll);
+      dot.remove();
+    }, seconds * 1000);
   }
   yarn() {
     const f = floor();

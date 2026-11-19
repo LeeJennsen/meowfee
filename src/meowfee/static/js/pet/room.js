@@ -215,7 +215,7 @@ export function mountRoom(host, opts) {
   el.addEventListener("click", (e) => {
     if (editing || e.target.closest(".rpet, .room-mode") || state.asleep || mode?.kind === "laser") return;
     const r = el.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * RW, y = ((e.clientY - r.top) / r.height) * RH;
-    if (mode?.kind === "ball") { mode.throwTo(x, y); return; }
+    if (mode?.kind === "ball") return;   // the ball handles its own taps and swipes
     if (y > FLOOR_TOP) me.walkTo(x, y);
   });
 
@@ -257,40 +257,88 @@ export function mountRoom(host, opts) {
     el.append(bar);
     return bar;
   }
-  /** Ball: it waits by your pet; tap the floor to throw it there and your pet fetches it. */
+  // While a toy is out, a finger drag in the room plays with it instead of scrolling the page.
+  const grabTouch = () => { const was = el.style.touchAction; el.style.touchAction = "none"; return () => { el.style.touchAction = was; }; };
+  const roomPoint = (e) => { const r = el.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * RW, y: ((e.clientY - r.top) / r.height) * RH }; };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  /** Ball: it waits by your pet. Tap the floor to throw it there, or swipe to fling it; throw
+   *  again any time (even mid-fetch) and your pet turns to chase the new throw. */
   function ballMode() {
     return new Promise((done) => {
       endMode();
       const ball = h("div.room-ball");
       ball.innerHTML = itemSVG("toy_ball");
       fx.append(ball);
-      const put = (x, y, jump = false) => {
-        if (jump) ball.style.transition = "none";
-        ball.style.left = pct(x - 9, RW); ball.style.top = pct(y - 18, RH);
-        if (jump) { void ball.offsetWidth; ball.style.transition = ""; }
-      };
-      const atPaws = () => put(Math.max(16, Math.min(RW - 16, me.x + 16 * (me.dir || 1))), me.y - 4, true);
+      let bx = 0, by = 0, lift = 0;   // where it is (room units) and how high above the floor
+      const draw = () => { const k = el.clientWidth / RW; ball.style.transform = `translate(${(bx - 9) * k}px, ${(by - 18 - lift) * k}px)`; };
+      const atPaws = () => { bx = clamp(me.x + 16 * (me.dir || 1), 16, RW - 16); by = me.y - 4; lift = 0; ball.classList.remove("rolling"); draw(); };
       me.hopDown?.(); atPaws();
-      let chasing = false, throws = 0, idle = 0;
+      let flight = 0, throws = 0, idle = 0, start = null;
       const stop = () => { if (mode?.kind === "ball") endMode(); };
       const restartIdle = () => { clearTimeout(idle); idle = setTimeout(stop, 25000); };
-      const bar = modeBar("Tap the floor to throw", stop);
+      const bar = modeBar("Tap or swipe to throw", stop);
+      const release = grabTouch();
+      // A quick arc from wherever the ball is now, then a little bounce.
+      const fly = (x, y) => {
+        const id = ++flight, sx = bx, sy = by, sl = lift, dist = Math.hypot(x - sx, y - sy);
+        const dur = still() ? 0 : Math.min(560, 200 + dist * 1.1), peak = Math.min(80, 16 + dist * 0.3), t0 = performance.now();
+        ball.classList.add("rolling");
+        const frame = (t) => {
+          if (id !== flight || !ball.isConnected) return;
+          const p = dur ? Math.min(1, (t - t0) / dur) : 1, e = 1 - (1 - p) * (1 - p);
+          bx = sx + (x - sx) * e; by = sy + (y - sy) * e;
+          lift = sl * (1 - p) + 4 * peak * p * (1 - p);
+          draw();
+          if (p < 1) return requestAnimationFrame(frame);
+          const b0 = performance.now();   // bounce
+          const hop = (t2) => {
+            if (id !== flight || !ball.isConnected) return;
+            const q = Math.min(1, (t2 - b0) / 220); lift = 4 * 9 * q * (1 - q); draw();
+            if (q < 1) requestAnimationFrame(hop); else ball.classList.remove("rolling");
+          };
+          if (!still()) requestAnimationFrame(hop);
+        };
+        requestAnimationFrame(frame);
+        return id;
+      };
+      const throwTo = (x, y) => {
+        x = clamp(x, 24, RW - 24); y = clamp(y, FLOOR_TOP + 16, RH - 6);
+        throws++; restartIdle();
+        const id = fly(x, y);
+        // Off it goes straight away, faster the further it has to run.
+        const run = Math.hypot(x - me.x, y - me.y);
+        setTimeout(() => {
+          if (id !== flight || mode?.kind !== "ball") return;
+          me.walkTo(x + (x > me.x ? -14 : 14), Math.min(RH - 4, y + 2), () => {
+            if (id !== flight || mode?.kind !== "ball") return;
+            me.dir = x > me.x ? 1 : -1; me.set("happy", 1); heartsAt(me, 3); atPaws();
+          }, clamp(run * 1.4, 150, 240));
+        }, still() ? 0 : 90);
+      };
+      const down = (e) => {
+        if (e.target.closest(".room-mode") || e.button > 0) return;
+        start = { ...roomPoint(e), t: performance.now(), id: e.pointerId };
+        el.setPointerCapture?.(e.pointerId);
+      };
+      const up = (e) => {
+        if (!start || e.pointerId !== start.id) return;
+        const p = roomPoint(e), dx = p.x - start.x, dy = p.y - start.y, len = Math.hypot(dx, dy);
+        const ms = Math.max(16, performance.now() - start.t);
+        start = null;
+        if (len < 14) return throwTo(p.x, p.y);   // a tap: throw it there
+        // A swipe: fling it that way, further for a faster flick.
+        const reach = clamp((len / ms) * 260, 80, 380);
+        throwTo(bx + (dx / len) * reach, by + (dy / len) * reach);
+      };
+      const cancel = () => { start = null; };
+      el.addEventListener("pointerdown", down); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", cancel);
+      addEventListener("resize", draw);
       mode = {
         kind: "ball",
-        async throwTo(x, y) {
-          if (chasing) return;
-          chasing = true; throws++; restartIdle();
-          x = Math.max(24, Math.min(RW - 24, x)); y = Math.max(FLOOR_TOP + 16, Math.min(RH - 6, y));
-          put(x, y);
-          await wait(450);
-          if (mode?.kind !== "ball") return;
-          await walk(x + (x > me.x ? -14 : 14), Math.min(RH - 4, y + 2), 130);
-          if (mode?.kind !== "ball") return;
-          me.set("happy", 1); heartsAt(me, 3); atPaws();
-          chasing = false;
-        },
         end() {
-          clearTimeout(idle); ball.remove(); bar.remove();
+          flight++; clearTimeout(idle); ball.remove(); bar.remove(); release();
+          el.removeEventListener("pointerdown", down); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", cancel);
+          removeEventListener("resize", draw);
           me.set("happy", 2); { const p = me.screen(); burstAt(p.x, p.y, { kind: "star", n: 10, power: 0.6, size: 10 }); }
           petVoice(me.looks.species, "trill");
           done(throws);
@@ -315,27 +363,45 @@ export function mountRoom(host, opts) {
     me.set("happy", 2); { const p = me.screen(); burstAt(p.x, p.y, { kind: "star", n: 12, power: 0.6, size: 10 }); }
     petVoice(me.looks.species, "trill");
   }
-  /** Laser pointer: the dot follows your finger or mouse (or wanders by itself) until Done. */
+  /** Laser pointer: the dot sits right under your finger (or mouse) every frame, or wanders
+   *  by itself until you touch the room; your pet races after it. Until Done. */
   function laserPlay(ms = 30000) {
     return new Promise((done) => {
       endMode();
-      const dot = h("div.room-laser");
+      const dot = h("div.room-laser.auto");
       fx.append(dot);
-      let tx = rnd(60, 340), ty = rnd(220, 290), auto = true;
-      const move = (e) => { if (e.target.closest(".room-mode")) return; const r = el.getBoundingClientRect(); auto = false; tx = ((e.clientX - r.left) / r.width) * RW; ty = Math.max(FLOOR_TOP - 40, ((e.clientY - r.top) / r.height) * RH); };
-      el.addEventListener("pointermove", move); el.addEventListener("pointerdown", move);
+      let tx = rnd(60, 340), ty = rnd(220, 290), auto = true, raf = 0;
+      const draw = () => { const k = el.clientWidth / RW; dot.style.transform = `translate(${(tx - 4) * k}px, ${(ty - 4) * k}px)`; };
+      const chase = () => {
+        const px = tx, py = Math.max(FLOOR_TOP + 14, ty + 12), d = Math.hypot(me.x - px, me.y - py);
+        if (d < 8) { if (!me.path && me.state !== "happy") me.set("happy"); return; }
+        me.walkTo(px, py, () => me.set("happy"), clamp(d * 2.4, 130, 280));   // closes in fast, slows near the dot
+      };
+      const frame = () => { raf = 0; draw(); chase(); };
+      const schedule = () => { if (!raf) raf = requestAnimationFrame(frame); };
+      const at = (e) => {
+        if (e.target.closest?.(".room-mode")) return;
+        const p = roomPoint(e);
+        if (auto) { auto = false; dot.classList.remove("auto"); }
+        tx = clamp(p.x, 4, RW - 4); ty = clamp(p.y, FLOOR_TOP - 40, RH - 4);
+        schedule();
+      };
+      const down = (e) => { if (e.target.closest(".room-mode")) return; el.setPointerCapture?.(e.pointerId); at(e); };
+      el.addEventListener("pointerdown", down); el.addEventListener("pointermove", at);
+      addEventListener("resize", draw);
+      const release = grabTouch();
       const stop = () => { if (mode?.kind === "laser") endMode(); };
       const bar = modeBar("Move your finger", stop);
       const t0 = performance.now();
       const iv = setInterval(() => {
-        if (auto && Math.random() < 0.08) { tx = rnd(40, 360); ty = rnd(200, 292); }
-        dot.style.left = pct(tx - 4, RW); dot.style.top = pct(ty - 4, RH);
-        if (!me.path || Math.hypot(me.path.x - tx, me.path.y - ty) > 20) me.walkTo(tx, Math.max(FLOOR_TOP + 14, ty + 12), () => me.set("happy"), 130);
+        if (auto && Math.random() < 0.25) { tx = rnd(40, 360); ty = rnd(200, 292); schedule(); }
+        else if (me.path || Math.hypot(me.x - tx, me.y - Math.max(FLOOR_TOP + 14, ty + 12)) > 8) schedule();   // keep chasing a still dot
         if (performance.now() - t0 > ms) stop();
-      }, 120);
-      me.hopDown?.();
+      }, 250);
+      me.hopDown?.(); draw(); chase();
       mode = { kind: "laser", end() {
-        clearInterval(iv); el.removeEventListener("pointermove", move); el.removeEventListener("pointerdown", move);
+        clearInterval(iv); cancelAnimationFrame(raf); release();
+        el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", at); removeEventListener("resize", draw);
         dot.remove(); bar.remove(); me.set("sit", 3); heartsAt(me, 6); done();
       } };
     });
