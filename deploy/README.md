@@ -23,6 +23,21 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now meowfee-autodeploy.timer
 ```
 
+## Using the full setup (compose.yaml)
+
+The script uses `compose.small.yaml` unless told otherwise. If the server runs the full
+setup (PostgreSQL + Redis in containers), point it at `compose.yaml`, or auto-deploy will
+start the small setup next to it:
+
+```bash
+sudo mkdir -p /etc/systemd/system/meowfee-autodeploy.service.d
+printf "[Service]\nEnvironment=MEOWFEE_COMPOSE_FILE=compose.yaml\n" | sudo tee /etc/systemd/system/meowfee-autodeploy.service.d/compose.conf
+sudo systemctl daemon-reload
+```
+
+Keep server-specific changes (like a `www` redirect in the Caddyfile) in Git, not edited on
+the server: auto-deploy stops while tracked files differ from GitHub.
+
 ## Everyday
 
 | What | Command |

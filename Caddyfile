@@ -28,3 +28,7 @@
 		-Server
 	}
 }
+
+www.meowfee.com {
+	redir https://meowfee.com{uri} permanent
+}
