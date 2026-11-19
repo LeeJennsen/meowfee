@@ -256,3 +256,216 @@ class Feedback(Base):
     context: Mapped[dict[str, Any]] = mapped_column(default=dict)  # screen, app version, device
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+# ── community ───────────────────────────────────────────────────────────────
+# A space of its own, separate from the couple: nothing in the couple's items,
+# messages or media is ever reachable from here, and these rows never mention a
+# couple. Joining is opt-in (a SocialProfile); leaving deletes all of it.
+
+
+class SocialProfile(Base):
+    """You in the community: shown to other members. Settings for who can find and reach you."""
+
+    __tablename__ = "social_profiles"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    bio: Mapped[str] = mapped_column(String(300), default="")
+    avatar: Mapped[str | None] = mapped_column(String(48))  # a SocialMedia id
+    private: Mapped[bool] = mapped_column(Boolean, default=False)  # followers need your approval
+    searchable: Mapped[bool] = mapped_column(Boolean, default=True)  # found by name in search
+    dm: Mapped[str] = mapped_column(
+        String(10), default="friends"
+    )  # who can message you directly: everyone | friends
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialFriend(Base):
+    """A friendship (a_id < b_id): pending until the other accepts."""
+
+    __tablename__ = "social_friends"
+
+    a_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    b_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | accepted
+    requested_by: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialFollow(Base):
+    __tablename__ = "social_follows"
+
+    follower_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    followee_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(10), default="accepted"
+    )  # accepted | pending (private accounts)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialBlock(Base):
+    __tablename__ = "social_blocks"
+
+    blocker_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    blocked_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialMedia(Base):
+    """A file in the community (avatar, post, story, chat), with what it belongs to for access checks."""
+
+    __tablename__ = "social_media"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    content_type: Mapped[str] = mapped_column(String(80))
+    size: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(10))  # avatar | post | story | chat
+    ref_id: Mapped[int | None] = mapped_column(BigId)  # the post / chat it belongs to, once attached
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialPost(Base):
+    """A post, or a story (kind "story", gone after 24 h)."""
+
+    __tablename__ = "social_posts"
+    __table_args__ = (Index("ix_social_posts_user_id_id", "user_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8), default="post")  # post | story
+    text: Mapped[str] = mapped_column(Text, default="")
+    media: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {"files": [{"id", "type"}]}
+    visibility: Mapped[str] = mapped_column(String(10), default="public")  # public | followers | friends
+    repost_of: Mapped[int | None] = mapped_column(BigId, index=True)
+    like_count: Mapped[int] = mapped_column(Integer, default=0)
+    comment_count: Mapped[int] = mapped_column(Integer, default=0)
+    repost_count: Mapped[int] = mapped_column(Integer, default=0)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow, index=True)
+    edited_at: Mapped[datetime | None] = mapped_column(TS)
+    expires_at: Mapped[datetime | None] = mapped_column(TS)
+
+
+class SocialComment(Base):
+    __tablename__ = "social_comments"
+    __table_args__ = (Index("ix_social_comments_post_id_id", "post_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    parent_id: Mapped[int | None] = mapped_column(BigId)  # a reply to this comment
+    text: Mapped[str] = mapped_column(Text)
+    like_count: Mapped[int] = mapped_column(Integer, default=0)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialLike(Base):
+    """A like on a post or a comment."""
+
+    __tablename__ = "social_likes"
+
+    target: Mapped[str] = mapped_column(String(8), primary_key=True)  # post | comment
+    target_id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialStoryView(Base):
+    __tablename__ = "social_story_views"
+
+    story_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id", ondelete="CASCADE"), primary_key=True)
+    viewer_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialChat(Base):
+    """A conversation: one-to-one ("dm") or a group."""
+
+    __tablename__ = "social_chats"
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(6), default="dm")  # dm | group
+    title: Mapped[str] = mapped_column(String(60), default="")
+    photo: Mapped[str | None] = mapped_column(String(48))
+    created_by: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    last_at: Mapped[datetime] = mapped_column(TS, default=utcnow, index=True)
+
+
+class SocialChatMember(Base):
+    __tablename__ = "social_chat_members"
+
+    chat_id: Mapped[int] = mapped_column(ForeignKey("social_chats.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    role: Mapped[str] = mapped_column(String(8), default="member")  # admin | member
+    state: Mapped[str] = mapped_column(
+        String(8), default="active"
+    )  # active | request (from a stranger) | left
+    last_read: Mapped[int] = mapped_column(BigId, default=0)
+    muted: Mapped[bool] = mapped_column(Boolean, default=False)
+    joined_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialMessage(Base):
+    __tablename__ = "social_messages"
+    __table_args__ = (Index("ix_social_messages_chat_id_id", "chat_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey("social_chats.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(
+        String(8), default="text"
+    )  # text | photo | video | voice | post | system
+    body: Mapped[str] = mapped_column(Text, default="")
+    meta: Mapped[dict[str, Any]] = mapped_column(default=dict)  # file, reply_to, duration, peaks, post id…
+    reactions: Mapped[dict[str, Any]] = mapped_column(default=dict)  # emoji -> [user ids]
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)  # unsent
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    edited_at: Mapped[datetime | None] = mapped_column(TS)
+
+
+class SocialNotification(Base):
+    __tablename__ = "social_notifications"
+    __table_args__ = (Index("ix_social_notifications_user_id_id", "user_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(
+        String(16)
+    )  # friend_request, friend_accept, follow, follow_request, like, comment, reply, mention, repost
+    target: Mapped[str] = mapped_column(String(8), default="")  # post | comment | user
+    target_id: Mapped[int | None] = mapped_column(BigId)
+    read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialReport(Base):
+    """Someone reported a person, post, comment or message; admins review it."""
+
+    __tablename__ = "social_reports"
+    __table_args__ = (Index("ix_social_reports_status_created", "status", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    target: Mapped[str] = mapped_column(String(8))  # user | post | comment | message
+    target_id: Mapped[int] = mapped_column(BigId)
+    target_user_id: Mapped[int | None] = mapped_column(Integer)  # whose it is
+    reason: Mapped[str] = mapped_column(String(20))  # spam, harassment, hate, nudity, violence, scam, other
+    note: Mapped[str] = mapped_column(String(500), default="")
+    snapshot: Mapped[dict[str, Any]] = mapped_column(default=dict)  # what was reported, as it was
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | removed | dismissed
+    handled_by: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)

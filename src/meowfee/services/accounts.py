@@ -27,7 +27,7 @@ audit = logging.getLogger("meowfee.audit")  # security events: sign-ins, passwor
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # The Terms of use + Privacy policy people agree to (and that they're 18 or older).
 # Change it when those pages change: everyone is asked to agree again, once.
-TERMS_VERSION = "2026-11-18"
+TERMS_VERSION = "2026-11-19"  # adds the Community
 
 
 def norm_email(v: str) -> str | None:

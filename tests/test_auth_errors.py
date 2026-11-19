@@ -38,7 +38,7 @@ def test_signup_needs_the_age_and_terms_agreement(new_client):
     c = new_client()
     assert c.post("/api/register", json=body, headers=H).status_code == 200
     acc = c.get("/api/me").json()["account"]
-    assert acc["terms_version"] == acc["terms_current"] == "2026-11-18"
+    assert acc["terms_version"] == acc["terms_current"] == "2026-11-19"
 
 
 def test_signup_field_errors(new_client):
@@ -158,7 +158,7 @@ def test_accept_new_terms_once(monkeypatch):
     c = user("terms")
     monkeypatch.setattr(accounts, "TERMS_VERSION", "2099-01-01")  # the terms changed
     acc = c.get("/api/me").json()["account"]
-    assert acc["terms_version"] == "2026-11-18" and acc["terms_current"] == "2099-01-01"
+    assert acc["terms_version"] == "2026-11-19" and acc["terms_current"] == "2099-01-01"
     r = c.post("/api/me/terms", json={"accept": False}, headers=H)
     assert r.status_code == 400 and r.json()["field"] == "accept"
     assert c.post("/api/me/terms", json={"accept": True}, headers={}).status_code == 403  # app header

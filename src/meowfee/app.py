@@ -32,6 +32,7 @@ from meowfee.api.routes import (
     messages,
     overview,
     pets,
+    social,
     system,
     ws,
 )
@@ -303,6 +304,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         market,
         pets,
         feedback,
+        social,
         system,
         ws,
     ):

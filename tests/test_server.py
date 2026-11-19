@@ -172,7 +172,7 @@ def test_legal_pages_in_both_languages(new_client):
         r = c.get(path)
         assert r.status_code == 200, path
         assert f'<html lang="{lang}"' in r.text
-        assert "2026-11-18" in r.text and "leejennsen@gmail.com" in r.text
+        assert "2026-11-19" in r.text and "leejennsen@gmail.com" in r.text
         assert f'href="{other}"' in r.text  # the EN | BM switch
         assert "fonts.googleapis.com" not in r.text  # no outside requests
     assert c.get("/static/legal/legal.js").status_code == 200

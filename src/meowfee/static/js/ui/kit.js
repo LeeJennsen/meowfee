@@ -100,7 +100,10 @@ function leadOf({ icon, emoji, lead, cat }) {
 
 // ── navigation ────────────────────────────────────────────────────────────────
 const MAX_TABS = 4;            // + More = 5, the most a phone row holds comfortably
-const base = (tool) => `#/life/${tool}`;
+// Tools live under #/life/<tool>; a place of its own (the community) can set its own address.
+const BASES = {};
+export const setToolBase = (tool, url) => { BASES[tool] = url; };
+const base = (tool) => BASES[tool] || `#/life/${tool}`;
 const urlOf = (tool, key, home) => (key && key !== home ? `${base(tool)}/${key}` : base(tool));
 const visible = (sections) => sections.filter((s) => !s.show || s.show());
 
@@ -154,7 +157,7 @@ function navigate(url, mode, up = upOf()) {
  */
 export function go(tool, key, sections = null, { mode = "push" } = {}) {
   const home = sections ? visible(sections)[0].key : null;
-  const here = location.hash.split("/")[3] || null;
+  const here = location.hash.slice(base(tool).length + 1).split("/")[0] || null;
   navigate(urlOf(tool, key, home), mode, mode === "replace" ? upOf() : !here || here === home);
 }
 
