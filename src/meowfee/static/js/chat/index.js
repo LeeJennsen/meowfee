@@ -81,7 +81,11 @@ async function renderChat(view) {
   const input = h("textarea", { rows: 1, placeholder: single() ? "Write a note" : "Message", enterkeyhint: "send", "aria-label": "Message" });
   const svgBtn = (cls, label, title, svg) => { const b = h(cls, { "aria-label": label, title }); b.innerHTML = svg; return b; };
   // Drawn icons in the theme's colours (emoji differ by phone: a big blue mic on some)
-  const sendBtn = svgBtn("button.send-btn", "Send", "Send (hold for more options)", '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>');
+  const SEND_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>';
+  const sendBtn = svgBtn("button.send-btn", "Send", "Send (hold for more options)", SEND_SVG);
+  // The send button while recording / reviewing a voice note: the same drawn arrow (a text
+  // arrow is invisible in these buttons, which hide text so only the drawing shows).
+  const voiceSendBtn = (onclick) => { const b = svgBtn("button.send-btn.voice-send", "Send voice message", "Send voice message", SEND_SVG); b.addEventListener("click", onclick); return b; };
   const micBtn = svgBtn("button.mic-btn", "Record voice message", "Voice message", '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>');
   const xpBox = h("div.xp-dock.hidden");
   const fileIn = h("input", { type: "file", multiple: true, class: "hidden" });
@@ -837,7 +841,7 @@ async function renderChat(view) {
     const dot = h("span.rec-dot");
     const bar = h("div.recording", h("button.icon-btn", { "aria-label": "Delete recording", onclick: () => done(false) }, "🗑"), dot, time, live, pauseBtn,
       h("button.icon-btn", { "aria-label": "Stop and review", title: "Review before sending", onclick: () => review() }, "⏹"),
-      h("button.send-btn", { "aria-label": "Send voice message", onclick: () => done(true) }, "➤"));
+      voiceSendBtn(() => done(true)));
     composer.replaceWith(bar);
     async function review() {
       const { blob, duration, peaks } = await rec.stop();
@@ -846,7 +850,7 @@ async function renderChat(view) {
       const url = URL.createObjectURL(blob);
       const player = voicePlayer({ id: 0, meta: { duration, peaks } }, { mine: true, getSrc: async () => url });
       const box = h("div.recording.review", h("button.icon-btn", { "aria-label": "Delete recording", onclick: () => { URL.revokeObjectURL(url); box.replaceWith(composer); } }, "🗑"), player,
-        h("button.send-btn", { "aria-label": "Send voice message", onclick: () => { box.replaceWith(composer); sendVoice(blob, duration, peaks); } }, "➤"));
+        voiceSendBtn(() => { box.replaceWith(composer); sendVoice(blob, duration, peaks); }));
       bar.replaceWith(box);
     }
     async function done(sendIt) {

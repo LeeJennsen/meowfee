@@ -1,5 +1,21 @@
 // core/dom
 
+// The browser's own append()/replaceChildren() print a missing piece as the text "null"
+// (or "false", or "a,b" for a list): `cond ? card : null` then showed "null" on screen.
+// Screens build pages that way all over, so these skip empty pieces and spread lists,
+// the way h() always has.
+const tidy = (nodes) => nodes.flat(Infinity).filter((n) => n != null && n !== false);
+for (const proto of [Element.prototype, DocumentFragment.prototype, Document.prototype]) {
+  for (const name of ["append", "prepend", "replaceChildren"]) {
+    const native = proto[name];
+    if (typeof native === "function") proto[name] = function (...nodes) { return native.apply(this, tidy(nodes)); };
+  }
+}
+for (const name of ["before", "after", "replaceWith"]) {
+  const native = Element.prototype[name];
+  Element.prototype[name] = function (...nodes) { return native.apply(this, tidy(nodes)); };
+}
+
 // ── DOM ────────────────────────────────────────────────────────────────────
 export function h(tag, attrs, ...kids) {
   const [name, ...classes] = tag.split(".");
