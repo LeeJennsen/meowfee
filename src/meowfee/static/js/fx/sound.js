@@ -197,7 +197,7 @@ export function catSound(kind) {
 /** A pet's voice: petVoice("dog", "meow") barks. */
 export function petVoice(species, kind) {
   const p = soundPrefs();
-  if (inCall || p.pets === false || document.visibilityState !== "visible") return;
+  if (inCall || playingNow.size > 0 || p.pets === false || document.visibilityState !== "visible") return;
   try { ((PET_VOICES[species] || PET_VOICES.cat)[kind] || CAT[kind])?.(); } catch {}
 }
 
@@ -489,7 +489,12 @@ if (typeof HTMLMediaElement !== "undefined") {
       el.__kmWatched = true;
       const off = () => { playingNow.delete(el); updateDuck(); };
       el.addEventListener("pause", off); el.addEventListener("ended", off); el.addEventListener("emptied", off);
-      el.addEventListener("playing", () => { if (!el.muted && el.volume > 0) { playingNow.add(el); updateDuck(); } });
+      el.addEventListener("playing", () => {
+        if (el.muted || el.volume === 0) return;
+        // one thing at a time: a newly started audiobook/film/radio pauses the previous one
+        playingNow.forEach((o) => { if (o !== el && o instanceof HTMLMediaElement) o.pause(); });
+        playingNow.add(el); updateDuck();
+      });
       el.addEventListener("volumechange", () => { el.muted || el.volume === 0 ? off() : !el.paused && (playingNow.add(el), updateDuck()); });
     }
     return origPlay.apply(el, args);
