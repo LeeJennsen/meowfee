@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from typing import Any
 
 KCAL_PER_KG = 7700  # energy in a kilo of body fat, the usual rule of thumb
+MIN_DEFICIT = 200  # kcal/day; less than this isn't a meaningful loss plan
 JOB_FACTOR = {"sitting": 1.2, "light": 1.3, "standing": 1.45}  # daily life without planned workouts
 SESSION_GAP_MIN = 15  # warm-up and change of clothes around a workout
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -83,22 +84,45 @@ def missing(profile: dict[str, Any], today: date) -> list[str]:
     return need
 
 
-def free_windows(prefs: dict[str, Any], weekday: int) -> list[tuple[int, int]]:
-    """Minutes-of-day windows when someone is awake, not at work and not about to sleep."""
+def _awake(prefs: dict[str, Any]) -> tuple[int, int]:
+    """Wake and bed as minutes from the wake day's midnight; a bedtime after midnight runs past 1440."""
     wake = _mins(prefs.get("wake"), "07:00")
     bed = _mins(prefs.get("bed"), "23:00")
-    if bed <= wake:  # a night owl: bed after midnight, keep to the same calendar day
-        bed = 23 * 60 + 30
+    return wake, bed if bed > wake else bed + 1440
+
+
+def _shift(prefs: dict[str, Any]) -> tuple[int, int]:
+    """Work start and end in minutes; a night shift ends the next morning (past 1440)."""
+    ws = _mins(prefs.get("work_start"), "09:00")
+    we = _mins(prefs.get("work_end"), "18:00")
+    return ws, we if we > ws else we + 1440
+
+
+def free_windows(prefs: dict[str, Any], weekday: int) -> list[tuple[int, int]]:
+    """Minutes-of-day windows when someone is awake, not at work and not about to sleep.
+    Times past midnight are kept as minutes over 1440 so a late bedtime or a night shift still works."""
+    wake, bed = _awake(prefs)
     end = bed - 60  # no workout in the hour before bed
     work_days = prefs.get("work_days")
     works = weekday in work_days if isinstance(work_days, list) else weekday < 5
     if not works:
-        return [(wake + 30, end)]
-    commute = int(_num(prefs.get("commute")) or 0)
-    ws = _mins(prefs.get("work_start"), "09:00") - commute
-    we = _mins(prefs.get("work_end"), "18:00") + commute
-    out = [(wake + 20, ws - 20), (we + 15, end)]
-    return [(a, b) for a, b in out if b - a >= 20]
+        return [(wake + 30, end)] if end - wake - 30 >= 20 else []
+    commute = int(min(max(_num(prefs.get("commute")) or 0, 0), 240))
+    ws, we = _shift(prefs)
+    free = [(wake + 20, end)]
+    for day in (-1440, 0, 1440):  # the shift as it falls on the day before, this day and the next
+        busy_a, busy_b = ws - commute - 20 + day, we + commute + 15 + day
+        cut: list[tuple[int, int]] = []
+        for a, b in free:
+            if busy_b <= a or busy_a >= b:
+                cut.append((a, b))
+                continue
+            if busy_a > a:
+                cut.append((a, busy_a))
+            if busy_b < b:
+                cut.append((busy_b, b))
+        free = cut
+    return [(a, b) for a, b in free if b - a >= 20]
 
 
 def _likes(prefs: dict[str, Any]) -> list[str]:
@@ -146,7 +170,14 @@ def build(profile: dict[str, Any], today: date) -> dict[str, Any]:
         direction = "lose" if goal_kg < kg else "gain"
     elif goal_kg is None and profile.get("goal") in ("lose", "gain"):
         direction = profile["goal"]
-    if goal_kg is not None and goal_kg / (cm / 100) ** 2 < 18.5:
+    if direction == "lose" and bmi < 18.5:
+        direction = "keep"  # no loss plan for someone already underweight
+        warnings.append(
+            f"Your BMI is {bmi:.1f}, already under a healthy 18.5, so the plan won't help you lose "
+            "weight. It's set to keep your weight; holding steady or gaining a little is safer. "
+            "Please talk to a doctor."
+        )
+    elif goal_kg is not None and goal_kg / (cm / 100) ** 2 < 18.5:
         warnings.append(
             "That goal weight is below a healthy BMI (18.5). Pick a higher one, or talk to a doctor first."
         )
@@ -171,15 +202,27 @@ def build(profile: dict[str, Any], today: date) -> dict[str, Any]:
     delta = round(pace * KCAL_PER_KG / 7) * (-1 if direction == "lose" else 1 if direction == "gain" else 0)
 
     floor = 1500 if male else 1200
+    lowest = max(floor, bmr * 0.9)  # the least it's safe to eat
     target = base + delta
-    if direction == "lose" and target < max(floor, bmr * 0.9):
-        target = max(floor, bmr * 0.9)
-        delta = round(target - base)
-        pace = round(abs(delta) * 7 / KCAL_PER_KG, 2)
-        warnings.append(
-            "Eating less than this is hard to keep up and can cost muscle, so the pace is held back."
-        )
+    held = False  # a loss plan with no safe room for a deficit: eat at maintenance
+    if direction == "lose" and target < lowest:
+        if base - lowest >= MIN_DEFICIT:
+            target = lowest
+            warnings.append(
+                "Eating less than this is hard to keep up and can cost muscle, so the pace is held back."
+            )
+        else:
+            target, held = base, True
+            warnings.append(
+                f"At your size, eating under about {round(lowest / 10) * 10} kcal a day isn't safe, "
+                "and that leaves no real room to eat less than you burn. The plan keeps you at "
+                "maintenance; more daily movement is the safe way to lose, and a doctor or dietitian "
+                "can help."
+            )
     target = int(round(target / 10) * 10)
+    if direction == "lose":
+        target = min(target, int(base // 10 * 10))  # never a surplus on a loss plan
+        pace = 0.0 if held else round((base - target) * 7 / KCAL_PER_KG, 2)
     delta = target - round(base)
     if direction != "keep" and goal_kg is not None and pace > 0:
         weeks_needed = abs(goal_kg - kg) / pace
@@ -194,8 +237,10 @@ def build(profile: dict[str, Any], today: date) -> dict[str, Any]:
     carbs = max(0, round((target - protein * 4 - fat * 9) / 4))
 
     # Workouts: WHO says 150 active minutes and strength twice a week.
-    per_week = int(min(6, max(0, _num(prefs.get("sessions")) or 3)))
-    minutes = int(min(120, max(10, _num(prefs.get("minutes")) or 40)))
+    # 0 sessions is a real choice: the plan then leans on daily activity and food.
+    n = _num(prefs.get("sessions"))
+    per_week = int(min(6, max(0, 3 if n is None else n)))
+    minutes = int(min(120, max(10, _num(prefs.get("minutes")) or 50)))  # 3 x 50 meets the WHO's 150
     likes = _likes(prefs)
     cardio = [a for a in likes if ACTIVITIES[a][1] == "cardio"] or ["Walking"]
     strength = [a for a in likes if ACTIVITIES[a][1] == "strength"] or ["Weights"]
@@ -220,6 +265,11 @@ def build(profile: dict[str, Any], today: date) -> dict[str, Any]:
         warnings.append(
             f"{planned_minutes} planned minutes is below the WHO's 150 a week. Add a session or lengthen them when you can."
         )
+    elif not per_week:
+        warnings.append(
+            "No workouts planned, so the plan leans on food and daily movement: walk, take the stairs, "
+            "aim for 7,000 or more steps a day."
+        )
 
     water = int(round((kg * 35) / 50) * 50)
     week = []
@@ -233,20 +283,23 @@ def build(profile: dict[str, Any], today: date) -> dict[str, Any]:
         })  # fmt: skip
 
     # Meals around the day: breakfast after waking, lunch mid-work, dinner ≥ 3 h before bed.
-    wake = _mins(prefs.get("wake"), "07:00")
-    bed = _mins(prefs.get("bed"), "23:00")
-    bed = bed if bed > wake else 23 * 60 + 30
-    ws = _mins(prefs.get("work_start"), "09:00")
-    we = _mins(prefs.get("work_end"), "18:00")
-    lunch = (ws + we) // 2 if ws < we else 12 * 60 + 30
-    dinner = min(max(we + 60, 18 * 60 + 30), bed - 180)
+    # Times past midnight run over 1440 (a late bedtime, a night shift) and wrap when shown.
+    wake, bed = _awake(prefs)
+    ws, we = _shift(prefs)
+    latest_dinner = bed - 180
+    if wake < ws and we + 60 <= latest_dinner:  # a day job inside the waking day
+        lunch = (ws + we) // 2
+        dinner = min(max(we + 60, 18 * 60 + 30), latest_dinner)
+    else:  # night shift or an unusual day: spread meals across the waking hours
+        dinner = latest_dinner
+        lunch = (wake + 45 + dinner) // 2 // 5 * 5
     meals = [
         ("Breakfast", wake + 45, 0.25),
         ("Lunch", lunch, 0.33),
         ("Dinner", dinner, 0.30),
         ("Snack", (lunch + dinner) // 2, 0.12),
     ]
-    sleep_h = round((bed - wake) / 60, 1)
+    sleep_h = round((1440 - (bed - wake)) / 60, 1)
     sleep_goal = 8 if sleep_h < 7 or sleep_h > 9 else sleep_h
     if sleep_h < 7:
         warnings.append(
@@ -256,6 +309,7 @@ def build(profile: dict[str, Any], today: date) -> dict[str, Any]:
     return {
         "ready": True, "direction": direction, "bmi": round(bmi, 1), "bmr": round(bmr), "base_kcal": round(base),
         "kcal": target, "delta": delta, "kg_per_week": round(pace, 2), "finish": finish, "goal_weight": goal_kg,
+        "kcal_floor": floor,
         "protein": protein, "fat": fat, "carbs": carbs, "water_ml": water, "sleep": sleep_goal,
         "sessions": per_week, "planned_minutes": planned_minutes, "week": week, "warnings": warnings,
         "meals": [{"meal": m, "time": _hhmm(t), "kcal": round(target * s / 10) * 10} for m, t, s in meals],
@@ -302,12 +356,23 @@ def review(plan: dict[str, Any], days: dict[str, dict[str, Any]], today: date) -
             advice.append(
                 f"You are eating about {gap} kcal a day above your target. A smaller portion at dinner closes most of it."
             )
+        elif plan["direction"] == "lose" and (kcal < plan.get("kcal_floor", 0) or kcal < plan["kcal"] * 0.75):
+            advice.append(
+                f"You're averaging about {round(kcal)} kcal a day, well under your {plan['kcal']} target. "
+                "Eating this little is hard to keep up and costs muscle; add a proper meal or a snack."
+            )
         elif gap < -plan["kcal"] * 0.15 and plan["direction"] != "lose":
             advice.append(
                 f"You are eating about {-gap} kcal a day under your target. Under-eating drains energy; add a snack."
             )
     if change is not None and len(logged_food) >= 4:
-        if plan["direction"] == "lose" and change > -0.1 and kcal is not None and kcal <= plan["kcal"] * 1.05:
+        if (
+            plan["direction"] == "lose"
+            and plan["kg_per_week"] > 0
+            and change > -0.1
+            and kcal is not None
+            and kcal <= plan["kcal"] * 1.05
+        ):
             advice.append(
                 "Your weight hasn't moved though you're eating to plan. Hold two more weeks, then trim 100 kcal or add a 20 minute walk."
             )

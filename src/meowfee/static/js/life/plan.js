@@ -52,7 +52,7 @@ export async function plan(params, state, draw) {
 
   const todayPage = () => [
     card({ title: goalText, icon: "target", action: { label: "Edit", icon: "edit", onclick: () => setup(draw) } },
-      h("p", p.direction === "keep" ? `Eat about ${p.kcal} kcal a day to hold your weight.` : `Eat about ${p.kcal} kcal a day (${p.delta > 0 ? "+" : ""}${p.delta} from what you burn) for about ${p.kg_per_week} kg a week${p.finish ? `, reaching it around ${dateLabel(p.finish)}` : ""}.`),
+      h("p", p.direction === "keep" || !(p.kg_per_week > 0) ? `Eat about ${p.kcal} kcal a day to hold your weight.` : `Eat about ${p.kcal} kcal a day (${p.delta > 0 ? "+" : ""}${p.delta} from what you burn) for about ${p.kg_per_week} kg a week${p.finish ? `, reaching it around ${dateLabel(p.finish)}` : ""}.`),
       ...p.warnings.map((w) => h("p.warn-text", w))),
     !applied ? banner({ icon: "sparkle", text: "Use this plan's calorie, water and sleep targets in Food, Water and Sleep?", action: { label: "Apply", onclick: () => apply(p, draw) } }) : null,
     card({ title: "Today", icon: "calendar" },
@@ -123,8 +123,8 @@ function setup(draw, missing = []) {
     hhmm("wake", "You wake up", pr.wake || "07:00"), hhmm("bed", "You go to bed", pr.bed || "23:00"),
     { type: "section", label: "Exercise" },
     { name: "likes", label: "What you enjoy", ...picks(EXERCISES.map(([e, t]) => [t, `${e} ${t}`]), pr.likes || []) },
-    { name: "sessions", label: "Workouts a week", type: "number", value: pr.sessions ?? 3 },
-    { name: "minutes", label: "Minutes each", type: "number", value: pr.minutes ?? 40 },
+    { name: "sessions", label: "Workouts a week (0 = none)", type: "number", value: pr.sessions ?? 3 },
+    { name: "minutes", label: "Minutes each", type: "number", value: pr.minutes ?? 50 },
     { name: "when", label: "Best time", type: "chips", value: pr.when || "evening", options: [["morning", "Morning"], ["evening", "Evening"]] },
     { name: "equipment", label: "Where", type: "chips", value: pr.equipment || "gym", options: [["none", "At home, no gear"], ["gym", "Gym or outdoors"]] },
     { type: "section", label: "Food" },
@@ -135,7 +135,7 @@ function setup(draw, missing = []) {
     if (!d.sex || !d.age || !d.height || !d.weight) { toast("Add sex, age, height and weight"); return false; }
     if (d.sessions != null && (d.sessions < 0 || d.sessions > 6)) { toast("Workouts a week: 0 to 6"); return false; }
     const planPrefs = { job: d.job, work_days: d.work_days, work_start: d.work_start, work_end: d.work_end, commute: d.commute ?? 0, wake: d.wake, bed: d.bed,
-      likes: d.likes, sessions: d.sessions ?? 3, minutes: d.minutes ?? 40, when: d.when, equipment: d.equipment, diet: d.diet, dislikes: d.dislikes.slice(0, 200) };
+      likes: d.likes, sessions: d.sessions ?? 3, minutes: d.minutes ?? 50, when: d.when, equipment: d.equipment, diet: d.diet, dislikes: d.dislikes.slice(0, 200) };
     const r = await patch("/api/me", { profile: { ...body, plan: planPrefs } });
     store.me = r.user || store.me; toast("Plan updated"); draw();
   }, { submit: "Build my plan" });
