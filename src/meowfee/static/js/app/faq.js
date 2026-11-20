@@ -13,9 +13,9 @@ export const FAQ = [
   ]],
   ["Menu & finding things", "🧭", [
     ["How does the menu work?", "Places with more inside (Life, Play, Pet) open and close when you tap their name, and take you to their overview. The small arrow does the same. Your choice is remembered on this device."],
-    ["What are the bottom tabs?", "Shortcuts to the places you use most: Home, Chat, Pet, Map and Life. Everything else is in the menu."],
+    ["What are the bottom tabs?", "Shortcuts to the places you use most. With a partner: Home, Chat, Pet, Map and Life. On your own: Home, Notes, Pet and Life (My places and Play are in the menu). Everything else is in the menu."],
     ["How do I search?", "Tap the magnifier at the top, or press / (or Ctrl/⌘ + K) on a computer. It searches tools, games and your own entries."],
-    ["Where did the tools go?", "Life groups its tools by purpose: Our life together, Shared plans & money, Health & body, Journal & mood, Daily helpers, Learn & enjoy. Use the search box in Life to find one by name.", "#/life"],
+    ["Where did the tools go?", "Life groups its tools by purpose: Our life together, Shared plans & money, Health & body, Journal & mood, Daily helpers, Learn & enjoy. On your own the first two become Plans & money and Memories. Use the search box in Life to find one by name.", "#/life"],
   ]],
   ["Chat, friends & calls", "💬", [
     ["What's the difference between Chat, Friends and Community?", "Chat is you and your partner (or your private notes when you're on your own). Friends are one-to-one chats with other people. Community is for public posts and group rooms.", "#/chat"],
@@ -28,10 +28,14 @@ export const FAQ = [
     ["What is the Map for?", "It shows where you and your partner are, and (on your own) your saved places, with directions.", "#/map"],
   ]],
   ["Life tools", "🗓️", [
-    ["Calendar vs Countdowns vs Reminders?", "Calendar holds plans and repeating events and can remind you. Countdowns count the days to one date. Both show up together in Calendar.", "#/life/calendar"],
+    ["Calendar vs Countdowns vs Reminders?", "Calendar holds your plans, including repeating ones. Countdowns count the days to one date you're looking forward to. Reminders aren't a separate tool: give a plan “Remind me” (at the time, 15 min up to 1 week before) and a notification arrives even with the app closed, for both of you if the plan is for both. Dates set elsewhere (memos with a date, list items due, goal deadlines, letters that unlock) show in Calendar under “Reminders & due dates”, next to your countdowns.", "#/life/calendar"],
     ["Where do I track money?", "Life → Money: spending, budgets, accounts, goals, pay & tax, investments and calculators. Money amounts are kept on your server only.", "#/life/budget"],
     ["Where do I track my health?", "Under Health & body: Health (medicine and symptoms), Food, Exercise, Sleep, Water, Weight and Period (shown only if you track a cycle or your partner shares theirs).", "#/life"],
     ["Diary, Memos, Letters: which one?", "Diary is for longer daily entries (private or shared). Memos are quick sticky notes. Letters are notes that open on a date you choose.", "#/life/diary"],
+    ["What are Lists and the Wishlist for?", "Lists are for shopping (with quantities and prices you can add to Money), to-dos with due dates, bucket lists, packing and more. Ticking a bucket-list item offers to add it to your story. The Wishlist holds things you'd love; on your partner's you can quietly reserve a gift, and they never see it.", "#/life/lists"],
+    ["Photos, Story and Family tree?", "Photos is your album: albums, favourites, a slideshow and “on this day”. Story is your timeline of moments and milestones (Our story as a couple, My story on your own). Family tree lists your relatives with photos and dates, shown as a tree or a list.", "#/life/story"],
+    ["What are Moods and Voice memos?", "Moods is a quick daily check-in (also on Home) with charts of how you've been feeling and what affects it. Voice memos records anything you like; recordings are private to you and saved to your account.", "#/life/moods"],
+    ["What is Fun facts?", "A fact of the day, hundreds of facts by topic, what happened on any day in history and random discoveries. Save the ones you like.", "#/life/facts"],
     ["What are Habits and Insights?", "Habits builds streaks one day at a time. Insights turns your moods, sleep, exercise, spending and more into simple charts.", "#/life/habits"],
     ["How do I pin tools?", "In Life, pin the ones you use most so they sit at the top. Pins are saved on this device.", "#/life"],
     ["What do the daily helpers do?", "Weather, News, Outfit (what to wear), Clock & alarms (alarms, world clock, timers) and Media converter (download or convert audio and video from a link).", "#/life"],
@@ -39,7 +43,8 @@ export const FAQ = [
   ]],
   ["Pet & games", "🐾", [
     ["What is the pet?", "A little companion you look after. It reacts to how you're doing and has its own area with games and care.", "#/pet"],
-    ["Which games need two people?", "Live games need someone you've linked with. Solo games can be played any time. Locked games show an invite button."],
+    ["What games are there?", "Play any time: Watch & listen (YouTube, Spotify and videos), Memory match, Would you rather and Talk cards. Live with someone you've linked with: Tic-tac-toe, Connect Four, Draw together, Rock paper scissors and Guess my word.", "#/play"],
+    ["Which games need two people?", "The live ones, played with someone you've linked with, each on their own phone. On your own they're marked “For two” and show how to invite someone. Everything else can be played any time."],
   ]],
   ["Look & feel", "🎨", [
     ["How do I change the look?", "Settings → Appearance: theme, dark mode, icon style, fonts and your own background photo.", "#/settings"],
