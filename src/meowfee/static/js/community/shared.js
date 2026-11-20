@@ -135,9 +135,10 @@ export const VIS = { public: ["🌐", "Everyone"], followers: ["👥", "Follower
 // ── files ──
 const MAX_MB = 25;
 /** Pick a file from the phone (photos, or photos and videos, or audio). */
-export function pickFile(accept = "image/*") {
+export function pickFile(accept = "image/*", capture = "") {
   return new Promise((resolve) => {
     const inp = h("input", { type: "file", accept });
+    if (capture) inp.setAttribute("capture", capture);   // opens the camera on phones
     inp.addEventListener("change", () => resolve(inp.files?.[0] || null), { once: true });
     inp.click();
   });
@@ -154,7 +155,8 @@ export async function upload(file, kind) {
   if (!file) return null;
   if (file.size > MAX_MB * 1024 * 1024) throw new Error(`The file is larger than ${MAX_MB} MB`);
   const blob = await prepare(file);
-  return sapi(`/upload?kind=${kind}`, { method: "POST", raw: blob, type: blob.type || file.type || "application/octet-stream" });
+  const name = file.name ? `&name=${encodeURIComponent(file.name.slice(0, 200))}` : "";   // lets the server tell Office files apart
+  return sapi(`/upload?kind=${kind}${name}`, { method: "POST", raw: blob, type: blob.type || file.type || "application/octet-stream" });
 }
 
 // ── what you can do about a person ──

@@ -13,7 +13,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from meowfee.api.deps import CtxDep, UserDep, session_token
 from meowfee.db import User
-from meowfee.services import accounts, live, rooms
+from meowfee.services import accounts, live, rooms, social
 from meowfee.services import push as pushes
 from meowfee.services.context import Ctx
 from meowfee.services.people import partner_of
@@ -30,18 +30,20 @@ CALL_TTL = 45  # seconds; the caller gives up after 45 s too
 PENDING_CALLS: dict[int, dict] = {}  # callee id -> {"at": time, "msgs": [...]}
 
 
-async def track_call(ctx: Ctx, caller: User, callee: User, msg: dict) -> None:
+async def track_call(ctx: Ctx, caller: User, callee: User, msg: dict, *, url: str | None = None) -> None:
+    """Remember a ringing call. `url` is where the notification opens (a friend's chat)."""
     kind = msg.get("type")
+    extra = {"url": url} if url else {}
     if kind == "offer":
-        PENDING_CALLS[callee.id] = {"at": time.time(), "msgs": [msg]}
-        await pushes.notify_call(ctx, caller, callee, video=bool(msg.get("video")))
+        PENDING_CALLS[callee.id] = {"at": time.time(), "msgs": [msg], "caller": caller.id, **extra}
+        await pushes.notify_call(ctx, caller, callee, video=bool(msg.get("video")), **extra)
     elif kind == "ice" and callee.id in PENDING_CALLS:
         PENDING_CALLS[callee.id]["msgs"] = [*PENDING_CALLS[callee.id]["msgs"][-60:], msg]
     elif kind in ("hangup", "answer", "decline", "busy"):
         ringing = PENDING_CALLS.pop(callee.id, None)
         PENDING_CALLS.pop(caller.id, None)
         if kind == "hangup" and ringing:  # caller gave up before it was answered
-            await pushes.notify_call_ended(ctx, caller, callee)
+            await pushes.notify_call_ended(ctx, caller, callee, **extra)
 
 
 async def replay_pending_call(hub, user_id: int) -> None:
@@ -50,6 +52,58 @@ async def replay_pending_call(hub, user_id: int) -> None:
     if p and time.time() - p["at"] < CALL_TTL:
         for m in p["msgs"]:
             await hub.send([user_id], m)
+
+
+# Friend calls in progress, by the pair: {"caller", "video", "answered"}. The server writes
+# the "call" line in their chat from these, so a member can't post a fake one.
+FRIEND_CALLS: dict[frozenset[int], dict] = {}
+
+
+async def log_friend_call(ctx: Ctx, user: User, other: User, kind: str | None, msg: dict) -> None:
+    """Follow a friend call from its signals (`user` sent this one) and log how it went."""
+    key = frozenset((user.id, other.id))
+    if kind == "offer":
+        FRIEND_CALLS[key] = {"caller": user.id, "video": bool(msg.get("video")), "answered": None}
+    elif kind == "answer" and key in FRIEND_CALLS:
+        FRIEND_CALLS[key]["answered"] = time.time()
+    elif kind in ("hangup", "decline", "busy"):
+        c = FRIEND_CALLS.pop(key, None)
+        if c is None or kind == "busy":
+            return
+        caller = c["caller"]
+        callee = other.id if caller == user.id else user.id
+        video = c["video"]
+        if c["answered"]:
+            s = int(time.time() - c["answered"])
+            text = f"{'🎥 Video' if video else '📞 Voice'} call · {s // 60}m {s % 60}s"
+            meta = {"video": video, "missed": False, "seconds": s}
+        elif kind == "decline":
+            text = f"📞 {user.display_name} declined the call"
+            meta = {"video": video, "missed": True, "seconds": 0}
+        else:  # the caller gave up before it was answered
+            text = f"📞 Missed {'video' if video else 'voice'} call"
+            meta = {"video": video, "missed": True, "seconds": 0}
+        await social.call_line(ctx, caller, callee, text, meta)
+
+
+async def friend_call(ctx: Ctx, user: User, msg: dict) -> None:
+    """Pass call signalling to a friend (never to a stranger or someone who blocked you).
+    A call that can't go through is answered "unavailable" so the caller isn't left ringing."""
+    try:
+        to = int(msg["to"])
+    except (TypeError, ValueError):
+        return
+    v = await social.viewer(ctx, user)
+    other = await ctx.db.get(User, to) if to in v.friends and to not in v.blocked else None
+    if other is None:
+        if msg.get("type") == "offer":
+            await ctx.hub.send([user.id], {"t": "rtc", "type": "unavailable", "from": to, "friend": True})
+        return
+    out = {k: val for k, val in msg.items() if k != "to"}
+    out.update({"from": user.id, "friend": True, "peer": {"id": user.id, "name": user.display_name}})
+    await ctx.hub.send([to], out)
+    await track_call(ctx, user, other, out, url="/#/friends")
+    await log_friend_call(ctx, user, other, out.get("type"), out)
 
 
 def _same_origin(origin: str, ws: WebSocket) -> bool:
@@ -115,6 +169,8 @@ async def socket(ws: WebSocket):
                     await live.update(ctx, user, msg)
                 elif t == "room":  # Watch Together rooms with friends
                     await rooms.relay(ctx, user, msg)
+                elif t == "rtc" and msg.get("to") is not None:  # a call with a friend
+                    await friend_call(ctx, user, msg)
                 elif t in RELAY and user.couple_id:
                     p = await partner_of(ctx, user)
                     if p:
@@ -142,8 +198,14 @@ async def socket(ws: WebSocket):
 @router.post("/api/calls/decline")
 async def decline_call(user: UserDep, ctx: CtxDep):
     """'Decline' on the ringing notification (meowfee itself may be closed)."""
-    p = await partner_of(ctx, user)
-    PENDING_CALLS.pop(user.id, None)
-    if p:
-        await ctx.hub.send([p.id], {"t": "rtc", "type": "decline", "from": user.id})
+    ringing = PENDING_CALLS.pop(user.id, None)
+    caller = (ringing or {}).get("caller")
+    if caller is None:
+        p = await partner_of(ctx, user)
+        caller = p.id if p else None
+    if caller:
+        friend = bool(ringing and ringing.get("url"))
+        await ctx.hub.send([caller], {"t": "rtc", "type": "decline", "from": user.id, "friend": friend})
+        if friend and (other := await ctx.db.get(User, caller)) is not None:
+            await log_friend_call(ctx, user, other, "decline", {})
     return {"ok": True}

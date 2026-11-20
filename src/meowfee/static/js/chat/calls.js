@@ -9,6 +9,14 @@ import { callTone, soundPrefs, setSound, setInCall } from "../fx/sound.js";
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
 let call = null; // {pc, local, video, ui, state, pending:[], started, facing}
 
+// Calls are with your partner, or with a friend ({ peer: { id, name, avatar } }). Signals
+// to a friend carry their id; the server only passes them on between friends.
+const peerName = () => call?.peer?.name || store.partner?.display_name || "your partner";
+function sig(m, to) {
+  const id = to ?? call?.peer?.id;
+  send(id ? { t: "rtc", ...m, to: id } : { t: "rtc", ...m });
+}
+
 export function initCalls() {
   bus.on("ws:rtc", onSignal);
 }
@@ -46,13 +54,14 @@ function setCallVolume(v) {
   else if (call?.ui.remote) call.ui.remote.volume = Math.min(1, v);
 }
 
-function callUI({ incoming, video, compact = false }) {
+function callUI({ incoming, video, compact = false, peer = null }) {
   const remote = h("video.remote", { autoplay: true, playsinline: true });
   const local = h("video.local" + (video ? "" : ".hidden"), { autoplay: true, playsinline: true, muted: true });
   const status = h("div.call-status", incoming ? (compact ? "wants to talk while you watch…" : `Incoming ${video ? "video" : "voice"} call…`) : "Calling…");
   const timer = h("small");
-  const avatar = h("div.avatar.lg.pulse", avatarFill(store.partner));
-  const info = h("div.info", avatar, h("div.who", h("h2", store.partner?.display_name), status, timer));
+  const who = peer ? { display_name: peer.name, profile: { avatar: peer.avatar } } : store.partner;
+  const avatar = h("div.avatar.lg.pulse", avatarFill(who));
+  const info = h("div.info", avatar, h("div.who", h("h2", who?.display_name), status, timer));
   const controls = h("div.controls");
   const ui = h("div.call" + (compact ? ".compact" : ""), remote, local, info, controls);
   document.body.append(ui);
@@ -74,7 +83,7 @@ async function getMedia(video, facing = "user") {
 
 function newPeer() {
   const pc = new RTCPeerConnection({ iceServers: ICE });
-  pc.onicecandidate = (e) => { if (e.candidate) send({ t: "rtc", type: "ice", candidate: e.candidate }); };
+  pc.onicecandidate = (e) => { if (e.candidate) sig({ type: "ice", candidate: e.candidate }); };
   pc.ontrack = (e) => {
     if (!call) return;
     call.remoteStream ||= new MediaStream();
@@ -103,9 +112,10 @@ async function startCall(video, opts = {}) {
     video = true;
   }
   setInCall(true);
-  const ui = callUI({ incoming: false, video, compact: !!opts.compact });
-  call = { video, ui, pending: [], facing: "user", outgoing: true, compact: !!opts.compact };
-  ui.controls.append(btn("hangup", "Cancel call", "end", () => { send({ t: "rtc", type: "hangup" }); endCall("Cancelled"); }));
+  const peer = opts.peer || null;
+  const ui = callUI({ incoming: false, video, compact: !!opts.compact, peer });
+  call = { video, ui, pending: [], facing: "user", outgoing: true, compact: !!opts.compact, peer, chat: opts.chat || null };
+  ui.controls.append(btn("hangup", "Cancel call", "end", () => { sig({ type: "hangup" }); endCall("Cancelled"); }));
   try {
     if (screen) {
       const mic = await navigator.mediaDevices.getUserMedia(mediaConstraints(false));
@@ -119,27 +129,28 @@ async function startCall(video, opts = {}) {
     call.local.getTracks().forEach((t) => call.pc.addTrack(t, call.local));
     const offer = await call.pc.createOffer();
     await call.pc.setLocalDescription(offer);
-    send({ t: "rtc", type: "offer", sdp: offer, video, compact: !!call.compact });
+    sig({ type: "offer", sdp: offer, video, compact: !!call.compact });
     call.stopRing = ringtone("out");
     call.timeout = setTimeout(() => {
-      if (call && !call.started) { send({ t: "rtc", type: "hangup" }); logCall(`📞 Missed ${video ? "video" : "voice"} call`, { missed: true, video }); endCall("No answer"); }
+      if (call && !call.started) { sig({ type: "hangup" }); logCall(`📞 Missed ${video ? "video" : "voice"} call`, { missed: true, video }); endCall("No answer"); }
     }, 45000);
   } catch (e) { endCall("Couldn't start the call"); fail(e); }
 }
 
 async function onSignal(m) {
+  const peer = m.friend && m.peer ? { id: m.peer.id, name: m.peer.name, avatar: null } : null;
   if (m.type === "offer") {
-    if (call) { send({ t: "rtc", type: "busy" }); return; }
+    if (call) { send(peer ? { t: "rtc", type: "busy", to: peer.id } : { t: "rtc", type: "busy" }); return; }
     setInCall(true);
-    const ui = callUI({ incoming: true, video: m.video, compact: !!m.compact });
+    const ui = callUI({ incoming: true, video: m.video, compact: !!m.compact, peer });
     const stopRing = ringtone(m.compact ? "out" : "in");   // voice in Watch together rings softly
-    call = { video: m.video, ui, pending: [], facing: "user", stopRing, offer: m.sdp, compact: !!m.compact };
+    call = { video: m.video, ui, pending: [], facing: "user", stopRing, offer: m.sdp, compact: !!m.compact, peer };
     ui.controls.append(
-      btn("hangup", "Decline", "end", () => { stopRing(); send({ t: "rtc", type: "decline" }); endCall("Declined"); }),
+      btn("hangup", "Decline", "end", () => { stopRing(); sig({ type: "decline" }); endCall("Declined"); }),
       btn(m.video ? "video" : m.compact ? "headphones" : "phone", "Answer", "accept", () => acceptCall()));
     call.timeout = setTimeout(() => { if (call && !call.started) endCall("Missed call"); }, 45000);
-  } else if (!call) {
-    return;
+  } else if (!call || (call.peer?.id ?? null) !== (m.friend ? m.from : null)) {
+    return;   // nothing ringing, or signals from someone else than who we're talking to
   } else if (m.type === "answer") {
     await call.pc.setRemoteDescription(m.sdp);
     for (const c of call.pending.splice(0)) call.pc.addIceCandidate(c).catch(() => {});
@@ -148,14 +159,15 @@ async function onSignal(m) {
     if (call.pc?.remoteDescription) call.pc.addIceCandidate(m.candidate).catch(() => {});
     else call.pending.push(m.candidate);
   } else if (m.type === "hangup") endCall("Call ended");
-  else if (m.type === "decline") { logCall(`📞 ${(store.partner?.display_name ?? "your partner")} declined the call`, { missed: true, video: !!call?.video }); endCall("Declined"); }
-  else if (m.type === "busy") endCall(`${(store.partner?.display_name ?? "your partner")} is on another call`);
+  else if (m.type === "decline") { logCall(`📞 ${peerName()} declined the call`, { missed: true, video: !!call?.video }); endCall("Declined"); }
+  else if (m.type === "busy") endCall(`${peerName()} is on another call`);
+  else if (m.type === "unavailable") { const who = peerName(); endCall("Unavailable"); toast(`${who} can't take calls from you right now`); }
   else if (m.type === "video") { call.theirCam = !!m.on; call.ui.ui.classList.toggle("has-video", !!m.on); if (!call.compact) call.ui.info.classList.toggle("hidden", !!m.on); }
-  else if (m.type === "screen") { call.ui.ui.classList.toggle("their-screen", !!m.on); call.ui.ui.classList.toggle("has-video", !!m.on || !!call.theirCam); call.ui.info.classList.toggle("hidden", !!m.on || call.video); if (m.on) toast(`🖥️ ${store.partner?.display_name || "Your partner"} is sharing their screen`); }
+  else if (m.type === "screen") { call.ui.ui.classList.toggle("their-screen", !!m.on); call.ui.ui.classList.toggle("has-video", !!m.on || !!call.theirCam); call.ui.info.classList.toggle("hidden", !!m.on || call.video); if (m.on) toast(`🖥️ ${peerName()} is sharing their screen`); }
   else if (m.type === "renegotiate") {   // they added their screen to a voice call
     await call.pc.setRemoteDescription(m.sdp);
     const answer = await call.pc.createAnswer(); await call.pc.setLocalDescription(answer);
-    send({ t: "rtc", type: "renegotiate-answer", sdp: answer });
+    sig({ type: "renegotiate-answer", sdp: answer });
   } else if (m.type === "renegotiate-answer") await call.pc.setRemoteDescription(m.sdp);
 }
 
@@ -172,9 +184,9 @@ async function acceptCall() {
     for (const c of call.pending.splice(0)) call.pc.addIceCandidate(c).catch(() => {});
     const answer = await call.pc.createAnswer();
     await call.pc.setLocalDescription(answer);
-    send({ t: "rtc", type: "answer", sdp: answer });
+    sig({ type: "answer", sdp: answer });
     inCallControls();
-  } catch (e) { send({ t: "rtc", type: "hangup" }); endCall("Couldn't connect"); fail(e); }
+  } catch (e) { sig({ type: "hangup" }); endCall("Couldn't connect"); fail(e); }
 }
 
 function connected() {
@@ -212,7 +224,7 @@ function inCallControls() {
     const cam = btn("camera", "Camera off", "", () => {
       const t = call.local.getVideoTracks()[0]; t.enabled = !t.enabled;
       cam.classList.toggle("off", !t.enabled); label(cam, t.enabled ? "Camera off" : "Camera on");
-      send({ t: "rtc", type: "video", on: t.enabled });
+      sig({ type: "video", on: t.enabled });
     });
     const flip = btn(null, "Switch camera", "", async () => {
       try {
@@ -248,14 +260,14 @@ function inCallControls() {
   }
   const size = btn(null, "Bigger / smaller", "", () => { call.compact = !call.compact; call.ui.ui.classList.toggle("compact", call.compact); size.textContent = call.compact ? "⤢" : "⤡"; }, call.compact ? "⤢" : "⤡");
   c.append(size);
-  c.append(btn("hangup", "Hang up", "end", () => { send({ t: "rtc", type: "hangup" }); endCall("Call ended"); }));
-  if (call.screen) { call.screen.on = true; send({ t: "rtc", type: "screen", on: true }); markShare(true); }
+  c.append(btn("hangup", "Hang up", "end", () => { sig({ type: "hangup" }); endCall("Call ended"); }));
+  if (call.screen) { call.screen.on = true; sig({ type: "screen", on: true }); markShare(true); }
 }
 
 // ── camera on/off during a voice call ──────────────────────────────────────
 async function renegotiate() {
   const offer = await call.pc.createOffer(); await call.pc.setLocalDescription(offer);
-  send({ t: "rtc", type: "renegotiate", sdp: offer });
+  sig({ type: "renegotiate", sdp: offer });
 }
 async function cameraOn(button) {
   if (call.screen?.on) return toast("Stop sharing your screen first");
@@ -268,14 +280,14 @@ async function cameraOn(button) {
   call.local.addTrack(track); call.camTrack = track; call.camOn = true;
   call.ui.local.srcObject = call.local; call.ui.local.classList.remove("hidden");
   call.ui.ui.classList.add("my-video");
-  send({ t: "rtc", type: "video", on: true });
+  sig({ type: "video", on: true });
   button.classList.remove("off"); label(button, "Camera off");
 }
 async function cameraOff(button) {
   call.camTrack?.stop(); call.local.removeTrack(call.camTrack); call.camTrack = null; call.camOn = false;
   try { await call.videoSender?.replaceTrack(null); } catch {}
   call.ui.local.classList.add("hidden"); call.ui.ui.classList.remove("my-video");
-  send({ t: "rtc", type: "video", on: false });
+  sig({ type: "video", on: false });
   button.classList.add("off"); label(button, "Camera on");
 }
 
@@ -297,11 +309,11 @@ async function shareScreen() {
   } else {        // a voice call: add a video track and renegotiate
     call.screenSender = call.pc.addTrack(track, stream);
     const offer = await call.pc.createOffer(); await call.pc.setLocalDescription(offer);
-    send({ t: "rtc", type: "renegotiate", sdp: offer });
+    sig({ type: "renegotiate", sdp: offer });
   }
   call.ui.local.srcObject = stream;
   track.addEventListener("ended", () => stopShare());
-  send({ t: "rtc", type: "screen", on: true });
+  sig({ type: "screen", on: true });
   markShare(true);
   toast("🖥️ Sharing your screen");
 }
@@ -312,15 +324,18 @@ async function stopShare() {
   track.stop();
   try { await call.screenSender?.replaceTrack(replaced || null); } catch {}
   call.ui.local.srcObject = call.local;
-  send({ t: "rtc", type: "screen", on: false });
+  sig({ type: "screen", on: false });
   markShare(false);
 }
 
-function logCall(text, meta = {}) { post("/api/messages", { kind: "call", body: text, meta }).catch(() => {}); }
+function logCall(text, meta = {}) {
+  if (call?.peer) return;   // a friend: the server writes the line in your chat from the call itself
+  post("/api/messages", { kind: "call", body: text, meta }).catch(() => {});
+}
 
 function endCall(reason, failed = false) {
   if (!call) return;
-  const c = call; call = null;
+  const c = call;
   setInCall(false);
   c.stopRing?.();
   clearTimeout(c.timeout); clearInterval(c.tick);
@@ -328,6 +343,7 @@ function endCall(reason, failed = false) {
     const s = Math.floor((Date.now() - c.started) / 1000);
     logCall(`${c.video ? "🎥 Video" : "📞 Voice"} call · ${Math.floor(s / 60)}m ${s % 60}s`, { video: !!c.video, seconds: s });
   }
+  call = null;
   try { c.boostSrc?.disconnect(); c.boost?.disconnect(); } catch {}
   c.local?.getTracks().forEach((t) => t.stop());
   c.screen?.track?.stop(); c.screen?.stream?.getTracks().forEach((t) => t.stop());
