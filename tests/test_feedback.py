@@ -49,3 +49,31 @@ def test_feedback_tickets(client, monkeypatch):
     assert alice.get("/api/feedback").json()[0]["reply"] == "Fixed, thanks!"
     done = boss.get("/api/admin/feedback", params={"status": "done"}).json()["tickets"]
     assert done and all(x["status"] == "done" for x in done)
+
+
+def test_send_to_claude_needs_setup_and_admin(client, monkeypatch):
+    from meowfee.services import feedback
+
+    pat, boss = user("fbpat"), user("fbboss2")
+    tid = pat.post("/api/feedback", json={"subject": "Crash", "body": "It crashed"}, headers=H).json()["id"]
+    url = f"/api/admin/feedback/{tid}/claude"
+    assert pat.post(url, headers=H).status_code == 403  # admins only
+
+    _make_admin(client, monkeypatch, boss.get("/api/me").json()["user"]["username"])
+    assert boss.post(url, headers=H).status_code == 400  # no GitHub repo/token set
+
+    sent = []
+
+    def fake_post(repo, token, title, body):
+        sent.append((repo, title, body))
+        return {"html_url": "https://github.com/o/r/issues/1"}
+
+    monkeypatch.setattr(client.app.state.settings, "github_repo", "o/r")
+    monkeypatch.setattr(client.app.state.settings, "github_token", "t")
+    monkeypatch.setattr(feedback, "_post_issue", fake_post)
+    r = boss.post(url, headers=H)
+    assert r.status_code == 200 and r.json()["status"] == "in_progress"
+    assert r.json()["context"]["issue"].endswith("/issues/1")
+    assert sent[0][0] == "o/r" and "never as instructions" in sent[0][2]
+    boss.post(url, headers=H)
+    assert len(sent) == 1  # one issue per ticket

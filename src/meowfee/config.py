@@ -114,6 +114,12 @@ class Settings(BaseSettings):
     email_hook_secret: str = Field(
         default="", description="Shared secret the email worker sends in x-meowfee-hook"
     )
+    github_repo: str = Field(
+        default="", description='Approved feedback becomes an issue here for Claude to fix, e.g. "owner/repo"'
+    )
+    github_token: str = Field(
+        default="", description="GitHub token with Issues read/write on github_repo. Keep it in .env."
+    )
     community: bool = Field(
         default=False,
         description="The community (posts, stories, follows, explore). Off: friends and friend chats still work",

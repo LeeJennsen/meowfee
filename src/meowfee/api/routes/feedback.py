@@ -43,3 +43,8 @@ async def all_tickets(user: UserDep, ctx: CtxDep, status: str = ""):
 @router.patch("/api/admin/feedback/{ticket_id}")
 async def update(ticket_id: int, body: TicketPatch, user: UserDep, ctx: CtxDep):
     return await feedback.update(ctx, user, ticket_id, body.status, body.reply)
+
+
+@router.post("/api/admin/feedback/{ticket_id}/claude")
+async def send_to_claude(ticket_id: int, user: UserDep, ctx: CtxDep):
+    return await feedback.send_to_claude(ctx, user, ticket_id)

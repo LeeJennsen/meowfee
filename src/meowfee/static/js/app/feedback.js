@@ -92,6 +92,12 @@ async function renderAll(view) {
       try { await patch(`/api/admin/feedback/${t.id}`, { status: sel.value, reply: reply.value }); toast("Saved"); load(); } catch (err) { fail(err); }
     } }, "Save");
     const ctx = t.context || {};
+    // Approve this ticket for Claude: it becomes a GitHub issue, and Claude opens a pull request to review.
+    const claude = h("button.btn.small.ghost", { title: "Claude drafts a fix as a pull request for you to review", onclick: async () => {
+      if (!confirm("Send this ticket to Claude? It becomes a GitHub issue and Claude opens a pull request for you to review.")) return;
+      claude.disabled = true;
+      try { await post(`/api/admin/feedback/${t.id}/claude`, {}); toast("Sent to Claude 🤖"); load(); } catch (err) { fail(err); claude.disabled = false; }
+    } }, "🤖 Send to Claude");
     return h("li.fb-ticket",
       h("span.fb-cat", { title: l }, e),
       h("div.grow",
@@ -99,7 +105,8 @@ async function renderAll(view) {
         h("small.muted", `${l} · ${t.user.display_name} (@${t.user.username}) · ${ago(t.created_at)}`),
         h("p.fb-body", t.body),
         ctx.screen || ctx.device ? h("small.muted.fb-ctx", [ctx.screen && `from ${ctx.screen}`, ctx.lang, ctx.device].filter(Boolean).join(" · ")) : null,
-        h("div.fb-admin", sel, reply, save)));
+        ctx.issue ? h("a.fb-issue", { href: ctx.issue, target: "_blank", rel: "noopener" }, "🤖 Claude is on it: view the GitHub issue") : null,
+        h("div.fb-admin", sel, reply, h("div.row", save, ctx.issue ? null : claude))));
   }
   fill(view, chips, h("div.spacer"), list);
   load();
