@@ -18,6 +18,7 @@ from meowfee import __version__
 from meowfee.api.routes import (
     admin,
     auth,
+    bodyplan,
     capture,
     chat,
     couple,
@@ -294,6 +295,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for r in (
         auth,
         admin,
+        bodyplan,
         couple,
         live,
         items,

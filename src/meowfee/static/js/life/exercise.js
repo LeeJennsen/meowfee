@@ -17,7 +17,8 @@ const SECTIONS = [
 ];
 import { burnIdeas, WEEKLY_ACTIVE_MIN } from "./suggest.js";
 
-export const kcalFor = (met, minutes, kg) => Math.round((met * 3.5 * (kg || 65) * minutes) / 200);
+// Net of resting: the day's calorie goal already includes what you burn sitting still, so only the extra counts.
+export const kcalFor = (met, minutes, kg) => Math.round((Math.max(met - 1, 0) * 3.5 * (kg || 65) * minutes) / 200);
 export function workoutState() { try { return JSON.parse(localStorage.getItem("meowfee.workout") || "null"); } catch { return null; } }
 const PACED = new Set(["Walking", "Running", "Cycling", "Hiking", "Swimming"]);
 const paceOf = (x) => (x.distance > 0 && PACED.has(x.type) ? x.minutes / x.distance : null); // min per km

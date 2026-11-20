@@ -103,3 +103,151 @@ def test_saving_your_settings_doesnt_ping_your_partner(client, pair, monkeypatch
     assert sent == []
     a.patch("/api/me", json={"profile": {"pronouns": "they/them"}}, headers=H)
     assert sent == [{"t": "profile"}]
+
+
+def _befriend(a, b):
+    bu = b.get("/api/me").json()["user"]["username"]
+    bid = a.get("/api/social/search", params={"q": bu}).json()[0]["id"]
+    a.post(f"/api/social/friends/{bid}/request", headers=H)
+    aid = me(a)["me"]["id"]
+    b.post(f"/api/social/friends/{aid}/accept", headers=H)
+    return aid, bid, a.post(f"/api/social/chats/dm/{bid}", headers=H).json()["id"]
+
+
+def test_friend_chat_files_and_call_lines(client):
+    a, b = user("fcA"), user("fcB")
+    _, _, cid = _befriend(a, b)
+    pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"
+    up = a.post("/api/social/upload?kind=chat", content=pdf, headers={**H, "content-type": "application/pdf"})
+    assert up.status_code == 200, up.text
+    fid = up.json()["id"]
+    r = a.post(
+        f"/api/social/chats/{cid}/messages",
+        json={"kind": "file", "file": {"id": fid}, "name": "../plan?.pdf", "size": len(pdf)},
+        headers=H,
+    )
+    assert r.status_code == 200, r.text
+    meta = r.json()["meta"]
+    assert meta["type"] == "application/pdf" and "/" not in meta["name"] and meta["size"] == len(pdf)
+    got = b.get(meta["url"])
+    assert got.status_code == 200 and got.headers["content-disposition"] == "attachment"
+    # a photo can't pass as a voice note, a fake PDF is refused
+    bad = a.post(
+        "/api/social/upload?kind=chat", content=b"not a pdf", headers={**H, "content-type": "application/pdf"}
+    )
+    assert bad.status_code == 415
+    # an Office file some browsers send as application/octet-stream is recognised by its bytes
+    docx = b"PK\x03\x04" + b"\x00" * 40
+    up = a.post(
+        "/api/social/upload?kind=chat&name=notes.docx",
+        content=docx,
+        headers={**H, "content-type": "application/octet-stream"},
+    )
+    assert up.status_code == 200, up.text
+    assert up.json()["type"].endswith("wordprocessingml.document")
+    # only the server writes call lines: a member can't post a fake one
+    fake = a.post(
+        f"/api/social/chats/{cid}/messages",
+        json={"kind": "call", "body": "📞 Voice call · 1m 2s", "seconds": 62},
+        headers=H,
+    )
+    assert fake.status_code == 400
+
+
+def test_friend_calls_only_between_friends(client, monkeypatch):
+    from meowfee.api.routes import ws
+
+    a, b, c = user("fkA"), user("fkB"), user("fkC")
+    _befriend(a, b)
+    friends = {a.get("/api/me").json()["user"]["id"]: b.get("/api/me").json()["user"]["id"]}
+    ((aid, bid),) = friends.items()
+    cid = c.get("/api/me").json()["user"]["id"]
+    ws.PENDING_CALLS.clear()
+    sent = []
+
+    async def send(ids, msg):
+        sent.append((ids, msg))
+
+    async def noop(*args, **kw):
+        return None
+
+    from meowfee.services import push
+
+    monkeypatch.setattr(push, "notify_call", noop)
+    monkeypatch.setattr(client.app.state.hub, "send", send)
+    from meowfee.db import User
+
+    async def go(frm, to):
+        async with client.app.state.db.session() as s:
+            ctx = ws.Ctx(
+                db=s,
+                hub=client.app.state.hub,
+                settings=client.app.state.settings,
+                storage=client.app.state.storage,
+                limiter=client.app.state.limiter,
+            )
+            await ws.friend_call(ctx, await s.get(User, frm), {"t": "rtc", "type": "offer", "to": to})
+
+    client.portal.call(go, aid, bid)
+    assert sent and sent[0][0] == [bid] and sent[0][1]["friend"] and sent[0][1]["from"] == aid
+    assert ws.PENDING_CALLS[bid]["caller"] == aid
+    sent.clear()
+    client.portal.call(go, aid, cid)  # not friends: nothing is passed on, the caller hears "unavailable"
+    assert sent == [([aid], {"t": "rtc", "type": "unavailable", "from": cid, "friend": True})]
+    assert cid not in ws.PENDING_CALLS
+    ws.PENDING_CALLS.clear()
+    ws.FRIEND_CALLS.clear()
+
+
+def test_friend_call_lines_come_from_the_server(client, monkeypatch):
+    from meowfee.api.routes import ws
+    from meowfee.db import User
+    from meowfee.services import push
+
+    a, b = user("flA"), user("flB")
+    aid, bid, cid = _befriend(a, b)
+    ws.PENDING_CALLS.clear()
+    ws.FRIEND_CALLS.clear()
+
+    async def noop(*args, **kw):
+        return None
+
+    async def send(ids, msg):
+        return None
+
+    monkeypatch.setattr(push, "notify_call", noop)
+    monkeypatch.setattr(push, "notify_call_ended", noop)
+    monkeypatch.setattr(client.app.state.hub, "send", send)
+
+    async def sig(frm, to, kind, video=False):
+        async with client.app.state.db.session() as s:
+            ctx = ws.Ctx(
+                db=s,
+                hub=client.app.state.hub,
+                settings=client.app.state.settings,
+                storage=client.app.state.storage,
+                limiter=client.app.state.limiter,
+            )
+            msg = {"t": "rtc", "type": kind, "to": to, "video": video}
+            await ws.friend_call(ctx, await s.get(User, frm), msg)
+
+    def calls():
+        msgs = a.get(f"/api/social/chats/{cid}").json()["messages"]
+        return [m for m in msgs if m["kind"] == "call"]
+
+    client.portal.call(sig, aid, bid, "offer", True)
+    client.portal.call(sig, aid, bid, "hangup")  # nobody answered
+    client.portal.call(sig, aid, bid, "offer")
+    client.portal.call(sig, bid, aid, "decline")
+    client.portal.call(sig, aid, bid, "offer")
+    client.portal.call(sig, bid, aid, "answer")
+    client.portal.call(sig, bid, aid, "hangup")
+    lines = calls()
+    assert [m["user"] for m in lines] == [aid, aid, aid]  # always from the caller
+    assert lines[0]["body"] == "📞 Missed video call" and lines[0]["meta"]["missed"] is True
+    assert "declined" in lines[1]["body"] and lines[1]["meta"]["missed"] is True
+    assert lines[2]["body"].startswith("📞 Voice call · 0m") and lines[2]["meta"]["missed"] is False
+    # the chat says the other person is a friend (the call buttons show only then)
+    assert a.get(f"/api/social/chats/{cid}").json()["chat"]["friend"] is True
+    ws.PENDING_CALLS.clear()
+    ws.FRIEND_CALLS.clear()
