@@ -96,6 +96,9 @@ export function initLayout() {
     ticking = true;
     requestAnimationFrame(() => {
       const y = scrollY, d = y - last;
+      // a chat fills the screen under the bars and never scrolls the page: the bars stay
+      // (the page only moves there when a phone pans it for the keyboard)
+      if (document.body.classList.contains("in-chat")) { root.classList.remove("bars-hidden"); last = y; ticking = false; return; }
       if (y < 64 || d < -8) root.classList.remove("bars-hidden");                 // near the top, or scrolling up
       else if (d > 8 && !document.querySelector(".sheet-bg")) root.classList.add("bars-hidden");
       if (Math.abs(d) > 8) last = y;

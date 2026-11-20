@@ -151,10 +151,11 @@ async function prepare(file) {
     return await shrinkImage(file, { max: 1800 });
   } catch { return file; }
 }
-export async function upload(file, kind) {
+// keep: send the file as it is (a chat photo that was already sized, e.g. in HD)
+export async function upload(file, kind, { keep = false } = {}) {
   if (!file) return null;
   if (file.size > MAX_MB * 1024 * 1024) throw new Error(`The file is larger than ${MAX_MB} MB`);
-  const blob = await prepare(file);
+  const blob = keep ? file : await prepare(file);
   const name = file.name ? `&name=${encodeURIComponent(file.name.slice(0, 200))}` : "";   // lets the server tell Office files apart
   return sapi(`/upload?kind=${kind}${name}`, { method: "POST", raw: blob, type: blob.type || file.type || "application/octet-stream", label: file.name || "File" });
 }

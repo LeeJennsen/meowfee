@@ -2,6 +2,16 @@
 //   *bold*  _italic_  ~strike~  `code`  ||spoiler||  ```block```  > quote  - list  1. list
 // Links become safe external links. Text of one to three emoji is shown large.
 import { h } from "../core.js";
+import { plainIcon } from "../app/icons.js";
+
+// A call in the chat ("Video call · 2m 10s", "Missed voice call"): the phone or video
+// camera icon follows the icon style in Settings; the stored text's own emoji is dropped.
+export const callIcon = (meta = {}) => plainIcon(meta.video ? "video" : "phone", meta.video ? "🎥" : "📞");
+export const callText = (body = "") => String(body || "").replace(/^\s*(?:📞|🎥|📹|☎️)\uFE0F?\s*/u, "");
+export function callLine(m, tag = "span.call-line") {
+  const meta = m.meta || {};
+  return h(tag + (meta.missed ? ".missed" : ""), callIcon(meta), " ", callText(m.body) || (meta.video ? "Video call" : "Call"));
+}
 
 export const URL_RE = /https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/gi;
 const INLINE = /(`[^`\n]+`)|((?<![\w*])\*(?!\s)[^*\n]+?(?<!\s)\*(?![\w*]))|((?<![\w_])_(?!\s)[^_\n]+?(?<!\s)_(?![\w_]))|((?<![\w~])~(?!\s)[^~\n]+?(?<!\s)~(?![\w~]))|(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|(\|\|[^|\n]+?\|\|)/g;

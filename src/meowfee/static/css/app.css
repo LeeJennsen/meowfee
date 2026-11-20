@@ -1864,6 +1864,8 @@ details.suggest .chips { padding-top: 6px; }
   background: var(--paper);
 }
 .in-chat.kb-open .nav { display: none !important; }
+/* the bars never slide away over a chat (it is laid out right under them) */
+.bars-hidden .in-chat :is(.topbar, .nav) { transform: none; }
 .in-chat.kb-open .chat { bottom: var(--chat-kb, 0px); }
 @media (min-width: 900px) { .in-chat .chat { left: var(--side-w); bottom: 0; } }
 /* No sliding entrance for the chat panels: they simply fade in. And no 3D depth on the
@@ -1918,6 +1920,13 @@ details.suggest .chips { padding-top: 6px; }
 .chat.f-conv > .c-chat { flex: 1; height: auto; min-height: 0; border: 0; border-radius: 0; max-width: none; margin: 0; }
 .chat.f-conv .c-chead { padding: 8px 10px; background: color-mix(in srgb, var(--raised) 80%, transparent); border-bottom: 2px solid var(--rule); }
 .chat.f-conv .c-chead .avatar { width: 36px; height: 36px; font-size: .95rem; flex: none; }
+/* a friend's chat uses the partner chat's header, bubbles and composer */
+.chat.f-conv .chat-who .avatar { width: 38px; height: 38px; font-size: .95rem; flex: none; box-shadow: none; }
+.chat.f-conv .msg-who { display: block; margin-bottom: 2px; font-size: .72rem; font-weight: 800; color: var(--you, var(--ink-soft)); }
+.chat.f-conv .c-seen { align-self: flex-end; padding: 0 8px 4px; }
+.chat.f-conv .f-bottom { flex: none; }
+.chat.f-conv .f-bottom .c-reqbar, .chat.f-conv .f-bottom > .banner { padding: 10px 14px; border-top: 2px solid var(--rule); }
+.chat.f-conv .msg-actions .act-grid:empty { display: none; }
 .in-chat .fab { display: none; }
 .composer textarea { overflow-y: hidden; scrollbar-width: thin; }
 .send-btn, .mic-btn { display: grid; place-items: center; font-size: 0; }

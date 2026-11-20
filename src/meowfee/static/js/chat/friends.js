@@ -17,8 +17,8 @@ import { pinChat } from "./pane.js";
 export async function friendChat(view, id, split = false) {
   const box = h("div.chat.f-conv");
   view.append(box);
-  const pin = pinChat({ split });
-  const stop = await conversation(box, id, (t) => { const el = document.querySelector(".topbar .title"); if (el) el.textContent = t; });
+  const pin = pinChat({ split, el: box });
+  const stop = await conversation(box, id, (t) => { const el = document.querySelector(".topbar .title"); if (el && box.isConnected) el.textContent = t; }, { fit: () => pin.fit() });
   return () => { pin.stop(); stop?.(); };
 }
 

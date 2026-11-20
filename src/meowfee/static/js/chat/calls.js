@@ -68,6 +68,8 @@ function callUI({ incoming, video, compact = false, peer = null }) {
   return { ui, remote, local, status, timer, controls, info };
 }
 
+export const canShareScreen = () => !!navigator.mediaDevices?.getDisplayMedia;
+const NO_SHARE = "This browser can't share its screen. Phone browsers (Safari on iPhone, Chrome on Android) don't let websites capture the screen yet, so share from a computer.";
 // The emoji each call icon stands for in the "Classic emoji" icon style.
 const EMOJI = { mic: "🎙️", micoff: "🔇", camera: "📷", video: "🎥", phone: "📞", hangup: "✕", headphones: "🎧" };
 // A line icon that follows the icon style (key), or plain text when there is no key.
@@ -107,7 +109,7 @@ async function startCall(video, opts = {}) {
   if (!navigator.mediaDevices?.getUserMedia) return toast("Calls need HTTPS and a modern browser");
   let screen = null;
   if (video === "screen") {   // ask for the screen first: browsers only allow it right after a tap
-    if (!navigator.mediaDevices.getDisplayMedia) return toast("This device can't share its screen (phones mostly can't yet; use a computer)");
+    if (!canShareScreen()) return toast(NO_SHARE);
     try { screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: true }); } catch { return; }
     video = true;
   }
@@ -254,9 +256,12 @@ function inCallControls() {
     const cam = btn("camera", "Camera on", "off", () => (call.camOn ? cameraOff(cam) : cameraOn(cam)));
     c.append(cam);
   }
-  if (navigator.mediaDevices?.getDisplayMedia) {
-    const share = btn(null, "Share your screen", "share-btn", () => (call.screen?.on ? stopShare() : shareScreen()), "🖥️");
-    c.append(share);
+  // Screen sharing where the browser can; on phones, a dimmed button that says why (as in Rooms).
+  if (canShareScreen()) c.append(btn("screen", "Share your screen", "share-btn", () => (call.screen?.on ? stopShare() : shareScreen())));
+  else {
+    const no = btn("screen", "Share your screen (not available here)", "share-btn.off", () => toast(NO_SHARE));
+    no.setAttribute("aria-disabled", "true");
+    c.append(no);
   }
   const size = btn(null, "Bigger / smaller", "", () => { call.compact = !call.compact; call.ui.ui.classList.toggle("compact", call.compact); size.textContent = call.compact ? "⤢" : "⤡"; }, call.compact ? "⤢" : "⤡");
   c.append(size);

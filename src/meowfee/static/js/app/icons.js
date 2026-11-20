@@ -81,6 +81,7 @@ const PATHS = {
   learn: '<path class="f" d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.2c0 1.6 2.5 3.3 5.5 3.3s5.5-1.7 5.5-3.3V11M21.5 9v5.5"/>',
   family: '<circle class="f" cx="12" cy="5.5" r="2.2"/><circle class="f" cx="5.5" cy="18" r="2.2"/><circle class="f" cx="12" cy="18" r="2.2"/><circle class="f" cx="18.5" cy="18" r="2.2"/><path d="M12 7.7v8.1M5.5 15.8v-2.6h13v2.6"/>',
   library: '<rect class="f" x="3.5" y="4" width="4" height="16" rx="1"/><rect class="f" x="8.5" y="6" width="4" height="14" rx="1"/><path d="m14.2 6.6 3.8-1 3 13.6-3.8 1z"/>',
+  video: '<rect class="f" x="2.8" y="6.5" width="12.7" height="11" rx="2.4"/><path d="m15.5 10.3 4.6-2.8a.6.6 0 0 1 .9.5v8a.6.6 0 0 1-.9.5l-4.6-2.8z"/>',
   videonote: '<circle class="f" cx="12" cy="12" r="8.5"/><path d="m10.2 8.8 5 3.2-5 3.2z"/>',
   sticker: '<path class="f" d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v7l-6 6h-7a2 2 0 0 1-2-2z"/><path d="M19.5 13.5h-4a2 2 0 0 0-2 2v4M9 10h.01M15 10h.01M9.5 13.5c.8.7 1.6 1 2.5 1"/>',
   once: '<circle class="f" cx="12" cy="12" r="8.5" stroke-dasharray="3 2.2"/><path d="M10.6 9.3 12.4 8v8.2"/>',

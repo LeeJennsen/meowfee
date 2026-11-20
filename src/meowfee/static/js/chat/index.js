@@ -9,18 +9,18 @@ import { inbox } from "./inbox.js";
 import { pinChat, wide, backToChats } from "./pane.js";
 import { catArt } from "../ui/brand.js";
 import { NUDGES } from "../data.js";
-import { rich, emojiCount, firstUrl, fileSize, clock, fileIcon, plain } from "./format.js";
+import { rich, emojiCount, firstUrl, fileSize, clock, fileIcon, plain, callLine } from "./format.js";
 import { uploadChatFile, compressImage, imageSize, videoMeta, viewPhoto, viewGallery } from "./media.js";
-import { startRecording, voicePlayer, waveform } from "./voice.js";
+import { voicePlayer } from "./voice.js";
 import { useEmoji, emojiPicker } from "./emoji.js";
 import { queue, pending, onOutbox, retry, discard, confirm, newId } from "./outbox.js";
 import { chatInfo, WALLPAPERS } from "./info.js";
-import { startCall } from "./calls.js";
+import { startCall, canShareScreen } from "./calls.js";
 import { plainIcon } from "../app/icons.js";
 import { avatarFill } from "../app/layout.js";
 import { tapProfile } from "../app/profile.js";
 import { playLink } from "../app/mediadock.js";
-import { parseLink } from "../watch.js";
+import { parseLink } from "../players.js";
 import { openPartnerRoom } from "../rooms.js";
 // the first YouTube / Spotify link in a message, if any
 const playable = (body) => (String(body || "").match(/https?:\/\/\S+/g) || []).find((u) => parseLink(u)) || null;
@@ -28,8 +28,9 @@ import { openSearch, markTerm } from "./search.js";
 import { expressionPanel, renderSticker, saveToLibrary } from "./panel.js";
 import { EFFECTS, playEffect, effectFor, bigEmojiAnim } from "./effects.js";
 import { openEditor } from "./editor.js";
-import { eventSheet, eventBlock, checklistSheet, checklistBlock, remindSheet, recordVideoNote, quickReplies } from "./extras.js";
-import { play, setInCall } from "../fx/sound.js";
+import { eventSheet, eventBlock, checklistSheet, checklistBlock, pollSheet, pollBlock, remindSheet, recordVideoNote, quickReplies } from "./extras.js";
+import { SEND_SVG, MIC_SVG, svgBtn, attachSheet, effectsSheet, mediaSendSheet, recordVoice, voiceFile, shareLocation, dictate, canDictate } from "./compose.js";
+import { play } from "../fx/sound.js";
 import { single } from "../app/solo.js";
 import { T, notesMode, threadQs, inThread } from "./thread.js";
 
@@ -77,6 +78,8 @@ async function chatScreen(view, params = []) {
   if (k === "f") {
     T.notes = false; store.chatTab = "friend";
     const { friendChat } = await import("./friends.js");
+    // you moved on while the chat's code was loading: draw nothing into the old page
+    if (!view.isConnected) { mq.removeEventListener("change", relayout); side?.stop(); return; }
     stop = await friendChat(view, current, split);
   } else {
     T.notes = k === "notes" && !single();
@@ -133,14 +136,9 @@ async function renderChat(view, split = false) {
   const previewBar = h("div.link-preview-bar.hidden");
   const suggest = h("div.qr-suggest.hidden", { role: "listbox" });
   const input = h("textarea", { rows: 1, placeholder: notesMode() ? "Write a note" : "Message", enterkeyhint: "send", "aria-label": "Message" });
-  const svgBtn = (cls, label, title, svg) => { const b = h(cls, { "aria-label": label, title }); b.innerHTML = svg; return b; };
   // Drawn icons in the theme's colours (emoji differ by phone: a big blue mic on some)
-  const SEND_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>';
   const sendBtn = svgBtn("button.send-btn", "Send", "Send (hold for more options)", SEND_SVG);
-  // The send button while recording / reviewing a voice note: the same drawn arrow (a text
-  // arrow is invisible in these buttons, which hide text so only the drawing shows).
-  const voiceSendBtn = (onclick) => { const b = svgBtn("button.send-btn.voice-send", "Send voice message", "Send voice message", SEND_SVG); b.addEventListener("click", onclick); return b; };
-  const micBtn = svgBtn("button.mic-btn", "Record voice message", "Voice message", '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>');
+  const micBtn = svgBtn("button.mic-btn", "Record voice message", "Voice message", MIC_SVG);
   const xpBox = h("div.xp-dock.hidden");
   const fileIn = h("input", { type: "file", multiple: true, class: "hidden" });
   const composer = h("div.composer");
@@ -241,7 +239,7 @@ async function renderChat(view, split = false) {
       case "file":
         return h("a.file-card", { href: src, download: meta.name || "", target: "_blank", rel: "noopener" },
           h("span.fi", fileIcon(meta.mime, meta.name)), h("div.grow", h("b", meta.name || "Document"), h("small", `${fileSize(meta.size)} · ${(meta.name || "").split(".").pop().toUpperCase()}`)), h("span.dl", "⬇"));
-      case "poll": return pollBlock(m);
+      case "poll": return pollBlock(m, nameOf);
       case "event": return eventBlock(m, nameOf);
       case "checklist": return checklistBlock(m, nameOf);
       case "location": {
@@ -249,7 +247,7 @@ async function renderChat(view, split = false) {
         return h("a.loc-card", { href: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`, target: "_blank", rel: "noopener" },
           h("span.fi", "📍"), h("div.grow", h("b", m.body || "Location"), h("small", `${(+lat).toFixed(5)}, ${(+lng).toFixed(5)}`)));
       }
-      case "call": return h("span.call-line" + (meta.missed ? ".missed" : ""), m.body);
+      case "call": return callLine(m);
       case "nudge": { const [e, ...rest] = (m.body || "").split(" "); return [h("span.big-emoji", e), h("small", rest.join(" "))]; }
       default: {
         const n = emojiCount(m.body);
@@ -296,28 +294,6 @@ async function renderChat(view, split = false) {
         } else viewPhoto(url, "View once", null, { video: m.kind === "video", noSave: true });
       } catch (err) { fail(err); }
     } }, "①", ` ${label} · Tap to view once`);
-  }
-
-  function pollBlock(m) {
-    const meta = m.meta, votes = meta.votes || {}, voters = Object.keys(votes).length;
-    const mineVotes = new Set(votes[String(store.me.id)] || []);
-    const count = (i) => Object.values(votes).filter((v) => v.includes(i)).length;
-    const vote = (i) => {
-      let next;
-      if (meta.multi) { next = new Set(mineVotes); next.has(i) ? next.delete(i) : next.add(i); next = [...next]; }
-      else next = mineVotes.has(i) ? [] : [i];
-      patch(`/api/messages/${m.id}`, { vote: next }).catch(fail);
-    };
-    return h("div.poll",
-      h("b.poll-q", "📊 ", m.body), h("small.muted", meta.multi ? "Choose one or more" : "Choose one"),
-      meta.options.map((o, i) => {
-        const n = count(i), pctv = voters ? (100 * n) / voters : 0;
-        const who = Object.entries(votes).filter(([, v]) => v.includes(i)).map(([uid]) => nameOf(Number(uid)));
-        return h("button.poll-opt" + (mineVotes.has(i) ? ".on" : ""), { onclick: (e) => { e.stopPropagation(); vote(i); }, title: who.join(", ") },
-          h("span.check", mineVotes.has(i) ? "✔" : ""), h("span.grow", o), h("small", n || ""),
-          h("i.bar", { style: { width: `${pctv}%` } }));
-      }),
-      h("small.muted", `${voters} vote${voters === 1 ? "" : "s"}`));
   }
 
   function metaLine(m) {
@@ -727,12 +703,8 @@ async function renderChat(view, split = false) {
   sendBtn.addEventListener("touchend", () => clearTimeout(holdT));
 
   function sendOptions() {
-    navigator.vibrate?.(15);
-    sheet("Send options", (close) => h("div.stack",
-      h("button.btn.ghost.block", { onclick: () => { close(); scheduleSheet(); } }, "🕓 Send later"),
-      h("h3", "✨ Send with effect"),
-      h("div.fx-grid", EFFECTS.map((fx) => h("button.fx-pick", { onclick: () => { close(); S.effect = fx.id; paintEffect(); playEffect(fx.id); if (input.value.trim()) sendText(); } }, h("span", fx.icon), h("small", fx.label)))),
-      h("small.muted", "Effects play full-screen for both of you. Words like “happy birthday” or “love you” trigger them too (turn that off in chat info).")));
+    effectsSheet({ onLater: scheduleSheet, onPick: (id) => { S.effect = id; paintEffect(); if (input.value.trim()) sendText(); },
+      note: "Effects play full-screen for both of you. Words like “happy birthday” or “love you” trigger them too (turn that off in chat info)." });
   }
 
   function scheduleSheet() {
@@ -761,28 +733,9 @@ async function renderChat(view, split = false) {
     const visual = files.filter((f) => /^(image|video)\//.test(f.type));
     const docs = files.filter((f) => !/^(image|video)\//.test(f.type));
     if (visual.length) {
-      sheet(`Send ${visual.length} ${visual.length > 1 ? "items" : visual[0].type.startsWith("video") ? "video" : "photo"}`, (close) => {
-        const cap = h("input", { placeholder: "Add a caption…", maxlength: 1000 });
-        const onceBox = h("input", { type: "checkbox", checked: once });
-        const hdBox = h("input", { type: "checkbox", checked: !!prefs().hd_photos });
-        const list = [...visual];
-        const thumbs = h("div.send-thumbs");
-        const paintThumbs = () => thumbs.replaceChildren(...list.slice(0, 12).map((f, i) => f.type.startsWith("video") ? h("div.vthumb", "🎥", h("small", f.name))
-          : h("div.thumb-edit", h("img", { src: URL.createObjectURL(f), alt: "" }),
-            f.type !== "image/gif" ? h("button.icon-btn", { "aria-label": "Draw on this photo", title: "Draw / add text", onclick: async () => {
-              const out = await openEditor({ image: f, title: "Edit photo" });
-              if (out) { list[i] = new File([out], (f.name || "photo").replace(/\.\w+$/, "") + (out.type === "image/png" ? ".png" : ".jpg"), { type: out.type }); list[i].edited = true; paintThumbs(); }
-            } }, "🎨") : null)));
-        paintThumbs();
-        return h("div.stack", thumbs, cap,
-          h("label.row", onceBox, h("span", "① View once (they can open it one time)")),
-          h("label.row", hdBox, h("span", "HD quality (bigger file)")),
-          list.length > 1 ? h("small.muted", "Sent together as an album.") : null,
-          h("button.btn.block", { onclick: () => {
-            close();
-            const album = list.length > 1 && !onceBox.checked ? newId().slice(0, 16) : "";
-            list.forEach((f, i) => uploadAndSend(f, { caption: i === 0 ? cap.value.trim() : "", once: onceBox.checked, hd: hdBox.checked, extra: { ...(album ? { album } : {}), ...(f.edited ? { doodle: true } : {}) } }));
-          } }, "Send"));
+      mediaSendSheet(visual, { once, hd: !!prefs().hd_photos }, (list, { caption, once: vo, hd }) => {
+        const album = list.length > 1 && !vo ? newId().slice(0, 16) : "";
+        list.forEach((f, i) => uploadAndSend(f, { caption: i === 0 ? caption : "", once: vo, hd, extra: { ...(album ? { album } : {}), ...(f.edited ? { doodle: true } : {}) } }));
       });
     }
     for (const f of docs) uploadAndSend(f, {});
@@ -808,119 +761,41 @@ async function renderChat(view, split = false) {
   }
 
   function attachMenu() {
-    sheet(null, (close) => {
-      // icons follow the icon style in Settings (drawn, or the classic emoji)
-      const item = ([key, emoji], label, fn) => h("button.attach-item", { onclick: () => { close(); fn(); } }, h("span", plainIcon(key, emoji)), label);
-      return h("div.attach-grid",
-        item(["photos", "🖼️"], "Photos & videos", () => pick("image/*,video/*")),
-        item(["camera", "📷"], "Camera", () => pick("image/*", { capture: "environment" })),
-        item(["doc", "📄"], "Document", () => pick(".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,audio/*")),
-        item(["videonote", "⭕"], "Video note", () => recordVideoNote((file, duration) => uploadAndSend(file, { kind: "video", extra: { round: true, duration } }))),
-        item(["draw", "🎨"], "Doodle", async () => { const b = await openEditor({ title: "Doodle" }); if (b) uploadAndSend(new File([b], "doodle.png", { type: b.type }), { extra: { doodle: true } }); }),
-        item(["sticker", "🧸"], "Stickers & GIFs", () => toggleXp(true)),
-        item(["once", "①"], "View once", () => pick("image/*,video/*", { once: true })),
-        item(["pin", "📍"], "Location", shareLocation),
-        notesMode() ? null : item(["poll", "📊"], "Poll", pollSheet),
-        item(["calendar", "📅"], "Event", () => eventSheet(sendMsg)),
-        item(["lists", "📝"], "Checklist", () => checklistSheet(sendMsg)),
-        item(["clock", "🕓"], "Send later", scheduleSheet),
-        item(["sparkle", "✨"], "Effects", sendOptions),
-        notesMode() ? null : item(["envelope", "💌"], "Nudges", nudgeSheet),
-        notesMode() ? null : item(["screen", "🖥️"], "Share my screen", () => startCall("screen")),
-        item(["watch", "🎬"], notesMode() ? "Watch & listen" : "Watch together", () => (notesMode() ? (location.hash = "#/play/watch") : openPartnerRoom())),
-        dictation ? item(["mic", "🗣️"], "Dictate", dictate) : null);
-    });
+    attachSheet([
+      [["photos", "🖼️"], "Photos & videos", () => pick("image/*,video/*")],
+      [["camera", "📷"], "Camera", () => pick("image/*", { capture: "environment" })],
+      [["doc", "📄"], "Document", () => pick(".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,audio/*")],
+      [["videonote", "⭕"], "Video note", () => recordVideoNote((file, duration) => uploadAndSend(file, { kind: "video", extra: { round: true, duration } }))],
+      [["draw", "🎨"], "Doodle", async () => { const b = await openEditor({ title: "Doodle" }); if (b) uploadAndSend(new File([b], "doodle.png", { type: b.type }), { extra: { doodle: true } }); }],
+      [["sticker", "🧸"], "Stickers & GIFs", () => toggleXp(true)],
+      [["once", "①"], "View once", () => pick("image/*,video/*", { once: true })],
+      [["pin", "📍"], "Location", () => shareLocation(sendMsg)],
+      notesMode() ? null : [["poll", "📊"], "Poll", () => pollSheet(sendMsg)],
+      [["calendar", "📅"], "Event", () => eventSheet(sendMsg)],
+      [["lists", "📝"], "Checklist", () => checklistSheet(sendMsg)],
+      [["clock", "🕓"], "Send later", scheduleSheet],
+      [["sparkle", "✨"], "Effects", sendOptions],
+      notesMode() ? null : [["envelope", "💌"], "Nudges", nudgeSheet],
+      notesMode() || !canShareScreen() ? null : [["screen", "🖥️"], "Share my screen", () => startCall("screen")],   // phones can't share their screen
+      // watching together lives in Rooms: your partner's room, or the Rooms list from your notes
+      [["watch", "🎬"], notesMode() ? "Watch & listen" : "Watch together", () => (notesMode() ? (location.hash = "#/rooms") : openPartnerRoom())],
+      canDictate ? [["mic", "🗣️"], "Dictate", () => dictate(input, paintComposer)] : null,
+    ]);
   }
   function nudgeSheet() {
     sheet("Nudges", (close) => h("div.chips", NUDGES.map(([e, l]) => h("button.chip", { onclick: () => { close(); sendMsg({ kind: "nudge", body: `${e} ${l}` }); } }, `${e} ${l}`))));
   }
-  function pollSheet() {
-    sheet("Create poll", (close) => {
-      const q = h("input", { placeholder: "Ask a question", maxlength: 300 });
-      const opts = h("div.stack");
-      const addOpt = (v = "") => { if (opts.children.length >= 12) return; const i = h("input", { placeholder: `Option ${opts.children.length + 1}`, maxlength: 100, value: v }); i.addEventListener("input", () => { if (i === opts.lastChild && i.value) addOpt(); }); opts.append(i); };
-      addOpt(); addOpt();
-      const multi = h("input", { type: "checkbox" });
-      return h("div.stack", h("label.field", h("span", "Question"), q), h("span", "Options"), opts, h("label.row", multi, h("span", "Allow multiple answers")),
-        h("button.btn.block", { onclick: async () => {
-          const options = [...opts.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean);
-          if (!q.value.trim() || options.length < 2) return toast("Add a question and at least two options");
-          close(); await sendMsg({ kind: "poll", body: q.value.trim(), meta: { options, multi: multi.checked } });
-        } }, "Send poll"));
-    });
-  }
-  function shareLocation() {
-    if (!navigator.geolocation) return toast("Location isn't available here");
-    toast("Getting your location…");
-    navigator.geolocation.getCurrentPosition((pos) => sendMsg({ kind: "location", body: "📍 Current location", meta: { lat: pos.coords.latitude, lng: pos.coords.longitude } }),
-      () => toast("Couldn't get your location"), { enableHighAccuracy: true, timeout: 15000 });
-  }
-
-  // ── dictation (speech to text, where the browser supports it) ──
-  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const dictation = !!Speech;
-  function dictate() {
-    const r = new Speech();
-    r.lang = navigator.language || "en-US"; r.interimResults = true; r.continuous = false;
-    const base = input.value ? input.value.replace(/\s*$/, " ") : "";
-    toast("🗣️ Listening… speak now");
-    r.onresult = (e) => { input.value = base + [...e.results].map((x) => x[0].transcript).join(""); paintComposer(); };
-    r.onerror = (e) => toast(e.error === "not-allowed" ? "Allow the microphone to dictate" : "Didn't catch that");
-    r.onend = () => input.focus();
-    r.start();
-  }
-
   // drag & drop
   view.addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); view.classList.add("dropping"); } });
   view.addEventListener("dragleave", (e) => { if (e.target === view) view.classList.remove("dropping"); });
   view.addEventListener("drop", (e) => { e.preventDefault(); view.classList.remove("dropping"); const f = [...(e.dataTransfer?.files || [])]; if (f.length) sendFiles(f); });
 
   // ── voice notes: record, pause/resume, review, send ──
-  micBtn.addEventListener("click", async () => {
-    let rec;
-    const time = h("b.rec-time", "0:00"), live = h("div.rec-wave");
-    let typingT = 0;
-    setInCall(true);   // music and sounds off while recording, so they aren't in the note
-    try {
-      rec = await startRecording((secs, levels) => {
-        time.textContent = clock(secs);
-        live.replaceChildren(waveform(levels.slice(-40).map((v) => Math.max(6, v)), 1));
-        if (!notesMode() && Date.now() - typingT > 2500) { typingT = Date.now(); send({ t: "typing", what: "recording" }); }
-        if (secs > 15 * 60) done(true);
-      });
-    } catch (e) { setInCall(false); return fail(e.name === "NotAllowedError" ? new Error("Allow the microphone to record voice messages") : e); }
-    const pauseBtn = h("button.icon-btn", { "aria-label": "Pause recording", onclick: () => {
-      if (rec.paused) { rec.resume(); pauseBtn.textContent = "⏸"; pauseBtn.setAttribute("aria-label", "Pause recording"); dot.classList.remove("paused"); }
-      else { rec.pause(); pauseBtn.textContent = "⏺"; pauseBtn.setAttribute("aria-label", "Resume recording"); dot.classList.add("paused"); }
-    } }, "⏸");
-    const dot = h("span.rec-dot");
-    const bar = h("div.recording", h("button.icon-btn", { "aria-label": "Delete recording", onclick: () => done(false) }, "🗑"), dot, time, live, pauseBtn,
-      h("button.icon-btn", { "aria-label": "Stop and review", title: "Review before sending", onclick: () => review() }, "⏹"),
-      voiceSendBtn(() => done(true)));
-    composer.replaceWith(bar);
-    async function review() {
-      const { blob, duration, peaks } = await rec.stop();
-      setInCall(false);
-      if (duration < 0.7) { bar.replaceWith(composer); return toast("Hold on a little longer to record"); }
-      const url = URL.createObjectURL(blob);
-      const player = voicePlayer({ id: 0, meta: { duration, peaks } }, { mine: true, getSrc: async () => url });
-      const box = h("div.recording.review", h("button.icon-btn", { "aria-label": "Delete recording", onclick: () => { URL.revokeObjectURL(url); box.replaceWith(composer); } }, "🗑"), player,
-        voiceSendBtn(() => { box.replaceWith(composer); sendVoice(blob, duration, peaks); }));
-      bar.replaceWith(box);
-    }
-    async function done(sendIt) {
-      bar.replaceWith(composer);
-      if (!sendIt) { rec.cancel(); setInCall(false); return; }
-      const { blob, duration, peaks } = await rec.stop();
-      setInCall(false);
-      if (duration < 0.7) return toast("Hold on a little longer to record");
-      sendVoice(blob, duration, peaks);
-    }
-  });
-  function sendVoice(blob, duration, peaks) {
-    const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
-    uploadAndSend(new File([blob], `voice.${ext}`, { type: blob.type }), { kind: "voice", extra: { duration, peaks } });
-  }
+  let typingT = 0;
+  micBtn.addEventListener("click", () => recordVoice(composer, {
+    onTick: () => { if (!notesMode() && Date.now() - typingT > 2500) { typingT = Date.now(); send({ t: "typing", what: "recording" }); } },
+    onSend: (blob, duration, peaks) => uploadAndSend(voiceFile(blob), { kind: "voice", extra: { duration, peaks } }),
+  }));
 
   // ── emoji / GIF / sticker panel ──
   let xpRelease = null;   // Back closes the panel instead of leaving the chat
@@ -953,7 +828,7 @@ async function renderChat(view, split = false) {
   // Fill exactly the space between the top bar and the bottom of what you can see:
   // above the keyboard when it's open (phones that don't resize the page for it).
   const keepBottom = () => { const near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120; if (near) msgs.scrollTop = msgs.scrollHeight; };
-  const pin = pinChat({ split, onResize: keepBottom });
+  const pin = pinChat({ split, onResize: keepBottom, el: wrap });
   input.addEventListener("focus", () => setTimeout(() => { pin.fit(); keepBottom(); }, 300));
   const unfit = pin.stop;
   const ctx = { jump, settings: () => S.settings, reload: async () => { S.list = []; S.byId.clear(); S.doneOld = false; await loadOlder(); }, applyPrefs };

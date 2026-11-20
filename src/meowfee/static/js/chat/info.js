@@ -2,7 +2,7 @@
 // starred and pinned messages, disappearing timer, wallpaper, receipts,
 // notifications, scheduled messages, call history and export.
 import { h, api, patch, del, store, toast, fail, sheet, initial, timeOf, bus } from "../core.js";
-import { fileSize, fileIcon, firstUrl, clock } from "./format.js";
+import { fileSize, fileIcon, firstUrl, clock, callIcon, callText } from "./format.js";
 import { viewPhoto, uploadChatFile, compressImage } from "./media.js";
 import { pushSupported, pushOn, enablePush, disablePush } from "./push.js";
 import { emojiPicker } from "./emoji.js";
@@ -91,7 +91,7 @@ export function chatInfo(ctx) {
     const callsBox = h("ul.list");
     api("/api/messages?limit=200").then((rows) => {
       const calls = rows.filter((m) => m.kind === "call").reverse().slice(0, 15);
-      callsBox.replaceChildren(...(calls.length ? calls.map((m) => h("li", h("span.fi", m.meta?.video ? "🎥" : "📞"), h("div.grow", h("b", { class: m.meta?.missed ? "bad-text" : "" }, m.body), h("br"), h("small", new Date(m.created_at * 1000).toLocaleString())))) : [h("li.muted", "No calls yet.")]));
+      callsBox.replaceChildren(...(calls.length ? calls.map((m) => h("li", h("span.fi", callIcon(m.meta || {})), h("div.grow", h("b", { class: m.meta?.missed ? "bad-text" : "" }, callText(m.body)), h("br"), h("small", new Date(m.created_at * 1000).toLocaleString())))) : [h("li.muted", "No calls yet.")]));
     }).catch(() => {});
 
     const box = h("div.chat-info",
