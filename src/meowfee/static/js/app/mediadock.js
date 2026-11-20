@@ -1,8 +1,8 @@
 // app/mediadock — a little player for chat media (videos, voice notes, audio files,
-// YouTube / Spotify links): play/pause, loop, and "keep playing" so it carries on
+// YouTube / Spotify / SoundCloud links): play/pause, loop, and "keep playing" so it carries on
 // after you leave the chat, until it ends. Background music fades while it plays.
 import { h, toast } from "../core.js";
-import { parseLink, makePlayer } from "../watch.js";
+import { parseLink, makePlayer } from "../players.js";
 import { mediaPlaying } from "../fx/sound.js";
 
 const KEY = "meowfee.media";
@@ -78,7 +78,7 @@ export function playLink(url, title = "") {
   if (!src) return false;
   if (cur) stop();
   const player = makePlayer(src);
-  cur = { player, kind: src.kind, title: title || (src.kind === "spotify" ? "Spotify" : src.kind === "youtube" ? "YouTube" : "Media"), pinned: true, loop: prefs().loop };
+  cur = { player, kind: src.kind, title: title || (src.kind === "spotify" ? "Spotify" : src.kind === "youtube" ? "YouTube" : src.kind === "soundcloud" ? "SoundCloud" : "Media"), pinned: true, loop: prefs().loop };
   player.onUser(() => {
     mediaPlaying("dock", player.playing(), player);
     // YouTube says "ended" as state 0: loop by starting again

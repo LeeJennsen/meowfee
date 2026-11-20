@@ -249,6 +249,8 @@ export function route({ keepScroll = false } = {}) {
   if (needsReload()) { reloadNow(); return; }   // a new version came out: open the page in it
   const seq = ++navSeq;
   const y = keepScroll ? scrollY : 0;
+  // The old "Watch & listen" page became Rooms: old links and bookmarks land there.
+  if (/^#\/play\/watch(\/|$)/.test(location.hash)) { location.replace("#/rooms"); return; }
   const parts = (location.hash.slice(2) || "home").split("/");
   let key = parts[0], params = parts.slice(1);
   if (parts.length > 1 && routes[`${parts[0]}/${parts[1]}`]) { key = `${parts[0]}/${parts[1]}`; params = parts.slice(2); }

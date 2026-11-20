@@ -5,11 +5,9 @@ import { glyph, empty as kEmpty } from "./ui/kit.js";
 import { MEMORY_EMOJI, WOULD_YOU_RATHER, DAILY_QUESTIONS } from "./data.js";
 import { uploadPhoto } from "./chat.js";
 import { currentRoute } from "./app.js";
-import { watchTogether } from "./watch.js";
 import { single, us, forMe } from "./app/solo.js";
 
 export const GAMES = [
-  { key: "watch", solo: true, icon: "🎬", get name() { return us("Watch & listen together", "Watch & listen"); }, get desc() { return us("YouTube, Spotify and videos, in sync", "YouTube, Spotify and videos"); }, render: watchTogether },
   { key: "ttt", icon: "⭕", name: "Tic-tac-toe", desc: "Live, against each other", render: tictactoe },
   { key: "c4", icon: "🟡", name: "Connect Four", desc: "Live, four in a row wins", render: connect4 },
   { key: "draw", icon: "🎨", name: "Draw together", desc: "One canvas, both of you", render: drawTogether },

@@ -15073,14 +15073,6 @@ export const TEXT = {
 "📟 电子音",
 "📟 Digital"
 ],
-"Watch & listen together": [
-"一起看、一起听",
-"Tonton & dengar bersama"
-],
-"YouTube, Spotify and videos, in sync": [
-"YouTube、Spotify 和视频，同步播放",
-"YouTube, Spotify dan video, serentak"
-],
 "Pick days": [
 "选择日子",
 "Pilih hari"
@@ -16353,41 +16345,9 @@ export const TEXT = {
 "点播放开始",
 "Ketik main untuk mula"
 ],
-"Paste a YouTube, Spotify or video link": [
-"粘贴 YouTube、Spotify 或视频链接",
-"Tampal pautan YouTube, Spotify atau video"
-],
-"That link isn't YouTube, Spotify or a video/audio file": [
-"这个链接不是 YouTube、Spotify 或视频/音频文件",
-"Pautan itu bukan YouTube, Spotify atau fail video/audio"
-],
-"Paste a link below. It plays for both of you, in sync.": [
-"在下方粘贴链接，你们俩会同步播放。",
-"Tampal pautan di bawah. Ia dimainkan untuk anda berdua, serentak."
-],
-"Play for both": [
-"为两人播放",
-"Main untuk berdua"
-],
-"🔎 Find on YouTube": [
-"🔎 在 YouTube 上找",
-"🔎 Cari di YouTube"
-],
-"🎧 Find on Spotify": [
-"🎧 在 Spotify 上找",
-"🎧 Cari di Spotify"
-],
 "Syncing…": [
 "同步中…",
 "Menyegerak…"
-],
-"🔄 Sync now": [
-"🔄 立即同步",
-"🔄 Segerak sekarang"
-],
-"Copy a link from YouTube or Spotify (Share → Copy link) and paste it here. Spotify plays full songs when you're signed in to Spotify in this browser, otherwise 30-second previews.": [
-"从 YouTube 或 Spotify 复制链接（分享 → 复制链接）并粘贴到这里。在此浏览器登录 Spotify 可播放完整歌曲，否则只能播放 30 秒试听。",
-"Salin pautan dari YouTube atau Spotify (Kongsi → Salin pautan) dan tampal di sini. Spotify mainkan lagu penuh jika anda log masuk Spotify dalam pelayar ini, jika tidak pratonton 30 saat."
 ],
 "This browser picks the speaker itself (phones do); use your phone's audio menu during a call.": [
 "此浏览器会自行选择扬声器（手机也是如此）；通话时请使用手机的音频菜单。",
@@ -17636,18 +17596,6 @@ export const TEXT = {
 "Calendar predictions alone aren't reliable birth control. Use a contraceptive method; this tracker can remind you about the pill and show your riskier days.": [
 "仅靠日历预测并不是可靠的避孕方法。请使用避孕措施；此记录工具可以提醒你服药，并显示风险较高的日子。",
 "Ramalan kalendar sahaja bukan kaedah pencegahan kehamilan yang boleh dipercayai. Gunakan kaedah kontraseptif; penjejak ini boleh mengingatkan anda tentang pil dan menunjukkan hari berisiko."
-],
-"🎙️ Join voice": [
-"🎙️ 加入语音",
-"🎙️ Sertai suara"
-],
-"📹 Join with camera": [
-"📹 开启摄像头加入",
-"📹 Sertai dengan kamera"
-],
-"Mute, deafen, camera and screen share are in the voice panel.": [
-"静音、静听、摄像头和屏幕共享都在语音面板中。",
-"Bisu, pekakkan, kamera dan kongsi skrin ada dalam panel suara."
 ],
 "accounts": [
 "个账户",
@@ -20166,14 +20114,6 @@ export const PATTERNS = {
 "{1} started {2} 🎬": [
 "{1} 开始播放 {2} 🎬",
 "{1} mula main {2} 🎬"
-],
-"{1} is here, in sync": [
-"{1} 来了，已同步",
-"{1} dah ada, serentak"
-],
-"Waiting for {1} to open Watch together": [
-"等待 {1} 打开“一起看”",
-"Menunggu {1} buka Tonton bersama"
 ],
 "Delete {1}? Its spending stays; the money it held becomes ready to assign.": [
 "删除{1}？其支出会保留；它所持有的钱将变为待分配。",

@@ -59,6 +59,7 @@ UPLOAD_PATHS = (
     "/api/media/convert",
 )
 FETCH_PATHS = (
+    "/api/rooms/search",
     "/api/chat/gifs",
     "/api/chat/gif",
     "/api/chat/preview",
@@ -72,12 +73,14 @@ FETCH_PATHS = (
 # Tiles come from OpenStreetMap; fonts from Google Fonts; everything else is local.
 CSP = "; ".join([
     "default-src 'self'",
-    "script-src 'self' https://open.spotify.com",
-    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com",
+    "script-src 'self' https://open.spotify.com https://w.soundcloud.com",
+    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com"
+    " https://w.soundcloud.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.fr https://server.arcgisonline.com"
-    " https://upload.wikimedia.org https://www.gutenberg.org https://archive.org https://*.archive.org",
+    " https://upload.wikimedia.org https://www.gutenberg.org https://archive.org https://*.archive.org"
+    " https://i.ytimg.com https://i.scdn.co https://i1.sndcdn.com",
     "media-src 'self' blob: https:",
     "connect-src 'self' ws: wss: https://open.spotify.com https://*.spotify.com",
     "worker-src 'self'",
