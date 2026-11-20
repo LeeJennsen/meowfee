@@ -16,7 +16,7 @@ from meowfee.core.time import utcnow
 from meowfee.db import Couple, Item, Media, Message, User
 from meowfee.schemas.api import CouplePatch
 
-from . import accounts, live
+from . import accounts, live, rooms
 from .context import Ctx
 from .people import notify_partner, partner_of, require_couple
 
@@ -243,5 +243,6 @@ async def leave(ctx: Ctx, user: User) -> dict[str, Any]:
     await live.forget_location(ctx, user.id)
     await ctx.db.commit()
     if partner:  # after the commit, so their app re-reads the new state
+        await rooms.close_partner_rooms(ctx, [user.id, partner.id])  # "Our room" isn't theirs any more
         await ctx.hub.send([partner.id], {"t": "unpaired"})
     return await accounts.me(ctx, user)

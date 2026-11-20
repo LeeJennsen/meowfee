@@ -28,7 +28,7 @@ from meowfee.core.errors import BadRequest, Forbidden, NotFound
 from meowfee.core.time import epoch, utcnow
 from meowfee.db import User, WatchRoom, WatchRoomMember
 
-from . import social
+from . import push, social
 from .context import Ctx
 from .people import partner_of
 
@@ -99,6 +99,20 @@ async def _may_see(ctx: Ctx, user: User, r: WatchRoom, friends: set[int]) -> boo
         p = await partner_of(ctx, user)
         return bool(p) and p.id == r.owner_id
     return r.owner_id in friends
+
+
+async def _owners_mate(ctx: Ctx, r: WatchRoom) -> int | None:
+    owner = await ctx.db.get(User, r.owner_id)
+    mate = await partner_of(ctx, owner) if owner else None
+    return mate.id if mate else None
+
+
+async def _partner_ok(ctx: Ctx, user_id: int, r: WatchRoom) -> bool:
+    """A partner room is only for its owner and the owner's CURRENT partner: an ex who is
+    still on its member list gets nothing from it."""
+    if r.visibility != "partner" or user_id == r.owner_id:
+        return True
+    return await _owners_mate(ctx, r) == user_id
 
 
 def _here(m: WatchRoomMember) -> bool:
@@ -180,6 +194,8 @@ async def listing(ctx: Ctx, user: User) -> dict[str, Any]:
     for r in rooms:
         if r.owner_id in v.blocked:
             continue
+        if r.visibility == "partner" and r.owner_id != user.id and (not mate or mate.id != r.owner_id):
+            continue  # an old partner room from before a breakup
         c = await card(ctx, r, user.id, members=by.get(r.id, []))
         c["owner_name"] = owners.get(r.owner_id, {}).get("name", "")
         out.append(c)
@@ -232,7 +248,7 @@ async def join(ctx: Ctx, user: User, *, room_id: int | None = None, code: str = 
     v = await social.viewer(ctx, user)
     if r.owner_id in v.blocked:
         raise NotFound("No room has that code")
-    if r.visibility == "partner" and not await _member(ctx, r.id, user.id):
+    if r.visibility == "partner" and r.owner_id != user.id:
         mate = await partner_of(ctx, user)
         if not mate or mate.id != r.owner_id:
             raise NotFound("No room has that code")
@@ -255,6 +271,8 @@ async def detail(ctx: Ctx, user: User, room_id: int) -> dict[str, Any]:
     me = await _member(ctx, r.id, user.id)
     if not me:
         raise Forbidden("Join the room first")
+    if not await _partner_ok(ctx, user.id, r):
+        raise NotFound("This room is gone")
     members = list(await ctx.db.scalars(select(WatchRoomMember).where(WatchRoomMember.room_id == r.id)))
     people = await _people(ctx, [m.user_id for m in members])
     c = await card(ctx, r, user.id, members=members)
@@ -281,11 +299,7 @@ async def with_partner(ctx: Ctx, user: User) -> dict[str, Any]:
     if not mate:
         raise BadRequest("Pair with your partner first")
     await sweep(ctx)
-    r = await ctx.db.scalar(
-        select(WatchRoom)
-        .where(WatchRoom.visibility == "partner", WatchRoom.owner_id.in_((user.id, mate.id)))
-        .order_by(WatchRoom.id)
-    )
+    r = await _room_between(ctx, user.id, mate.id, partner=True)
     if not r:
         c = await create(ctx, user, PARTNER_NAME, "partner", "💞")
         r = await _room(ctx, c["id"])
@@ -293,7 +307,63 @@ async def with_partner(ctx: Ctx, user: User) -> dict[str, Any]:
         ctx.db.add(WatchRoomMember(room_id=r.id, user_id=user.id))
         await ctx.db.commit()
         _cache.pop(r.id, None)
+    theirs = await _member(ctx, r.id, mate.id)
+    if not (theirs and _here(theirs)):  # let them know (unless they're already in it)
+        invite = {"t": "room", "room": r.id, "type": "invite", "name": user.display_name, "partner": True}
+        await ctx.hub.send([mate.id], invite)
+        await push.notify_simple(
+            ctx,
+            mate,
+            f"💞 {user.display_name} opened your room",
+            "Tap to join them.",
+            url=f"/#/rooms/{r.id}",
+            tag=f"room-{r.id}",
+        )
     return await card(ctx, r, user.id)
+
+
+async def _room_between(ctx: Ctx, a: int, b: int, *, partner: bool) -> WatchRoom | None:
+    """The oldest open room one of these two owns whose members are only these two (so a
+    room an ex or anyone else is in is never handed out again)."""
+    rooms = list(
+        await ctx.db.scalars(
+            select(WatchRoom)
+            .where(
+                WatchRoom.owner_id.in_((a, b)),
+                (WatchRoom.visibility == "partner") if partner else (WatchRoom.visibility != "partner"),
+            )
+            .order_by(WatchRoom.id)
+        )
+    )
+    if not rooms:
+        return None
+    ids = [r.id for r in rooms]
+    mems = list(await ctx.db.scalars(select(WatchRoomMember).where(WatchRoomMember.room_id.in_(ids))))
+    by: dict[int, set[int]] = {}
+    for m in mems:
+        by.setdefault(m.room_id, set()).add(m.user_id)
+    for r in rooms:
+        who = by.get(r.id, set())
+        if (who <= {a, b}) if partner else (who == {a, b}):
+            return r
+    return None
+
+
+async def close_partner_rooms(ctx: Ctx, owner_ids: list[int]) -> None:
+    """A couple split up: their partner rooms (and what was said and played in them) go."""
+    rooms = list(
+        await ctx.db.scalars(
+            select(WatchRoom).where(WatchRoom.owner_id.in_(owner_ids), WatchRoom.visibility == "partner")
+        )
+    )
+    for r in rooms:
+        ids = list(
+            await ctx.db.scalars(select(WatchRoomMember.user_id).where(WatchRoomMember.room_id == r.id))
+        )
+        await ctx.db.delete(r)
+        await ctx.db.commit()
+        _cache.pop(r.id, None)
+        await ctx.hub.send(ids, {"t": "room", "room": r.id, "type": "closed"})
 
 
 async def with_friend(ctx: Ctx, user: User, friend_id: int) -> dict[str, Any]:
@@ -301,11 +371,16 @@ async def with_friend(ctx: Ctx, user: User, friend_id: int) -> dict[str, Any]:
     v = await social.viewer(ctx, user)
     if friend_id not in v.friends:
         raise NotFound("That person isn't your friend")
-    c = await create(ctx, user, "Watch together", "private", "🍿")
-    r = await _room(ctx, c["id"])
-    ctx.db.add(WatchRoomMember(room_id=r.id, user_id=friend_id))
-    await ctx.db.commit()
-    _cache.pop(r.id, None)
+    await sweep(ctx)
+    r = await _room_between(ctx, user.id, friend_id, partner=False)
+    if r:  # the room you two already have
+        c = await card(ctx, r, user.id)
+    else:
+        c = await create(ctx, user, "Watch together", "private", "🍿")
+        r = await _room(ctx, c["id"])
+        ctx.db.add(WatchRoomMember(room_id=r.id, user_id=friend_id))
+        await ctx.db.commit()
+        _cache.pop(r.id, None)
     await ctx.hub.send([friend_id], {"t": "room", "room": r.id, "type": "invite", "name": user.display_name})
     return c
 
@@ -368,6 +443,9 @@ async def _members_of(ctx: Ctx, room_id: int) -> set[int]:
     if hit and hit[0] > time.time():
         return hit[1]
     ids = set(await ctx.db.scalars(select(WatchRoomMember.user_id).where(WatchRoomMember.room_id == room_id)))
+    r = await ctx.db.get(WatchRoom, room_id)
+    if r and r.visibility == "partner":  # only the owner and their current partner
+        ids &= {r.owner_id, await _owners_mate(ctx, r)}
     _cache[room_id] = (time.time() + 15, ids)
     if len(_cache) > 2000:
         _cache.clear()
