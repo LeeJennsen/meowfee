@@ -147,6 +147,7 @@ const PATHS = {
   dice: '<rect class="f" x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="2.6"/>',
   refresh: '<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19.5 4.5V8H16"/>',
   book: '<path class="f" d="M5 4.5h5.5A2.5 2.5 0 0 1 13 7v12.5a2 2 0 0 0-2-2H5z"/><path d="M19 4.5h-3.5A2.5 2.5 0 0 0 13 7v12.5a2 2 0 0 1 2-2h4z"/>',
+  leave: '<path class="f" d="M13.5 4.5h-7a1.5 1.5 0 0 0-1.5 1.5v12a1.5 1.5 0 0 0 1.5 1.5h7"/><path d="M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5"/>',
   hangup: '<path class="f" d="M3 14.2c5.4-4 12.6-4 18 0l-1.7 2.6-3.4-1.5v-2.2a10 10 0 0 0-7.8 0v2.2l-3.4 1.5z"/>',
   micoff: '<rect class="f" x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7M4 4l16 16"/>',
   mic: '<rect class="f" x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
@@ -239,7 +240,7 @@ export const ICON_EMOJI = {
   route: "🗺️", car: "🚗", walk: "🚶", bike: "🚲", navigate: "🧭", straight: "⬆️", "turn-left": "⬅️", "turn-right": "➡️", uturn: "↩️",
   roundabout: "🔄", voice: "🔊", mute: "🔇",
   fuel: "⛽", toilets: "🚻", parking: "🅿️", ev: "🔌", ferry: "⛴️", road: "🛣️", "arrow-up": "⬆️", "arrow-down": "⬇️", stop: "📍",
-  attach: "📎", camera: "📷", phone: "📞", video: "🎥", moods: "😊",
+  attach: "📎", camera: "📷", phone: "📞", leave: "🚪", video: "🎥", moods: "😊",
   sun: "☀️", thermo: "🌡️", flag: "🎌", slideshow: "▶️", "chevron-up": "ˆ",
 };
 
@@ -267,7 +268,7 @@ export const ICON_CATS = {
   body: ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"],
   words: ["diary", "memos", "moods"],
   day: ["weather", "news", "media", "outfit", "alarms"],
-  play: ["pet", "watch", "ttt", "c4", "draw", "memory", "wyr", "cards", "rps", "word"],
+  play: ["pet", "ttt", "c4", "draw", "memory", "wyr", "cards", "rps", "word"],
 };
 const CAT_OF = Object.fromEntries(Object.entries(ICON_CATS).flatMap(([c, ks]) => ks.map((k) => [k, c])));
 export const ICON_STYLES = ["line", "soft", "emoji"];
