@@ -95,3 +95,65 @@ def test_room_messages_reach_members_only(client):
                 break
     st = fc.get(f"/api/rooms/{room['id']}").json()["state"]
     assert st["src"]["title"] == "Song" and [c["text"][:3] for c in st["chat"]] == ["hi "]
+
+
+def test_partner_rooms_are_only_for_the_partner(client, pair):
+    a, b = pair
+    friend = person("roF")
+    befriend((a, a.get("/api/social/me").json()["me"]["id"]), friend)
+    r = a.post("/api/rooms/partner", headers=H).json()
+    assert r["visibility"] == "partner" and r["joined"]
+    # asking again (from either side) gives the same room
+    assert b.post("/api/rooms/partner", headers=H).json()["id"] == r["id"]
+    assert a.post("/api/rooms/partner", headers=H).json()["id"] == r["id"]
+    # a friend never sees it, can't join it by id or by code
+    assert friend[0].get("/api/rooms").json() == {"mine": [], "friends": []}
+    assert friend[0].post("/api/rooms/join", json={"room": r["id"]}, headers=H).status_code == 404
+    assert friend[0].post("/api/rooms/join", json={"code": r["code"]}, headers=H).status_code == 404
+    # nor can someone without a partner make one
+    assert (
+        friend[0].post("/api/rooms", json={"name": "x", "visibility": "partner"}, headers=H).status_code
+        == 400
+    )
+    assert friend[0].post("/api/rooms/partner", headers=H).status_code in (400, 409)
+
+
+def test_partner_sees_a_partner_room_in_the_list(client, pair):
+    a, b = pair
+    room = a.post("/api/rooms", json={"name": "Us", "visibility": "partner"}, headers=H).json()
+    assert [x["id"] for x in b.get("/api/rooms").json()["friends"]] == [room["id"]]
+    assert b.post("/api/rooms/join", json={"room": room["id"]}, headers=H).json()["joined"] is True
+
+
+def test_empty_rooms_close_by_themselves(client):
+    from datetime import timedelta
+
+    from sqlalchemy import select
+
+    from meowfee.core.time import utcnow
+    from meowfee.db import WatchRoom, WatchRoomMember
+
+    owner = person("roE")[0]
+    old = owner.post("/api/rooms", json={"name": "Old"}, headers=H).json()
+    live = owner.post("/api/rooms", json={"name": "Live"}, headers=H).json()
+    fresh = owner.post("/api/rooms", json={"name": "Fresh"}, headers=H).json()
+
+    owner_id = owner.get("/api/social/me").json()["me"]["id"]
+    st = client.app.state
+
+    async def age():
+        async with st.db.session() as db:
+            long_ago = utcnow() - timedelta(minutes=30)
+            for r in await db.scalars(select(WatchRoom).where(WatchRoom.id.in_([old["id"], live["id"]]))):
+                r.created_at = r.active_at = long_ago
+            m = await db.get(WatchRoomMember, (live["id"], owner_id))
+            m.seen_at = utcnow()
+            m2 = await db.get(WatchRoomMember, (old["id"], owner_id))
+            m2.seen_at = long_ago
+            await db.commit()
+
+    client.portal.call(age)
+    names = {r["name"] for r in owner.get("/api/rooms").json()["mine"]}
+    assert names == {"Live", "Fresh"}
+    assert owner.get(f"/api/rooms/{old['id']}").status_code == 404
+    assert fresh["id"]

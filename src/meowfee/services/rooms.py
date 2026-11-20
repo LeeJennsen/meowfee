@@ -5,6 +5,9 @@ Who can get in:
   public     your friends see the room in their list and can walk straight in
   private    your friends see it (with a lock) but need its code
   invisible  nobody sees it; anyone with the code can join
+  partner    only the owner's partner sees it and can join (friends never do)
+
+A room closes by itself once nobody has been in it for EMPTY_MINUTES.
 
 Everything live travels over the socket as {"t": "room", "room": id, "type": ...} and is
 passed to the other members who are in the room (see relay()); what's playing and the
@@ -19,6 +22,7 @@ from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.sql import exists
 
 from meowfee.core.errors import BadRequest, Forbidden, NotFound
 from meowfee.core.time import epoch, utcnow
@@ -26,8 +30,11 @@ from meowfee.db import User, WatchRoom, WatchRoomMember
 
 from . import social
 from .context import Ctx
+from .people import partner_of
 
-VISIBILITY = ("public", "private", "invisible")
+VISIBILITY = ("public", "private", "invisible", "partner")
+EMPTY_MINUTES = 10  # a room nobody has been in for this long closes
+PARTNER_NAME = "Our room"
 MAX_MEMBERS = 30
 MAX_ROOMS = 10  # rooms one person may own
 HERE_SECONDS = 75  # heartbeats come every 25 s
@@ -45,8 +52,9 @@ RELAY_TYPES = {
     "bye",
     "ping",
     "queue",
+    "call",
 }
-KEEP = {"load", "state", "chat", "share", "queue"}
+KEEP = {"load", "state", "chat", "share", "queue", "call"}
 
 
 def _code() -> str:
@@ -62,6 +70,35 @@ async def _room(ctx: Ctx, room_id: int) -> WatchRoom:
     if not r:
         raise NotFound("This room is gone")
     return r
+
+
+async def sweep(ctx: Ctx) -> int:
+    """Close rooms nobody has been in for EMPTY_MINUTES (checked whenever rooms are listed,
+    opened or joined, so no background job is needed)."""
+    cutoff = utcnow() - timedelta(minutes=EMPTY_MINUTES)
+    someone = exists().where(WatchRoomMember.room_id == WatchRoom.id, WatchRoomMember.seen_at >= cutoff)
+    ids = list(
+        await ctx.db.scalars(
+            select(WatchRoom.id).where(WatchRoom.created_at < cutoff, WatchRoom.active_at < cutoff, ~someone)
+        )
+    )
+    if not ids:
+        return 0
+    await ctx.db.execute(delete(WatchRoom).where(WatchRoom.id.in_(ids)))
+    await ctx.db.commit()
+    for i in ids:
+        _cache.pop(i, None)
+    return len(ids)
+
+
+async def _may_see(ctx: Ctx, user: User, r: WatchRoom, friends: set[int]) -> bool:
+    """Can this person find the room without already being in it?"""
+    if r.visibility == "invisible":
+        return False
+    if r.visibility == "partner":
+        p = await partner_of(ctx, user)
+        return bool(p) and p.id == r.owner_id
+    return r.owner_id in friends
 
 
 def _here(m: WatchRoomMember) -> bool:
@@ -112,7 +149,9 @@ async def card(
 
 
 async def listing(ctx: Ctx, user: User) -> dict[str, Any]:
+    await sweep(ctx)
     v = await social.viewer(ctx, user)
+    mate = await partner_of(ctx, user)
     joined_ids = set(
         await ctx.db.scalars(select(WatchRoomMember.room_id).where(WatchRoomMember.user_id == user.id))
     )
@@ -124,6 +163,7 @@ async def listing(ctx: Ctx, user: User) -> dict[str, Any]:
                     (WatchRoom.owner_id.in_(v.friends or {0}))
                     & (WatchRoom.visibility.in_(("public", "private")))
                 )
+                | ((WatchRoom.owner_id == (mate.id if mate else 0)) & (WatchRoom.visibility == "partner"))
             )
         )
     )
@@ -149,7 +189,9 @@ async def listing(ctx: Ctx, user: User) -> dict[str, Any]:
 
 async def create(ctx: Ctx, user: User, name: str, visibility: str, emoji: str = "📺") -> dict[str, Any]:
     if visibility not in VISIBILITY:
-        raise BadRequest("Pick public, private or invisible")
+        raise BadRequest("Pick public, private, invisible or partner")
+    if visibility == "partner" and not await partner_of(ctx, user):
+        raise BadRequest("Pair with your partner first")
     name = (name or "").strip()[:60]
     if not name:
         raise BadRequest("Give the room a name", field="name")
@@ -171,6 +213,7 @@ async def create(ctx: Ctx, user: User, name: str, visibility: str, emoji: str = 
 
 
 async def join(ctx: Ctx, user: User, *, room_id: int | None = None, code: str = "") -> dict[str, Any]:
+    await sweep(ctx)
     code = (code or "").strip().upper().replace(" ", "")
     if code:
         r = await ctx.db.scalar(select(WatchRoom).where(WatchRoom.code == code))
@@ -180,7 +223,7 @@ async def join(ctx: Ctx, user: User, *, room_id: int | None = None, code: str = 
         r = await _room(ctx, room_id)
         if not await _member(ctx, r.id, user.id):
             v = await social.viewer(ctx, user)
-            if r.owner_id not in v.friends or r.visibility == "invisible":
+            if not await _may_see(ctx, user, r, v.friends):
                 raise NotFound("This room is gone")
             if r.visibility == "private":
                 raise Forbidden("This room is private: ask for its code")
@@ -189,6 +232,10 @@ async def join(ctx: Ctx, user: User, *, room_id: int | None = None, code: str = 
     v = await social.viewer(ctx, user)
     if r.owner_id in v.blocked:
         raise NotFound("No room has that code")
+    if r.visibility == "partner" and not await _member(ctx, r.id, user.id):
+        mate = await partner_of(ctx, user)
+        if not mate or mate.id != r.owner_id:
+            raise NotFound("No room has that code")
     if not await _member(ctx, r.id, user.id):
         n = await ctx.db.scalar(
             select(func.count()).select_from(WatchRoomMember).where(WatchRoomMember.room_id == r.id)
@@ -203,6 +250,7 @@ async def join(ctx: Ctx, user: User, *, room_id: int | None = None, code: str = 
 
 
 async def detail(ctx: Ctx, user: User, room_id: int) -> dict[str, Any]:
+    await sweep(ctx)
     r = await _room(ctx, room_id)
     me = await _member(ctx, r.id, user.id)
     if not me:
@@ -221,7 +269,44 @@ async def detail(ctx: Ctx, user: User, room_id: int) -> dict[str, Any]:
         ],
         key=lambda p: (not p["here"], not p["owner"], p.get("name", "")),
     )
-    c["state"] = r.state or {}
+    c["state"] = dict(r.state or {})
+    here = {p["id"] for p in c["people"] if p["here"]}
+    c["state"]["call"] = [i for i in c["state"].get("call") or [] if i in here]
+    return c
+
+
+async def with_partner(ctx: Ctx, user: User) -> dict[str, Any]:
+    """Your room with your partner (made the first time), visible to nobody else."""
+    mate = await partner_of(ctx, user)
+    if not mate:
+        raise BadRequest("Pair with your partner first")
+    await sweep(ctx)
+    r = await ctx.db.scalar(
+        select(WatchRoom)
+        .where(WatchRoom.visibility == "partner", WatchRoom.owner_id.in_((user.id, mate.id)))
+        .order_by(WatchRoom.id)
+    )
+    if not r:
+        c = await create(ctx, user, PARTNER_NAME, "partner", "💞")
+        r = await _room(ctx, c["id"])
+    if not await _member(ctx, r.id, user.id):
+        ctx.db.add(WatchRoomMember(room_id=r.id, user_id=user.id))
+        await ctx.db.commit()
+        _cache.pop(r.id, None)
+    return await card(ctx, r, user.id)
+
+
+async def with_friend(ctx: Ctx, user: User, friend_id: int) -> dict[str, Any]:
+    """A room for you and one friend: made private, and the friend gets a nudge to join with its code."""
+    v = await social.viewer(ctx, user)
+    if friend_id not in v.friends:
+        raise NotFound("That person isn't your friend")
+    c = await create(ctx, user, "Watch together", "private", "🍿")
+    r = await _room(ctx, c["id"])
+    ctx.db.add(WatchRoomMember(room_id=r.id, user_id=friend_id))
+    await ctx.db.commit()
+    _cache.pop(r.id, None)
+    await ctx.hub.send([friend_id], {"t": "room", "room": r.id, "type": "invite", "name": user.display_name})
     return c
 
 
@@ -310,6 +395,15 @@ async def relay(ctx: Ctx, user: User, msg: dict[str, Any]) -> None:
     ids = await _members_of(ctx, room_id)
     if user.id not in ids:
         return
+    if kind == "bye":  # leaving the room also leaves its call
+        r = await ctx.db.get(WatchRoom, room_id)
+        if r and user.id in (r.state or {}).get("call", []):
+            r.state = {**r.state, "call": [i for i in r.state["call"] if i != user.id]}
+            await ctx.db.commit()
+            await ctx.hub.send(
+                [i for i in ids if i != user.id],
+                {"t": "room", "room": room_id, "type": "call", "on": False, "from": user.id},
+            )
     if kind in ("ping", "hello", "bye"):
         m = await _member(ctx, room_id, user.id)
         if m:
@@ -350,6 +444,9 @@ async def relay(ctx: Ctx, user: User, msg: dict[str, Any]) -> None:
                     if msg.get("on")
                     else (None if st.get("sharing") == user.id else st.get("sharing"))
                 )
+            elif kind == "call":
+                on = [i for i in st.get("call") or [] if i != user.id]
+                st["call"] = [*on, user.id] if msg.get("on") else on
             elif kind == "queue" and isinstance(msg.get("items"), list):
                 st["queue"] = [
                     {
