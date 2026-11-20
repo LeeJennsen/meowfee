@@ -13,7 +13,7 @@ import { friendsUnread, paintFriendsBadge } from "../community/shared.js";
 import { petIcon } from "../pet/icons.js";
 import { app } from "./session.js";
 import { startDevice } from "./device.js";
-import { icon, toolIcon, placeIcon } from "./icons.js";
+import { icon, toolIcon, placeIcon, plainIcon } from "./icons.js";
 import { enter, startCats } from "../fx/index.js";
 import { renderHome } from "./home.js";
 import { feedbackRoutes } from "./feedback.js";
@@ -200,7 +200,7 @@ export function shell() {
     h("div.drawer-bg", { onclick: closeDrawer }),
     h("header.topbar",
       h("button.icon-btn.menu-btn", { onclick: toggleSidebar, "aria-label": "Menu", title: "Menu" }, "☰"),
-      h("button.back.hidden", { onclick: () => history.back() }, "‹"), h("div.title", "Meowfee"), store.partner ? sharingPill() : null,
+      h("button.back.hidden", { onclick: () => history.back() }, "‹"), h("div.title", "Meowfee"),
       h("div.top-actions",
         store.partner ? locationBtn() : null,
         h("button.icon-btn", { onclick: openSearch, title: "Search", "aria-label": "Search everything" }, icon("search")),
@@ -236,7 +236,17 @@ export function locationBtn() {
   const s = store.sharing || {};
   const on = !!s.location && !(s.paused_until > Date.now() / 1000);
   const t = on ? "Sharing your location: tap to stop" : s.location ? "Location sharing paused: tap to resume" : "Share your location";
-  return h("button.icon-btn.loc-btn" + (on ? ".on" : ""), { id: "loc-btn", onclick: toggleLocation, title: t, "aria-label": t, "aria-pressed": String(on) }, "📍");
+  const paused = !!s.location && !on;
+  // tap: share / stop / resume; press and hold (or right-click): all sharing options
+  const b = h("button.icon-btn.loc-btn" + (on ? ".on" : paused ? ".paused" : ""), {
+    id: "loc-btn", title: `${t} · hold for more`, "aria-label": t, "aria-pressed": String(on),
+    oncontextmenu: (e) => { e.preventDefault(); sharingSheet(); },
+  }, plainIcon("map", "📍"));
+  let hold = 0, held = false;
+  b.addEventListener("pointerdown", () => { held = false; hold = setTimeout(() => { held = true; sharingSheet(); }, 550); });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => clearTimeout(hold));
+  b.addEventListener("click", (e) => { if (held) { e.preventDefault(); held = false; return; } toggleLocation(); });
+  return b;
 }
 export function updatePill() {
   const p = $("#sharing-pill"); if (p) p.replaceWith(sharingPill());
