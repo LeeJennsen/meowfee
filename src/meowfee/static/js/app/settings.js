@@ -524,6 +524,14 @@ function effectsCard(view) {
     reduced ? h("p.muted", "Your phone asks apps to reduce motion, so effects are off.") : h("div.chips", levels.map(([k, l]) =>
       h("button.chip" + (fx.level === k ? ".on" : ""), { onclick: () => { fxSet({ level: k }); if (k === "full") confetti(60); rerender(); } }, l))),
     h("small", "Full adds the 3D café, drifting petals and a sparkle trail (uses more battery). Gentle keeps tap effects and the pets, and is the smoothest. Still turns motion off."),
+    h("div.theme-group", "3D effects"),
+    fx.level === "off" ? h("small.muted", "Off while motion is off.") : h("div.chips", [["on", "🧊 On"], ["lite", "🪶 Lighter"], ["off", "▭ Off"]].map(([k, l]) =>
+      h("button.chip" + (fx.d3 === k ? ".on" : ""), { "aria-pressed": String(fx.d3 === k), onclick: () => { fxSet({ d3: k }); rerender(); } }, l))),
+    h("small", "Pages and sheets move in 3D, bursts and petals have depth, and your pet is a 3D model you can spin. Lighter keeps it smooth on older phones."),
+    h("div.theme-group", "Glow"),
+    h("div.chips", [["off", "Off"], ["soft", "🌙 Soft"], ["neon", "💡 Neon"]].map(([k, l]) =>
+      h("button.chip" + (fx.glow === k ? ".on" : ""), { "aria-pressed": String(fx.glow === k), onclick: () => { fxSet({ glow: k }); rerender(); } }, l))),
+    h("small", "Soft: gentle halos in your theme's colours. Neon: bright glowing outlines and text, best in dark mode."),
     h("ul.list", { style: { marginTop: "8px" } }, h("li",
       h("span", { style: { fontSize: "1.5rem" } }, "🐈"),
       h("div.grow", h("b", "Pets on screen"), h("br"), h("small", "Drag to carry, flick to throw, tap to pet, hold for commands")),

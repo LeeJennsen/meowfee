@@ -94,18 +94,26 @@ function frame(t) {
   for (const p of parts) {
     const age = (t - p.born) / 1000;
     if (age < 0) { alive++; continue; }
-    if (p.update(p, dt, age) === false || age > p.life) { p.dead = true; continue; }
-    ctx.save(); p.draw(ctx, p, age); ctx.restore();
+    try {
+      if (p.update(p, dt, age) === false || age > p.life) { p.dead = true; continue; }
+      ctx.save(); p.draw(ctx, p, age); ctx.restore();
+    } catch { p.dead = true; try { ctx.restore(); } catch {} continue; }   // one bad particle, not the whole effect
     alive++;
   }
   if (parts.some((p) => p.dead)) parts = parts.filter((p) => !p.dead);
-  if (!alive && !bursts.length && !flashes.length && !washes.length) { teardown(); return; }
-  raf = requestAnimationFrame(frame);
+  // Done, or running far longer than any effect could: take the overlay away.
+  if ((!alive && !bursts.length && !flashes.length && !washes.length) || t - sessionStart > 15000) { teardown(); return; }
+  raf = requestAnimationFrame(safeFrame);
+}
+let sessionStart = 0;
+// A frame that fails takes the overlay down: a frozen half-drawn effect must never stay on screen.
+function safeFrame(t) {
+  try { frame(t); } catch (e) { console.error(e); teardown(); }
 }
 
 function start() {
   ensureCanvas();
-  if (!raf) { last = now = performance.now(); raf = requestAnimationFrame(frame); }
+  if (!raf) { last = now = sessionStart = performance.now(); raf = requestAnimationFrame(safeFrame); }
 }
 
 // ── shapes ──────────────────────────────────────────────────────────────────

@@ -6,6 +6,7 @@
 //   #/pet/style   animal, look, name, accessory and outfit
 //   #/pet/visit   your partner's pet and room (couples)
 //   #/pet/games   play with your pet, and every Meowfee game
+import { upgrade3D } from "../fx/pet3d.js";
 import { h, fill, store, bus, toast, sheet, confirmBox } from "../core.js";
 import { petSVG, SPECIES, ACCESSORIES, OUTFITS, speciesOf, coatOf, firstCoat } from "../fx/pets.js";
 import { petVoice, play as sfx } from "../fx/sound.js";
@@ -30,7 +31,7 @@ function bondBar(s) {
   const span = Math.max(1, (s.next_xp || 1) - (s.level_xp || 0)), p = Math.min(1, Math.max(0, ((s.xp || 0) - (s.level_xp || 0)) / span));
   return h("div.pet-bond", { title: `${s.xp} XP` }, h("small", `Bond level ${s.level}`), h("div.pet-bond-bar", { role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(p * 100), "aria-label": "Bond" }, h("i", { style: { width: `${p * 100}%` } })));
 }
-function sprite(looks, cls = "") { const el = h(`div.pet-sprite${cls}`, { "aria-hidden": "true" }); el.innerHTML = petSVG(looks.species, looks.coat, looks.acc, looks.outfit); return el; }
+function sprite(looks, cls = "") { const el = h(`div.pet-sprite${cls}`, { "aria-hidden": "true" }); el.innerHTML = petSVG(looks.species, looks.coat, looks.acc, looks.outfit); upgrade3D(el, looks); return el; }
 function head(s) {
   const looks = looksOf(store.me);
   return h("div.pet-head",
@@ -289,6 +290,7 @@ async function renderStyle(view) {
   function draw() {
     view.querySelector(".pet-head-slot").replaceChildren(head(s));
     const preview = h("div.pet-preview"); preview.innerHTML = petSVG(st.species, st.coat, st.acc, st.outfit);
+    upgrade3D(preview, { species: st.species, coat: st.coat, acc: st.acc, outfit: st.outfit }, { spin: true });   // drag to turn it round
     name.placeholder = coatOf(st.species, st.coat).name; name.value = st.name;
     const chips = (opts, get, set) => h("div.chips", opts.map(([k, l, locked]) => h("button.chip" + (get() === k ? ".on" : "") + (locked ? ".locked" : ""), { type: "button", "aria-pressed": String(get() === k), onclick: () => { set(k); draw(); } }, l)));
     const coatChip = ([k, c]) => { const b = h("button.coat-chip" + (st.coat === k ? ".on" : ""), { type: "button", title: c.name, "aria-label": c.name, onclick: () => { st.coat = k; draw(); } }); b.innerHTML = petSVG(st.species, k, "none", "none") + `<small>${c.name.replace(/[<>&]/g, "")}</small>`; return b; };

@@ -7,7 +7,8 @@
 // percentages of that, so the room scales from a 360 px phone to a desktop.
 import { h } from "../core.js";
 import { petSVG } from "../fx/pets.js";
-import { fxGet } from "../fx/state.js";
+import { upgrade3D } from "../fx/pet3d.js";
+import { fxGet, fxOn } from "../fx/state.js";
 import { burstAt } from "../fx/particles.js";
 import { petVoice } from "../fx/sound.js";
 import { item, itemSVG, roomBackSVG, phaseNow, foodIcon } from "./catalog.js";
@@ -48,8 +49,10 @@ class Actor {
   }
   draw() {
     const l = this.looks;
+    this.p3?.destroy();
     this.el.innerHTML = petSVG(l.species, l.coat, l.acc, l.outfit);
     this.el.append(h("span.rpet-name.no-i18n", l.name));
+    this.p3 = upgrade3D(this.el, l);   // the 3D pet, once it's ready (the drawing until then)
     this.el.dataset.species = l.species;
   }
   setLooks(l) { if (JSON.stringify(l) !== JSON.stringify(this.looks)) { this.looks = l; this.draw(); this.set(this.state); } }
@@ -199,6 +202,9 @@ export function mountRoom(host, opts) {
   if (state.asleep) { const bed = find("bed")[0]; if (bed) { const s = useSpot(bed); me.seat = bed; me.x = s.x; me.y = s.y; me.place(); } me.set("sleep", 9999); }
   startLoop();
   // the sky and clock follow real time
+  // Turning 3D on or off in Settings swaps the pets straight away.
+  let d3Was = fxGet().d3;
+  const offFx = fxOn((s) => { if ((s.d3 === "off") !== (d3Was === "off")) { for (const a of [me, guest]) if (a) { a.draw(); a.set(a.state); } } d3Was = s.d3; });
   const tick = setInterval(() => { const p = phaseNow(); if (p !== phase) { phase = p; drawBack(); } if (!editing) drawItems(); }, 60000);
 
   // ── touch: stroke the pet, tap the floor to call it over ──
@@ -219,7 +225,9 @@ export function mountRoom(host, opts) {
     if (y > FLOOR_TOP) me.walkTo(x, y);
   });
 
-  function heartsAt(a, n = 10) { const p = a.screen(); burstAt(p.x, p.y, { kind: "heart", n, power: 0.5, size: 12 }); }
+  // Bursts only while the pet is on the page: after you leave mid-action it would read as the corner.
+  function heartsAt(a, n = 10) { if (!alive || !a.el.isConnected) return; const p = a.screen(); burstAt(p.x, p.y, { kind: "heart", n, power: 0.5, size: 12 }); }
+  const starsAt = (a, opts) => { if (!alive || !a.el.isConnected) return; const p = a.screen(); burstAt(p.x, p.y, { kind: "star", n: 12, power: 0.6, size: 10, ...opts }); };
   function popup(html, x, y, cls = "") {
     const s = h(`span.room-pop${cls}`, { style: { left: pct(x, RW), top: pct(y, RH) } });
     s.innerHTML = html; fx.append(s);
@@ -339,7 +347,7 @@ export function mountRoom(host, opts) {
           flight++; clearTimeout(idle); ball.remove(); bar.remove(); release();
           el.removeEventListener("pointerdown", down); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", cancel);
           removeEventListener("resize", draw);
-          me.set("happy", 2); { const p = me.screen(); burstAt(p.x, p.y, { kind: "star", n: 10, power: 0.6, size: 10 }); }
+          me.set("happy", 2); starsAt(me, { n: 10 });
           petVoice(me.looks.species, "trill");
           done(throws);
         },
@@ -360,7 +368,7 @@ export function mountRoom(host, opts) {
       me.dir = at.x > me.x ? 1 : -1;
       me.set("dance"); await wait(1800); tmp?.remove();
     }
-    me.set("happy", 2); { const p = me.screen(); burstAt(p.x, p.y, { kind: "star", n: 12, power: 0.6, size: 10 }); }
+    me.set("happy", 2); starsAt(me);
     petVoice(me.looks.species, "trill");
   }
   /** Laser pointer: the dot sits right under your finger (or mouse) every frame, or wanders
@@ -413,7 +421,7 @@ export function mountRoom(host, opts) {
       fx.append(b); setTimeout(() => b.remove(), 2600);
     }
     await wait(2600);
-    const p = me.screen(); burstAt(p.x, p.y, { kind: "star", n: 14, power: 0.6, size: 10, colors: ["#ffffff", "#c9e4f6", "#fff3c4"] });
+    starsAt(me, { n: 14, colors: ["#ffffff", "#c9e4f6", "#fff3c4"] });
     me.set("happy", 2);
   }
   async function cuddle() { me.until = performance.now() + 3000; me.set("happy", 2.5); heartsAt(me, 14); petVoice(me.looks.species, "purr"); }
@@ -509,7 +517,7 @@ export function mountRoom(host, opts) {
     },
     // The decorating controls (start, stop, add, move…). Opening them puts away any toy that's out.
     get edit() { endMode(); return ctlEdit; },
-    destroy() { endMode(); alive = false; cancelAnimationFrame(raf); clearInterval(tick); el.remove(); },
+    destroy() { endMode(); alive = false; cancelAnimationFrame(raf); clearInterval(tick); offFx(); me.p3?.destroy(); guest?.p3?.destroy(); el.remove(); },
   };
 
   function setGuest(g) {

@@ -1,0 +1,108 @@
+/* fx3d — 3D transitions and glow, on top of every look and theme.
+   :root[data-d3]   on | lite | off   (Settings → Effects → 3D effects)
+   :root[data-glow] off | soft | neon (Settings → Effects → Glow)
+   Only the theme's own colours are used (--me, --you, --ink…), so every theme,
+   colour and light/dark mode applies. Reduced motion turns 3D off (fx/state.js). */
+
+:root {
+  --g1: color-mix(in srgb, var(--me) 45%, transparent);
+  --g2: color-mix(in srgb, var(--me) 22%, transparent);
+  --g3: color-mix(in srgb, var(--you) 40%, transparent);
+}
+:root[data-mode="dark"] { --g1: color-mix(in srgb, var(--me) 70%, transparent); --g2: color-mix(in srgb, var(--me) 34%, transparent); --g3: color-mix(in srgb, var(--you) 55%, transparent); }
+
+/* ── 3D: pages arrive from depth ─────────────────────────────────────────── */
+:root[data-d3="on"] #view.enter { perspective: 1100px; perspective-origin: 50% 0; }
+:root[data-d3="on"] .enter > *:not(.fab) { animation-name: enter3d; animation-duration: .8s; transform-style: preserve-3d; }
+:root[data-d3="lite"] .enter > *:not(.fab) { animation-name: enter3d-lite; animation-duration: .55s; }
+@keyframes enter3d {
+  from { opacity: 0; transform: perspective(1000px) translate3d(0, 34px, -140px) rotateX(-24deg) rotateY(5deg); filter: blur(2px); }
+  60% { filter: blur(0); }
+}
+@keyframes enter3d-lite { from { opacity: 0; transform: perspective(900px) translateY(18px) rotateX(-12deg); } }
+
+/* sheets swing up like a lid; their background fades in */
+:root[data-d3="on"] .sheet { animation: sheet3d .6s var(--spring); transform-origin: 50% 100%; }
+:root[data-d3="lite"] .sheet { animation: sheet3d-lite .45s var(--spring); transform-origin: 50% 100%; }
+@keyframes sheet3d { from { opacity: 0; transform: perspective(900px) translateY(40%) rotateX(34deg) scale(.94); } }
+@keyframes sheet3d-lite { from { opacity: 0; transform: perspective(900px) translateY(25%) rotateX(16deg); } }
+
+/* toasts flip down into view */
+:root[data-d3]:not([data-d3="off"]) .toast { animation: toast3d .6s var(--spring); transform-origin: 50% 0; }
+@keyframes toast3d { from { opacity: 0; transform: perspective(600px) rotateX(-90deg) translateY(-10px); } }
+
+/* the chosen tab and dock place: their icon flips round */
+:root[data-d3="on"] .k-tab[aria-selected="true"] :is(.ticon, .i, svg) { animation: flip3d .7s var(--spring); }
+:root[data-d3="on"] .nav a.active .i { animation: flip3d .7s var(--spring), wiggle 2.6s 1s infinite; }
+@keyframes flip3d { from { transform: perspective(300px) rotateY(-180deg) scale(.8); } }
+
+/* chips and choices: a little 3D pop when chosen */
+:root[data-d3="on"] :is(.chip, .k-seg-b, .ap-opt, .ap-bg).on,
+:root[data-d3="on"] .k-seg-b[aria-checked="true"] { animation: chip3d .45s var(--spring); }
+@keyframes chip3d { from { transform: perspective(300px) rotateX(-55deg); } }
+
+/* buttons press into the screen; rows lift toward a mouse */
+:root[data-d3]:not([data-d3="off"]) :is(.btn, .chip, .k-tab, .icon-btn, .fab, .k-seg-b):active { transform: perspective(500px) translateZ(-18px) translateY(2px); transition: transform .08s; }
+@media (hover: hover) {
+  :root[data-d3="on"] :is(a, button).k-row-main { transition: transform .25s var(--spring), background .2s; transform-style: preserve-3d; }
+  :root[data-d3="on"] :is(a, button).k-row-main:hover { transform: perspective(700px) translateZ(10px) rotateX(2deg); }
+  :root[data-d3="on"] .avatar:hover { transform: perspective(300px) rotateY(18deg) scale(1.05); transition: transform .35s var(--spring); }
+}
+
+/* big emoji, stats and tiles: a touch of depth */
+:root[data-d3="on"] :is(.k-stat, .stat, .tile) { transform-style: preserve-3d; }
+
+/* ── glow: soft ──────────────────────────────────────────────────────────── */
+:root[data-glow="soft"] .btn:not(.ghost):not(.line):not(.danger),
+:root[data-glow="soft"] :is(.fab, .send-btn, .mic-btn) { filter: drop-shadow(0 0 10px var(--g2)); }
+:root[data-glow="soft"] :is(.chip.on, .k-seg-b[aria-checked="true"], .coat-chip.on) { box-shadow: 0 0 0 1px var(--g2), 0 0 14px var(--g2); }
+:root[data-glow="soft"] .nav a.active { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 6px 14px var(--glow), 0 0 20px var(--g1); }
+:root[data-glow="soft"] .k-tab[aria-selected="true"] :is(.ticon, .i) { filter: drop-shadow(0 0 6px var(--g1)); }
+:root[data-glow="soft"] :is(.badge, .c-tabbadge, .c-count) { box-shadow: 0 0 10px var(--g3); }
+:root[data-glow="soft"] :is(input, textarea, select):focus { box-shadow: 0 0 0 4px var(--me-tint), 0 0 18px var(--g2); }
+:root[data-glow="soft"] .switch input:checked + span { box-shadow: 0 0 12px var(--g1); }
+:root[data-glow="soft"] .avatar { box-shadow: 0 0 0 2px var(--raised), 0 0 14px var(--g2); }
+@media (hover: hover) { :root[data-glow="soft"] :is(.card, .k-card, .c-post):hover { box-shadow: 0 0 0 1px var(--g2), 0 10px 30px var(--g2); } }
+
+/* ── glow: neon ──────────────────────────────────────────────────────────── */
+:root[data-glow="neon"] :is(.card, .k-card, .c-post, .sheet, .k-tabs, .topbar .icon-btn) {
+  border-color: color-mix(in srgb, var(--me) 75%, transparent) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--me) 60%, transparent), 0 0 14px var(--g1), inset 0 0 22px color-mix(in srgb, var(--me) 10%, transparent) !important;
+}
+:root[data-glow="neon"] :is(h1, h2, h3, .k-title, .topbar .title, .k-card h3, .card h3) {
+  text-shadow: 0 0 4px color-mix(in srgb, var(--me) 80%, transparent), 0 0 14px var(--g1), 0 0 28px var(--g2);
+}
+:root[data-glow="neon"] .btn:not(.ghost):not(.line) { box-shadow: 0 0 0 1.5px var(--me), 0 0 12px var(--g1), 0 0 30px var(--g2) !important; }
+:root[data-glow="neon"] .btn:is(.ghost, .line), :root[data-glow="neon"] .chip { border-color: var(--me) !important; box-shadow: 0 0 8px var(--g2), inset 0 0 8px var(--g2) !important; }
+:root[data-glow="neon"] :is(.chip.on, .k-seg-b[aria-checked="true"], .coat-chip.on) { box-shadow: 0 0 0 1.5px var(--me), 0 0 16px var(--g1), 0 0 34px var(--g2) !important; }
+:root[data-glow="neon"] :is(.fab, .send-btn, .mic-btn) { box-shadow: 0 0 0 2px var(--me), 0 0 18px var(--g1), 0 0 40px var(--g2) !important; }
+:root[data-glow="neon"] .nav { box-shadow: 0 0 0 1px color-mix(in srgb, var(--me) 55%, transparent), 0 0 22px var(--g2) !important; }
+:root[data-glow="neon"] .nav a.active { box-shadow: 0 0 0 1.5px var(--me), 0 0 18px var(--g1), 0 0 36px var(--g2); }
+:root[data-glow="neon"] :is(.k-tab, .nav a, .side-link, .topbar .icon-btn, .c-act) :is(.ticon, .i, svg) { filter: drop-shadow(0 0 3px var(--g1)) drop-shadow(0 0 8px var(--g2)); }
+:root[data-glow="neon"] .k-tab[aria-selected="true"] { text-shadow: 0 0 8px var(--g1); }
+:root[data-glow="neon"] :is(.badge, .c-tabbadge, .c-count) { box-shadow: 0 0 0 1px #fff, 0 0 12px var(--g3), 0 0 24px var(--g3); }
+:root[data-glow="neon"] :is(input, textarea, select) { border-color: color-mix(in srgb, var(--me) 55%, transparent); }
+:root[data-glow="neon"] :is(input, textarea, select):focus { box-shadow: 0 0 0 1.5px var(--me), 0 0 18px var(--g1) !important; }
+:root[data-glow="neon"] .avatar { box-shadow: 0 0 0 2px var(--me), 0 0 16px var(--g1) !important; }
+:root[data-glow="neon"] .switch input:checked + span { box-shadow: 0 0 0 1px var(--me), 0 0 16px var(--g1); }
+:root[data-glow="neon"] .side-link.active, :root[data-glow="neon"] .side-link[aria-current] { box-shadow: 0 0 0 1px var(--me), 0 0 16px var(--g2); }
+:root[data-glow="neon"] .c-b.mine .c-b-in { box-shadow: 0 0 12px var(--g1); }
+:root[data-glow="neon"] .c-ring { box-shadow: 0 0 14px var(--g1); }
+/* the main action breathes, unless motion is reduced */
+:root[data-glow="neon"]:not([data-fx="off"]) .fab { animation: neon-breathe 2.8s ease-in-out infinite; }
+@keyframes neon-breathe { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.15) drop-shadow(0 0 10px var(--g1)); } }
+
+/* motion off: no 3D movement at all (glow stays, it doesn't move) */
+:root[data-fx="off"] :is(.enter > *, .sheet, .toast, .k-tab .ticon, .nav a .i) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.enter > *, .sheet, .toast, .fab) { animation: none !important; }
+}
+
+/* ── the 3D pet ──────────────────────────────────────────────────────────── */
+.pet3d { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: block; }
+.pet-sprite, .pet-preview { position: relative; }
+[data-has3d] > svg { visibility: hidden; }   /* the drawing waits underneath, in case 3D stops */
+.pet-preview .pet3d { pointer-events: auto; cursor: grab; }
+.pet-preview .pet3d:active { cursor: grabbing; }
+:root[data-glow="neon"] .pet3d { filter: drop-shadow(0 0 6px var(--g1)); }
+:root[data-glow="soft"] .pet3d { filter: drop-shadow(0 2px 6px var(--g2)); }

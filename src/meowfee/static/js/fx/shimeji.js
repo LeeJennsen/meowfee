@@ -187,6 +187,8 @@ class Cat {
         if (this.state !== "hidden") this.x = Math.max(f.left, Math.min(f.right, this.x));
         if (now > this.until) this.decide(now);
     }
+    // Never lost off-screen or at an impossible spot: back on the floor, sitting.
+    if (!Number.isFinite(this.x) || !Number.isFinite(this.y)) { this.x = f.left + Math.random() * Math.max(1, f.right - f.left); this.y = f.y; this.vx = this.vy = 0; this.idle("sit", 1.5); }
     this.el.style.transform = `translate(${this.x.toFixed(1)}px, ${this.y.toFixed(1)}px)`;
     if (this.state === "walk" && this.speed > 130 && Math.random() < 0.35) burstAt(this.x + W / 2 - this.dir * 20, this.y + H - 6, { kind: "star", n: 1, power: 0.15, size: 6 });
   }
