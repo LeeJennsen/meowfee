@@ -9,7 +9,7 @@ from meowfee.api.deps import CtxDep, UserDep
 from meowfee.services import rooms
 
 router = APIRouter(prefix="/api/rooms", tags=["rooms"])
-Vis = Literal["public", "private", "invisible"]
+Vis = Literal["public", "private", "invisible", "partner"]
 
 
 class RoomIn(BaseModel):
@@ -46,6 +46,16 @@ async def create_room(body: RoomIn, user: UserDep, ctx: CtxDep):
 @router.post("/join")
 async def join_room(body: JoinIn, user: UserDep, ctx: CtxDep):
     return await rooms.join(ctx, user, room_id=body.room, code=body.code)
+
+
+@router.post("/partner")
+async def partner_room(user: UserDep, ctx: CtxDep):
+    return await rooms.with_partner(ctx, user)
+
+
+@router.post("/friend/{friend_id}")
+async def friend_room(friend_id: int, user: UserDep, ctx: CtxDep):
+    return await rooms.with_friend(ctx, user, friend_id)
 
 
 @router.get("/{room_id}")

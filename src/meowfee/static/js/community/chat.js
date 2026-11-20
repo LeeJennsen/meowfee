@@ -104,6 +104,7 @@ export async function conversation(view, chatId, setTitle) {
     h("div.grow", h("b.no-i18n", chat.title), h("small.muted.no-i18n", chat.kind === "group" ? chat.members.filter((m) => m.state === "active").map((m) => m.name.split(" ")[0]).join(", ") : `@${chat.members.find((m) => m.id !== me)?.username || ""}`)),
     canCall() ? h("button.icon-btn", { type: "button", "aria-label": "Voice call", onclick: () => call(false) }, plainIcon("phone")) : null,
     canCall() ? h("button.icon-btn", { type: "button", "aria-label": "Video call", onclick: () => call(true) }, plainIcon("video")) : null,
+    chat.kind === "dm" ? h("button.icon-btn", { type: "button", "aria-label": "Watch together", title: "Watch together", onclick: async () => { const { openFriendRoom } = await import("../rooms.js"); openFriendRoom(chat.members.find((m) => m.id !== me)?.id); } }, plainIcon("watch", "🍿")) : null,
     h("button.icon-btn", { type: "button", "aria-label": "Chat settings", onclick: settings }, glyph("more")));
   const other = () => chat.members.find((m) => m.id !== me);
   // calls are between friends only (the server refuses the rest)
