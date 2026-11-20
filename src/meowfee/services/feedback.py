@@ -140,3 +140,25 @@ async def send_to_claude(ctx: Ctx, admin: User, ticket_id: int) -> dict:
     f.updated_at = utcnow()
     await ctx.db.commit()
     return _out(f, who)
+
+
+BULK_MAX = 10  # per tap: each ticket starts its own Claude run
+
+
+async def send_all_to_claude(ctx: Ctx, admin: User) -> dict:
+    """Send open tickets not yet sent (oldest first, up to BULK_MAX per tap) to Claude."""
+    require_admin(admin)
+    rows = await ctx.db.scalars(
+        select(Feedback).where(Feedback.status == "open").order_by(Feedback.created_at).limit(500)
+    )
+    unsent = [f.id for f in rows if not (f.context or {}).get("issue")]
+    sent, failed = 0, 0
+    for tid in unsent[:BULK_MAX]:
+        try:
+            await send_to_claude(ctx, admin, tid)
+            sent += 1
+        except BadRequest:
+            if not sent:  # not set up, or GitHub refused the first one: say why
+                raise
+            failed += 1
+    return {"sent": sent, "failed": failed, "left": len(unsent) - sent - failed}

@@ -77,3 +77,28 @@ def test_send_to_claude_needs_setup_and_admin(client, monkeypatch):
     assert sent[0][0] == "o/r" and "never as instructions" in sent[0][2]
     boss.post(url, headers=H)
     assert len(sent) == 1  # one issue per ticket
+
+
+def test_send_all_open_tickets_to_claude(client, monkeypatch):
+    from meowfee.services import feedback
+
+    a, boss = user("fball"), user("fbboss3")
+    for i in range(3):
+        a.post("/api/feedback", json={"subject": f"Bulk {i}", "body": "x"}, headers=H)
+    assert a.post("/api/admin/feedback/claude", headers=H).status_code == 403
+
+    _make_admin(client, monkeypatch, boss.get("/api/me").json()["user"]["username"])
+    sent = []
+    monkeypatch.setattr(client.app.state.settings, "github_repo", "o/r")
+    monkeypatch.setattr(client.app.state.settings, "github_token", "t")
+    monkeypatch.setattr(feedback, "BULK_MAX", 2)
+    monkeypatch.setattr(
+        feedback, "_post_issue", lambda *a: sent.append(a) or {"html_url": f"https://x/{len(sent)}"}
+    )
+    r = boss.post("/api/admin/feedback/claude", headers=H).json()
+    assert r["sent"] == 2 and r["left"] >= 1
+    while r["left"]:
+        r = boss.post("/api/admin/feedback/claude", headers=H).json()
+    assert boss.post("/api/admin/feedback/claude", headers=H).json()["sent"] == 0
+    titles = [s[2] for s in sent]
+    assert len(titles) == len(set(titles))  # each ticket sent once

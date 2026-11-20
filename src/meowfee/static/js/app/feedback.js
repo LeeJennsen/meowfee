@@ -108,6 +108,16 @@ async function renderAll(view) {
         ctx.issue ? h("a.fb-issue", { href: ctx.issue, target: "_blank", rel: "noopener" }, "🤖 Claude is on it: view the GitHub issue") : null,
         h("div.fb-admin", sel, reply, h("div.row", save, ctx.issue ? null : claude))));
   }
-  fill(view, chips, h("div.spacer"), list);
+  // Every open ticket not sent yet goes to Claude: one GitHub issue and pull request each.
+  const sendAll = h("button.btn.small.ghost", { onclick: async () => {
+    if (!confirm("Send all open tickets to Claude? Each becomes a GitHub issue, and Claude opens a pull request for each one (up to 10 per tap).")) return;
+    sendAll.disabled = true;
+    try {
+      const r = await post("/api/admin/feedback/claude", {});
+      toast(r.sent ? `Sent ${r.sent} to Claude 🤖${r.failed ? `, ${r.failed} failed` : ""}${r.left ? ` · ${r.left} more: tap again` : ""}` : "No open tickets left to send");
+      load();
+    } catch (err) { fail(err); } finally { sendAll.disabled = false; }
+  } }, "🤖 Send all open to Claude");
+  fill(view, h("div.row.between", h("small.muted", "Approve tickets for Claude one by one, or all open ones at once."), sendAll), chips, h("div.spacer"), list);
   load();
 }
