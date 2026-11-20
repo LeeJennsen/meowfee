@@ -182,7 +182,7 @@ def test_partner_room_is_not_shared_with_an_ex(client, pair):
     assert b.get(f"/api/rooms/{old['id']}").status_code == 404
     assert b.get("/api/rooms").json() == {"mine": [], "friends": []}
     new = a.post("/api/rooms/partner", headers=H).json()
-    assert new["id"] != old["id"]
+    assert new["code"] != old["code"]  # a fresh room (its id may be reused once the old one is gone)
     assert c.post("/api/rooms/partner", headers=H).json()["id"] == new["id"]
     assert b.post("/api/rooms/join", json={"code": new["code"]}, headers=H).status_code == 404
     people = {p["id"] for p in a.get(f"/api/rooms/{new['id']}").json()["people"]}
