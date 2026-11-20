@@ -3,6 +3,7 @@
 // GIFs, stickers (packs, text, your own), effects, polls, events, checklists,
 // view once, pins, stars, reminders, disappearing messages, link previews,
 // formatting, drafts, quick replies, multi-select, offline outbox and send later.
+import { icon } from "../app/icons.js";
 import { h, clear, api, post, patch, store, bus, send, toast, fail, sheet, confirmBox, timeOf, dateLabel, tsDay, ago, initial, backLayer } from "../core.js";
 import { currentRoute, updateBadge, rerender } from "../app.js";
 import { inbox } from "./inbox.js";
@@ -937,13 +938,13 @@ async function renderChat(view, split = false) {
   // ── layout ──
   const p = notesMode() ? null : store.partner;
   composer.append(emojiBtn, input, h("button.icon-btn", { "aria-label": "Attach", onclick: attachMenu }, "📎"),
-    h("button.icon-btn.cam", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, "📷"), sendBtn, micBtn);
+    h("button.icon-btn.cam", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, icon("camera")), sendBtn, micBtn);
   const header = h("div.chat-head",
     split ? null : backToChats(),
     h("button.chat-who", { onclick: () => chatInfo(ctx) }, p ? tapProfile(h("span.avatar.sm.you", avatarFill(p)), "partner") : h("span.avatar.sm.notes-av", "🔖"), h("div.grow", h("b", p ? p.display_name : "Notes to self"), status)),
     h("button.icon-btn", { "aria-label": "Search messages", onclick: () => openSearch({ header, jump, nameOf, setTerm }) }, "🔍"),
-    p ? h("button.icon-btn", { "aria-label": "Voice call", onclick: () => startCall(false) }, "📞") : null,
-    p ? h("button.icon-btn", { "aria-label": "Video call", onclick: () => startCall(true) }, "🎥") : null,
+    p ? h("button.icon-btn", { "aria-label": "Voice call", onclick: () => startCall(false) }, icon("phone")) : null,
+    p ? h("button.icon-btn", { "aria-label": "Video call", onclick: () => startCall(true) }, icon("video")) : null,
     h("button.icon-btn", { "aria-label": "Chat info", onclick: () => chatInfo(ctx) }, "⋮"));
   const wrap = h("div.chat", header, pinBar, h("div.msgs-wrap", msgs, toBottom), replyBar, previewBar, suggest, effectChip, composer, xpBox, fileIn);
   view.append(wrap);

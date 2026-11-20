@@ -1,4 +1,5 @@
 // chat/calls — voice and video calls (WebRTC, signalled over the Meowfee socket).
+import { icon } from "../app/icons.js";
 import { h, $, clear, post, store, bus, send, toast, fail } from "../core.js";
 import { mediaConstraints, useSpeaker } from "../app/devices.js";
 import { avatarFill } from "../app/layout.js";
@@ -58,7 +59,9 @@ function callUI({ incoming, video, compact = false }) {
   return { ui, remote, local, status, timer, controls, info };
 }
 
-function btn(label, cls, fn) { return h("button" + (cls ? "." + cls : ""), { onclick: fn, title: label }, label); }
+const ICONS = { "🎙️": "mic", "🔇": "micoff", "📷": "camera", "🎥": "video", "📞": "phone", "✕": "hangup", "🎧": "headphones" };
+const glyph = (label) => (ICONS[label] ? icon(ICONS[label]) : label);   // line icons that follow the theme; other labels stay text
+function btn(label, cls, fn) { return h("button" + (cls ? "." + cls : ""), { onclick: fn, title: label }, glyph(label)); }
 
 async function getMedia(video, facing = "user") {
   return navigator.mediaDevices.getUserMedia(mediaConstraints(video, facing));   // your chosen camera/mic
@@ -196,7 +199,7 @@ function inCallControls() {
   }
   const mute = btn("🎙️", "mic-toggle", () => {
     const t = call.local.getAudioTracks()[0]; t.enabled = !t.enabled;
-    mute.classList.toggle("off", !t.enabled); mute.textContent = t.enabled ? "🎙️" : "🔇";
+    mute.classList.toggle("off", !t.enabled); mute.replaceChildren(glyph(t.enabled ? "🎙️" : "🔇"));
   });
   c.append(mute);
   if (call.video) {

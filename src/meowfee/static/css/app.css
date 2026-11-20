@@ -2516,3 +2516,8 @@ body.reading { overflow: hidden; }
 @keyframes pk-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 @keyframes pk-jelly { 30% { transform: scale(1.12, .9); } 50% { transform: scale(.94, 1.06); } 70% { transform: scale(1.03, .98); } }
 @media (prefers-reduced-motion: reduce) { .pk { display: none; } .pk-shake, .pk-jelly { animation: none; } }
+
+/* chat + call line icons follow the theme (they draw in currentColor) */
+.call .controls button .i, .chat-head .icon-btn .i, .composer .icon-btn .i { display: grid; place-items: center; }
+.call .controls button .i svg { width: 28px; height: 28px; }
+.chat-head .icon-btn .i svg, .composer .icon-btn .i svg { width: 22px; height: 22px; }
