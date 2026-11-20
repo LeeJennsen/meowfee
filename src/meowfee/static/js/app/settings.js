@@ -56,6 +56,26 @@ export async function saveSharing(patchData) {
   bus.emit("sharing");
 }
 
+// One tap on the top bar: start or stop sharing your live location (or resume it while paused).
+export async function toggleLocation() {
+  try {
+    const paused = store.sharing.location && store.sharing.paused_until > Date.now() / 1000;
+    if (paused) {
+      await saveSharing({ paused_until: 0 });
+      toast("📍 Sharing your location again");
+      return;
+    }
+    const turnOn = !store.sharing.location;
+    if (turnOn && navigator.geolocation) {
+      await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 15000 })).catch(() => {
+        toast("Allow location in your browser to share it"); throw new Error("Location permission denied");
+      });
+    }
+    await saveSharing({ location: turnOn, ...(turnOn ? { paused_until: 0 } : {}) });
+    toast(turnOn ? "📍 Sharing your location" : "Stopped sharing your location");
+  } catch (e) { fail(e); }
+}
+
 export function sharingSheet() {
   sheet("What you share", (close) => {
     const s = store.sharing;
@@ -419,7 +439,7 @@ function lookPage(view) {
       h("div.theme-swatches", THEMES.filter((x) => x[5] === "pastel").map(swatch)),
       h("div.theme-swatches", THEMES.filter((x) => x[5] === "cafe").map(swatch)),
       h("div.theme-group", "Light or dark"),
-      h("div.chips", [["light", "Light"], ["dark", "Dark"]].map(([k, l]) =>
+      h("div.chips", [["light", "☀️ Light"], ["dark", "🌙 Dark"]].map(([k, l]) =>
         h("button.chip" + ((t.mode || "light") === k ? ".on" : ""), { "aria-pressed": String((t.mode || "light") === k), onclick: () => { themeSet({ mode: k }); again(); } }, l)))),
     seasonCard(t, again),
     h("div.card", h("h3", "Background"),
@@ -470,8 +490,20 @@ function soundPage(view) {
     h("div.card", h("h3", "🔔 Notifications"), h("p.muted", `Status: ${notifState}. Messages, calls, reminders, alarms and medicine times arrive even when Meowfee is closed.`),
       "Notification" in window && Notification.permission !== "granted"
         ? h("button.btn.ghost.block", { onclick: () => Notification.requestPermission().then(() => soundPage(clear(view))) }, "Turn on notifications") : null),
+    emailsCard(),
     soundCard(),
     devicesCard());
+}
+
+function emailsCard() {
+  const on = !(store.me.profile || {}).emails_off;
+  const inp = h("input", { type: "checkbox", checked: on });
+  inp.addEventListener("change", async () => {
+    try { await saveProfile({ emails_off: !inp.checked }); toast(inp.checked ? "Emails on" : "Emails off"); } catch (e) { inp.checked = !inp.checked; fail(e); }
+  });
+  return h("div.card", h("h3", "✉️ Emails"),
+    h("p.muted", h("small", "A welcome, a few tips, and a nudge after a week away. Sent to your verified email only.")),
+    h("label.row", h("div.grow", h("b", "Send me emails")), h("label.switch", inp, h("span"))));
 }
 
 // ── admin (role = admin): accounts and numbers, never anyone's content ─────

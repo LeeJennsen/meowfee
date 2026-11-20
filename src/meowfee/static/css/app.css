@@ -2517,6 +2517,8 @@ body.reading { overflow: hidden; }
 @keyframes pk-jelly { 30% { transform: scale(1.12, .9); } 50% { transform: scale(.94, 1.06); } 70% { transform: scale(1.03, .98); } }
 @media (prefers-reduced-motion: reduce) { .pk { display: none; } .pk-shake, .pk-jelly { animation: none; } }
 
+.loc-btn { font-size: 1.1rem; filter: grayscale(1); opacity: .65; }
+.loc-btn.on { filter: none; opacity: 1; color: var(--me-strong); border-color: color-mix(in srgb, var(--me) 50%, white); }
 /* voice & camera tiles inside a room */
 .wr-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
 .wr-tiles:empty { display: none; }
