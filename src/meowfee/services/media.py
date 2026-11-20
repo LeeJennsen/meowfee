@@ -94,6 +94,12 @@ def _sniff(head: bytes, filename: str) -> str | None:
         return "application/pdf"
     if head.startswith(b"PK\x03\x04"):
         return {"docx": CHAT_DOCX, "xlsx": CHAT_XLSX, "pptx": CHAT_PPTX}.get(ext, "application/zip")
+    if head.startswith(b"\xd0\xcf\x11\xe0"):  # old Office files
+        return {
+            "doc": "application/msword",
+            "xls": "application/vnd.ms-excel",
+            "ppt": "application/vnd.ms-powerpoint",
+        }.get(ext)
     if _looks_like_image(head):
         return {b"\x89PNG": "image/png", b"GIF8": "image/gif"}.get(head[:4]) or (
             "image/webp" if head[8:12] == b"WEBP" else "image/jpeg"

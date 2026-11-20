@@ -41,14 +41,14 @@ export const TOOLS = [
   { key: "story", icon: "💞", get name() { return us("Our story", "My story"); }, get desc() { return us("Days together, milestones, your timeline", "Milestones and memories on one timeline"); }, render: story },
   { key: "weather", icon: "🌤️", name: "Weather", get desc() { return us("Live forecast for you and your partner", "Live forecast where you are"); }, render: weather },
   { key: "outfit", icon: "👗", name: "Outfit", desc: "What to wear: weather, occasion, your style and wardrobe", render: outfit },
-  { key: "alarms", icon: "⏰", name: "Clock", desc: "Alarms, world clock, stopwatch and timers", render: alarms },
+  { key: "alarms", icon: "⏰", name: "Clock & alarms", desc: "Alarms, world clock, stopwatch and timers", render: alarms },
   { key: "facts", icon: "💡", name: "Fun facts", desc: "Hundreds of facts by topic, today in history, random discoveries", render: facts },
-  { key: "learn", icon: "🎓", name: "Education", desc: "Free courses by subject, quizzes, flashcards, focus timer", render: learn },
+  { key: "learn", icon: "🎓", name: "Learn", desc: "Free courses by subject, quizzes, flashcards, focus timer", render: learn },
   { key: "family", icon: "🌳", name: "Family tree", desc: "Parents, partners, children and siblings, with photos and dates", render: family },
-  { key: "library", icon: "📚", name: "Entertainment", desc: "Free books, audiobooks, films, music and radio", render: library },
+  { key: "library", icon: "📚", name: "Books, music & films", desc: "Free books, audiobooks, films, music and radio", render: library },
   { key: "voice", icon: "🎙️", name: "Voice memos", desc: "Record anything: ideas, songs, reminders. Only you hear them", render: voice },
   { key: "news", icon: "📰", name: "News", desc: "Latest headlines: your country or the world", render: news },
-  { key: "media", icon: "🎬", name: "Media", desc: "Download audio or video from a link, convert files", render: media },
+  { key: "media", icon: "🎬", name: "Media converter", desc: "Download audio or video from a link, convert files", render: media },
   { key: "insights", icon: "📊", name: "Insights", get desc() { return us("The two of you in numbers", "Your life in numbers"); }, render: insights },
   { key: "calendar", icon: "📅", name: "Calendar", get desc() { return us("Plans, reminders, free time together", "Plans and reminders"); }, render: calendar },
   { key: "budget", icon: "💰", name: "Money", desc: "Spending, pay & tax, investments, goals, calculators", render: budget },
@@ -110,20 +110,20 @@ export async function withRefresh(view, params, tool) {
 // Tools grouped by what they're about. On your own there's no "Us": the
 // same tools sit under plain names (plans, memories).
 export const TOOL_GROUPS = [
-  ["Us", ["story", "calendar", "countdowns", "photos", "letters", "family", "insights"]],
-  ["Together", ["budget", "lists", "habits", "wishes"]],
-  ["Body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
-  ["Words & feelings", ["diary", "memos", "moods"]],
-  ["Every day", ["weather", "news", "media", "outfit", "alarms"]],
-  ["Learn & fun", ["library", "facts", "learn", "voice"]],
+  ["Our life together", ["story", "calendar", "countdowns", "photos", "letters", "family", "insights"]],
+  ["Shared plans & money", ["budget", "lists", "habits", "wishes"]],
+  ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
+  ["Journal & mood", ["diary", "memos", "moods"]],
+  ["Daily helpers", ["weather", "news", "media", "outfit", "alarms"]],
+  ["Learn & enjoy", ["library", "facts", "learn", "voice"]],
 ];
 const SOLO_GROUPS = [
   ["Plans & money", ["calendar", "countdowns", "lists", "budget", "habits"]],
-  ["Body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
-  ["Words & feelings", ["diary", "memos", "moods"]],
+  ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
+  ["Journal & mood", ["diary", "memos", "moods"]],
   ["Memories", ["story", "photos", "letters", "family", "wishes", "insights"]],
-  ["Every day", ["weather", "news", "media", "outfit", "alarms"]],
-  ["Learn & fun", ["library", "facts", "learn", "voice"]],
+  ["Daily helpers", ["weather", "news", "media", "outfit", "alarms"]],
+  ["Learn & enjoy", ["library", "facts", "learn", "voice"]],
 ];
 export const toolGroups = () => (single() ? SOLO_GROUPS : TOOL_GROUPS);
 // The Period tool shows when you track a cycle or your partner shares theirs (see periodMode()).
