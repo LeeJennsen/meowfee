@@ -98,6 +98,10 @@ async def ensure_profile(ctx: Ctx, user: User) -> SocialProfile:
     It starts with your profile picture."""
     p = await profile_of(ctx, user.id)
     if p is not None:
+        bio = str((user.profile or {}).get("bio") or "").strip()[:300]
+        if not p.community and p.bio != bio:  # made before bios were shared with friends
+            p.bio = bio
+            await ctx.db.commit()
         return p
     p = SocialProfile(user_id=user.id, searchable=False, community=False, dm="friends")
     ctx.db.add(p)
@@ -106,11 +110,15 @@ async def ensure_profile(ctx: Ctx, user: User) -> SocialProfile:
     return p
 
 
-async def sync_avatar(ctx: Ctx, user: User) -> None:
-    """Friends-only profiles follow your main profile picture (as a copy: the original
-    belongs to your couple space)."""
+async def sync_avatar(ctx: Ctx, user: User, *, picture: bool = True) -> None:
+    """Friends-only profiles follow your main profile: your "About me" and your picture
+    (a copy: the original belongs to your couple space)."""
     p = await profile_of(ctx, user.id)
     if p is None or p.community:
+        return
+    p.bio = str((user.profile or {}).get("bio") or "").strip()[:300]
+    if not picture:
+        await ctx.db.commit()
         return
     src = str((user.profile or {}).get("avatar") or "")
     old, p.avatar = p.avatar, None

@@ -1,17 +1,73 @@
 """Health checks and the web app itself."""
 
+import hashlib
+import logging
+import time
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 
 from meowfee.api.deps import CtxDep, UserDep, has_app_header
+from meowfee.core.errors import Forbidden
 from meowfee.services import foods, live, navigation, weather
 from meowfee.services import holidays as hol
 from meowfee.services import news as newsmod
 
 router = APIRouter(tags=["system"])
 STATIC = Path(__file__).resolve().parents[2] / "static"
+log = logging.getLogger("meowfee.client")
+
+
+def _build_id() -> str:
+    """A fingerprint of the web app's files: changes with every deploy that changes them.
+    An open tab compares it with its own and picks up the new version."""
+    h = hashlib.sha256()
+    for p in sorted(STATIC.rglob("*")):
+        if p.is_file() and p.suffix in (".js", ".css", ".html"):
+            h.update(str(p.relative_to(STATIC)).encode())
+            h.update(p.read_bytes())
+    return h.hexdigest()[:12]
+
+
+BUILD = _build_id()
+
+
+@router.get("/api/version", include_in_schema=False)
+async def version():
+    return JSONResponse({"build": BUILD}, headers={"Cache-Control": "no-store"})
+
+
+class ClientErrorIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    message: Annotated[str, Field(max_length=500)] = ""
+    stack: Annotated[str, Field(max_length=3000)] = ""
+    where: Annotated[str, Field(max_length=200)] = ""
+    build: Annotated[str, Field(max_length=20)] = ""
+    agent: Annotated[str, Field(max_length=300)] = ""
+
+
+_recent: dict[int, list[float]] = {}
+
+
+@router.post("/api/client-errors", include_in_schema=False)
+async def client_error(body: ClientErrorIn, request: Request, user: UserDep):
+    """Something broke in someone's browser: written to the server log, so a button
+    that "does nothing" leaves a trace. At most 20 a minute per person."""
+    if not has_app_header(request):
+        raise Forbidden("Missing request header")
+    now = time.monotonic()
+    seen = [t for t in _recent.get(user.id, []) if now - t < 60]
+    if len(seen) < 20:
+        seen.append(now)
+        log.warning(
+            "client error user=%s build=%s/%s at=%s agent=%s: %s\n%s",
+            user.id, body.build, BUILD, body.where, body.agent, body.message, body.stack,
+        )  # fmt: skip
+    _recent[user.id] = seen
+    return {"ok": True, "build": BUILD}
 
 
 @router.get("/healthz", include_in_schema=False)

@@ -60,3 +60,42 @@ def test_friends_profile_starts_with_your_picture(client):
     assert me(c)["me"]["avatar"] not in (None, old)
     c.delete("/api/me/picture/avatar", headers=H)
     assert me(c)["me"]["avatar"] is None
+
+
+def test_friends_see_your_about_me(client):
+    a, b = user("frBioA"), user("frBioB")
+    a.patch("/api/me", json={"profile": {"bio": "coffee & cats"}}, headers=H)
+    bu = b.get("/api/me").json()["user"]["username"]
+    au = a.get("/api/me").json()["user"]["username"]
+    b.get("/api/social/search", params={"q": au})  # makes a's friends profile
+    assert b.get(f"/api/social/people/{au}").json()["person"]["bio"] == "coffee & cats"
+    a.patch("/api/me", json={"profile": {"bio": "new line"}}, headers=H)
+    assert b.get(f"/api/social/people/{au}").json()["person"]["bio"] == "new line"
+    assert bu
+
+
+def test_version_and_client_errors(client):
+    c = user("frVer")
+    v = c.get("/api/version").json()["build"]
+    assert len(v) == 12
+    r = c.post(
+        "/api/client-errors", json={"message": "x is not a function", "where": "#/settings/look"}, headers=H
+    )
+    assert r.status_code == 200 and r.json()["build"] == v
+    assert c.post("/api/client-errors", json={"message": "no header"}).status_code == 403
+
+
+def test_saving_your_settings_doesnt_ping_your_partner(client, pair, monkeypatch):
+    from meowfee.services import accounts
+
+    sent = []
+
+    async def spy(ctx, user, payload):
+        sent.append(payload)
+
+    monkeypatch.setattr(accounts, "notify_partner", spy)
+    a, _ = pair
+    a.patch("/api/me", json={"profile": {"prefs": {"meowfee.theme": "{}"}}}, headers=H)
+    assert sent == []
+    a.patch("/api/me", json={"profile": {"pronouns": "they/them"}}, headers=H)
+    assert sent == [{"t": "profile"}]

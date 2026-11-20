@@ -10,10 +10,13 @@ export const SYNCED = ["meowfee.sound", "meowfee.theme", "meowfee.fx", "meowfee.
   "meowfee.simple", "meowfee.invite.hidden"];
 
 let applying = false, timer = 0, ready = false;
+// Keys changed on this device that the account doesn't have yet: the account's older
+// copy must never overwrite them (that made a tap look like it did nothing).
+const pending = new Set();
 const store = window.localStorage;
 const proto = Storage.prototype, rawSet = proto.setItem, rawRemove = proto.removeItem;
-proto.setItem = function (k, v) { rawSet.call(this, k, v); if (this === store && !applying && SYNCED.includes(k)) queue(); };
-proto.removeItem = function (k) { rawRemove.call(this, k); if (this === store && !applying && SYNCED.includes(k)) queue(); };
+proto.setItem = function (k, v) { rawSet.call(this, k, v); if (this === store && !applying && SYNCED.includes(k)) { if (ready) pending.add(k); queue(); } };
+proto.removeItem = function (k) { rawRemove.call(this, k); if (this === store && !applying && SYNCED.includes(k)) { if (ready) pending.add(k); queue(); } };
 
 function snapshot() {
   const out = {};
@@ -32,7 +35,10 @@ export function flushPrefs() {
   clearTimeout(timer);
   if (!ready || !dirty) return Promise.resolve();
   dirty = false;
-  return api("/api/me", { method: "PATCH", body: { profile: { prefs: snapshot() } }, quiet: true });
+  const sending = new Set(pending), snap = snapshot();
+  return api("/api/me", { method: "PATCH", body: { profile: { prefs: snap } }, quiet: true })
+    .then((r) => { for (const k of sending) if (store.getItem(k) === (snap[k] ?? null)) pending.delete(k); return r; })
+    .catch((e) => { dirty = true; clearTimeout(timer); timer = setTimeout(() => flushPrefs().catch(() => {}), 15000); throw e; });   // try again in a bit
 }
 // Leaving or hiding the page with a change still waiting: send it anyway.
 addEventListener("pagehide", () => {
@@ -60,6 +66,7 @@ export function applyAccountPrefs(prefs) {
   applying = true;
   try {
     for (const k of SYNCED) {
+      if (pending.has(k)) continue;   // changed here a moment ago and not saved yet: this device wins
       const want = typeof prefs[k] === "string" ? prefs[k] : null;
       if (store.getItem(k) === want) continue;
       want == null ? rawRemove.call(store, k) : rawSet.call(store, k, want);
@@ -69,4 +76,4 @@ export function applyAccountPrefs(prefs) {
   if (hadOld) queue();
   return changed;
 }
-export function stopPrefSync() { ready = false; clearTimeout(timer); }
+export function stopPrefSync() { ready = false; clearTimeout(timer); pending.clear(); }

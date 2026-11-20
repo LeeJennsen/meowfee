@@ -411,8 +411,18 @@ async def update_me(ctx: Ctx, user: User, body: MePatch, current_token: str = ""
     elif body.old_password:
         raise BadRequest("Enter a new password")
     await ctx.db.commit()
-    await notify_partner(ctx, user, {"t": "profile"})
-    await live.push_to_partner(ctx, user)
+    # Your own app settings (theme, sounds, recent emoji…) are yours alone: your partner's
+    # screen only needs a refresh when something they can see changed.
+    only_prefs = set((body.profile or {}).keys()) <= {"prefs"} and not (
+        body.display_name or body.sharing or body.username or body.email is not None or body.password
+    )
+    if not only_prefs:
+        await notify_partner(ctx, user, {"t": "profile"})
+        await live.push_to_partner(ctx, user)
+    if body.profile and "bio" in body.profile:
+        from . import social
+
+        await social.sync_avatar(ctx, user, picture=False)  # friends see your "About me" too
     return await me(ctx, user)
 
 

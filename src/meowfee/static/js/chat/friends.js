@@ -3,9 +3,10 @@
 // community is switched on; nothing from your couple space is shown to friends.
 //   #/chat/friends   requests, your chats and your friends
 //   #/chat/f/<id>    a chat with a friend (or a group)
-import { h, bus, store, toast, fail } from "../core.js";
+import { h, bus, store, toast, fail, patch, sheet } from "../core.js";
+import { pickImage, uploadPicture } from "../app/layout.js";
 import { card, list, button, glyph } from "../ui/kit.js";
-import { S, sapi, post, loadMe, setUnread, refreshUnread, personRow, personSheet, handle } from "../community/shared.js";
+import { S, sapi, post, loadMe, setUnread, refreshUnread, personRow, personSheet, handle, avatar } from "../community/shared.js";
 import { chatList, conversation } from "../community/chat.js";
 import { chatTabs } from "./index.js";
 
@@ -44,6 +45,7 @@ async function friendsPage(redraw) {
   const message = (p) => async (e) => { e?.stopPropagation(); try { const c = await post(`/chats/dm/${p.id}`); location.hash = `#/chat/f/${c.id}`; } catch (err) { fail(err); } };
   const chats = await chatList(redraw);
   return [
+    youCard(redraw),
     addCard(redraw),
     fr.incoming.length ? card({ title: `Friend requests (${fr.incoming.length})`, icon: "bell" }, list(fr.incoming.map((p) => personRow(p, {
       onclick: () => personSheet(p.username, redraw),
@@ -56,6 +58,29 @@ async function friendsPage(redraw) {
     fr.outgoing.length ? card({ title: "Sent requests", icon: "clock" }, list(fr.outgoing.map((p) => personRow(p, {
       onclick: () => personSheet(p.username, redraw), trailing: button("Cancel", answer(`/friends/${p.id}/cancel`)) })))) : null,
   ];
+}
+
+// You, as friends see you: your picture and "About me" (the same as on your profile).
+function youCard(redraw) {
+  const me = S.me || {};
+  const photo = async () => {
+    const f = await pickImage(); if (!f) return;
+    try { toast("Uploading your picture…"); await uploadPicture("avatar", f); await loadMe(true); toast("Profile picture updated"); redraw(); } catch (e) { fail(e); }
+  };
+  const editBio = () => sheet("About me", (close) => {
+    const t = h("textarea.no-i18n", { rows: 3, maxlength: 300, placeholder: "A line about you" }); t.value = store.me?.profile?.bio || "";
+    return h("div.stack", t, h("small.muted", "Your partner and your friends see this."),
+      h("button.btn.block", { onclick: async () => {
+        try { const r = await patch("/api/me", { profile: { bio: t.value.trim().slice(0, 300) } }); store.me = r.user; await loadMe(true); close(); toast("Saved"); redraw(); } catch (e) { fail(e); }
+      } }, "Save"));
+  });
+  return card({ cls: "f-you" },
+    h("div.f-you-row",
+      h("button.f-you-av", { type: "button", onclick: photo, "aria-label": "Change profile picture" }, avatar(me, "lg"), h("i.av-cam", "📷")),
+      h("div.grow", h("b.no-i18n", me.name || store.me?.display_name || ""), h("div", handle(me)),
+        me.bio ? h("p.f-you-bio.no-i18n", me.bio) : h("small.muted", "No “About me” yet"))),
+    h("div.row.f-you-acts", button("Change photo", photo), button(me.bio ? "Edit about me" : "Add about me", editBio)),
+    h("small.muted", "This is how your friends see you."));
 }
 
 // Add a friend: their exact username (so nobody can be found by guessing names).

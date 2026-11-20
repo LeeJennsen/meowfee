@@ -22,6 +22,7 @@ import { wordmark } from "../ui/brand.js";
 import { logout } from "./session.js";
 import { initLayout, toggleSidebar, closeDrawer, applyWallpaper, avatarFill } from "./layout.js";
 import { tapProfile } from "./profile.js";
+import { initUpdates, needsReload, reloadNow } from "./update.js";
 import { startI18n } from "../core/i18n.js";
 import { initSleepDetect } from "../life/sleepdetect.js";
 import { initFabLayer } from "./fablayer.js";
@@ -87,6 +88,7 @@ export function startApp() {
     watchAlarms();
     initMediaDock();
     initCommunity();
+    initUpdates();
     loadItems("sound").then(() => syncMyMusic()).catch(() => {});   // your own music for "My music"
     bus.on("prefs", () => { if (document.querySelector(".topbar")) { shell(); route({ keepScroll: true }); } });   // settings arrived from your account: redraw in place
   }
@@ -221,6 +223,7 @@ export function updatePill() { const p = $("#sharing-pill"); if (p) p.replaceWit
 // Every page change gets a number; only the newest one may show anything or keep its cleanup.
 let navSeq = 0;
 export function route({ keepScroll = false } = {}) {
+  if (needsReload()) { reloadNow(); return; }   // a new version came out: open the page in it
   const seq = ++navSeq;
   const y = keepScroll ? scrollY : 0;
   const parts = (location.hash.slice(2) || "home").split("/");
