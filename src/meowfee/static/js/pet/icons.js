@@ -4,6 +4,7 @@
 import { h } from "../core.js";
 
 const P = {
+  talk: '<path class="f" d="M5 6.5 7 3l2.6 3h4.8L17 3l2 3.5V13a7 7 0 0 1-14 0z"/><path d="M9.5 11h.01M14.5 11h.01" stroke-width="2.4"/><path d="M10.5 14.5c.8.8 2.2.8 3 0"/><path d="M20.5 17.5c.9.7 1.5 1.7 1.5 2.8M3.5 17.5c-.9.7-1.5 1.7-1.5 2.8"/>',
   feed: '<path class="f" d="M3.5 12.5h17l-1.6 5.6a2 2 0 0 1-1.9 1.4H7a2 2 0 0 1-1.9-1.4z"/><circle cx="9" cy="9.5" r="1.6"/><circle cx="12.5" cy="8" r="1.6"/><circle cx="15.5" cy="10" r="1.4"/>',
   play: '<circle class="f" cx="11" cy="11" r="7"/><path d="M5.5 8.5c3 1.2 7.8.8 11.3-2.4M4.6 12.6c4.4.9 9.6-.4 12.9-4.4M6.6 16.4c3.8-.2 7.6-2.4 10.2-6"/><path d="M16 16.5c2 1 3.4 2.6 4 4"/>',
   bathe: '<circle class="f" cx="9" cy="14" r="5"/><circle cx="16.5" cy="8" r="3"/><circle cx="18.5" cy="15.5" r="1.8"/><circle cx="10" cy="5" r="1.4"/><path d="M7 12.5a2.2 2.2 0 0 1 2-1.6"/>',
@@ -26,7 +27,7 @@ function iconStyle() {
 }
 /** An icon for the pet area: the line drawing, or `emoji` in the emoji icon style. */
 // Emoji for the "Classic emoji" style, so every pet icon has one even when a caller passes none.
-const EMOJI = { feed: "🍚", play: "🧶", bathe: "🫧", cuddle: "💗", sleep: "🌙", wake: "☀️", shop: "🛍️", style: "🎀", visit: "🏡",
+const EMOJI = { talk: "🗣️", feed: "🍚", play: "🧶", bathe: "🫧", cuddle: "💗", sleep: "🌙", wake: "☀️", shop: "🛍️", style: "🎀", visit: "🏡",
   games: "🎮", room: "🛋️", decorate: "🖌️", gift: "🎁", laser: "🔴", bulb: "💡", coin: "🪙" };
 /** An icon for the pet area in the chosen style: line, soft colour (`tile` slots only:
  *  tabs, menu and big action buttons; small inline icons stay as lines) or classic emoji. */

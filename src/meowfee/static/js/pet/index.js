@@ -17,6 +17,7 @@ import { CATS, PLACEABLE, item, itemsIn, itemSVG, foodIcon } from "./catalog.js"
 import { mountRoom } from "./room.js";
 import { catchTreats } from "./games.js";
 import { petIcon } from "./icons.js";
+import { renderTalk } from "./talk.js";
 import {
   pet, NEEDS, needsNow, asleepNow, moodOf, lowest, feeling, looksOf, petName,
   loadPet, loadCatalog, priceOf, ownedCount, petCall, act, dayBody, loadPartnerPet, wirePet,
@@ -407,9 +408,10 @@ export const petRoutes = {
   "pet/style": { title: () => "Style", back: "#/pet", render: renderStyle },
   "pet/visit": { title: () => (store.partner ? `${store.partner.display_name}'s pet` : "Visit"), back: "#/pet", render: renderVisit },
   "pet/games": { title: () => "Games", back: "#/pet", render: renderGames },
+  "pet/talk": { title: () => `Talk to ${petName()}`, back: "#/pet", render: (view) => renderTalk(view) },
 };
 /** The pet area's own pages, for the menu. */
-export const PET_PAGES = [["pet", "room", "🏡", "Room"], ["pet/shop", "shop", "🛍️", "Shop"], ["pet/style", "style", "🎀", "Style"], ["pet/visit", "visit", "💞", "Visit", true], ["pet/games", "games", "🎮", "Games"]];
+export const PET_PAGES = [["pet", "room", "🏡", "Room"], ["pet/shop", "shop", "🛍️", "Shop"], ["pet/style", "style", "🎀", "Style"], ["pet/visit", "visit", "💞", "Visit", true], ["pet/games", "games", "🎮", "Games"], ["pet/talk", "talk", "🗣️", "Talk"]];
 
 // ── Home: how your pet is, and one tap to help ─────────────────────────────────
 export function petCard() {
