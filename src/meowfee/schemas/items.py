@@ -655,6 +655,28 @@ class Sound(_Doc):
     in_music: bool = False  # part of "My music" (background music playlist)
 
 
+class Recording(_Doc):
+    """A voice recording you made (Voice memos): always private to you."""
+
+    title: Annotated[str, Field(max_length=80)] = ""
+    file: Annotated[str, Field(pattern=r"^[0-9a-f]{32}\.(weba|webm|ogg|m4a|mp3|aac|wav|mp4)$")]
+    duration: Annotated[float, Field(ge=0, le=36_000)] | None = None
+    peaks: Annotated[list[Annotated[int, Field(ge=0, le=100)]], Field(max_length=64)] = []
+    starred: bool = False
+
+
+class Flashcard(_Doc):
+    """A study card in one of your decks (Education → Flashcards), reviewed on a spaced schedule."""
+
+    deck: Annotated[str, Field(min_length=1, max_length=60)]
+    front: Annotated[str, Field(min_length=1, max_length=500)]
+    back: Annotated[str, Field(min_length=1, max_length=1000)]
+    due: DateStr | None = None
+    interval: Annotated[int, Field(ge=0, le=3650)] = 0
+    ease: Annotated[float, Field(ge=1.3, le=3.0)] = 2.5
+    reps: Annotated[int, Field(ge=0, le=100_000)] = 0
+
+
 class CycleDay(_Doc):
     """One day of the period tracker (always private)."""
 
@@ -691,13 +713,13 @@ SCHEMAS: dict[str, type[_Doc]] = {
     "moment": Moment, "account": Account, "goal": Goal, "recurring": Recurring,
     "salary": Salary, "fincfg": FinanceSettings, "holding": Holding, "itx": InvestTx,
     "asset": Asset, "watch": Watchlist, "envelope": Envelope, "moneydate": MoneyDate, "gift": Gift,
-    "outfit": Outfit, "garment": Garment, "alarm": Alarm, "medicine": Medicine, "dose": Dose, "symptom": Symptom, "sound": Sound, "cycle": CycleDay, "cycle_share": CycleShare,
+    "outfit": Outfit, "garment": Garment, "alarm": Alarm, "medicine": Medicine, "dose": Dose, "symptom": Symptom, "sound": Sound, "recording": Recording, "flashcard": Flashcard, "cycle": CycleDay, "cycle_share": CycleShare,
 }  # fmt: skip
 KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.
 # Kinds that are always private to their author, whatever the request says
 # (a gift you're buying from your partner's wishlist must stay a surprise).
-ALWAYS_PRIVATE = frozenset({"gift", "alarm", "sound", "cycle", "cycle_share"})
+ALWAYS_PRIVATE = frozenset({"gift", "alarm", "sound", "recording", "flashcard", "cycle", "cycle_share"})
 AUTHOR_ONLY_DELETE = frozenset({"diary", "photo", "answer", "mood", "letter", "salary"})
 
 

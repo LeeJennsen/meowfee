@@ -74,7 +74,7 @@ CSP = "; ".join([
     "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.fr https://server.arcgisonline.com",
+    "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.fr https://server.arcgisonline.com https://upload.wikimedia.org https://www.gutenberg.org https://archive.org https://*.archive.org",
     "media-src 'self' blob: https:",
     "connect-src 'self' ws: wss: https://open.spotify.com https://*.spotify.com",
     "worker-src 'self'",

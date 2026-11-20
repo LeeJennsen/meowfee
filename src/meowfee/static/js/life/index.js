@@ -28,6 +28,9 @@ import { alarms } from "./alarms.js";
 import { health } from "./health.js";
 import { news, newsSummary } from "./news.js";
 import { media } from "./media.js";
+import { facts } from "./facts.js";
+import { learn } from "./learn.js";
+import { voice } from "./voice.js";
 import { period, periodMode } from "./period.js";
 import { us, single } from "../app/solo.js";
 
@@ -36,6 +39,9 @@ export const TOOLS = [
   { key: "weather", icon: "🌤️", name: "Weather", get desc() { return us("Live forecast for you and your partner", "Live forecast where you are"); }, render: weather },
   { key: "outfit", icon: "👗", name: "Outfit", desc: "What to wear: weather, occasion, your style and wardrobe", render: outfit },
   { key: "alarms", icon: "⏰", name: "Clock", desc: "Alarms, world clock, stopwatch and timers", render: alarms },
+  { key: "facts", icon: "💡", name: "Fun facts", desc: "Hundreds of facts by topic, today in history, random discoveries", render: facts },
+  { key: "learn", icon: "🎓", name: "Education", desc: "Free courses by subject, quizzes, flashcards, focus timer", render: learn },
+  { key: "voice", icon: "🎙️", name: "Voice memos", desc: "Record anything: ideas, songs, reminders. Only you hear them", render: voice },
   { key: "news", icon: "📰", name: "News", desc: "Latest headlines: your country or the world", render: news },
   { key: "media", icon: "🎬", name: "Media", desc: "Download audio or video from a link, convert files", render: media },
   { key: "insights", icon: "📊", name: "Insights", get desc() { return us("The two of you in numbers", "Your life in numbers"); }, render: insights },
@@ -103,6 +109,7 @@ export const TOOL_GROUPS = [
   ["Body", ["health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Words & feelings", ["diary", "memos", "moods"]],
   ["Every day", ["weather", "news", "media", "outfit", "alarms"]],
+  ["Learn & fun", ["facts", "learn", "voice"]],
 ];
 const SOLO_GROUPS = [
   ["Plans & money", ["calendar", "countdowns", "lists", "budget", "habits"]],
@@ -110,6 +117,7 @@ const SOLO_GROUPS = [
   ["Words & feelings", ["diary", "memos", "moods"]],
   ["Memories", ["story", "photos", "letters", "wishes", "insights"]],
   ["Every day", ["weather", "news", "media", "outfit", "alarms"]],
+  ["Learn & fun", ["facts", "learn", "voice"]],
 ];
 export const toolGroups = () => (single() ? SOLO_GROUPS : TOOL_GROUPS);
 // The Period tool shows when you track a cycle or your partner shares theirs (see periodMode()).

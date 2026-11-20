@@ -15,6 +15,7 @@ from meowfee.api.deps import CtxDep, UserDep, has_app_header
 from meowfee.core.errors import Forbidden
 from meowfee.services import foods, live, navigation, weather
 from meowfee.services import holidays as hol
+from meowfee.services import learn
 from meowfee.services import news as newsmod
 from meowfee.services import seasons as seasons_svc
 
@@ -177,6 +178,24 @@ async def get_news(
     if not region:
         region = (user.profile or {}).get("country") or "MY"
     return await newsmod.news(region, lang, topic, q, fresh, place[:60])
+
+
+@router.get("/api/learn/onthisday")
+async def learn_on_this_day(user: UserDep, month: int, day: int):
+    """What happened on a date, who was born, and holidays (Wikipedia, cached)."""
+    return await learn.on_this_day(month, day)
+
+
+@router.get("/api/learn/discover")
+async def learn_discover(user: UserDep, n: int = 6):
+    """Random Wikipedia article summaries."""
+    return {"items": await learn.discover(n)}
+
+
+@router.get("/api/learn/quiz")
+async def learn_quiz(user: UserDep, category: int = 0, difficulty: str = "", amount: int = 10):
+    """Multiple-choice questions (Open Trivia DB)."""
+    return {"items": await learn.quiz(category, difficulty, amount), "categories": learn.categories()}
 
 
 @router.get("/api/food/search")
