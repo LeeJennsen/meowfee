@@ -134,7 +134,7 @@ function applyState(m) {
 function load(src, { tell = true, view = null } = {}) {
   S.player?.destroy(); mediaPlaying("watch", false);
   S.src = src; S.player = makePlayer(src);
-  S.player.onUser(() => { mediaPlaying("watch", S.player.playing()); broadcastState(); });
+  S.player.onUser(() => { mediaPlaying("watch", S.player.playing(), S.player); broadcastState(); });
   remember(src);
   if (tell) wsend({ type: "load", src, by: store.me.id });
   bus.emit("watch:changed");
