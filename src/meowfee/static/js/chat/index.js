@@ -16,6 +16,7 @@ import { useEmoji, emojiPicker } from "./emoji.js";
 import { queue, pending, onOutbox, retry, discard, confirm, newId } from "./outbox.js";
 import { chatInfo, WALLPAPERS } from "./info.js";
 import { startCall } from "./calls.js";
+import { plainIcon } from "../app/icons.js";
 import { avatarFill } from "../app/layout.js";
 import { tapProfile } from "../app/profile.js";
 import { playLink } from "../app/mediadock.js";
@@ -808,25 +809,26 @@ async function renderChat(view, split = false) {
 
   function attachMenu() {
     sheet(null, (close) => {
-      const item = (icon, label, fn) => h("button.attach-item", { onclick: () => { close(); fn(); } }, h("span", icon), label);
+      // icons follow the icon style in Settings (drawn, or the classic emoji)
+      const item = ([key, emoji], label, fn) => h("button.attach-item", { onclick: () => { close(); fn(); } }, h("span", plainIcon(key, emoji)), label);
       return h("div.attach-grid",
-        item("🖼️", "Photos & videos", () => pick("image/*,video/*")),
-        item("📷", "Camera", () => pick("image/*", { capture: "environment" })),
-        item("📄", "Document", () => pick(".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,audio/*")),
-        item("⭕", "Video note", () => recordVideoNote((file, duration) => uploadAndSend(file, { kind: "video", extra: { round: true, duration } }))),
-        item("🎨", "Doodle", async () => { const b = await openEditor({ title: "Doodle" }); if (b) uploadAndSend(new File([b], "doodle.png", { type: b.type }), { extra: { doodle: true } }); }),
-        item("🧸", "Stickers & GIFs", () => toggleXp(true)),
-        item("①", "View once", () => pick("image/*,video/*", { once: true })),
-        item("📍", "Location", shareLocation),
-        notesMode() ? null : item("📊", "Poll", pollSheet),
-        item("📅", "Event", () => eventSheet(sendMsg)),
-        item("📝", "Checklist", () => checklistSheet(sendMsg)),
-        item("🕓", "Send later", scheduleSheet),
-        item("✨", "Effects", sendOptions),
-        notesMode() ? null : item("💌", "Nudges", nudgeSheet),
-        notesMode() ? null : item("🖥️", "Share my screen", () => startCall("screen")),
-        item("🎬", notesMode() ? "Watch & listen" : "Watch together", () => (notesMode() ? (location.hash = "#/play/watch") : openPartnerRoom())),
-        dictation ? item("🗣️", "Dictate", dictate) : null);
+        item(["photos", "🖼️"], "Photos & videos", () => pick("image/*,video/*")),
+        item(["camera", "📷"], "Camera", () => pick("image/*", { capture: "environment" })),
+        item(["doc", "📄"], "Document", () => pick(".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,audio/*")),
+        item(["videonote", "⭕"], "Video note", () => recordVideoNote((file, duration) => uploadAndSend(file, { kind: "video", extra: { round: true, duration } }))),
+        item(["draw", "🎨"], "Doodle", async () => { const b = await openEditor({ title: "Doodle" }); if (b) uploadAndSend(new File([b], "doodle.png", { type: b.type }), { extra: { doodle: true } }); }),
+        item(["sticker", "🧸"], "Stickers & GIFs", () => toggleXp(true)),
+        item(["once", "①"], "View once", () => pick("image/*,video/*", { once: true })),
+        item(["pin", "📍"], "Location", shareLocation),
+        notesMode() ? null : item(["poll", "📊"], "Poll", pollSheet),
+        item(["calendar", "📅"], "Event", () => eventSheet(sendMsg)),
+        item(["lists", "📝"], "Checklist", () => checklistSheet(sendMsg)),
+        item(["clock", "🕓"], "Send later", scheduleSheet),
+        item(["sparkle", "✨"], "Effects", sendOptions),
+        notesMode() ? null : item(["envelope", "💌"], "Nudges", nudgeSheet),
+        notesMode() ? null : item(["screen", "🖥️"], "Share my screen", () => startCall("screen")),
+        item(["watch", "🎬"], notesMode() ? "Watch & listen" : "Watch together", () => (notesMode() ? (location.hash = "#/play/watch") : openPartnerRoom())),
+        dictation ? item(["mic", "🗣️"], "Dictate", dictate) : null);
     });
   }
   function nudgeSheet() {
@@ -933,19 +935,19 @@ async function renderChat(view, split = false) {
     }));
     if (open) input.blur();
   }
-  const emojiBtn = h("button.icon-btn", { "aria-label": "Emoji, GIFs and stickers", onclick: () => toggleXp() }, "😊");
+  const emojiBtn = h("button.icon-btn", { "aria-label": "Emoji, GIFs and stickers", onclick: () => toggleXp() }, plainIcon("moods", "😊"));
 
   // ── layout ──
   const p = notesMode() ? null : store.partner;
-  composer.append(emojiBtn, input, h("button.icon-btn", { "aria-label": "Attach", onclick: attachMenu }, "📎"),
-    h("button.icon-btn.cam", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, "📷"), sendBtn, micBtn);
+  composer.append(emojiBtn, input, h("button.icon-btn", { "aria-label": "Attach", onclick: attachMenu }, plainIcon("attach")),
+    h("button.icon-btn.cam", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, plainIcon("camera")), sendBtn, micBtn);
   const header = h("div.chat-head",
     split ? null : backToChats(),
     h("button.chat-who", { onclick: () => chatInfo(ctx) }, p ? tapProfile(h("span.avatar.sm.you", avatarFill(p)), "partner") : h("span.avatar.sm.notes-av", "🔖"), h("div.grow", h("b", p ? p.display_name : "Notes to self"), status)),
-    h("button.icon-btn", { "aria-label": "Search messages", onclick: () => openSearch({ header, jump, nameOf, setTerm }) }, "🔍"),
-    p ? h("button.icon-btn", { "aria-label": "Voice call", onclick: () => startCall(false) }, "📞") : null,
-    p ? h("button.icon-btn", { "aria-label": "Video call", onclick: () => startCall(true) }, "🎥") : null,
-    h("button.icon-btn", { "aria-label": "Chat info", onclick: () => chatInfo(ctx) }, "⋮"));
+    h("button.icon-btn", { "aria-label": "Search messages", onclick: () => openSearch({ header, jump, nameOf, setTerm }) }, plainIcon("search")),
+    p ? h("button.icon-btn", { "aria-label": "Voice call", onclick: () => startCall(false) }, plainIcon("phone")) : null,
+    p ? h("button.icon-btn", { "aria-label": "Video call", onclick: () => startCall(true) }, plainIcon("video")) : null,
+    h("button.icon-btn", { "aria-label": "Chat info", onclick: () => chatInfo(ctx) }, plainIcon("more", "⋮")));
   const wrap = h("div.chat", header, pinBar, h("div.msgs-wrap", msgs, toBottom), replyBar, previewBar, suggest, effectChip, composer, xpBox, fileIn);
   view.append(wrap);
   // Fill exactly the space between the top bar and the bottom of what you can see:

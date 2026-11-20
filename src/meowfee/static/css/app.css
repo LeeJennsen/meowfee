@@ -2524,3 +2524,4 @@ body.reading { overflow: hidden; }
 .wr-tile-video { width: 100%; height: 100%; object-fit: cover; }
 .wr-tile small { position: absolute; left: 6px; bottom: 4px; padding: 1px 6px; border-radius: 8px; background: #0008; color: #fff; }
 .wr-tile.me .wr-tile-video { transform: scaleX(-1); }
+.attach-item span .i, .attach-item span .i svg { width: 26px; height: 26px; color: var(--me-strong); }

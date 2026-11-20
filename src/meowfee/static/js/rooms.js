@@ -166,7 +166,7 @@ async function roomScreen(view, id) {
   function load(src, announce = true) {
     R.player?.destroy(); mediaPlaying("watch", false);
     R.src = src; R.player = makePlayer(src);
-    R.player.onUser(() => { mediaPlaying("watch", R.player.playing()); if (Date.now() >= R.quiet) tell({ type: "state", playing: R.player.playing(), pos: R.player.time(), sent: Date.now() }); });
+    R.player.onUser(() => { mediaPlaying("watch", R.player.playing(), R.player); if (Date.now() >= R.quiet) tell({ type: "state", playing: R.player.playing(), pos: R.player.time(), sent: Date.now() }); });
     if (announce) tell({ type: "load", src: { url: src.url, title: "" } });
     paintStage();
   }
