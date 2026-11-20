@@ -125,3 +125,12 @@ html.has-wall :is(.card, .topbar, .nav, .sidebar) { background: color-mix(in srg
 @media (min-width: 900px) {
   .side-collapsed .side-toggle, .side-collapsed .side-sub { display: none !important; }
 }
+
+/* ── Help & FAQ ───────────────────────────────────────────────────────────── */
+.faq-cat h3 { margin: 0 0 6px; }
+.faq-q { border-top: 1px solid var(--rule); padding: 2px 0; }
+.faq-q:first-of-type { border-top: 0; }
+.faq-q summary { cursor: pointer; font-weight: 600; padding: 10px 2px; min-height: 40px; }
+.faq-q p { margin: 0 0 8px; color: var(--ink-soft); line-height: 1.5; }
+.faq-go { display: inline-block; margin-bottom: 10px; font-weight: 700; color: var(--me-strong); text-decoration: none; }
+.side-sub-h { cursor: default; }

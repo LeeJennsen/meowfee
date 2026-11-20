@@ -2519,4 +2519,15 @@ body.reading { overflow: hidden; }
 
 .loc-btn { font-size: 1.1rem; filter: grayscale(1); opacity: .65; }
 .loc-btn.on { filter: none; opacity: 1; color: var(--me-strong); border-color: color-mix(in srgb, var(--me) 50%, white); }
+/* voice & camera tiles inside a room */
+.wr-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.wr-tiles:empty { display: none; }
+.wr-tile { position: relative; width: 120px; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--surface-2, #0002); }
+.wr-tile-video { width: 100%; height: 100%; object-fit: cover; }
+.wr-tile small { position: absolute; left: 6px; bottom: 4px; padding: 1px 6px; border-radius: 8px; background: #0008; color: #fff; }
+.wr-tile.me .wr-tile-video { transform: scaleX(-1); }
+/* chat + call line icons follow the theme (they draw in currentColor) */
+.call .controls button .i, .chat-head .icon-btn .i, .composer .icon-btn .i { display: grid; place-items: center; }
+.call .controls button .i svg { width: 28px; height: 28px; }
+.chat-head .icon-btn .i svg, .composer .icon-btn .i svg { width: 22px; height: 22px; }
 .attach-item span .i, .attach-item span .i svg { width: 26px; height: 26px; color: var(--me-strong); }

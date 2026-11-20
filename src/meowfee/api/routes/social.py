@@ -77,6 +77,8 @@ class MessageIn(BaseModel):
     post: int | None = None
     reply_to: int | None = None
     duration: Annotated[float, Field(ge=0, le=3600)] | None = None
+    name: Annotated[str, Field(max_length=200)] = ""
+    size: Annotated[int, Field(ge=0)] = 0
     peaks: Annotated[list[int], Field(max_length=64)] = []
 
 
@@ -120,7 +122,7 @@ async def summary(user: UserDep, ctx: CtxDep):
 
 # ── files ──
 @router.post(f"{P}/upload")
-async def upload(request: Request, user: UserDep, ctx: CtxDep, kind: str = "post"):
+async def upload(request: Request, user: UserDep, ctx: CtxDep, kind: str = "post", name: str = ""):
     limit = ctx.settings.max_upload_mb * 1024 * 1024
     if int(request.headers.get("content-length") or 0) > limit:
         raise TooLarge(f"The file is larger than {ctx.settings.max_upload_mb} MB")
@@ -130,7 +132,8 @@ async def upload(request: Request, user: UserDep, ctx: CtxDep, kind: str = "post
         if size > limit:
             raise TooLarge(f"The file is larger than {ctx.settings.max_upload_mb} MB")
         chunks.append(chunk)
-    return await s.upload(ctx, user, kind, request.headers.get("content-type", ""), b"".join(chunks))
+    ct = request.headers.get("content-type", "")
+    return await s.upload(ctx, user, kind, ct, b"".join(chunks), name[:200])
 
 
 @router.get("/social/media/{name}")
@@ -140,7 +143,9 @@ async def media(name: str, request: Request, ctx: CtxDep):
     if not user:
         raise NotFound("Not found")
     path, content_type = await s.media_file(ctx, user, name)
+    docs = content_type.startswith(("image/", "video/", "audio/")) is False
     return FileResponse(path, media_type=content_type, headers={
+        **({"Content-Disposition": "attachment"} if docs else {}),
         "Cache-Control": "private, max-age=86400",
         "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'; media-src 'self'",
         "X-Content-Type-Options": "nosniff",
