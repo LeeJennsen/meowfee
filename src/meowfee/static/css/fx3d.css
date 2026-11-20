@@ -13,7 +13,7 @@
 
 /* ── 3D: pages arrive from depth ─────────────────────────────────────────── */
 :root[data-d3="on"] #view.enter { perspective: 1100px; perspective-origin: 50% 0; }
-:root[data-d3="on"] .enter > *:not(.fab) { animation-name: enter3d; animation-duration: .8s; transform-style: preserve-3d; }
+:root[data-d3="on"] .enter > *:not(.fab) { animation-name: enter3d; animation-duration: .8s; }
 :root[data-d3="lite"] .enter > *:not(.fab) { animation-name: enter3d-lite; animation-duration: .55s; }
 @keyframes enter3d {
   from { opacity: 0; transform: perspective(1000px) translate3d(0, 34px, -140px) rotateX(-24deg) rotateY(5deg); filter: blur(2px); }
@@ -41,16 +41,18 @@
 :root[data-d3="on"] .k-seg-b[aria-checked="true"] { animation: chip3d .45s var(--spring); }
 @keyframes chip3d { from { transform: perspective(300px) rotateX(-55deg); } }
 
-/* buttons press into the screen; rows lift toward a mouse */
-:root[data-d3]:not([data-d3="off"]) :is(.btn, .chip, .k-tab, .icon-btn, .fab, .k-seg-b):active { transform: perspective(500px) translateZ(-18px) translateY(2px); transition: transform .08s; }
+/* Buttons press in; rows lift toward a mouse. Flat (2D) on purpose: pushing a button
+   back in 3D (translateZ) put it behind its card while a mouse button was held, so the
+   release landed on the card and the click never reached the button (on computers;
+   phones pick the target on touch-down). Nothing that's pressed or hovered may move
+   in depth. */
+:root[data-d3]:not([data-d3="off"]) :is(.btn, .chip, .k-tab, .icon-btn, .fab, .k-seg-b):active { transform: translateY(2px) scale(.96); transition: transform .08s; }
 @media (hover: hover) {
-  :root[data-d3="on"] :is(a, button).k-row-main { transition: transform .25s var(--spring), background .2s; transform-style: preserve-3d; }
-  :root[data-d3="on"] :is(a, button).k-row-main:hover { transform: perspective(700px) translateZ(10px) rotateX(2deg); }
-  :root[data-d3="on"] .avatar:hover { transform: perspective(300px) rotateY(18deg) scale(1.05); transition: transform .35s var(--spring); }
+  :root[data-d3="on"] :is(a, button).k-row-main { transition: transform .25s var(--spring), background .2s; }
+  :root[data-d3="on"] :is(a, button).k-row-main:hover { transform: translateY(-2px) scale(1.01); }
+  :root[data-d3="on"] .avatar:hover { transform: rotate(-6deg) scale(1.06); transition: transform .35s var(--spring); }
 }
 
-/* big emoji, stats and tiles: a touch of depth */
-:root[data-d3="on"] :is(.k-stat, .stat, .tile) { transform-style: preserve-3d; }
 
 /* ── glow: soft ──────────────────────────────────────────────────────────── */
 :root[data-glow="soft"] .btn:not(.ghost):not(.line):not(.danger),

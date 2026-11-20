@@ -140,7 +140,6 @@ main { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 8px 18px
   border: 2px solid color-mix(in srgb, var(--rule) 80%, white);
   box-shadow: 0 6px 0 -2px color-mix(in srgb, var(--rule) 80%, white), 0 14px 30px color-mix(in srgb, var(--me) 12%, transparent);
   transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .25s ease-out;
-  transform-style: preserve-3d;
 }
 [data-mode="dark"] .card { border-color: var(--rule); box-shadow: 0 6px 0 -2px #23171d, 0 14px 30px rgba(0, 0, 0, .3); }
 .card.flat { background: color-mix(in srgb, var(--raised) 60%, transparent); border-style: dashed; box-shadow: none; }
