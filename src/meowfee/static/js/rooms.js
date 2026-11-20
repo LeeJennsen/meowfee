@@ -20,8 +20,12 @@ const visOptions = () => Object.entries(VIS).filter(([k]) => k !== "partner" || 
 const EMOJI = ["📺", "🍿", "🎬", "🎵", "🎮", "🎤", "📚", "💃", "😂", "🌙", "☕", "🐱"];
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
 
-// a friend started a watch-together room with you
-bus.on("ws:room", (m) => { if (m.type === "invite" && m.room) toast(`🍿 ${m.name || "A friend"} invited you to watch together`, { big: true, action: { label: "Join", fn: () => { location.hash = `#/rooms/${m.room}`; } } }); });
+// a friend started a watch-together room with you, or your partner opened "Our room"
+bus.on("ws:room", (m) => {
+  if (m.type !== "invite" || !m.room || location.hash === `#/rooms/${m.room}`) return;
+  const text = m.partner ? `💞 ${m.name || "Your partner"} is in your room` : `🍿 ${m.name || "A friend"} invited you to watch together`;
+  toast(text, { big: true, action: { label: "Join", fn: () => { location.hash = `#/rooms/${m.room}`; } } });
+});
 
 /** Open (making it the first time) your room with your partner. */
 export async function openPartnerRoom() {
@@ -275,9 +279,12 @@ async function roomScreen(view, id) {
     try {
       if (!C.on) return;
       if (m.kind === "offer") {
-        let pc = C.pcs.get(m.from);
-        if (pc && pc.signalingState === "have-local-offer") { if (me < m.from) return; dropPeer(m.from); pc = null; }  // both offered: the lower id wins
-        pc = callPc(m.from);
+        // we never renegotiate, so an offer always means a fresh connection (they rejoined, e.g.
+        // to turn the camera on): drop the old one. If both offered at once, the lower id wins.
+        const old = C.pcs.get(m.from);
+        if (old && old.signalingState === "have-local-offer" && me < m.from) return;
+        if (old) dropPeer(m.from);
+        const pc = callPc(m.from);
         await pc.setRemoteDescription(m.sdp);
         await pc.setLocalDescription(await pc.createAnswer());
         tell({ type: "sig", chan: "call", to: m.from, kind: "answer", sdp: pc.localDescription.toJSON() });
@@ -287,10 +294,12 @@ async function roomScreen(view, id) {
   }
   async function joinCall(withCamera) {
     if (!navigator.mediaDevices?.getUserMedia) return toast("Voice and camera need a browser with microphone access (and https)");
+    const wasOn = C.on, muted = C.on && C.muted;  // switching the camera on keeps you muted if you were
     if (C.on) leaveCall(false);
     try { C.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: withCamera ? { facingMode: "user", width: 640 } : false }); }
-    catch { return toast(withCamera ? "Couldn't use the camera or microphone" : "Couldn't use the microphone"); }
-    C.on = true; C.muted = false; C.camOff = false; C.members.add(me);
+    catch { if (wasOn) tell({ type: "call", on: false }); return toast(withCamera ? "Couldn't use the camera or microphone" : "Couldn't use the microphone"); }
+    C.on = true; C.muted = muted; C.camOff = false; C.members.add(me);
+    C.local.getAudioTracks().forEach((t) => (t.enabled = !muted));
     if (C.local.getVideoTracks().length) { const t = tileFor(me); t.v.srcObject = C.local; t.v.muted = true; t.v.play().catch(() => {}); t.el.classList.add("me"); }
     tell({ type: "call", on: true }); paintCall(); paintPeople();
   }
@@ -326,7 +335,7 @@ async function roomScreen(view, id) {
       return;
     }
     if (m.type === "bye") { C.members.delete(m.from); dropPeer(m.from); refreshPeople(); R.pcs.get(m.from)?.close(); R.pcs.delete(m.from); return; }
-    if (m.type === "call") { if (m.on) { C.members.add(m.from); if (C.on) offerTo(m.from); } else { C.members.delete(m.from); dropPeer(m.from); } paintPeople(); paintCall(); return; }
+    if (m.type === "call") { if (m.on) { C.members.add(m.from); dropPeer(m.from); if (C.on) offerTo(m.from); } else { C.members.delete(m.from); dropPeer(m.from); } paintPeople(); paintCall(); return; }
     if (m.type === "here") { const src = parseLink(m.src?.url); if (src && (!R.src || R.src.url !== src.url)) { load(src, false); setTimeout(() => applyState(m), 1500); } else applyState(m); return; }
     if (m.type === "load") { const src = parseLink(m.src?.url); if (src) { load(src, false); toast(`${m.name} started something 🎬`); } return; }
     if ((m.type === "state" || m.type === "tick") && R.player) { if (m.type === "tick" && Math.abs(R.player.time() - (m.pos + (Date.now() - m.sent) / 1000)) < 2) return; applyState(m); return; }
