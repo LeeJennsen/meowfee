@@ -206,3 +206,30 @@ def test_partner_reminder(client, pair):
     assert b.get("/api/me").json()["user"]["profile"]["cycle_notified"]["kinds"] == ["partner-period"]
     _run_reminders(client, datetime(2026, 11, 22, 9, 2, 30))  # once a day
     assert b.get("/api/me").json()["user"]["profile"]["cycle_notified"]["kinds"] == ["partner-period"]
+
+
+def test_full_logs_are_opt_in_and_never_include_intimacy(pair):
+    a, b = pair
+    _track(a)
+    _log_history(a)
+    a.patch("/api/me", json={"profile": {"cycle_share": True}}, headers=H)
+    assert "history" not in b.get("/api/cycle/partner").json()["share"]
+    # the logs switch only works together with sharing itself
+    a.patch("/api/me", json={"profile": {"cycle_share": False, "cycle_share_logs": True}}, headers=H)
+    assert b.get("/api/cycle/partner").json()["share"] is None
+    a.patch("/api/me", json={"profile": {"cycle_share": True}}, headers=H)
+    s = b.get("/api/cycle/partner").json()["share"]
+    h = s["history"]
+    assert len(h["periods"]) == 3 and h["cycles"] == [28, 28] and h["irregular"] is False
+    assert h["logs"] and all("sex" not in x for x in h["logs"])
+    assert any(x.get("notes") == "secret" and x.get("temp") == 36.5 for x in h["logs"])
+    assert b.get("/api/items/cycle").json() == []  # raw items stay private
+    # irregular cycles are flagged
+    for x in _days(["2026-12-20", "2027-02-10"], 3):
+        a.post("/api/items/cycle", json=x, headers=H)
+    h = cycle.history(
+        _days(["2026-01-01", "2026-01-29", "2026-02-26", "2026-04-10"]),
+        cycle.predict(_days(["2026-01-01", "2026-01-29", "2026-02-26", "2026-04-10"]), {}, date(2026, 4, 11)),
+        date(2026, 4, 11),
+    )
+    assert h["irregular"] is True

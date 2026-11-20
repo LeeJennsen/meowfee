@@ -10,8 +10,10 @@ Who sees what: cycle logs are only ever their author's. Tracking needs explicit
 consent (recorded on the profile, `cycle_consent`). A partner gets a summary that
 the server works out here, and only the parts the tracker chose to share:
 phase & next period (the base), and optionally the fertile window, today's
-moods and today's symptoms. Raw logs (intimacy, notes, temperature, tests,
-discharge, the pill) are never shared.
+moods and today's symptoms. With the separate "full logs" choice the partner
+also gets the period history, cycle lengths and the last six months of day logs
+(flow, moods, symptoms, discharge, temperature, tests, the pill, notes) so they
+can follow irregularities. Intimacy is never shared.
 """
 
 from __future__ import annotations
@@ -32,7 +34,12 @@ SHARE_EXTRAS = {
     "fertile": "cycle_share_fertile",
     "mood": "cycle_share_mood",
     "symptoms": "cycle_share_symptoms",
+    "logs": "cycle_share_logs",
 }
+# What "share my full logs" includes per day. Intimacy (`sex`) is never in it.
+LOG_FIELDS = ("flow", "moods", "symptoms", "discharge", "temp", "test", "pill", "notes", "ended")
+LOG_DAYS = 180
+IRREGULAR_SPREAD = 7  # days between the shortest and longest recent cycle
 # Profile keys about someone's cycle: never sent to their partner, wiped by "delete all".
 _OWN_KEYS = ("period_len", "luteal_len")
 
@@ -147,7 +154,29 @@ def shared_summary(days: list[dict[str, Any]], profile: dict[str, Any], today: d
         out["moods"] = [str(m) for m in (log.get("moods") or [])][:12]
     if profile.get(SHARE_EXTRAS["symptoms"]):
         out["symptoms"] = [str(m) for m in (log.get("symptoms") or [])][:30]
+    if profile.get(SHARE_EXTRAS["logs"]):
+        out["history"] = history(days, pred, today)
     return out
+
+
+def history(days: list[dict[str, Any]], pred: dict[str, Any], today: date) -> dict[str, Any]:
+    """Period history, cycle lengths and recent day logs, for a partner who was given the full logs."""
+    cycles = pred["cycles"][-12:]
+    since = (today - timedelta(days=LOG_DAYS)).isoformat()
+    logs = []
+    for d in sorted(days, key=lambda x: str(x.get("day"))):
+        if str(d.get("day")) < since:
+            continue
+        row = {k: d[k] for k in LOG_FIELDS if d.get(k) not in (None, "", [])}
+        if row:
+            logs.append({"day": d["day"], **row})
+    return {
+        "periods": [{"start": a.isoformat(), "end": b.isoformat(), "days": (b - a).days + 1} for a, b in pred["periods"][-12:]],
+        "cycles": cycles,
+        "avg_cycle": round(sum(cycles) / len(cycles)) if cycles else None,
+        "irregular": len(cycles) >= 3 and max(cycles) - min(cycles) > IRREGULAR_SPREAD,
+        "logs": logs,
+    }  # fmt: skip
 
 
 def local_today(ctx: Ctx) -> date:
