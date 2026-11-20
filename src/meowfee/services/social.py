@@ -874,7 +874,9 @@ def _thumb(p: SocialPost) -> str | None:
 
 
 # ── media ───────────────────────────────────────────────────────────────────
-async def upload(ctx: Ctx, user: User, kind: str, content_type: str, body: bytes) -> dict[str, Any]:
+async def upload(
+    ctx: Ctx, user: User, kind: str, content_type: str, body: bytes, filename: str = ""
+) -> dict[str, Any]:
     """Store a photo, video or voice note for a post, story, chat or your profile picture.
     It's only reachable by others once it's attached to something they may see."""
     await viewer(ctx, user)
@@ -883,6 +885,8 @@ async def upload(ctx: Ctx, user: User, kind: str, content_type: str, body: bytes
     await _limit(ctx, f"upload:{user.id}", 120, 3600, "uploads")
     ct = (content_type or "").split(";")[0].strip().lower()
     ct = mediamod.TYPE_ALIASES.get(ct, ct)
+    if ct in mediamod.UNKNOWN_TYPES and kind == "chat":  # e.g. Office files on some browsers
+        ct = mediamod._sniff(body[:1024], filename or "") or ct
     if ct not in ALLOWED[kind]:
         raise Unsupported(
             "Photos"
@@ -1453,10 +1457,11 @@ async def _chat_out(ctx: Ctx, v: Viewer, chat: SocialChat, me_m: SocialChatMembe
         or 0
     )
     blocked = chat.kind == "dm" and others and others[0].user_id in v.blocked
+    friend = chat.kind == "dm" and others and others[0].user_id in v.friends
     return {
         "id": chat.id, "kind": chat.kind, "title": title, "avatar": avatar, "state": me_m.state, "role": me_m.role,
         "muted": me_m.muted, "unread": unread, "at": epoch(chat.last_at), "blocked": bool(blocked),
-        "last": _msg_out(last) if last else None,
+        "friend": bool(friend), "last": _msg_out(last) if last else None,
         "members": [{**person_out(*people[m.user_id]), "role": m.role, "state": m.state, "last_read": m.last_read}
                     for m in mems if m.user_id in people],
     }  # fmt: skip
@@ -1551,6 +1556,23 @@ async def _system(ctx: Ctx, chat: SocialChat, uid: int, text: str) -> None:
     await _broadcast(ctx, chat.id, {"what": "message", "message": _msg_out(m)})
 
 
+async def call_line(ctx: Ctx, caller: int, callee: int, text: str, meta: dict[str, Any]) -> None:
+    """A line about a call (how long, missed, declined) in the two friends' chat. Only the
+    server writes these, from the call signalling, so nobody can fake one."""
+    mine = select(SocialChatMember.chat_id).where(SocialChatMember.user_id == caller)
+    theirs = select(SocialChatMember.chat_id).where(SocialChatMember.user_id == callee)
+    chat = await ctx.db.scalar(
+        select(SocialChat).where(SocialChat.kind == "dm", SocialChat.id.in_(mine), SocialChat.id.in_(theirs))
+    )
+    if chat is None:
+        return
+    m = SocialMessage(chat_id=chat.id, user_id=caller, kind="call", body=text[:120], meta=meta)
+    ctx.db.add(m)
+    chat.last_at = utcnow()
+    await ctx.db.commit()
+    await _broadcast(ctx, chat.id, {"what": "message", "message": _msg_out(m)})
+
+
 async def _broadcast(ctx: Ctx, chat_id: int, payload: dict[str, Any], *, skip: int | None = None) -> None:
     ids = [m.user_id for m in await _chat_members(ctx, chat_id) if m.state != "left" and m.user_id != skip]
     await ctx.hub.send(ids, {"t": "social", "chat": chat_id, **payload})
@@ -1609,13 +1631,6 @@ async def send(ctx: Ctx, user: User, chat_id: int, body: dict[str, Any]) -> dict
         meta["type"] = files[0]["type"]
         meta["name"] = mediamod.SAFE_NAME.sub("", str(body.get("name") or "")).strip()[:150] or "file"
         meta["size"] = max(0, min(int(body.get("size") or 0), 1 << 32))
-    elif kind == "call":  # a line in the chat about a call: how long, or missed
-        if chat.kind != "dm":
-            raise BadRequest("Calls are one to one")
-        meta["video"] = bool(body.get("video"))
-        meta["missed"] = bool(body.get("missed"))
-        meta["seconds"] = max(0, min(int(body.get("seconds") or 0), 86400))
-        text = text[:120]
     elif kind == "post":
         post = await _visible_post(ctx, v, int(body.get("post") or 0))
         meta["post"] = post.id

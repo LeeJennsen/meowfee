@@ -7,6 +7,7 @@ import { S, BASE, CHATS, chatHref, openPerson, sapi, post, del, avatar, nameOf, 
 import { startRecording, voicePlayer, waveform } from "../chat/voice.js";
 import { clock, fileSize, fileIcon } from "../chat/format.js";
 import { startCall } from "../chat/calls.js";
+import { plainIcon } from "../app/icons.js";
 
 const QUICK = ["❤️", "😂", "😮", "😢", "🙏", "👍"];
 const chatAvatar = (c) => avatar({ name: c.title, avatar: c.avatar });
@@ -101,10 +102,12 @@ export async function conversation(view, chatId, setTitle) {
     h("button.icon-btn.chat-back", { type: "button", "aria-label": "All chats", onclick: () => (location.hash = CHATS) }, glyph("back")),
     chatAvatar(chat),
     h("div.grow", h("b.no-i18n", chat.title), h("small.muted.no-i18n", chat.kind === "group" ? chat.members.filter((m) => m.state === "active").map((m) => m.name.split(" ")[0]).join(", ") : `@${chat.members.find((m) => m.id !== me)?.username || ""}`)),
-    chat.kind === "dm" && chat.state === "active" && !chat.blocked && other() ? h("button.icon-btn", { type: "button", "aria-label": "Voice call", onclick: () => call(false) }, "📞") : null,
-    chat.kind === "dm" && chat.state === "active" && !chat.blocked && other() ? h("button.icon-btn", { type: "button", "aria-label": "Video call", onclick: () => call(true) }, "🎥") : null,
+    canCall() ? h("button.icon-btn", { type: "button", "aria-label": "Voice call", onclick: () => call(false) }, plainIcon("phone")) : null,
+    canCall() ? h("button.icon-btn", { type: "button", "aria-label": "Video call", onclick: () => call(true) }, plainIcon("video")) : null,
     h("button.icon-btn", { type: "button", "aria-label": "Chat settings", onclick: settings }, glyph("more")));
   const other = () => chat.members.find((m) => m.id !== me);
+  // calls are between friends only (the server refuses the rest)
+  const canCall = () => chat.kind === "dm" && chat.state === "active" && !chat.blocked && !!chat.friend && !!other();
   const call = (video) => {
     const o = other();
     if (o) startCall(video, { peer: { id: o.id, name: o.name, avatar: o.avatar || null }, chat: chatId });
@@ -155,7 +158,7 @@ export async function conversation(view, chatId, setTitle) {
         h("span.c-mfile-ic", fileIcon(m.meta.type, m.meta.name || "")), h("span.c-mfile-t", h("b", m.meta.name || "File"), h("small.muted", fileSize(m.meta.size || 0)))));
       else if (m.kind === "call") body.append(h("div.c-mcall.no-i18n" + (m.meta.missed ? ".missed" : ""), m.body || "Call"));
       else if (m.kind === "post") body.append(sharedPost(m.meta.post));
-      if (m.body) body.append(rich(m.body, "div.c-mtext"));
+      if (m.body && m.kind !== "call") body.append(rich(m.body, "div.c-mtext"));
     }
     const reacts = Object.entries(m.reactions || {}).filter(([, us]) => us.length);
     const el = h("div.c-b" + (mine ? ".mine" : "") + (first ? ".first" : ""), { "data-id": m.id },
@@ -213,7 +216,7 @@ export async function conversation(view, chatId, setTitle) {
     { emoji: "🖼️", label: "Photo or video from your device", onclick: () => sendFile() },
     { emoji: "📎", label: "File", sub: "PDF, Office documents, ZIP, text…", onclick: () => sendFile("*/*", "", true) },
   ]) }, glyph("add"));
-  const camBtn = h("button.icon-btn.cam", { type: "button", "aria-label": "Camera", onclick: () => sendFile("image/*", "environment") }, "📷");
+  const camBtn = h("button.icon-btn.cam", { type: "button", "aria-label": "Camera", onclick: () => sendFile("image/*", "environment") }, plainIcon("camera"));
   const swap = () => { const has = !!input.value.trim(); sendBtn.classList.toggle("hidden", !has && !editing); micBtn.classList.toggle("hidden", has || !!editing); camBtn.classList.toggle("hidden", has || !!editing); };
   function setReply(m) {
     replyTo = m; editing = null;
@@ -236,7 +239,11 @@ export async function conversation(view, chatId, setTitle) {
       input.value = ""; setReply(null); quoteBox.replaceChildren(); swap(); bottom();
     } catch (e) { fail(e); } finally { sendBtn.disabled = false; }
   }
-  const EXT = { pdf: "application/pdf", zip: "application/zip", txt: "text/plain", csv: "text/csv", mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
+  const EXT = { pdf: "application/pdf", zip: "application/zip", txt: "text/plain", csv: "text/csv", mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm",
+    doc: "application/msword", xls: "application/vnd.ms-excel", ppt: "application/vnd.ms-powerpoint",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" };
   async function sendFile(accept = "image/*,video/mp4,video/webm,video/quicktime", capture = "", any = false) {
     const f = await pickFile(accept, capture);
     if (!f) return;

@@ -153,6 +153,7 @@ async function onSignal(m) {
   } else if (m.type === "hangup") endCall("Call ended");
   else if (m.type === "decline") { logCall(`📞 ${peerName()} declined the call`, { missed: true, video: !!call?.video }); endCall("Declined"); }
   else if (m.type === "busy") endCall(`${peerName()} is on another call`);
+  else if (m.type === "unavailable") { const who = peerName(); endCall("Unavailable"); toast(`${who} can't take calls from you right now`); }
   else if (m.type === "video") { call.theirCam = !!m.on; call.ui.ui.classList.toggle("has-video", !!m.on); if (!call.compact) call.ui.info.classList.toggle("hidden", !!m.on); }
   else if (m.type === "screen") { call.ui.ui.classList.toggle("their-screen", !!m.on); call.ui.ui.classList.toggle("has-video", !!m.on || !!call.theirCam); call.ui.info.classList.toggle("hidden", !!m.on || call.video); if (m.on) toast(`🖥️ ${peerName()} is sharing their screen`); }
   else if (m.type === "renegotiate") {   // they added their screen to a voice call
@@ -323,10 +324,7 @@ async function stopShare() {
 }
 
 function logCall(text, meta = {}) {
-  if (call?.peer) {   // a friend: the line goes into your chat with them
-    if (call.chat) post(`/api/social/chats/${call.chat}/messages`, { kind: "call", body: text, ...meta }).catch(() => {});
-    return;
-  }
+  if (call?.peer) return;   // a friend: the server writes the line in your chat from the call itself
   post("/api/messages", { kind: "call", body: text, meta }).catch(() => {});
 }
 

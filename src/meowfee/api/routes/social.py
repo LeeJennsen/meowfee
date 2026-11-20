@@ -79,9 +79,6 @@ class MessageIn(BaseModel):
     duration: Annotated[float, Field(ge=0, le=3600)] | None = None
     name: Annotated[str, Field(max_length=200)] = ""
     size: Annotated[int, Field(ge=0)] = 0
-    video: bool = False
-    missed: bool = False
-    seconds: Annotated[int, Field(ge=0, le=86400)] = 0
     peaks: Annotated[list[int], Field(max_length=64)] = []
 
 
@@ -125,7 +122,7 @@ async def summary(user: UserDep, ctx: CtxDep):
 
 # ── files ──
 @router.post(f"{P}/upload")
-async def upload(request: Request, user: UserDep, ctx: CtxDep, kind: str = "post"):
+async def upload(request: Request, user: UserDep, ctx: CtxDep, kind: str = "post", name: str = ""):
     limit = ctx.settings.max_upload_mb * 1024 * 1024
     if int(request.headers.get("content-length") or 0) > limit:
         raise TooLarge(f"The file is larger than {ctx.settings.max_upload_mb} MB")
@@ -135,7 +132,8 @@ async def upload(request: Request, user: UserDep, ctx: CtxDep, kind: str = "post
         if size > limit:
             raise TooLarge(f"The file is larger than {ctx.settings.max_upload_mb} MB")
         chunks.append(chunk)
-    return await s.upload(ctx, user, kind, request.headers.get("content-type", ""), b"".join(chunks))
+    ct = request.headers.get("content-type", "")
+    return await s.upload(ctx, user, kind, ct, b"".join(chunks), name[:200])
 
 
 @router.get("/social/media/{name}")
