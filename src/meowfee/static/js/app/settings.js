@@ -29,6 +29,8 @@ import { lockSupported, lockEnabled, lockAfter, setPin, setLockAfter, clearPin }
 import { homeSections, homeHidden, setHomeHidden } from "./home.js";
 import { THEMES } from "../data.js";
 import { seasonChoices } from "./seasons.js";
+import { dashboard } from "./dashboard.js";
+import { segmented } from "../ui/kit.js";
 import { authScreen, logout, refreshMe, providerButton } from "./session.js";
 import { themeGet, themeSet, lookGet, ensureCalmFonts } from "./theme.js";
 import { toolIcon } from "./icons.js";
@@ -491,17 +493,20 @@ async function adminPage(view) {
     } catch (e) { list.replaceChildren(h("li", h("small.muted", e.message))); }
   };
   q.addEventListener("input", () => { clearTimeout(q.t); q.t = setTimeout(load, 300); });
-  let ov = {};
-  try { ov = await api("/api/admin/overview"); } catch (e) { fail(e); }
-  const stat = (n, l) => h("div.map-stat", h("b", String(n ?? "—")), h("small", l));
-  fill(view,
-    h("div.card", h("h3", "This server"),
-      h("div.map-stats", stat(ov.users, "accounts"), stat(ov.active_7d, "active this week"), stat(ov.couples, "spaces"), stat(ov.suspended, "suspended")),
-      h("div.map-stats", stat(ov.messages, "messages"), stat(ov.items, "entries"), stat(`${ov.media_mb ?? 0} MB`, "photos & files")),
-      h("small.muted", "Sign-ups, last 14 days: " + (ov.signups || []).map((d) => d.signups).join(" · "))),
-    h("div.card", h("h3", "Accounts"), h("p.muted", h("small", "You can see accounts and suspend misuse. You can't see anyone's messages, photos, notes or location.")), q, list));
-  load();
+  const body = h("div.stack");
+  const tabs = h("div");
+  const show = async (tab) => {
+    adminTab = tab;
+    tabs.replaceChildren(segmented([["dash", "Dashboard", "chart"], ["people", "Accounts", "users"], ["news", "Announcements", "updates"]], tab, show, { label: "Admin" }));
+    if (tab === "dash") { const box = h("div.stack.dash"); body.replaceChildren(box); await dashboard(box); }
+    else if (tab === "people") { body.replaceChildren(h("div.card", h("h3", "Accounts"), h("p.muted", h("small", "You can see accounts and suspend misuse. You can't see anyone's messages, photos, notes or location.")), q, list)); load(); }
+    else body.replaceChildren(h("div.card", h("h3", "Announcements"), h("p.muted", "Tell everyone about new features, updates, fixes and plans. They appear on the Updates page (in the menu), with a badge and a short note when people open the app."),
+      h("a.btn.block", { href: "#/updates" }, "Open Updates to write one")));
+  };
+  fill(view, tabs, body);
+  show(adminTab);
 }
+let adminTab = "dash";
 
 // ── privacy & data ─────────────────────────────────────────────────────────
 function privacyPage(view) {

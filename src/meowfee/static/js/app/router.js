@@ -25,6 +25,7 @@ import { initLayout, toggleSidebar, closeDrawer, applyWallpaper, avatarFill } fr
 import { tapProfile } from "./profile.js";
 import { initUpdates, needsReload, reloadNow } from "./update.js";
 import { initSeasons, applySeason } from "./seasons.js";
+import { updatesRoutes, initAnnouncements, paintBadge as paintUpdates, countArea } from "./updates.js";
 import { startI18n } from "../core/i18n.js";
 import { initSleepDetect } from "../life/sleepdetect.js";
 import { initFabLayer } from "./fablayer.js";
@@ -48,7 +49,7 @@ function dockItems() {
   return keys.map((k) => [k, navLabel(k, NAV.find((x) => x[0] === k)[2])]);
 }
 export const routes = { home: { title: () => "Meowfee", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/home" },
-  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes, ...feedbackRoutes, ...communityRoutes, ...friendsRoutes };
+  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes, ...feedbackRoutes, ...communityRoutes, ...friendsRoutes, ...updatesRoutes };
 
 // Live 2-player games need someone on the other side. Nothing else is locked:
 // on your own, Chat is your notes and the Map shows your places.
@@ -92,6 +93,7 @@ export function startApp() {
     initCommunity();
     initUpdates();
     initSeasons();   // holiday themes (Christmas, CNY, Raya, Deepavali…)
+    initAnnouncements();   // the Updates page: badge, and a note about anything new
     bus.on("prefs", () => applySeason({ greet: false }));
     loadItems("sound").then(() => syncMyMusic()).catch(() => {});   // your own music for "My music"
     bus.on("prefs", () => { if (document.querySelector(".topbar")) { shell(); route({ keepScroll: true }); } });   // settings arrived from your account: redraw in place
@@ -126,7 +128,7 @@ function toggleGroup(k, el) {
 function sidebar() {
   const sameClose = (e) => { if (e.currentTarget.getAttribute("href") === location.hash) closeDrawer(); };
   const link = (k, l) => h("a.side-link", { href: `#/${k}`, "data-k": k, onclick: sameClose }, h("span.i", placeIcon(k)), h("span.l", l),
-    k === "chat" ? h("span.badge.hidden", { id: "side-chat-badge" }) : k === "community" ? h("span.badge.hidden", { id: "side-community-badge" }) : k === "friends" ? h("span.badge.hidden", { id: "side-friends-badge" }) : null);
+    k === "chat" ? h("span.badge.hidden", { id: "side-chat-badge" }) : k === "community" ? h("span.badge.hidden", { id: "side-community-badge" }) : k === "friends" ? h("span.badge.hidden", { id: "side-friends-badge" }) : k === "updates" ? h("span.badge.hidden", { id: "side-updates-badge" }) : null);
   const group = (k, l) => {
     const isOpen = openGroups().includes(k);
     const el = h("div.side-group" + (isOpen ? ".open" : ""), { "data-k": k },
@@ -146,7 +148,7 @@ function sidebar() {
     h("div.side-head",
       h("a.side-brand", { href: "#/home", onclick: sameClose }, h("span.side-title", h("img.side-icon", { src: "/static/icon.svg", alt: "" }), h("span.side-logo", wordmark())), store.partner ? h("span.l.side-sub", `you & ${store.partner.display_name}`) : null),
       h("button.side-collapse", { onclick: toggleSidebar, "aria-label": "Collapse or expand the menu", title: "Collapse menu" }, "«")),
-    h("nav.side-nav", NAV.filter(([k]) => k !== "community" || store.features?.community).map(([k, , l]) => (SUBS[k] ? group(k, navLabel(k, l)) : link(k, navLabel(k, l)))), link("feedback", "Feedback")),
+    h("nav.side-nav", NAV.filter(([k]) => k !== "community" || store.features?.community).map(([k, , l]) => (SUBS[k] ? group(k, navLabel(k, l)) : link(k, navLabel(k, l)))), link("updates", "Updates"), link("feedback", "Feedback")),
     h("div.side-sep"),
     h("a.side-me", { href: "#/settings", onclick: sameClose, "data-k": "settings" }, tapProfile(h("span.avatar.sm", avatarFill(me)), "me"), h("span.l", me?.display_name || ""), h("span.side-me-sub", "Settings")));
 }
@@ -202,6 +204,7 @@ export function shell() {
   );
   updateBadge();
   paintFriendsBadge();
+  paintUpdates();
   updateBell();
   watchTitle();
 }
@@ -252,6 +255,7 @@ export function route({ keepScroll = false } = {}) {
     requestAnimationFrame(tryScroll);
   };
   current = key;
+  countArea(key === "life" || key === "settings" ? parts.slice(0, 2).join("/") : key);
   $(".topbar .title").textContent = r.title(params);
   $(".topbar .title").classList.toggle("brand", key === "home");
   fitTitle();

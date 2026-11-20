@@ -313,5 +313,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ws,
     ):
         app.include_router(r.router)
+    app.include_router(admin.public)  # announcements and usage counts
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

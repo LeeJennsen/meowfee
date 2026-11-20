@@ -1,6 +1,9 @@
 from .base import Base, Database
 from .models import (
+    ActivityDay,
+    Announcement,
     AuthCode,
+    AuthEvent,
     CaptureLink,
     Couple,
     Feedback,
@@ -28,11 +31,15 @@ from .models import (
     SocialProfile,
     SocialReport,
     SocialStoryView,
+    UsageDay,
     User,
 )
 
 __all__ = [
+    "ActivityDay",
+    "Announcement",
     "AuthCode",
+    "AuthEvent",
     "Base",
     "CaptureLink",
     "Couple",
@@ -62,5 +69,6 @@ __all__ = [
     "SocialProfile",
     "SocialReport",
     "SocialStoryView",
+    "UsageDay",
     "User",
 ]

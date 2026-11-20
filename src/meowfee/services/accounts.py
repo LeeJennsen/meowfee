@@ -13,10 +13,10 @@ from sqlalchemy import delete, select
 from meowfee.core import security
 from meowfee.core.errors import BadRequest, Conflict, Forbidden, NotFound, TooMany, Unauthorized
 from meowfee.core.time import epoch, utcnow
-from meowfee.db import Item, LocationPoint, Media, Message, Session, User
+from meowfee.db import AuthEvent, Item, LocationPoint, Media, Message, Session, User
 from meowfee.schemas.api import MePatch
 
-from . import live
+from . import analytics, live
 from .context import Ctx
 from .people import notify_partner, partner_of
 from .serialize import couple_out, item_out, message_out, user_out
@@ -74,7 +74,7 @@ async def register(
         ctx, username, password, display_name, email=email, email_verified=email_verified
     )
     accept_terms_now(user)
-    return await _new_session(ctx, user, device)
+    return await _new_session(ctx, user, device, how=("signup", "password"))
 
 
 TERMS_NEEDED = "Please confirm you're 18 or older and agree to the Terms of use and Privacy policy"
@@ -202,7 +202,7 @@ async def login(ctx: Ctx, username: str, password: str, client: str, user_agent:
         .where(Session.user_id == user.id, Session.user_agent == (user_agent or "")[:200])
         .limit(1)
     )
-    token = await _new_session(ctx, user, (user_agent, client))
+    token = await _new_session(ctx, user, (user_agent, client), how=("signin", "password"))
     if not known:  # a device this account hasn't used before
         from . import mail
 
@@ -246,13 +246,18 @@ def device_name(ua: str) -> str:
     return f"{browser} on {os_}" if os_ else browser
 
 
-async def session_for(ctx: Ctx, user: User, device: tuple[str, str] = ("", "")) -> str:
-    return await _new_session(ctx, user, device)
+async def session_for(
+    ctx: Ctx, user: User, device: tuple[str, str] = ("", ""), how: tuple[str, str] = ("signin", "other")
+) -> str:
+    return await _new_session(ctx, user, device, how)
 
 
-async def _new_session(ctx: Ctx, user: User, device: tuple[str, str] = ("", "")) -> str:
+async def _new_session(
+    ctx: Ctx, user: User, device: tuple[str, str] = ("", ""), how: tuple[str, str] = ("signin", "other")
+) -> str:
     token, token_hash = security.new_session_token()
     user_agent, ip = device
+    ctx.db.add(AuthEvent(user_id=user.id, kind=how[0], method=how[1][:16]))
     ctx.db.add(
         Session(
             token_hash=token_hash,
@@ -290,6 +295,7 @@ async def user_for_token(ctx: Ctx, token: str | None) -> User | None:
         session.last_used_at = now
         session.expires_at = now + timedelta(days=ctx.settings.session_days)
         await ctx.db.commit()
+    await analytics.seen(ctx, user.id, session.user_agent or "")
     return user
 
 

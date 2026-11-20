@@ -129,7 +129,7 @@ async def sign_in(
     if user and user.disabled:
         raise Forbidden("This account is suspended")
     if user:
-        return await accounts.session_for(ctx, user, device)
+        return await accounts.session_for(ctx, user, device, how=("signin", provider))
     # meowfee doesn't verify the emails people type in, so an account showing this email
     # proves nothing: never sign into it from Google (that would let someone set up an
     # account with your email in advance and catch your Google sign-in).
@@ -147,4 +147,4 @@ async def sign_in(
     )
     new = await accounts.create_user(ctx, "", None, info["name"], email=email)
     ctx.db.add(Identity(user_id=new.id, provider=provider, subject=info["sub"], email=info["email"] or None))
-    return await accounts.session_for(ctx, new, device)  # commits
+    return await accounts.session_for(ctx, new, device, how=("signup", provider))  # commits

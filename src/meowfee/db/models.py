@@ -237,6 +237,57 @@ class CaptureLink(Base):
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 
+class ActivityDay(Base):
+    """Someone used Meowfee on this day (for the admin dashboard: active users, retention).
+    One row per person per day; no content, no times beyond the day."""
+
+    __tablename__ = "activity_days"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True, index=True)  # YYYY-MM-DD (UTC)
+    platform: Mapped[str] = mapped_column(
+        String(16), default="web"
+    )  # android | ios | windows | mac | linux | web
+
+
+class AuthEvent(Base):
+    """A sign-up or sign-in, and how (for the dashboard)."""
+
+    __tablename__ = "auth_events"
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # signup | signin
+    method: Mapped[str] = mapped_column(String(16), default="password")
+    at: Mapped[datetime] = mapped_column(TS, default=utcnow, index=True)
+
+
+class UsageDay(Base):
+    """How often someone opened each part of the app on a day (e.g. "chat", "life/budget")."""
+
+    __tablename__ = "usage_days"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    area: Mapped[str] = mapped_column(String(40), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Announcement(Base):
+    """News from the team: new features, updates, fixes and plans (Updates page)."""
+
+    __tablename__ = "announcements"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text, default="")
+    kind: Mapped[str] = mapped_column(String(12), default="feature")  # feature | update | fix | plan | notice
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
 class Pet(Base):
     """Each person's pet: its needs, bond, coins, what it owns and its room.
 

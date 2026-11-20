@@ -142,6 +142,7 @@ const PATHS = {
   radio: '<rect class="f" x="3.5" y="8" width="17" height="12" rx="2.5"/><path d="m7 8 9.5-4.5"/><circle cx="9" cy="14" r="2.6"/><path d="M15 12.5h2.5M15 15.5h2.5"/>',
   headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect class="f" x="3.5" y="14" width="4.5" height="6.5" rx="1.8"/><rect class="f" x="16" y="14" width="4.5" height="6.5" rx="1.8"/>',
   rooms: '<rect class="f" x="3.5" y="5" width="17" height="11" rx="2.5"/><path d="M8.5 20h7M12 16v4"/><path d="m10.5 8.5 4 2-4 2z"/>',
+  updates: '<path class="f" d="M4 10v4h3l8 4.5v-13L7 10z"/><path d="M18 9.5a3.5 3.5 0 0 1 0 5M7 14l1.2 5h2.3l-1-5"/>',
   megaphone: '<path class="f" d="M4 10v4h3l8 4.5v-13L7 10z"/><path d="M18 9.5a3.5 3.5 0 0 1 0 5M7 14l1.2 5h2.3l-1-5"/>',
   chart: '<path d="M4 4.5V19.5h16"/><path class="f" d="M7.5 16v-4M11.5 16V8M15.5 16v-6"/>',
   clock: '<circle class="f" cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -211,7 +212,7 @@ const PATHS = {
 
 // The emoji each icon stands for in the "Classic emoji" style (when the caller gives none).
 export const ICON_EMOJI = {
-  media: "🎬", feedback: "💌", news: "📰", community: "🌐", friends: "👋", facts: "💡", learn: "🎓", voice: "🎙️", library: "📚", talk: "🐱", family: "🌳", rooms: "📺", announcements: "📣", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
+  media: "🎬", feedback: "💌", news: "📰", community: "🌐", friends: "👋", facts: "💡", learn: "🎓", voice: "🎙️", library: "📚", talk: "🐱", family: "🌳", rooms: "📺", announcements: "📣", updates: "📣", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
   add: "➕", edit: "✏️", delete: "🗑️", share: "📤", lock: "🔒", unlock: "🔓", more: "⋯", pin: "📌", star: "⭐", heart: "💗", check: "✔️", close: "✖️",
   chevron: "›", undo: "↩️", repeat: "🔁", swap: "🔁", income: "📥", expense: "📤", download: "📥", filter: "🔎", info: "ℹ️", alert: "⚠️",
   bulb: "💡", sparkle: "✨", clock: "🕒", user: "🙋", users: "👫", grid: "▦", gear: "⚙️", doc: "📜", cup: "☕", glass: "🥛",
