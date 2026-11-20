@@ -95,9 +95,9 @@
 @keyframes neon-breathe { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.15) drop-shadow(0 0 10px var(--g1)); } }
 
 /* motion off: no 3D movement at all (glow stays, it doesn't move) */
-:root[data-fx="off"] :is(.enter > *, .sheet, .toast, .k-tab .ticon, .nav a .i) { animation: none !important; }
+:root[data-fx="off"] :is(#view.enter, .enter > *, .sheet, .toast, .k-tab .ticon, .nav a .i) { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  :root :is(.enter > *, .sheet, .toast, .fab) { animation: none !important; }
+  :root :is(#view.enter, .enter > *, .sheet, .toast, .fab) { animation: none !important; }
 }
 
 /* ── the 3D pet ──────────────────────────────────────────────────────────── */

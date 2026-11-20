@@ -596,6 +596,9 @@ body:has(.nav-live) .cat { display: none; }
 
 /* ── page entrance: 3D stagger ────────────────────────── */
 .enter > *:not(.fab) { animation: enter .7s var(--spring) both; animation-delay: calc(var(--i, 0) * 55ms); transform-origin: 50% 0; }
+/* the whole page also fades in, so changing pages is a soft cross-fade rather than a cut */
+#view.enter { animation: view-fade .3s ease-out both; }
+@keyframes view-fade { from { opacity: 0; } }
 
 /* ── keyframes ────────────────────────────────────────── */
 @keyframes enter { from { opacity: 0; transform: perspective(900px) translateY(26px) rotateX(-18deg) scale(.96); } }
