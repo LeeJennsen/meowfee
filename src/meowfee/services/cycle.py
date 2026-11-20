@@ -63,7 +63,8 @@ def sharing(profile: dict[str, Any]) -> bool:
 def partner_profile(profile: dict[str, Any]) -> dict[str, Any]:
     """A profile as a partner gets it: no cycle settings at all (goal, lengths,
     reminders, consent…), only whether a cycle summary is shared."""
-    out = {k: v for k, v in profile.items() if not is_cycle_key(k)}
+    # your body-plan routine (work hours, sleep, food preferences) is yours alone
+    out = {k: v for k, v in profile.items() if not is_cycle_key(k) and k != "plan"}
     if sharing(profile):
         out["cycle_shared"] = True
     return out
