@@ -1,7 +1,7 @@
 """The community API: profiles, people, friends, follows, blocks, posts, stories,
 comments, likes, chats, notifications and reports. See services/social.py."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse
@@ -71,7 +71,7 @@ class GroupIn(BaseModel):
 
 
 class MessageIn(BaseModel):
-    kind: Annotated[str, Field(max_length=8)] = "text"
+    kind: Annotated[str, Field(max_length=10)] = "text"
     body: Annotated[str, Field(max_length=4000)] = ""
     file: FileRef | None = None
     post: int | None = None
@@ -80,6 +80,18 @@ class MessageIn(BaseModel):
     name: Annotated[str, Field(max_length=200)] = ""
     size: Annotated[int, Field(ge=0)] = 0
     peaks: Annotated[list[int], Field(max_length=64)] = []
+    lib: Annotated[str, Field(max_length=48)] = ""  # one of your saved stickers / GIFs
+    # what the richer kinds carry: view once, effects, polls, events, checklists, places, stickers
+    meta: Annotated[dict[str, Any], Field(max_length=20)] = {}
+
+
+class ActIn(BaseModel):
+    """Answer a poll or an event, or tick / add to a checklist."""
+
+    vote: Annotated[list[int], Field(max_length=12)] | None = None
+    rsvp: Literal["", "yes", "no", "maybe"] | None = None
+    check: Annotated[int, Field(ge=0, le=49)] | None = None
+    add_item: Annotated[str, Field(min_length=1, max_length=120)] | None = None
 
 
 class ReportIn(BaseModel):
@@ -142,11 +154,11 @@ async def media(name: str, request: Request, ctx: CtxDep):
     user = await accounts.user_for_token(ctx, session_token(request))
     if not user:
         raise NotFound("Not found")
-    path, content_type = await s.media_file(ctx, user, name)
+    path, content_type, once = await s.media_file(ctx, user, name)
     docs = content_type.startswith(("image/", "video/", "audio/")) is False
     return FileResponse(path, media_type=content_type, headers={
         **({"Content-Disposition": "attachment"} if docs else {}),
-        "Cache-Control": "private, max-age=86400",
+        "Cache-Control": "no-store" if once else "private, max-age=86400",
         "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'; media-src 'self'",
         "X-Content-Type-Options": "nosniff",
     })  # fmt: skip
@@ -314,6 +326,13 @@ async def chat_messages(chat_id: int, user: UserDep, ctx: CtxDep, before: int | 
     return await s.messages(ctx, user, chat_id, before)
 
 
+@router.get(f"{P}/chats/{{chat_id}}/search")
+async def search_chat(
+    chat_id: int, user: UserDep, ctx: CtxDep, q: str = "", kind: str = "", sender: str = ""
+):
+    return await s.search_messages(ctx, user, chat_id, q, kind, sender)
+
+
 @router.post(f"{P}/chats/{{chat_id}}/messages")
 async def send(chat_id: int, body: MessageIn, user: UserDep, ctx: CtxDep):
     data = body.model_dump()
@@ -345,6 +364,11 @@ async def edit_message(mid: int, body: dict[str, Any], user: UserDep, ctx: CtxDe
 @router.delete(f"{P}/messages/{{mid}}")
 async def unsend(mid: int, user: UserDep, ctx: CtxDep):
     return await s.unsend(ctx, user, mid)
+
+
+@router.post(f"{P}/messages/{{mid}}/act")
+async def act(mid: int, body: ActIn, user: UserDep, ctx: CtxDep):
+    return await s.act(ctx, user, mid, body.model_dump(exclude_none=True))
 
 
 @router.post(f"{P}/messages/{{mid}}/react")

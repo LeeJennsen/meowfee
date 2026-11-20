@@ -17,7 +17,7 @@ import { h, bus, store, toast, fail, sheet, confirmBox } from "../core.js";
 import { toolPage, sectionKey, setToolBase, card, list, row, empty, button, stats, stat, segmented, banner, glyph, choose } from "../ui/kit.js";
 import { S, BASE, CHATS, chatHref, sapi, post, del, patchSocial, loadMe, setUnread, refreshUnread, avatar, nameOf, handle, personRow, rich, when, upload, pickFile, personMenu, report } from "./shared.js";
 import { postCard, composer, postPage, storiesRow } from "./posts.js";
-import { chatList, conversation, newChat } from "./chat.js";
+import { chatList, newChat } from "./chat.js";
 
 const TOOL = "community";
 setToolBase(TOOL, BASE);
@@ -102,11 +102,9 @@ async function page(state, redraw, setCleanup) {
   const ownProfile = sub === "u" && decodeURIComponent(params[1] || "") === S.me.username;
   const key = sub === "chat" ? "chats" : ownProfile ? "me" : sub ? sub : params[0] === "more" ? "more" : sectionKey(params, SECTIONS);
   let body, action = null;
-  if (sub === "chat") {
-    const box = h("div");
-    setCleanup(await conversation(box, Number(params[1]), (t) => { const el = document.querySelector(".topbar .title"); if (el) el.textContent = t; }));
-    queueMicrotask(paintBadges);
-    return toolPage({ tool: TOOL, sections: SECTIONS, current: "chats", cls: "community c-chatpage", banners: null }, box);
+  if (sub === "chat") {   // chats with friends open in Chat, with everything the partner chat has
+    location.replace(chatHref(Number(params[1])));
+    return h("div");
   }
   if (sub === "u") body = await profilePage(decodeURIComponent(params[1] || ""), redraw);
   else if (sub === "post") body = await postPage(Number(params[1]), redraw);

@@ -27,9 +27,10 @@ from typing import Any
 
 from sqlalchemy import and_, delete, false, func, or_, select, update
 
-from meowfee.core.errors import BadRequest, Forbidden, NotFound, TooLarge, TooMany, Unsupported
+from meowfee.core.errors import BadRequest, Forbidden, Gone, NotFound, TooLarge, TooMany, Unsupported
 from meowfee.core.time import epoch, utcnow
 from meowfee.db import (
+    Media,
     SocialBlock,
     SocialChat,
     SocialChatMember,
@@ -49,6 +50,16 @@ from meowfee.db import (
 
 from . import media as mediamod
 from .context import Ctx
+from .messages import (
+    ALBUM_ID,
+    EFFECTS,
+    STICKER_ID,
+    TEXT_STICKER_STYLES,
+    _checklist,
+    _event,
+    _in_library,
+    _poll,
+)
 
 VISIBILITY = ("public", "followers", "friends")
 REASONS = ("spam", "harassment", "hate", "nudity", "violence", "scam", "self_harm", "other")
@@ -62,6 +73,8 @@ VIDEO = ("video/mp4", "video/webm", "video/quicktime")
 AUDIO = ("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/aac", "audio/wav")
 # Documents (PDF, Office, ZIP, text...) sent as "file" attachments in a chat.
 DOCS = tuple(t for t in mediamod.CHAT_TYPES if not t.startswith(("image/", "video/", "audio/")))
+ONCE_KINDS = ("photo", "video", "voice")
+EFFECT_KINDS = ("text", "sticker", "gif", "photo")
 ALLOWED = {
     "avatar": tuple(mediamod.TYPES),
     "post": (*mediamod.TYPES, *VIDEO),
@@ -907,12 +920,15 @@ async def upload(
     return {"id": name, "type": ct, "url": media_url(name)}
 
 
-async def media_file(ctx: Ctx, user: User | None, name: str) -> tuple[Any, str]:
-    """The file and its type, if this person may see it."""
+async def media_file(ctx: Ctx, user: User | None, name: str) -> tuple[Any, str, bool]:
+    """The file, its type, and whether it's a view-once file (never cached), if this
+    person may see it."""
     m = await ctx.db.get(SocialMedia, name)
     if m is None or user is None or await profile_of(ctx, user.id) is None:
         raise NotFound("Not found")
     v = await viewer(ctx, user)
+    if m.kind == "once":
+        return await _open_once(ctx, v, m), m.content_type, True
     ok = m.user_id == v.id or v.admin
     if not ok and m.user_id not in v.blocked:
         if m.kind == "avatar":
@@ -931,7 +947,41 @@ async def media_file(ctx: Ctx, user: User | None, name: str) -> tuple[Any, str]:
     path = ctx.storage.path(name)
     if path is None or not path.exists():
         raise NotFound("Not found")
-    return path, m.content_type
+    return path, m.content_type, False
+
+
+async def _open_once(ctx: Ctx, v: Viewer, m: SocialMedia) -> Any:
+    """A view-once photo, video or voice note in a chat: each member of the chat (not the
+    sender) may open it one time; after that it's gone for them."""
+    mem = await ctx.db.get(SocialChatMember, (m.ref_id, v.id)) if m.ref_id else None
+    if mem is None or mem.state == "left" or m.user_id in v.blocked:
+        raise NotFound("Not found")
+    if m.user_id == v.id:
+        raise Gone("This was a view-once message")
+    rows = await ctx.db.scalars(
+        select(SocialMessage)
+        .where(
+            SocialMessage.chat_id == m.ref_id,
+            SocialMessage.user_id == m.user_id,
+            SocialMessage.kind.in_(ONCE_KINDS),
+            SocialMessage.deleted.is_(False),
+        )
+        .order_by(SocialMessage.id.desc())
+        .limit(500)
+    )
+    msg = next((x for x in rows if (x.meta or {}).get("file") == m.id), None)
+    if msg is None:
+        raise NotFound("Not found")
+    opened = [int(u) for u in (msg.meta or {}).get("opened_by") or []]
+    if v.id in opened:
+        raise Gone("This was a view-once message and has been opened")
+    path = ctx.storage.path(m.id)
+    if path is None or not path.exists():
+        raise NotFound("Not found")
+    msg.meta = {**(msg.meta or {}), "opened_by": [*opened, v.id]}
+    await ctx.db.commit()
+    await _broadcast(ctx, msg.chat_id, {"what": "update", "message": _msg_out(msg)})
+    return path
 
 
 async def _attach(ctx: Ctx, user: User, files: list[Any], kind: str, ref_id: int) -> list[dict[str, str]]:
@@ -1594,6 +1644,43 @@ async def messages(ctx: Ctx, user: User, chat_id: int, before: int | None = None
     }
 
 
+SEARCH_KINDS = {
+    "media": ("photo", "video", "gif"),
+    "file": ("file",),
+    "event": ("event",),
+    "checklist": ("checklist",),
+    "link": ("text",),
+}
+
+
+async def search_messages(
+    ctx: Ctx, user: User, chat_id: int, q: str = "", kind: str = "", sender: str = ""
+) -> list[dict[str, Any]]:
+    """Search one chat you're in (its members only): words, and/or a kind of message,
+    and/or who sent it. Oldest first, up to 200."""
+    v = await viewer(ctx, user)
+    chat, _ = await _membership(ctx, v, chat_id)
+    query = select(SocialMessage).where(
+        SocialMessage.chat_id == chat.id, SocialMessage.deleted.is_(False), SocialMessage.kind != "system"
+    )
+    words = (q or "").strip()[:100]
+    if words:
+        query = query.where(func.lower(SocialMessage.body).contains(words.lower(), autoescape=True))
+    if kind in SEARCH_KINDS:
+        query = query.where(SocialMessage.kind.in_(SEARCH_KINDS[kind]))
+        if kind == "link":
+            query = query.where(SocialMessage.body.contains("http"))
+    if sender == "me":
+        query = query.where(SocialMessage.user_id == v.id)
+    elif sender == "them":
+        query = query.where(SocialMessage.user_id != v.id)
+    if not (words or kind in SEARCH_KINDS or sender in ("me", "them")):
+        return []
+    rows = list(await ctx.db.scalars(query.order_by(SocialMessage.id.desc()).limit(200)))
+    hidden = v.blocked if chat.kind == "group" else set()
+    return [_msg_out(m) for m in reversed(rows) if m.user_id not in hidden]
+
+
 async def send(ctx: Ctx, user: User, chat_id: int, body: dict[str, Any]) -> dict[str, Any]:
     v = await viewer(ctx, user)
     chat, mem = await _membership(ctx, v, chat_id, active=True)
@@ -1610,6 +1697,7 @@ async def send(ctx: Ctx, user: User, chat_id: int, body: dict[str, Any]) -> dict
     kind = body.get("kind") or "text"
     text = str(body.get("body") or "").strip()[:4000]
     meta: dict[str, Any] = {}
+    extra = body.get("meta") if isinstance(body.get("meta"), dict) else {}
     if kind == "text":
         if not text:
             raise BadRequest("Write a message")
@@ -1623,6 +1711,31 @@ async def send(ctx: Ctx, user: User, chat_id: int, body: dict[str, Any]) -> dict
         if kind == "voice":
             meta["duration"] = float(body.get("duration") or 0)
             meta["peaks"] = [int(x) for x in (body.get("peaks") or [])][:64]
+        meta.update(_media_extras(kind, extra))
+        if extra.get("once"):
+            meta["once"] = True
+            sm = await ctx.db.get(SocialMedia, meta["file"])
+            sm.kind = "once"  # served one time to each member, see media_file
+    elif kind in ("gif", "sticker"):
+        text, more = await _picture(ctx, v, chat, kind, text, body, extra)
+        meta.update(more)
+    elif kind == "location":
+        try:
+            lat, lng = float(extra["lat"]), float(extra["lng"])
+        except (KeyError, TypeError, ValueError):
+            raise BadRequest("Missing location") from None
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            raise BadRequest("Missing location")
+        meta.update(lat=lat, lng=lng)
+        text = text[:200] or "📍 Location"
+    elif kind == "poll":
+        if not text:
+            raise BadRequest("Ask a question")
+        meta.update(_poll(extra))
+    elif kind == "event":
+        meta.update(_event(text, extra))
+    elif kind == "checklist":
+        meta.update(_checklist(text, extra))
     elif kind == "file":
         files = await _attach(ctx, user, [body.get("file")], "chat", chat.id)
         if not files:
@@ -1636,6 +1749,8 @@ async def send(ctx: Ctx, user: User, chat_id: int, body: dict[str, Any]) -> dict
         meta["post"] = post.id
     else:
         raise BadRequest("Unknown kind of message")
+    if extra.get("effect") in EFFECTS and kind in EFFECT_KINDS:
+        meta["effect"] = extra["effect"]
     reply_to = body.get("reply_to")
     if reply_to:
         r = await ctx.db.get(SocialMessage, int(reply_to))
@@ -1668,6 +1783,137 @@ async def send(ctx: Ctx, user: User, chat_id: int, body: dict[str, Any]) -> dict
     return out
 
 
+def _media_extras(kind: str, extra: dict[str, Any]) -> dict[str, Any]:
+    """The safe extras of a photo, video or voice note: its size, an album it's part of,
+    HD, a doodle, a round video note and its length."""
+    out: dict[str, Any] = {}
+    w, h = extra.get("w"), extra.get("h")
+    if kind in ("photo", "video") and isinstance(w, int) and isinstance(h, int):
+        out["w"], out["h"] = max(1, min(w, 10_000)), max(1, min(h, 10_000))
+    if kind in ("photo", "video") and isinstance(extra.get("album"), str) and ALBUM_ID.match(extra["album"]):
+        out["album"] = extra["album"]
+    if kind == "photo":
+        for k in ("hd", "doodle"):
+            if extra.get(k):
+                out[k] = True
+    if kind == "video":
+        if extra.get("round"):
+            out["round"] = True
+        if isinstance(extra.get("duration"), int | float):
+            out["duration"] = max(0.0, min(float(extra["duration"]), 6 * 3600))
+    return out
+
+
+async def _picture(
+    ctx: Ctx, v: Viewer, chat: SocialChat, kind: str, text: str, body: dict[str, Any], extra: dict[str, Any]
+) -> tuple[str, dict[str, Any]]:
+    """A GIF or a sticker: a built-in or text sticker (no file), your own upload, or one of
+    your saved stickers/GIFs (copied into the chat, so your couple's files stay private)."""
+    if kind == "sticker":
+        if isinstance(extra.get("pack"), str) and isinstance(extra.get("id"), str):
+            if not (STICKER_ID.match(extra["pack"]) and STICKER_ID.match(extra["id"])):
+                raise BadRequest("Unknown sticker")
+            return text[:60], {"pack": extra["pack"], "id": extra["id"]}
+        if isinstance(extra.get("text"), str):
+            words = extra["text"].strip()[:40]
+            style = extra.get("style") if isinstance(extra.get("style"), str) else "bubble"
+            if not words or not TEXT_STICKER_STYLES.match(style):
+                raise BadRequest("Write something for the text sticker")
+            return words, {"text": words, "style": style}
+    if body.get("file"):
+        files = await _attach(ctx, v.user, [body["file"]], "chat", chat.id)
+    elif body.get("lib"):
+        files = [await _from_library(ctx, v.user, str(body["lib"]), chat.id)]
+    else:
+        raise BadRequest("Pick a sticker" if kind == "sticker" else "Pick a GIF")
+    if not files[0]["type"].startswith("image/"):
+        raise BadRequest("That file doesn't match")
+    meta: dict[str, Any] = {"file": files[0]["id"], "type": files[0]["type"]}
+    w, h = extra.get("w"), extra.get("h")
+    if isinstance(w, int) and isinstance(h, int):
+        meta["w"], meta["h"] = max(1, min(w, 10_000)), max(1, min(h, 10_000))
+    if kind == "gif" and isinstance(extra.get("title"), str):
+        meta["title"] = extra["title"].strip()[:100]
+    return text[:60], meta
+
+
+async def _from_library(ctx: Ctx, user: User, name: str, chat_id: int) -> dict[str, str]:
+    """A copy of one of your own (or your couple's saved) pictures for a friend chat."""
+    m = await ctx.db.get(Media, name[:48])
+    ok = (
+        m is not None
+        and user.couple_id is not None
+        and m.couple_id == user.couple_id
+        and not m.once
+        and m.content_type in mediamod.TYPES
+        and (m.user_id == user.id or (not m.private and await _in_library(ctx, m.couple_id, m.id)))
+    )
+    path = ctx.storage.path(m.id) if ok else None
+    if path is None or not path.exists():
+        raise BadRequest("Upload the file first")
+    data = path.read_bytes()
+    new = f"s{uuid.uuid4().hex}.{mediamod.TYPES[m.content_type]}"
+    await ctx.storage.save(new, data)
+    ctx.db.add(
+        SocialMedia(
+            id=new, user_id=user.id, content_type=m.content_type, size=len(data), kind="chat", ref_id=chat_id
+        )
+    )
+    await ctx.db.flush()
+    return {"id": new, "type": m.content_type}
+
+
+async def act(ctx: Ctx, user: User, msg_id: int, body: dict[str, Any]) -> dict[str, Any]:
+    """Answer a poll, an event invitation or tick a shared checklist in a friend chat."""
+    v = await viewer(ctx, user)
+    m = await ctx.db.get(SocialMessage, msg_id)
+    if m is None or m.deleted:
+        raise NotFound("No such message")
+    await _membership(ctx, v, m.chat_id, active=True)
+    meta = dict(m.meta or {})
+    key = str(v.id)
+    if body.get("vote") is not None:
+        if m.kind != "poll":
+            raise BadRequest("Not a poll")
+        n = len(meta.get("options") or [])
+        picks = sorted({int(i) for i in body["vote"] if isinstance(i, int) and 0 <= i < n})
+        if not meta.get("multi") and len(picks) > 1:
+            raise BadRequest("Pick one option")
+        votes = {k: x for k, x in (meta.get("votes") or {}).items() if k != key}
+        meta["votes"] = {**votes, key: picks} if picks else votes
+    elif body.get("rsvp") is not None:
+        if m.kind != "event":
+            raise BadRequest("Not an event")
+        if body["rsvp"] not in ("", "yes", "no", "maybe"):
+            raise BadRequest("Answer yes, no or maybe")
+        rsvp = {k: x for k, x in (meta.get("rsvp") or {}).items() if k != key}
+        meta["rsvp"] = {**rsvp, key: body["rsvp"]} if body["rsvp"] else rsvp
+    elif body.get("check") is not None or body.get("add_item") is not None:
+        if m.kind != "checklist":
+            raise BadRequest("Not a checklist")
+        items = [dict(i) for i in meta.get("items") or []]
+        if body.get("check") is not None:
+            i = body["check"]
+            if not isinstance(i, int) or not 0 <= i < len(items):
+                raise BadRequest("No such item")
+            items[i]["done"] = None if items[i].get("done") else v.id
+        else:
+            t = str(body["add_item"]).strip()[:120]
+            if not t:
+                raise BadRequest("Write the item")
+            if len(items) >= 50:
+                raise BadRequest("A list can have up to 50 items")
+            items.append({"t": t, "done": None})
+        meta["items"] = items
+    else:
+        raise BadRequest("Nothing to do")
+    m.meta = meta
+    await ctx.db.commit()
+    out = _msg_out(m)
+    await _broadcast(ctx, m.chat_id, {"what": "update", "message": out})
+    return out
+
+
 async def _push_message(
     ctx: Ctx, v: Viewer, chat: SocialChat, others: list[SocialChatMember], m: SocialMessage
 ) -> None:
@@ -1679,6 +1925,12 @@ async def _push_message(
         "voice": "🎤 Voice message",
         "file": "📎 " + str((m.meta or {}).get("name") or "File"),
         "post": "Shared a post",
+        "gif": "GIF",
+        "sticker": "Sticker",
+        "location": "📍 Location",
+        "poll": "📊 Poll: " + m.body[:100],
+        "event": "📅 Event: " + m.body[:100],
+        "checklist": "📝 List: " + m.body[:100],
     }.get(m.kind, m.body[:120])
     for o in others:
         if o.muted or o.state == "left" or await ctx.hub.is_online(o.user_id):

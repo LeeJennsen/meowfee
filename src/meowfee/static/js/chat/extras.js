@@ -6,6 +6,9 @@ import { clock } from "./format.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+// How an answer (vote, RSVP, tick) reaches the server: the partner chat by default; a
+// friend chat passes its own.
+const partnerAct = (m, body) => patch(`/api/messages/${m.id}`, body);
 const nextHour = (plus = 1) => { const d = new Date(Date.now() + plus * 3600e3); d.setMinutes(0, 0, 0); return d; };
 
 // ── events ────────────────────────────────────────────────────────────────
@@ -49,7 +52,7 @@ export function downloadIcs(m) {
   document.body.append(a); a.click(); a.remove();
 }
 
-export function eventBlock(m, nameOf) {
+export function eventBlock(m, nameOf, act = partnerAct) {
   const e = m.meta || {}, start = new Date(e.at * 1000), rsvp = e.rsvp || {};
   const mineAns = rsvp[String(store.me.id)];
   const when = e.all_day ? start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })
@@ -57,7 +60,7 @@ export function eventBlock(m, nameOf) {
   const endTxt = e.end ? ` – ${new Date(e.end * 1000).toLocaleString(undefined, e.all_day ? { day: "numeric", month: "short" } : { hour: "numeric", minute: "2-digit" })}` : "";
   const past = (e.end || e.at) * 1000 < Date.now();
   const days = Math.ceil((e.at * 1000 - Date.now()) / 86400e3);
-  const answer = (v) => (ev) => { ev.stopPropagation(); patch(`/api/messages/${m.id}`, { rsvp: mineAns === v ? "" : v }).catch(fail); };
+  const answer = (v) => (ev) => { ev.stopPropagation(); act(m, { rsvp: mineAns === v ? "" : v }).catch(fail); };
   const labels = { yes: "✅ Going", maybe: "🤔 Maybe", no: "❌ Can't" };
   return h("div.event-card" + (past ? ".past" : ""),
     h("div.ev-date", h("small", start.toLocaleDateString(undefined, { month: "short" })), h("b", start.getDate())),
@@ -69,6 +72,45 @@ export function eventBlock(m, nameOf) {
       h("div.ev-rsvp", Object.entries(labels).map(([v, l]) => h("button.chip" + (mineAns === v ? ".on" : ""), { onclick: answer(v), disabled: past }, l))),
       Object.keys(rsvp).length ? h("small.ev-who", Object.entries(rsvp).map(([uid, v]) => `${nameOf(Number(uid))}: ${labels[v]}`).join(" · ")) : null,
       h("button.btn.small.ghost", { onclick: (ev) => { ev.stopPropagation(); downloadIcs(m); } }, "🗓️ Add to calendar")));
+}
+
+// ── polls ──────────────────────────────────────────────────────────────────
+export function pollSheet(queue) {
+  sheet("Create poll", (close) => {
+    const q = h("input", { placeholder: "Ask a question", maxlength: 300 });
+    const opts = h("div.stack");
+    const addOpt = (v = "") => { if (opts.children.length >= 12) return; const i = h("input", { placeholder: `Option ${opts.children.length + 1}`, maxlength: 100, value: v }); i.addEventListener("input", () => { if (i === opts.lastChild && i.value) addOpt(); }); opts.append(i); };
+    addOpt(); addOpt();
+    const multi = h("input", { type: "checkbox" });
+    return h("div.stack", h("label.field", h("span", "Question"), q), h("span", "Options"), opts, h("label.row", multi, h("span", "Allow multiple answers")),
+      h("button.btn.block", { onclick: async () => {
+        const options = [...opts.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean);
+        if (!q.value.trim() || options.length < 2) return toast("Add a question and at least two options");
+        close(); await queue({ kind: "poll", body: q.value.trim(), meta: { options, multi: multi.checked } });
+      } }, "Send poll"));
+  });
+}
+
+export function pollBlock(m, nameOf, act = partnerAct) {
+  const meta = m.meta, votes = meta.votes || {}, voters = Object.keys(votes).length;
+  const mineVotes = new Set(votes[String(store.me.id)] || []);
+  const count = (i) => Object.values(votes).filter((v) => v.includes(i)).length;
+  const vote = (i) => {
+    let next;
+    if (meta.multi) { next = new Set(mineVotes); next.has(i) ? next.delete(i) : next.add(i); next = [...next]; }
+    else next = mineVotes.has(i) ? [] : [i];
+    act(m, { vote: next }).catch(fail);
+  };
+  return h("div.poll",
+    h("b.poll-q", "📊 ", m.body), h("small.muted", meta.multi ? "Choose one or more" : "Choose one"),
+    (meta.options || []).map((o, i) => {
+      const n = count(i), pctv = voters ? (100 * n) / voters : 0;
+      const who = Object.entries(votes).filter(([, v]) => v.includes(i)).map(([uid]) => nameOf(Number(uid)));
+      return h("button.poll-opt" + (mineVotes.has(i) ? ".on" : ""), { onclick: (e) => { e.stopPropagation(); vote(i); }, title: who.join(", ") },
+        h("span.check", mineVotes.has(i) ? "✔" : ""), h("span.grow", o), h("small", n || ""),
+        h("i.bar", { style: { width: `${pctv}%` } }));
+    }),
+    h("small.muted", `${voters} vote${voters === 1 ? "" : "s"}`));
 }
 
 // ── checklists ────────────────────────────────────────────────────────────
@@ -94,17 +136,17 @@ export function checklistSheet(queue) {
   });
 }
 
-export function checklistBlock(m, nameOf) {
+export function checklistBlock(m, nameOf, act = partnerAct) {
   const items = m.meta?.items || [], done = items.filter((i) => i.done).length;
   const add = h("input.cl-add", { placeholder: "＋ Add item", maxlength: 120, "aria-label": "Add an item", onclick: (e) => e.stopPropagation() });
   add.addEventListener("keydown", (e) => {
     e.stopPropagation();
-    if (e.key === "Enter" && add.value.trim()) { patch(`/api/messages/${m.id}`, { add_item: add.value.trim() }).catch(fail); add.value = ""; }
+    if (e.key === "Enter" && add.value.trim()) { act(m, { add_item: add.value.trim() }).catch(fail); add.value = ""; }
   });
   return h("div.checklist",
     h("b", "📝 ", m.body), h("div.cl-bar", h("i", { style: { width: `${items.length ? (100 * done) / items.length : 0}%` } })),
     h("small.muted", `${done} of ${items.length} done`),
-    items.map((it, i) => h("button.cl-item" + (it.done ? ".done" : ""), { onclick: (e) => { e.stopPropagation(); patch(`/api/messages/${m.id}`, { check: i }).catch(fail); }, title: it.done ? `Done by ${nameOf(it.done)}` : "" },
+    items.map((it, i) => h("button.cl-item" + (it.done ? ".done" : ""), { onclick: (e) => { e.stopPropagation(); act(m, { check: i }).catch(fail); }, title: it.done ? `Done by ${nameOf(it.done)}` : "" },
       h("span.check", it.done ? "✔" : ""), h("span.grow", it.t), it.done ? h("small", nameOf(it.done) === "You" ? "you" : nameOf(it.done)) : null)),
     items.length < 50 ? add : null);
 }

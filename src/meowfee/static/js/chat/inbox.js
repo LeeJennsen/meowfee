@@ -8,7 +8,7 @@ import { single } from "../app/solo.js";
 import { button, glyph } from "../ui/kit.js";
 import { sapi, loadMe, avatar, S as SS } from "../community/shared.js";
 import { newChat, newGroup } from "../community/chat.js";
-import { plain } from "./format.js";
+import { plain, callIcon, callText } from "./format.js";
 
 const LABEL = { photo: "📷 Photo", video: "🎥 Video", voice: "🎤 Voice message", file: "📄 Document", poll: "📊 Poll", location: "📍 Location", gif: "GIF", sticker: "Sticker", event: "📅 Event", checklist: "📝 List", post: "↗ Shared a post" };
 const mine = (uid) => uid === store.me?.id;
@@ -17,6 +17,7 @@ function line(m, { group = false, members = [] } = {}) {
   if (m.deleted) return "Message unsent";
   if (m.kind === "system") return plain(m.body || "");
   const who = mine(m.user_id ?? m.user) ? "You: " : group ? `${members.find((x) => x.id === m.user)?.name?.split(" ")[0] || "Someone"}: ` : "";
+  if (m.kind === "call") return [who, callIcon(m.meta || {}), " ", callText(m.body)];   // the icon follows the icon style
   const text = m.kind === "text" ? plain(m.body || "") : `${LABEL[m.kind] || ""}${m.body && m.kind !== "sticker" && m.kind !== "post" ? " " + plain(m.body) : ""}`;
   return who + text;
 }

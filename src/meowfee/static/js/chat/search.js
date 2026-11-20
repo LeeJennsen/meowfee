@@ -44,6 +44,9 @@ export function markTerm(root, term) {
 }
 
 // ctx: { header, jump(id), setTerm(term), nameOf(uid) }
+// ctx: { header, jump(id, opts), nameOf(uid), setTerm(t) } and, for a chat other than
+// your partner's: find({ q, kind, sender }) → messages (oldest first), findDate(ts) → id,
+// themLabel ("From them").
 export function openSearch(ctx) {
   let results = [], pos = -1, filter = "", timer = null, seq = 0, dirty = false;
   const input = h("input", { type: "search", placeholder: "Search words, numbers, files…", "aria-label": "Search messages", enterkeyhint: "search" });
@@ -51,9 +54,9 @@ export function openSearch(ctx) {
   const up = h("button.icon-btn", { "aria-label": "Older match", title: "Older (Enter)", disabled: true, onclick: () => step(1) }, "▲");
   const down = h("button.icon-btn", { "aria-label": "Newer match", title: "Newer (Shift+Enter)", disabled: true, onclick: () => step(-1) }, "▼");
   const listBtn = h("button.icon-btn", { "aria-label": "Show all results", title: "All results", onclick: showList }, "☰");
-  const chips = h("div.chips.s-filters", FILTERS.filter(([k]) => store.partner || !["me", "them"].includes(k)).map(([k, l]) => h("button.chip" + (k === "" ? ".on" : ""), { onclick: (e) => {
+  const chips = h("div.chips.s-filters", FILTERS.filter(([k]) => ctx.find || store.partner || !["me", "them"].includes(k)).map(([k, l]) => h("button.chip" + (k === "" ? ".on" : ""), { onclick: (e) => {
     filter = k; chips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === e.currentTarget)); run();
-  } }, l)), h("button.chip", { onclick: jumpToDate }, "🗓️ Go to date"));
+  } }, k === "them" && ctx.themLabel ? ctx.themLabel : l)), h("button.chip", { onclick: jumpToDate }, "🗓️ Go to date"));
   const bar = h("div.search-bar",
     h("div.s-row", h("button.icon-btn", { "aria-label": "Close search", onclick: close }, "←"), input, count, up, down, listBtn),
     chips);
@@ -76,7 +79,7 @@ export function openSearch(ctx) {
     if (sender) qs.set("sender", sender);
     try {
       if (threadQs()) qs.set("thread", "notes");
-      const rows = await api(`/api/messages?${qs}`);
+      const rows = ctx.find ? await ctx.find({ q: term, kind: kindFilter, sender }) : await api(`/api/messages?${qs}`);
       if (mine !== seq) return; // a newer search started
       results = rows.reverse(); // newest first
       pos = results.length ? 0 : -1;
@@ -105,7 +108,8 @@ export function openSearch(ctx) {
       const d = h("input", { type: "date", max: new Date().toISOString().slice(0, 10), value: new Date().toISOString().slice(0, 10) });
       return h("div.stack", d, h("button.btn.block", { onclick: async () => {
         if (!d.value) return;
-        const { id } = await api(`/api/messages/date?ts=${new Date(d.value + "T00:00").getTime() / 1000}${threadQs()}`);
+        const ts = new Date(d.value + "T00:00").getTime() / 1000;
+        const id = ctx.findDate ? await ctx.findDate(ts) : (await api(`/api/messages/date?ts=${ts}${threadQs()}`)).id;
         closeSheet();
         if (id) ctx.jump(id, { top: true }); else toast("No messages yet");
       } }, "Go"));

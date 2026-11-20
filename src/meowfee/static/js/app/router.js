@@ -7,6 +7,7 @@ import { playRoutes, GAMES } from "../games.js";
 import { petRoutes, PET_PAGES } from "../pet/index.js";
 import { communityRoutes, initCommunity } from "../community/index.js";
 import { friendsRoutes } from "../chat/friends.js";
+import { releaseChat } from "../chat/pane.js";
 import { roomsRoutes } from "../rooms.js";
 import { friendsUnread, paintFriendsBadge } from "../community/shared.js";
 import { petIcon } from "../pet/icons.js";
@@ -255,6 +256,10 @@ export function route({ keepScroll = false } = {}) {
   const r = routes[key] || routes.home;
   if (typeof cleanup === "function") { try { cleanup(); } catch (e) { console.error(e); } }
   cleanup = null;
+  // A chat pins itself to the screen with page-wide classes. Let go of them here, on
+  // every page change, so a chat that was still loading (its cleanup not handed back
+  // yet) or that failed can't leave the next page clipped to the chat's layout.
+  releaseChat();
   const old = $("#view");
   if (!old) return;
   // A brand-new screen area for every page: a page you left while it was still loading
@@ -286,6 +291,7 @@ export function route({ keepScroll = false } = {}) {
   const broke = (e) => {
     console.error(e);
     if (!latest()) return;
+    releaseChat();
     view.replaceChildren(h("div.card.center", h("p", "This page didn't load."), h("small.muted", String(e?.message || e || "")), h("div.spacer"),
       h("button.btn", { onclick: () => route() }, "Try again")));
   };
@@ -294,7 +300,10 @@ export function route({ keepScroll = false } = {}) {
   // A screen may return its cleanup function directly, or a promise of one. If you've
   // already moved on, it's cleaned up straight away instead of lingering.
   const settle = (c) => {
-    if (latest()) { if (typeof c === "function") cleanup = c; if (!keepScroll) enter(view); backTo(); }
+    // No entrance animation for a chat pinned to the screen: the 3D entrance puts a
+    // perspective on the page, which (where :has() isn't supported) makes the page the
+    // frame position: fixed is measured from, squashing the chat until it ends.
+    if (latest()) { if (typeof c === "function") cleanup = c; if (!keepScroll && !document.body.classList.contains("in-chat")) enter(view); backTo(); }
     else if (typeof c === "function") { try { c(); } catch (e) { console.error(e); } }
   };
   if (typeof result?.then === "function") result.then(settle, broke);
