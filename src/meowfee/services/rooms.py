@@ -8,6 +8,8 @@ Who can get in:
   partner    only the owner's partner sees it and can join (friends never do)
 
 A room closes by itself once nobody has been in it for EMPTY_MINUTES.
+Leaving: a member just goes; the owner leaving hands the room to someone else in it, or
+closes it when nobody else is a member; leaving a partner room only steps out of it.
 
 Everything live travels over the socket as {"t": "room", "room": id, "type": ...} and is
 passed to the other members who are in the room (see relay()); what's playing and the
@@ -28,7 +30,7 @@ from meowfee.core.errors import BadRequest, Forbidden, NotFound
 from meowfee.core.time import epoch, utcnow
 from meowfee.db import User, WatchRoom, WatchRoomMember
 
-from . import push, social
+from . import mediasearch, push, social
 from .context import Ctx
 from .people import partner_of
 
@@ -290,6 +292,7 @@ async def detail(ctx: Ctx, user: User, room_id: int) -> dict[str, Any]:
     c["state"] = dict(r.state or {})
     here = {p["id"] for p in c["people"] if p["here"]}
     c["state"]["call"] = [i for i in c["state"].get("call") or [] if i in here]
+    c["search"] = mediasearch.sources(ctx.settings)
     return c
 
 
@@ -402,7 +405,13 @@ async def update(ctx: Ctx, user: User, room_id: int, fields: dict[str, Any]) -> 
     return await card(ctx, r, user.id)
 
 
-async def leave(ctx: Ctx, user: User, room_id: int, *, kick: int | None = None) -> None:
+async def leave(ctx: Ctx, user: User, room_id: int, *, kick: int | None = None) -> dict[str, Any]:
+    """Leave a room (or, for its owner, remove someone from it with `kick`).
+
+    A member leaving just drops off the member list. The owner leaving hands the room to
+    another member (someone in it right now first, then whoever joined earliest), or closes
+    it when nobody else is a member. A partner room is never handed over or closed by
+    leaving: you just step out of it, and it's there when either of you opens it again."""
     r = await _room(ctx, room_id)
     who = user.id
     if kick is not None:
@@ -411,16 +420,55 @@ async def leave(ctx: Ctx, user: User, room_id: int, *, kick: int | None = None) 
         if kick == user.id:
             raise BadRequest("That's you")
         who = kick
-    if who == r.owner_id:
-        raise BadRequest("You own this room: delete it instead")
+    me = await _member(ctx, r.id, who)
+    if kick is None and not me:
+        raise NotFound("You're not in this room")
+    if kick is None and r.visibility == "partner":
+        await _step_out(ctx, r, me)
+        return {"ok": True, "closed": False, "owner": r.owner_id}
+    if kick is None and who == r.owner_id:
+        others = list(
+            await ctx.db.scalars(
+                select(WatchRoomMember)
+                .where(WatchRoomMember.room_id == r.id, WatchRoomMember.user_id != who)
+                .order_by(WatchRoomMember.joined_at, WatchRoomMember.user_id)
+            )
+        )
+        if not others:  # the last one out closes the room
+            await ctx.db.delete(r)
+            await ctx.db.commit()
+            _cache.pop(r.id, None)
+            return {"ok": True, "closed": True, "owner": None}
+        heir = next((m for m in others if _here(m)), others[0])
+        r.owner_id = heir.user_id
+    _drop_from_state(r, who)
     await ctx.db.execute(
         delete(WatchRoomMember).where(WatchRoomMember.room_id == r.id, WatchRoomMember.user_id == who)
     )
     await ctx.db.commit()
     _cache.pop(r.id, None)
-    await _tell(ctx, r.id, {"type": "members"})
+    await _tell(ctx, r.id, {"type": "members", "owner": r.owner_id}, skip=who)
     if kick is not None:
         await ctx.hub.send([who], {"t": "room", "room": r.id, "type": "kicked"})
+    return {"ok": True, "closed": False, "owner": r.owner_id}
+
+
+def _drop_from_state(r: WatchRoom, who: int) -> None:
+    """Someone leaving also leaves the room's call and stops their screen share."""
+    st = dict(r.state or {})
+    if who in (st.get("call") or []) or st.get("sharing") == who:
+        st["call"] = [i for i in st.get("call") or [] if i != who]
+        if st.get("sharing") == who:
+            st["sharing"] = None
+        r.state = st
+
+
+async def _step_out(ctx: Ctx, r: WatchRoom, m: WatchRoomMember) -> None:
+    """Leave a partner room without leaving its member list: you're just not here any more."""
+    _drop_from_state(r, m.user_id)
+    m.seen_at = utcnow() - timedelta(seconds=HERE_SECONDS + 1)
+    await ctx.db.commit()
+    await _tell(ctx, r.id, {"type": "members", "owner": r.owner_id}, skip=m.user_id)
 
 
 async def remove(ctx: Ctx, user: User, room_id: int) -> None:

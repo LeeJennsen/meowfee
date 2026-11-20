@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
 from meowfee.api.deps import CtxDep, UserDep
-from meowfee.services import rooms
+from meowfee.services import mediasearch, rooms
 
 router = APIRouter(prefix="/api/rooms", tags=["rooms"])
 Vis = Literal["public", "private", "invisible", "partner"]
@@ -58,6 +58,12 @@ async def friend_room(friend_id: int, user: UserDep, ctx: CtxDep):
     return await rooms.with_friend(ctx, user, friend_id)
 
 
+@router.get("/search")
+async def search_media(user: UserDep, ctx: CtxDep, q: str = "", source: str = "youtube"):
+    """Find something to play in a room (YouTube, Spotify, SoundCloud), asked by the server."""
+    return await mediasearch.search(ctx.settings, source, q)
+
+
 @router.get("/{room_id}")
 async def room(room_id: int, user: UserDep, ctx: CtxDep):
     return await rooms.detail(ctx, user, room_id)
@@ -70,8 +76,8 @@ async def edit_room(room_id: int, body: RoomEdit, user: UserDep, ctx: CtxDep):
 
 @router.post("/{room_id}/leave")
 async def leave_room(room_id: int, user: UserDep, ctx: CtxDep):
-    await rooms.leave(ctx, user, room_id)
-    return {"ok": True}
+    """Leave the room. Its owner leaving hands it to someone else, or closes it if nobody's left."""
+    return await rooms.leave(ctx, user, room_id)
 
 
 @router.post("/{room_id}/kick/{user_id}")

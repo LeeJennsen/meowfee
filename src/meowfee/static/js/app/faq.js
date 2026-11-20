@@ -21,7 +21,9 @@ export const FAQ = [
     ["What's the difference between Chat, Friends and Community?", "Chat is you and your partner (or your private notes when you're on your own). Friends are one-to-one chats with other people. Community is for public posts and group rooms.", "#/chat"],
     ["Can I send photos, voice notes and stickers?", "Yes. Use the buttons beside the message box. Photos can be edited before sending, and “view once” photos vanish after being opened."],
     ["How do calls work?", "Open a chat and tap the phone or camera icon. Calls go directly between your devices where possible."],
-    ["What is Rooms?", "Rooms let you watch videos or listen to music together in sync, with a chat on the side.", "#/rooms"],
+    ["What is Rooms?", "Rooms let you watch videos and listen to music together in sync, with friends or your partner (or on your own), with voice, camera, chat and reactions. Search YouTube (and Spotify or SoundCloud, if your server has them set up) right inside the room, or paste a link.", "#/rooms"],
+    ["How do I leave a room?", "Tap Leave at the top of the room. If it's your room, someone else in it takes it over; if nobody else is in it, it closes. Leaving your partner room just steps out of it: it's still there for the two of you.", "#/rooms"],
+    ["Why can't I share my screen from my phone?", "Screen sharing needs the browser's screen-capture feature, which phone browsers (Safari on iPhone and iPad, Chrome on Android) don't offer to websites yet. The Share screen button appears wherever your browser supports it, usually on a computer. On a phone you can still watch someone else's share.", "#/rooms"],
   ]],
   ["Map & sharing", "📍", [
     ["What exactly do I share?", "Only what you switch on: location, battery, activity or last seen. Tap the pill at the top (“Sharing…”) to change it or pause everything for a while."],
@@ -44,7 +46,7 @@ export const FAQ = [
   ]],
   ["Pet & games", "🐾", [
     ["What is the pet?", "A little companion you look after. It reacts to how you're doing and has its own area with games and care.", "#/pet"],
-    ["What games are there?", "Play any time: Watch & listen (YouTube, Spotify and videos), Memory match, Would you rather and Talk cards. Live with someone you've linked with: Tic-tac-toe, Connect Four, Draw together, Rock paper scissors and Guess my word.", "#/play"],
+    ["What games are there?", "Play any time: Memory match, Would you rather and Talk cards. Live with someone you've linked with: Tic-tac-toe, Connect Four, Draw together, Rock paper scissors and Guess my word.", "#/play"],
     ["Which games need two people?", "The live ones, played with someone you've linked with, each on their own phone. On your own they're marked “For two” and show how to invite someone. Everything else can be played any time."],
   ]],
   ["Look & feel", "🎨", [

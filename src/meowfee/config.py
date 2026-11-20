@@ -150,6 +150,29 @@ class Settings(BaseSettings):
     microsoft_client_secret: str | None = Field(
         default=None, description="Microsoft sign-in client secret. Keep it in .env."
     )
+    # Search inside a room (YouTube, Spotify, SoundCloud), asked by the server
+    youtube_search_instances: str = Field(
+        default="https://inv.nadeko.net,https://invidious.nerdvpn.de,https://yewtu.be,"
+        "piped:https://pipedapi.kavin.rocks",
+        description="Public Invidious instances (or piped:<Piped API URL>) tried in order for YouTube "
+        "search when no YouTube API key is set. Empty: YouTube search only with a key",
+    )
+    youtube_api_key: str | None = Field(
+        default=None,
+        description="Optional free YouTube Data API key: steadier YouTube search than the instances",
+    )
+    spotify_client_id: str | None = Field(
+        default=None, description="Spotify app client id (client credentials) for Spotify search in rooms"
+    )
+    spotify_client_secret: str | None = Field(
+        default=None, description="Spotify app client secret. Keep it in .env."
+    )
+    soundcloud_client_id: str | None = Field(
+        default=None, description="SoundCloud app client id (client credentials) for SoundCloud search"
+    )
+    soundcloud_client_secret: str | None = Field(
+        default=None, description="SoundCloud app client secret. Keep it in .env."
+    )
     android_package: str | None = Field(
         default=None, description="Android app id (e.g. com.example.meowfee) for /.well-known/assetlinks.json"
     )

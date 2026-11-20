@@ -20,7 +20,7 @@ from meowfee.services.people import partner_of
 
 router = APIRouter()
 log = logging.getLogger(__name__)
-RELAY = {"rtc", "game", "typing", "draw", "watch"}  # passed straight to the partner
+RELAY = {"rtc", "game", "typing", "draw"}  # passed straight to the partner
 MAX_FRAME = 64_000
 
 # A call that rings while the other phone has meowfee closed: its offer (and the ICE

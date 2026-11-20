@@ -52,7 +52,6 @@ def test_room_visibility_and_codes(client):
     assert oc.post(f"/api/rooms/{inv['id']}/kick/{stranger[1]}", headers=H).status_code == 200
     assert sc.get(f"/api/rooms/{inv['id']}").status_code == 403
     assert fc.post(f"/api/rooms/{priv['id']}/leave", headers=H).status_code == 200
-    assert oc.post(f"/api/rooms/{pub['id']}/leave", headers=H).status_code == 400  # owner deletes instead
     assert oc.delete(f"/api/rooms/{pub['id']}", headers=H).status_code == 200
     assert fc.get(f"/api/rooms/{pub['id']}").status_code == 404
 
@@ -238,3 +237,248 @@ def test_watching_with_a_friend_reuses_your_room(client):
     # once a third person is in it, it's no longer "the two of you"
     other[0].post("/api/rooms/join", json={"code": first["code"]}, headers=H)
     assert me[0].post(f"/api/rooms/friend/{friend[1]}", headers=H).json()["id"] != first["id"]
+
+
+def test_leaving_a_room(client):
+    owner, friend, third = person("rlA"), person("rlB"), person("rlC")
+    befriend(owner, friend)
+    befriend(owner, third)
+    oc, fc, tc = owner[0], friend[0], third[0]
+    room = oc.post("/api/rooms", json={"name": "Hangout", "visibility": "public"}, headers=H).json()
+    fc.post("/api/rooms/join", json={"room": room["id"]}, headers=H)
+    tc.post("/api/rooms/join", json={"room": room["id"]}, headers=H)
+
+    # a member leaves: off the member list, the room carries on
+    r = tc.post(f"/api/rooms/{room['id']}/leave", headers=H)
+    assert r.status_code == 200 and r.json()["closed"] is False
+    assert tc.get(f"/api/rooms/{room['id']}").status_code == 403
+    assert {p["id"] for p in oc.get(f"/api/rooms/{room['id']}").json()["people"]} == {owner[1], friend[1]}
+    # leaving twice: you're not in it
+    assert tc.post(f"/api/rooms/{room['id']}/leave", headers=H).status_code == 404
+
+    # the owner leaves: the room is handed to the one still in it
+    with fc.websocket_connect("/ws") as fws:
+        r = oc.post(f"/api/rooms/{room['id']}/leave", headers=H).json()
+        assert r == {"ok": True, "closed": False, "owner": friend[1]}
+        while True:
+            m = fws.receive_json()
+            if m.get("t") == "room":
+                assert m["type"] == "members" and m["owner"] == friend[1]
+                break
+    d = fc.get(f"/api/rooms/{room['id']}").json()
+    assert d["mine"] is True and d["owner"] == friend[1] and [p["id"] for p in d["people"]] == [friend[1]]
+    assert oc.get(f"/api/rooms/{room['id']}").status_code == 403
+    assert (
+        fc.patch(f"/api/rooms/{room['id']}", json={"name": "Mine now"}, headers=H).json()["name"]
+        == "Mine now"
+    )
+
+    # the last one out closes the room
+    assert fc.post(f"/api/rooms/{room['id']}/leave", headers=H).json()["closed"] is True
+    assert fc.get(f"/api/rooms/{room['id']}").status_code == 404
+    assert fc.get("/api/rooms").json()["mine"] == []
+
+
+def test_owner_leaving_hands_the_room_to_someone_here(client):
+    from meowfee.core.time import utcnow
+    from meowfee.db import WatchRoomMember
+
+    owner, early, late = person("rhA"), person("rhB"), person("rhC")
+    room = owner[0].post("/api/rooms", json={"name": "Den", "visibility": "invisible"}, headers=H).json()
+    early[0].post("/api/rooms/join", json={"code": room["code"]}, headers=H)
+    late[0].post("/api/rooms/join", json={"code": room["code"]}, headers=H)
+
+    async def late_is_here():
+        async with client.app.state.db.session() as db:
+            (await db.get(WatchRoomMember, (room["id"], late[1]))).seen_at = utcnow()
+            await db.commit()
+
+    client.portal.call(late_is_here)
+    assert owner[0].post(f"/api/rooms/{room['id']}/leave", headers=H).json()["owner"] == late[1]
+
+
+def test_leaving_the_partner_room_just_steps_out(client, pair):
+    a, b = pair
+    room = a.post("/api/rooms/partner", headers=H).json()
+    b.post("/api/rooms/partner", headers=H)
+    for c in (a, b):
+        r = c.post(f"/api/rooms/{room['id']}/leave", headers=H).json()
+        assert r["closed"] is False and r["owner"] == room["owner"]
+    # still your room together: either of you opens it again
+    assert a.get(f"/api/rooms/{room['id']}").status_code == 200
+    assert b.post("/api/rooms/partner", headers=H).json()["id"] == room["id"]
+    people = a.get(f"/api/rooms/{room['id']}").json()["people"]
+    assert len(people) == 2
+
+
+# ── search inside a room (the network is mocked) ─────────────────────────────
+def _fake_net(monkeypatch, routes):
+    from meowfee.services import mediasearch
+
+    seen = []
+
+    def fake(url, *, allow, headers=None, data=None):
+        assert url.startswith(allow)
+        seen.append(url)
+        for prefix, answer in routes.items():
+            if url.startswith(prefix):
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+        raise OSError("no route")
+
+    monkeypatch.setattr(mediasearch, "_fetch", fake)
+    mediasearch._cache.clear()
+    mediasearch._down.clear()
+    mediasearch._tokens.clear()
+    return seen
+
+
+def test_room_search_youtube_without_a_key(client, monkeypatch):
+    st = client.app.state.settings
+    monkeypatch.setattr(st, "youtube_api_key", None)
+    monkeypatch.setattr(
+        st, "youtube_search_instances", "https://down.example,https://inv.example,piped:https://piped.example"
+    )
+    seen = _fake_net(
+        monkeypatch,
+        {
+            "https://down.example/": OSError("down"),
+            "https://inv.example/api/v1/search": [
+                {
+                    "type": "video",
+                    "videoId": "dQw4w9WgXcQ",
+                    "title": "Song",
+                    "author": "Rick",
+                    "lengthSeconds": 213,
+                },
+                {"type": "channel", "author": "Not a video"},
+                {"type": "video", "videoId": "bad id", "title": "Broken"},
+            ],
+        },
+    )
+    me = person("rsA")[0]
+    room = me.post("/api/rooms", json={"name": "Search"}, headers=H).json()
+    assert me.get(f"/api/rooms/{room['id']}").json()["search"] == ["youtube"]  # no Spotify/SoundCloud keys
+    r = me.get("/api/rooms/search", params={"q": "never gonna", "source": "youtube"})
+    assert r.status_code == 200
+    items = r.json()["items"]
+    assert items == [
+        {
+            "source": "youtube",
+            "id": "dQw4w9WgXcQ",
+            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "title": "Song",
+            "by": "Rick",
+            "duration": 213,
+            "thumb": "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg",
+        }
+    ]
+    assert seen[0].startswith("https://down.example/") and "q=never+gonna" in seen[1]
+    # the broken instance is skipped for a while; a second search is served from the cache
+    me.get("/api/rooms/search", params={"q": "Never  Gonna", "source": "youtube"})
+    assert len(seen) == 2
+    # sources without keys aren't offered; bad input is refused
+    assert me.get("/api/rooms/search", params={"q": "x y", "source": "spotify"}).status_code == 404
+    assert me.get("/api/rooms/search", params={"q": "a", "source": "youtube"}).status_code == 400
+    assert me.get("/api/rooms/search", params={"q": "abc", "source": "napster"}).status_code == 400
+
+
+def test_room_search_piped_and_all_down(client, monkeypatch):
+    st = client.app.state.settings
+    monkeypatch.setattr(st, "youtube_api_key", None)
+    monkeypatch.setattr(st, "youtube_search_instances", "piped:https://piped.example")
+    _fake_net(
+        monkeypatch,
+        {
+            "https://piped.example/search": {
+                "items": [
+                    {
+                        "type": "stream",
+                        "url": "/watch?v=abcdefghijk",
+                        "title": "Live",
+                        "uploaderName": "Ch",
+                        "duration": -1,
+                    }
+                ]
+            }
+        },
+    )
+    me = person("rsP")[0]
+    got = me.get("/api/rooms/search", params={"q": "lofi", "source": "youtube"}).json()["items"]
+    assert got[0]["url"].endswith("v=abcdefghijk") and got[0]["duration"] is None and got[0]["by"] == "Ch"
+    _fake_net(monkeypatch, {})
+    assert me.get("/api/rooms/search", params={"q": "other", "source": "youtube"}).status_code == 404
+
+
+def test_room_search_spotify_and_soundcloud_with_keys(client, monkeypatch):
+    st = client.app.state.settings
+    for k in (
+        "spotify_client_id",
+        "spotify_client_secret",
+        "soundcloud_client_id",
+        "soundcloud_client_secret",
+    ):
+        monkeypatch.setattr(st, k, "x")
+    seen = _fake_net(
+        monkeypatch,
+        {
+            "https://accounts.spotify.com/api/token": {"access_token": "sp", "expires_in": 3600},
+            "https://api.spotify.com/v1/search": {
+                "tracks": {
+                    "items": [
+                        {
+                            "id": "4uLU6hMCjMI75M1A2tKUQC",
+                            "name": "Track",
+                            "artists": [{"name": "A"}, {"name": "B"}],
+                            "duration_ms": 200500,
+                            "album": {
+                                "images": [{"url": "https://i.scdn.co/big"}, {"url": "https://i.scdn.co/mid"}]
+                            },
+                        }
+                    ]
+                }
+            },
+            "https://secure.soundcloud.com/oauth/token": {"access_token": "sc", "expires_in": 3600},
+            "https://api.soundcloud.com/tracks": {
+                "collection": [
+                    {
+                        "id": 1,
+                        "title": "Mix",
+                        "permalink_url": "https://soundcloud.com/dj/mix",
+                        "duration": 61000,
+                        "user": {"username": "dj"},
+                        "artwork_url": "https://evil.example/x.jpg",
+                    },
+                    {"id": 2, "title": "Elsewhere", "permalink_url": "https://evil.example/a/b"},
+                    {
+                        "id": 3,
+                        "title": "Private",
+                        "permalink_url": "https://soundcloud.com/a/b",
+                        "embeddable_by": "none",
+                    },
+                ]
+            },
+        },
+    )
+    me = person("rsS")[0]
+    room = me.post("/api/rooms", json={"name": "Keys"}, headers=H).json()
+    assert set(me.get(f"/api/rooms/{room['id']}").json()["search"]) >= {"spotify", "soundcloud"}
+    sp = me.get("/api/rooms/search", params={"q": "track", "source": "spotify"}).json()["items"]
+    assert sp == [
+        {
+            "source": "spotify",
+            "id": "4uLU6hMCjMI75M1A2tKUQC",
+            "url": "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+            "title": "Track",
+            "by": "A, B",
+            "duration": 200,
+            "thumb": "https://i.scdn.co/big",
+        }
+    ]
+    sc = me.get("/api/rooms/search", params={"q": "mix", "source": "soundcloud"}).json()["items"]
+    assert [x["url"] for x in sc] == ["https://soundcloud.com/dj/mix"]
+    assert sc[0]["thumb"] is None and sc[0]["duration"] == 61 and sc[0]["by"] == "dj"
+    # the token is asked for once and reused
+    me.get("/api/rooms/search", params={"q": "another", "source": "spotify"})
+    assert sum(u.startswith("https://accounts.spotify.com/") for u in seen) == 1

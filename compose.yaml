@@ -52,6 +52,13 @@ services:
       MEOWFEE_PUSH_CONTACT: ${MEOWFEE_PUSH_CONTACT:-mailto:admin@localhost}
       MEOWFEE_GIF_PROVIDER: ${MEOWFEE_GIF_PROVIDER:-klipy}
       MEOWFEE_GIF_KEY: ${MEOWFEE_GIF_KEY:-}
+      # Search inside rooms: YouTube needs no key (public instances); Spotify / SoundCloud need an app's keys
+      MEOWFEE_YOUTUBE_SEARCH_INSTANCES: ${MEOWFEE_YOUTUBE_SEARCH_INSTANCES-https://inv.nadeko.net,https://invidious.nerdvpn.de,https://yewtu.be,piped:https://pipedapi.kavin.rocks}
+      MEOWFEE_YOUTUBE_API_KEY: ${MEOWFEE_YOUTUBE_API_KEY:-}
+      MEOWFEE_SPOTIFY_CLIENT_ID: ${MEOWFEE_SPOTIFY_CLIENT_ID:-}
+      MEOWFEE_SPOTIFY_CLIENT_SECRET: ${MEOWFEE_SPOTIFY_CLIENT_SECRET:-}
+      MEOWFEE_SOUNDCLOUD_CLIENT_ID: ${MEOWFEE_SOUNDCLOUD_CLIENT_ID:-}
+      MEOWFEE_SOUNDCLOUD_CLIENT_SECRET: ${MEOWFEE_SOUNDCLOUD_CLIENT_SECRET:-}
       # Live prices (set to empty to switch off) and the tax-rules file you approve updates from
       MEOWFEE_MARKET_URL: ${MEOWFEE_MARKET_URL-https://query1.finance.yahoo.com}
       MEOWFEE_RULES_FEED_URL: ${MEOWFEE_RULES_FEED_URL:-}
