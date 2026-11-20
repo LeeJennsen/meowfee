@@ -2256,3 +2256,59 @@ details.suggest .chips { padding-top: 6px; }
 .vm-wave .wave { display: flex; align-items: center; gap: 2px; height: 36px; }
 .vm-wave .wave i { flex: 1; border-radius: 2px; background: color-mix(in srgb, var(--me) 35%, transparent); }
 .vm-wave .wave i.on { background: var(--me); }
+
+/* ── Entertainment ── */
+.lib-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lib-tools input { flex: 1; min-width: 180px; }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px 12px; }
+.lib-tile { display: flex; flex-direction: column; gap: 4px; background: none; border: 0; padding: 0; text-align: left; color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
+.lib-tile b { font-size: .86rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lib-tile small { font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-cover { display: grid; place-items: center; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--paper); border: 1px solid var(--rule); box-shadow: 0 4px 12px rgba(40, 20, 10, .08); }
+.lib-cover.wide { aspect-ratio: 4 / 3; }
+.lib-cover img { width: 100%; height: 100%; object-fit: cover; }
+.lib-tile:hover .lib-cover { transform: translateY(-2px); transition: transform .15s; }
+.lib-noimg { font-size: 2rem; }
+.lib-head { display: flex; gap: 14px; align-items: flex-start; }
+.lib-head .lib-cover { width: 96px; flex: none; }
+.lib-head h2 { margin: 0 0 4px; font-size: 1.2rem; }
+.lib-desc { white-space: pre-wrap; font-size: .92rem; line-height: 1.5; max-height: 14em; overflow: auto; }
+.lib-video { width: 100%; max-height: 60vh; border-radius: 12px; background: #000; }
+.lib-tracks { display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; max-height: 46vh; overflow-y: auto; }
+.lib-track { display: flex; align-items: center; gap: 10px; padding: 11px 12px; background: var(--raised); border: 0; border-bottom: 1px solid var(--rule); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.lib-track:last-child { border-bottom: 0; }
+.lib-track:hover { background: color-mix(in srgb, var(--me) 8%, var(--raised)); }
+.lib-track .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lib-tracks:has(.radio) { max-height: none; }
+.lib-radio-ic { font-size: 1.3rem; }
+.lib-continue { display: flex; flex-direction: column; gap: 8px; }
+.lib-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
+.lib-cont { width: 92px; flex: none; display: flex; flex-direction: column; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.lib-cont small { font-size: .74rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lib-prog { display: block; height: 4px; border-radius: 4px; background: var(--rule); overflow: hidden; }
+.lib-prog i { display: block; height: 100%; background: var(--me); }
+/* the player that keeps playing */
+.lib-player { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(var(--nav-h, 76px) + 14px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; padding: 8px 10px; border-radius: 18px; background: var(--raised); border: 1px solid var(--rule); box-shadow: 0 10px 30px rgba(40, 20, 10, .2); display: flex; flex-direction: column; gap: 4px; }
+@media (min-width: 900px) { .lib-player { left: calc(var(--side-w) + 16px); bottom: 16px; } }
+.lp-row { display: flex; align-items: center; gap: 8px; }
+.lp-text { min-width: 0; display: flex; flex-direction: column; }
+.lp-text b, .lp-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-player .icon-btn { width: 36px; height: 36px; box-shadow: none; flex: none; }
+.lib-player .icon-btn.hidden, .lp-seek.hidden { display: none; }
+.lp-seek { flex: 1; accent-color: var(--me); }
+.has-lib-player main { padding-bottom: 110px; }
+.in-chat .lib-player { display: none; }
+/* the book reader */
+.reader { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: #fbf6ec; color: #2c2620; }
+.reader.dark { background: #1d1a17; color: #e9e1d4; }
+.reader-top { display: flex; align-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; border-bottom: 1px solid rgba(0, 0, 0, .08); }
+.reader-top b { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reader-top .icon-btn { width: 40px; height: 40px; box-shadow: none; flex: none; font-weight: 800; }
+.reader-page { flex: 1; overflow-y: auto; padding: 20px max(18px, calc((100vw - 680px) / 2)) 80px; font-family: Georgia, "Times New Roman", serif; line-height: 1.7; overscroll-behavior: contain; }
+.reader-page h1 { font-size: 1.8em; text-align: center; margin: 1em 0 .2em; }
+.reader-page h2 { font-size: 1.15em; text-align: center; margin: 2.2em 0 1em; }
+.reader-by { text-align: center; font-style: italic; opacity: .7; }
+.reader-page p { margin: 0 0 1em; text-align: justify; hyphens: auto; }
+.reader-prog { height: 3px; background: rgba(0, 0, 0, .08); }
+.reader-prog i { display: block; height: 100%; width: 0; background: #b08a5b; }
+body.reading { overflow: hidden; }

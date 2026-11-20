@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from meowfee.api.deps import CtxDep, UserDep, has_app_header
 from meowfee.core.errors import Forbidden
-from meowfee.services import foods, learn, live, navigation, weather
+from meowfee.services import foods, learn, library, live, navigation, weather
 from meowfee.services import holidays as hol
 from meowfee.services import news as newsmod
 from meowfee.services import seasons as seasons_svc
@@ -195,6 +195,29 @@ async def learn_discover(user: UserDep, n: int = 6):
 async def learn_quiz(user: UserDep, category: int = 0, difficulty: str = "", amount: int = 10):
     """Multiple-choice questions (Open Trivia DB)."""
     return {"items": await learn.quiz(category, difficulty, amount), "categories": learn.categories()}
+
+
+@router.get("/api/library/search")
+async def library_search(user: UserDep, shelf: str, q: str = "", sort: str = "popular", page: int = 1):
+    """Free books, audiobooks, films and music (Internet Archive)."""
+    return await library.search(shelf, q[:100], sort, page)
+
+
+@router.get("/api/library/item/{ident}")
+async def library_item(user: UserDep, ident: str):
+    return await library.item(ident)
+
+
+@router.get("/api/library/text/{ident}")
+async def library_text(user: UserDep, ident: str):
+    return await library.book_text(ident)
+
+
+@router.get("/api/library/radio")
+async def library_radio(user: UserDep, country: str = "", q: str = "", tag: str = ""):
+    if not country and not q and not tag:
+        country = (user.profile or {}).get("country") or "MY"
+    return {"items": await library.radio(country, q[:60], tag[:30])}
 
 
 @router.get("/api/food/search")
