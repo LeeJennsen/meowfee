@@ -237,6 +237,35 @@ class CaptureLink(Base):
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 
+class WatchRoom(Base):
+    """A Watch Together room: friends watch and listen in sync, chat and share a screen.
+    public: your friends see it and can walk in; private: friends see it but need the code;
+    invisible: only people with the code can find it."""
+
+    __tablename__ = "watch_rooms"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(8), unique=True)
+    name: Mapped[str] = mapped_column(String(60))
+    emoji: Mapped[str] = mapped_column(String(8), default="📺")
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    visibility: Mapped[str] = mapped_column(String(10), default="public")  # public | private | invisible
+    state: Mapped[dict[str, Any]] = mapped_column(default=dict)  # what's playing, the chat, who's sharing
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    active_at: Mapped[datetime] = mapped_column(TS, default=utcnow, index=True)
+
+
+class WatchRoomMember(Base):
+    __tablename__ = "watch_room_members"
+
+    room_id: Mapped[int] = mapped_column(ForeignKey("watch_rooms.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    joined_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    seen_at: Mapped[datetime | None] = mapped_column(TS)  # last heartbeat while in the room
+
+
 class ActivityDay(Base):
     """Someone used Meowfee on this day (for the admin dashboard: active users, retention).
     One row per person per day; no content, no times beyond the day."""

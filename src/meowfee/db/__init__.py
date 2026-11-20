@@ -33,6 +33,8 @@ from .models import (
     SocialStoryView,
     UsageDay,
     User,
+    WatchRoom,
+    WatchRoomMember,
 )
 
 __all__ = [
@@ -71,4 +73,6 @@ __all__ = [
     "SocialStoryView",
     "UsageDay",
     "User",
+    "WatchRoom",
+    "WatchRoomMember",
 ]

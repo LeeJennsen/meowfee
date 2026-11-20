@@ -13,7 +13,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from meowfee.api.deps import CtxDep, UserDep, session_token
 from meowfee.db import User
-from meowfee.services import accounts, live
+from meowfee.services import accounts, live, rooms
 from meowfee.services import push as pushes
 from meowfee.services.context import Ctx
 from meowfee.services.people import partner_of
@@ -113,6 +113,8 @@ async def socket(ws: WebSocket):
                     break
                 if t == "state":
                     await live.update(ctx, user, msg)
+                elif t == "room":  # Watch Together rooms with friends
+                    await rooms.relay(ctx, user, msg)
                 elif t in RELAY and user.couple_id:
                     p = await partner_of(ctx, user)
                     if p:

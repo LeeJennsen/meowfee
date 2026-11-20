@@ -33,10 +33,18 @@ export function parseLink(raw) {
 
 // ── players: a common little interface over each kind ───────────────────────
 // p = { el, play(), pause(), seek(s), time(), playing(), duration(), destroy(), onUser(cb) }
+// "Use my YouTube account": the player loads from youtube.com, so if you're signed in to
+// YouTube in this browser it plays as you (Premium without ads, your history and likes).
+// Otherwise the privacy-friendly youtube-nocookie.com player is used.
+const YT_KEY = "meowfee.yt.account";
+export const ytAccount = () => { try { return localStorage.getItem(YT_KEY) === "1"; } catch { return false; } };
+export const setYtAccount = (on) => { try { localStorage.setItem(YT_KEY, on ? "1" : "0"); } catch {} };
+export const YT_SIGNIN = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F";
 function youtubePlayer(src) {
   const origin = location.origin;
+  const host = ytAccount() ? "https://www.youtube.com" : "https://www.youtube-nocookie.com";
   const iframe = h("iframe.watch-frame", {
-    src: `https://www.youtube-nocookie.com/embed/${src.id}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&start=${src.start || 0}&origin=${encodeURIComponent(origin)}`,
+    src: `${host}/embed/${src.id}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&start=${src.start || 0}&origin=${encodeURIComponent(origin)}`,
     allow: "autoplay; encrypted-media; picture-in-picture; fullscreen", allowfullscreen: true, title: "YouTube",
     referrerpolicy: "strict-origin-when-cross-origin",   // YouTube won't play embeds without knowing the site
   });
@@ -163,6 +171,18 @@ bus.on("ws:watch", (m) => {
   }
 });
 
+/** A chip to switch YouTube between your own account and the private player. */
+export function ytChip(onChange) {
+  const b = h("button.chip" + (ytAccount() ? ".on" : ""), { type: "button", title: "Play YouTube as your signed-in YouTube account (Premium, history) instead of the private player" });
+  const paint = () => { b.textContent = ytAccount() ? "✓ My YouTube account" : "▶ Use my YouTube account"; b.classList.toggle("on", ytAccount()); };
+  b.addEventListener("click", () => {
+    setYtAccount(!ytAccount()); paint(); onChange?.();
+    if (ytAccount()) toast("YouTube now plays as your account. Not signed in? Sign in to YouTube in this browser first.", { ms: 6000, action: { label: "Sign in", fn: () => open(YT_SIGNIN, "_blank", "noopener") } });
+  });
+  paint();
+  return b;
+}
+
 // ── the screen ──────────────────────────────────────────────────────────────
 export function watchTogether(view) {
   const stage = h("div.watch-stage");
@@ -202,6 +222,8 @@ export function watchTogether(view) {
       h("a.chip", { href: "https://www.youtube.com/results?search_query=", target: "_blank", rel: "noopener" }, "🔎 Find on YouTube"),
       h("a.chip", { href: "https://music.youtube.com/", target: "_blank", rel: "noopener" }, "🎵 YouTube Music"),
       h("a.chip", { href: "https://open.spotify.com/search", target: "_blank", rel: "noopener" }, "🎧 Find on Spotify"),
+      ytChip(() => { if (S.src?.kind === "youtube") { const src = S.src; S.player?.destroy(); S.player = null; load(src, { tell: false }); draw(); } }),
+      h("a.chip", { href: "#/rooms" }, "📺 Rooms with friends"),
       single() ? null : h("button.chip", { onclick: () => { S.partnerHere = false; wsend({ type: "hello" }); toast("Syncing…"); } }, "🔄 Sync now")),
     h("p.muted", h("small", "Copy a link from YouTube or Spotify (Share → Copy link) and paste it here. Spotify plays full songs when you're signed in to Spotify in this browser, otherwise 30-second previews.")),
     h("h3", "Recent"), list);

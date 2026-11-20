@@ -7,6 +7,7 @@ import { playRoutes, GAMES } from "../games.js";
 import { petRoutes, PET_PAGES } from "../pet/index.js";
 import { communityRoutes, initCommunity } from "../community/index.js";
 import { friendsRoutes } from "../chat/friends.js";
+import { roomsRoutes } from "../rooms.js";
 import { friendsUnread, paintFriendsBadge } from "../community/shared.js";
 import { petIcon } from "../pet/icons.js";
 import { app } from "./session.js";
@@ -36,7 +37,7 @@ import { single } from "./solo.js";
 // ── router ─────────────────────────────────────────────────────────────────
 // Every place, with its name for who's here: on your own, Chat is your private
 // notes and the Map is your places.
-export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["friends", "👋", "Friends"], ["community", "🌐", "Community"], ["pet", "🐾", "Pet"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
+export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["friends", "👋", "Friends"], ["rooms", "📺", "Rooms"], ["community", "🌐", "Community"], ["pet", "🐾", "Pet"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
 const navLabel = (k, l) => (single() ? { map: "My places" }[k] || l : l);
 // The dock holds the main places only (at most 5 tabs); everything else is in the menu.
 // Your pet is a main place, in the middle of the dock. Play lives in the pet's area
@@ -49,7 +50,7 @@ function dockItems() {
   return keys.map((k) => [k, navLabel(k, NAV.find((x) => x[0] === k)[2])]);
 }
 export const routes = { home: { title: () => "Meowfee", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/home" },
-  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes, ...feedbackRoutes, ...communityRoutes, ...friendsRoutes, ...updatesRoutes };
+  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes, ...feedbackRoutes, ...communityRoutes, ...friendsRoutes, ...updatesRoutes, ...roomsRoutes };
 
 // Live 2-player games need someone on the other side. Nothing else is locked:
 // on your own, Chat is your notes and the Map shows your places.
