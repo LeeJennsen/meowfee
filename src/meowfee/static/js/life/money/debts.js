@@ -185,6 +185,8 @@ export function debtForm(m, a = {}, kind = null) {
     { name: "due_day", label: "Due on day of the month", type: "number", value: a.due_day ?? "", min: 1, max: 31, inputmode: "numeric", hint: "For reminders here and on the Overview." },
   ];
   if (card) fields.push(
+    { name: "cards", label: "Card ending (last 4 digits)", value: (a.cards || []).join(", "), placeholder: "1234", inputmode: "numeric",
+      hint: "So this card's alerts are added here automatically (Accounts → Automatic transactions)." },
     { name: "credit_limit", label: "Credit limit", type: "number", value: a.credit_limit ?? "" },
     { name: "min_pct", label: "Minimum payment % of balance", type: "number", value: a.min_pct ?? 5, step: "0.5", hint: "5% in Malaysia (BNM)." },
     { name: "min_floor", label: "Minimum payment at least", type: "number", value: a.min_floor ?? 50 });
@@ -201,6 +203,7 @@ export function debtForm(m, a = {}, kind = null) {
   ref.close = formSheet(a.id ? `Edit ${a.name}` : "Add a debt", fields, async (d) => {
     const TEXT = ["name", "institution", "emoji"];
     const out = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === "" || v == null ? (TEXT.includes(k) ? "" : null) : v]));
+    if ("cards" in out) out.cards = [...new Set(String(out.cards || "").match(/\d{4}(?!\d)/g) || [])].slice(0, 8);
     const owed = Math.abs(Number(out.owed) || 0);
     delete out.owed;
     out.type = card ? "card" : "loan";

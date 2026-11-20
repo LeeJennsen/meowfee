@@ -18,6 +18,7 @@ from meowfee import __version__
 from meowfee.api.routes import (
     admin,
     auth,
+    capture,
     chat,
     couple,
     cycle,
@@ -212,6 +213,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "/api/finance/receipt",
                 "/api/finance/statement",
                 "/api/media/convert",
+                "/hooks/email",
             )
         ):
             size = request.headers.get("content-length")
@@ -299,6 +301,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         mediatool,
         overview,
         finance,
+        capture,
         health,
         cycle,
         market,

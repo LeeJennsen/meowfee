@@ -23,6 +23,7 @@ import { logout } from "./session.js";
 import { initLayout, toggleSidebar, closeDrawer, applyWallpaper, avatarFill } from "./layout.js";
 import { tapProfile } from "./profile.js";
 import { initUpdates, needsReload, reloadNow } from "./update.js";
+import { initSeasons, applySeason } from "./seasons.js";
 import { startI18n } from "../core/i18n.js";
 import { initSleepDetect } from "../life/sleepdetect.js";
 import { initFabLayer } from "./fablayer.js";
@@ -89,6 +90,8 @@ export function startApp() {
     initMediaDock();
     initCommunity();
     initUpdates();
+    initSeasons();   // holiday themes (Christmas, CNY, Raya, Deepavali…)
+    bus.on("prefs", () => applySeason({ greet: false }));
     loadItems("sound").then(() => syncMyMusic()).catch(() => {});   // your own music for "My music"
     bus.on("prefs", () => { if (document.querySelector(".topbar")) { shell(); route({ keepScroll: true }); } });   // settings arrived from your account: redraw in place
   }

@@ -40,6 +40,7 @@ export function themeSet(t) {
   // dark mode on a schedule or with battery saver flipped the app's colours mid-use.)
   if (cur.mode !== "dark") cur.mode = "light";
   if (cur.icons !== before) queueMicrotask(() => dispatchEvent(new CustomEvent("meowfee:look")));
+  if ((cur.season || "auto") !== (themeGet().season || "auto")) queueMicrotask(() => dispatchEvent(new CustomEvent("meowfee:season")));
   try { localStorage.setItem("meowfee.theme", JSON.stringify(cur)); } catch {}
   const mode = cur.mode;
   // Themes from before the redesign (rose, ocean, …) fall back to the default pair.

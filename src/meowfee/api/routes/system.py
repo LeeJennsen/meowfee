@@ -2,6 +2,7 @@
 
 import hashlib
 import logging
+import re
 import time
 from pathlib import Path
 from typing import Annotated
@@ -15,6 +16,7 @@ from meowfee.core.errors import Forbidden
 from meowfee.services import foods, live, navigation, weather
 from meowfee.services import holidays as hol
 from meowfee.services import news as newsmod
+from meowfee.services import seasons as seasons_svc
 
 router = APIRouter(tags=["system"])
 STATIC = Path(__file__).resolve().parents[2] / "static"
@@ -148,6 +150,12 @@ async def assetlinks(request: Request):
 async def get_holidays(user: UserDep, country: str = "MY", year: int | None = None):
     """Public holidays and observances for a country (cached Google holiday calendars)."""
     return await hol.holidays(country, year)
+
+
+@router.get("/api/seasons")
+async def get_seasons(user: UserDep, country: str = "MY"):
+    """When the seasonal themes are on (Christmas, Chinese New Year, Hari Raya, Deepavali…)."""
+    return await seasons_svc.calendar(re.sub(r"[^A-Za-z]", "", country)[:2] or "MY")
 
 
 @router.get("/api/holidays/countries")

@@ -49,3 +49,7 @@ the server: auto-deploy stops while tracked files differ from GitHub.
 | Pause auto-deploy | `sudo systemctl stop meowfee-autodeploy.timer` |
 | Resume | `sudo systemctl start meowfee-autodeploy.timer` |
 | Retry a commit it rolled back | `rm ~/.local/state/meowfee/failed-commit` |
+
+## Email forwarding (optional)
+
+To let people forward bank alert emails into Meowfee, see `email-worker/README.md`.

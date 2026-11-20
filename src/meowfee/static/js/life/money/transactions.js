@@ -5,6 +5,7 @@ import { categories, txDay, isSpend, myShare, amt, itxCash, curOf, toBase, fx, A
 import { txForm } from "./invest.js";
 import { monthNav, txRow } from "./overview.js";
 import { importSheet } from "./import.js";
+import { pasteAlertSheet } from "./autoadd.js";
 import { card, list as kitList, row, empty, segmented, disclosure, button } from "../../ui/kit.js";
 import { transactionForm } from "./forms.js";
 
@@ -63,7 +64,8 @@ export function transactions(m, state, draw) {
   const active = [f.cat, f.account, f.tag].filter(Boolean).length + (f.all ? 1 : 0);
   return h("div",
     f.all ? h("div.k-month", h("div.k-month-l", h("b", "All time"), h("button.k-month-now", { type: "button", onclick: () => { f.all = false; draw(); } }, "By month"))) : monthNav(state, draw),
-    h("div.row.tx-tools", search, button("Import", () => importSheet(m, f.account ? Number(f.account) : null), { icon: "download", aria: "Import a bank or e-wallet statement" })),
+    h("div.row.tx-tools", search, button("Import", () => importSheet(m, f.account ? Number(f.account) : null), { icon: "download", aria: "Import a bank or e-wallet statement" }),
+      button("From alert", () => pasteAlertSheet(m), { icon: "sparkle", aria: "Add from a bank SMS, notification or email" })),
     segmented([["all", "All"], ["expense", "Spending"], ["income", "Income"], ["transfer", "Transfers"], ["invest", "Investments"], ["settle", "Settle-ups"]], f.type,
       (v) => { f.type = v; draw(); }, { label: "Kind of transaction", small: true }),
     f.type === "transfer" ? segmented([["all", "All transfers"], ["internal", "Between my accounts"], ["external", "To & from others"]], f.tkind,

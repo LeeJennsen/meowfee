@@ -110,14 +110,19 @@ def _xlsx(data: bytes) -> list[list[str]]:
 
 
 HEADINGS = {
-    "date": ["transaction date", "posting date", "trans date", "txn date", "value date", "entry date", "date", "tarikh", "time"],
+    "date": ["transaction date", "posting date", "trans date", "txn date", "value date", "entry date", "date", "tarikh", "time",
+             "tanggal transaksi", "tanggal", "tgl transaksi", "tgl"],
     "desc": ["transaction description", "transaction details", "description", "details", "particulars", "keterangan", "narration",
-             "merchant", "remarks", "remark", "transaction", "recipient", "payee", "beneficiary"],
-    "debit": ["debit amount", "withdrawal", "withdrawals", "money out", "debit", "pengeluaran", "outflow", "amount out", "out"],
-    "credit": ["credit amount", "deposit", "deposits", "money in", "credit", "simpanan", "inflow", "amount in", "in"],
-    "amount": ["transaction amount", "amount", "amaun", "value", "total"],
-    "balance": ["running balance", "available balance", "balance", "baki", "wallet balance"],
-    "sign": ["dr/cr", "cr/dr", "debit/credit", "transaction type", "txn type", "type", "jenis", "jenis transaksi"],
+             "merchant", "remarks", "remark", "transaction", "recipient", "payee", "beneficiary",
+             "uraian transaksi", "uraian", "deskripsi", "rincian", "keterangan transaksi"],
+    "debit": ["debit amount", "withdrawal", "withdrawals", "money out", "debit", "pengeluaran", "outflow", "amount out", "out",
+              "mutasi debet", "mutasi debit", "debet", "uang keluar", "keluar"],
+    "credit": ["credit amount", "deposit", "deposits", "money in", "credit", "simpanan", "inflow", "amount in", "in",
+               "mutasi kredit", "kredit", "uang masuk", "masuk", "pemasukan"],
+    "amount": ["transaction amount", "amount", "amaun", "value", "total", "mutasi", "nominal", "jumlah"],
+    "balance": ["running balance", "available balance", "balance", "baki", "wallet balance", "saldo akhir", "saldo"],
+    "sign": ["dr/cr", "cr/dr", "debit/credit", "transaction type", "txn type", "type", "jenis", "jenis transaksi",
+             "db/cr", "d/k", "debet/kredit"],
     "status": ["status", "transaction status", "txn status"],
 }  # fmt: skip
 
@@ -304,13 +309,20 @@ def money(text: str) -> float | None:
         t.startswith("-")
         or t.endswith("-")
         or (t.startswith("(") and t.endswith(")"))
-        or bool(re.search(r"\bDR\b|\bD\b$", t, re.I))
+        or bool(re.search(r"\bDR\b|\bDB\b|\bD\b$", t, re.I))
     )
     num = re.sub(r"[^\d.,]", "", t)
     if not num or not re.search(r"\d", num):
         return None
+    if re.search(r"\bRp\.?|\bIDR\b", t, re.I):
+        from meowfee.finance.alerts import number
+
+        v = number(num, "IDR")  # Rp1.234.567 or Rp 50.000,00: dots are thousands
+        return None if v is None else (-v if neg else v)
     if re.search(r",\d{2}$", num) and (num.count(".") == 0 or num.rfind(",") > num.rfind(".")):
         num = num.replace(".", "").replace(",", ".")  # 1.234,56 style
+    elif num.count(".") > 1:
+        num = num.replace(".", "").replace(",", ".")  # 1.234.567 (rupiah without "Rp")
     num = num.replace(",", "")
     try:
         v = float(num)
@@ -498,9 +510,9 @@ def direction(text: str) -> int | None:
 def _sign_word(text: str) -> int | None:
     """A DR / CR (or Transaction Type) cell -> +1 / −1."""
     t = str(text or "").strip().upper()
-    if t in ("DR", "D", "DEBIT", "-", "OUT", "D/R"):
+    if t in ("DR", "D", "DEBIT", "-", "OUT", "D/R", "DB", "DEBET", "KELUAR"):
         return -1
-    if t in ("CR", "C", "CREDIT", "+", "IN", "C/R"):
+    if t in ("CR", "C", "CREDIT", "+", "IN", "C/R", "K", "KREDIT", "MASUK"):
         return 1
     return direction(t)
 
@@ -508,7 +520,7 @@ def _sign_word(text: str) -> int | None:
 def _explicit(text: str) -> bool:
     """Does an amount cell itself say which way: a + or − sign, brackets, DR / CR?"""
     t = str(text or "").strip()
-    return bool(re.match(r"^[-+(]", t) or re.search(r"[-+)]$", t) or re.search(r"\b(DR|CR|D)\b", t, re.I))
+    return bool(re.match(r"^[-+(]", t) or re.search(r"[-+)]$", t) or re.search(r"\b(DR|CR|DB|D)\b", t, re.I))
 
 
 def normalise(
@@ -670,18 +682,26 @@ def _signs_from_balance(items: list[dict[str, Any]], anchors: list[dict[str, Any
 DEFAULT_RULES: list[tuple[str, str, str | None]] = [
     # (pattern, category, type) — checked in order; first match wins
     (
-        r"GRAB\s*FOOD|FOODPANDA|SHOPEEFOOD|MCDONALD|\bKFC\b|STARBUCKS|TEALIVE|\bZUS\b|MAMAK|RESTORAN|RESTAURANT|NASI|KOPITIAM|PIZZA|SUBWAY|MARRYBROWN|SECRET RECIPE|BOOST JUICE|CAFE",
+        r"GRAB\s*FOOD|FOODPANDA|SHOPEEFOOD|MCDONALD|\bKFC\b|STARBUCKS|TEALIVE|\bZUS\b|MAMAK|RESTORAN|RESTAURANT|NASI|KOPITIAM|PIZZA|SUBWAY|MARRYBROWN|SECRET RECIPE|BOOST JUICE|CAFE|"
+        r"TOAST ?BOX|YA ?KUN|FOOD ?REPUBLIC|KOUFU|HAWKER|DELIVEROO|"
+        r"GO ?FOOD|GRAB ?FOOD|KOPI KENANGAN|JANJI JIWA|FORE COFFEE|SOLARIA|HOKBEN|RICHEESE|MIXUE|CHATIME|WARUNG|RUMAH MAKAN|BAKSO|SATE",
         "Food",
         "expense",
     ),
     (
-        r"GRAB|AIRASIA RIDE|MAXIM|PETRONAS|SHELL|PETRON|CALTEX|\bBHP\b|TOLL|\bPLUS\b|SMART\s?TAG|PARKING|PARKIR|\bMRT\b|\bLRT\b|RAPID ?KL|KTM|EASYPARCEL",
+        r"GRAB|AIRASIA RIDE|MAXIM|PETRONAS|SHELL|PETRON|CALTEX|\bBHP\b|TOLL|\bPLUS\b|SMART\s?TAG|PARKING|PARKIR|\bMRT\b|\bLRT\b|RAPID ?KL|KTM|EASYPARCEL|"
+        r"\bGOJEK\b|GO ?RIDE|GO ?CAR|BLUEBIRD|PERTAMINA|TRANSJAKARTA|\bKRL\b|\bKAI\b|E-?TOLL|\bSIMPLYGO\b|TRANSITLINK|COMFORTDELGRO|\bTADA\b|\bGOJEK SG\b|ESSO|\bSPC\b",
         "Transport",
         "expense",
     ),
-    (r"SHOPEE|LAZADA|TAOBAO|ZALORA|UNIQLO|IKEA|MR\.? ?DIY|DAISO|H&M|DECATHLON", "Shopping", "expense"),
     (
-        r"\bTNB\b|TENAGA|SYABAS|AIR SELANGOR|INDAH WATER|UNIFI|TIME DOTCOM|\bTM\b|MAXIS|CELCOM|\bDIGI\b|U ?MOBILE|YES 4G|\bSESB\b|\bSAJ\b|RANHILL|CUKAI|ASSESSMENT",
+        r"SHOPEE|LAZADA|TAOBAO|ZALORA|UNIQLO|IKEA|MR\.? ?DIY|DAISO|H&M|DECATHLON|TOKOPEDIA|BLIBLI|TIKTOK ?SHOP|BUKALAPAK|AMAZON|QOO10|COURTS|BEST DENKI|MINISO|ACE HARDWARE|INFORMA",
+        "Shopping",
+        "expense",
+    ),
+    (
+        r"\bTNB\b|TENAGA|SYABAS|AIR SELANGOR|INDAH WATER|UNIFI|TIME DOTCOM|\bTM\b|MAXIS|CELCOM|\bDIGI\b|U ?MOBILE|YES 4G|\bSESB\b|\bSAJ\b|RANHILL|CUKAI|ASSESSMENT|"
+        r"\bPLN\b|TOKEN LISTRIK|\bPDAM\b|TELKOMSEL|INDIHOME|\bXL\b|INDOSAT|\bBPJS\b|SP SERVICES|SP GROUP|SINGTEL|STARHUB|\bM1\b|SIMBA|CIRCLES",
         "Bills",
         "expense",
     ),
@@ -691,12 +711,13 @@ DEFAULT_RULES: list[tuple[str, str, str | None]] = [
         "expense",
     ),
     (
-        r"AEON|JAYA GROCER|LOTUS|TESCO|GIANT|MYDIN|99 ?SPEEDMART|VILLAGE GROCER|\bNSK\b|TF VALUE|ECONSAVE|HERO MARKET|COLD STORAGE|MERCATO|FAMILYMART|7-?ELEVEN|KK MART|GROCER",
+        r"AEON|JAYA GROCER|LOTUS|TESCO|GIANT|MYDIN|99 ?SPEEDMART|VILLAGE GROCER|\bNSK\b|TF VALUE|ECONSAVE|HERO MARKET|COLD STORAGE|MERCATO|FAMILYMART|7-?ELEVEN|KK MART|GROCER|"
+        r"FAIRPRICE|NTUC|SHENG ?SIONG|\bGIANT\b|PRIME SUPERMARKET|DON ?DON ?DONKI|INDOMARET|ALFAMART|ALFAMIDI|HYPERMART|SUPERINDO|TRANSMART|LOTTE ?MART|HERO SUPERMARKET|RANCH MARKET|LAWSON",
         "Groceries",
         "expense",
     ),
     (
-        r"GUARDIAN|WATSONS|CARING|CLINIC|KLINIK|HOSPITAL|PHARMACY|FARMASI|DENTAL|BIG PHARMACY|ALPRO",
+        r"GUARDIAN|WATSONS|CARING|CLINIC|KLINIK|HOSPITAL|PHARMACY|FARMASI|DENTAL|BIG PHARMACY|ALPRO|UNITY|POLYCLINIC|KIMIA FARMA|CENTURY|HALODOC|APOTEK|RUMAH SAKIT|PUSKESMAS",
         "Health",
         "expense",
     ),

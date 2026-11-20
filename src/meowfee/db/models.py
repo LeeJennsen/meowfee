@@ -218,6 +218,25 @@ class PushSubscription(Base):
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 
+class CaptureLink(Base):
+    """Someone's private link (and email address) for adding transactions automatically:
+    bank and e-wallet alerts from their phone, forwarded emails, Apple Pay via Shortcuts.
+    The token only lets alerts in; it can't read anything."""
+
+    __tablename__ = "capture_links"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    token: Mapped[str] = mapped_column(String(40), unique=True)
+    account_id: Mapped[int | None] = mapped_column(Integer)  # the account to use when an alert doesn't say
+    count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_used_at: Mapped[datetime | None] = mapped_column(TS)
+    recent: Mapped[dict[str, Any]] = mapped_column(
+        default=dict
+    )  # {"events": [...]} the last few alerts and what happened
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
 class Pet(Base):
     """Each person's pet: its needs, bond, coins, what it owns and its room.
 

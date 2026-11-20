@@ -1,0 +1,368 @@
+"""Adding transactions automatically, from the alerts banks and e-wallets already send.
+
+Each person can make a private capture link. Alerts reach it from:
+  * the Android app, which forwards bank and e-wallet notifications (and SMS alerts)
+  * an iPhone Shortcut: Wallet's "Transaction" automation sends each Apple Pay tap
+  * email: alerts forwarded to <token>@<email_capture_domain> (a Cloudflare Email
+    Routing worker posts them to /hooks/email)
+  * text you paste or share into the app
+
+Each alert is read (finance/alerts.py) and becomes a transaction on the right account:
+the card's last 4 digits, the account named in the alert, the bank or wallet whose app
+sent it, else the account you picked. It is categorised like an imported statement line
+(your own rules first). A transaction you already typed in (same amount, within 3 days)
+is linked instead of added again, the same alert arriving twice (notification and email)
+is added once, and a statement imported later links to it rather than duplicating it.
+"""
+
+from __future__ import annotations
+
+import email
+import email.policy
+import hashlib
+import html
+import re
+import secrets
+from datetime import UTC, date, timedelta
+from typing import Any
+
+from sqlalchemy import select
+
+from meowfee.core.errors import BadRequest, NotFound, TooMany
+from meowfee.core.time import utcnow
+from meowfee.db import CaptureLink, Item, User
+from meowfee.finance import alerts
+
+from . import institutions as inst
+from . import push
+from . import statements as st
+from .context import Ctx
+from .imports import _cfg, _plain, _visible_items, _with_patterns
+from .items import _check
+from .people import notify_couple, require_couple
+
+PER_HOUR = 240
+KEEP_EVENTS = 15
+
+
+def _token() -> str:
+    # lower-case letters and digits only: it is also an email address's local part
+    return "".join(secrets.choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(24))
+
+
+async def link_of(ctx: Ctx, user: User) -> CaptureLink | None:
+    return await ctx.db.scalar(select(CaptureLink).where(CaptureLink.user_id == user.id))
+
+
+def _address(ctx: Ctx, token: str) -> str | None:
+    dom = (ctx.settings.email_capture_domain or "").strip().lower()
+    return f"{token}@{dom}" if dom else None
+
+
+def _out(ctx: Ctx, link: CaptureLink | None, base_url: str) -> dict[str, Any]:
+    if link is None:
+        return {"on": False, "email_available": bool(ctx.settings.email_capture_domain)}
+    return {
+        "on": True, "url": f"{base_url}/hooks/capture/{link.token}", "token": link.token,
+        "email": _address(ctx, link.token), "email_available": bool(ctx.settings.email_capture_domain),
+        "account": link.account_id, "count": link.count,
+        "last_used": link.last_used_at.timestamp() if link.last_used_at else None,
+        "events": (link.recent or {}).get("events", []),
+    }  # fmt: skip
+
+
+async def status(ctx: Ctx, user: User, base_url: str) -> dict[str, Any]:
+    return _out(ctx, await link_of(ctx, user), base_url)
+
+
+async def make_link(ctx: Ctx, user: User, base_url: str, account: int | None) -> dict[str, Any]:
+    """A new link (an old one stops working)."""
+    require_couple(user)
+    link = await link_of(ctx, user)
+    if link is None:
+        link = CaptureLink(user_id=user.id, token=_token(), recent={"events": []}, created_at=utcnow())
+        ctx.db.add(link)
+    else:
+        link.token = _token()
+    if account is not None:
+        link.account_id = await _own_account(ctx, user, account)
+    await ctx.db.commit()
+    return _out(ctx, link, base_url)
+
+
+async def update(ctx: Ctx, user: User, base_url: str, account: int | None) -> dict[str, Any]:
+    link = await link_of(ctx, user)
+    if link is None:
+        raise NotFound("Turn on automatic transactions first")
+    link.account_id = await _own_account(ctx, user, account) if account else None
+    await ctx.db.commit()
+    return _out(ctx, link, base_url)
+
+
+async def remove(ctx: Ctx, user: User) -> None:
+    link = await link_of(ctx, user)
+    if link is not None:
+        await ctx.db.delete(link)
+        await ctx.db.commit()
+
+
+async def _own_account(ctx: Ctx, user: User, account_id: int) -> int:
+    for a in await _visible_items(ctx, user, "account"):
+        if a.id == account_id and (a.user_id == user.id or (a.data or {}).get("joint")):
+            return a.id
+    raise BadRequest("Pick one of your own (or shared) accounts")
+
+
+# ── choosing the account ───────────────────────────────────────────────────
+def _pick_account(parsed: dict[str, Any], card_name: str, accounts: list[dict[str, Any]], default: int | None,
+                  country: str | None) -> tuple[dict[str, Any] | None, str]:  # fmt: skip
+    """(account, why). Card digits beat a name in the alert, which beats the app it came from."""
+    usable = [a for a in accounts if not a.get("archived")]
+    if parsed.get("card"):
+        hit = [a for a in usable if parsed["card"] in (a.get("cards") or [])]
+        if len(hit) == 1:
+            return hit[0], f"card ending {parsed['card']}"
+    words = f"{card_name} {parsed.get('text', '')}".upper()
+    if card_name:
+        hit = [a for a in usable if any(st._says(card_name.upper(), k) for k in st._name_keys(a))]
+        if len(hit) == 1:
+            return hit[0], f"“{card_name}”"
+    want = parsed.get("inst")
+    found = {x["id"] for x in inst.find(words, country)}
+    for key in ([want] if want else []) + sorted(found):
+        hit = [a for a in usable if (i := inst.of_account(a, country)) and i["id"] == key]
+        if len(hit) > 1 and parsed.get("card"):
+            hit = [a for a in hit if a.get("type") == "card"] or hit
+        if len(hit) == 1:
+            return hit[0], (inst.get(key) or {}).get("name", key)
+    acc = next((a for a in usable if a["id"] == default), None)
+    return acc, "your usual account" if acc else ""
+
+
+def _ref(user_id: int, parsed: dict[str, Any]) -> str:
+    who = re.sub(r"[^A-Z0-9]", "", (parsed.get("merchant") or "").upper())[:30]
+    key = f"{user_id}|{parsed['date']}|{parsed['amount']:.2f}|{who}|{parsed.get('card') or ''}"
+    return "c" + hashlib.sha256(key.encode()).hexdigest()[:24]
+
+
+async def _remember(link: CaptureLink | None, event: dict[str, Any]) -> None:
+    if link is None:
+        return
+    ev = [{**event, "at": utcnow().timestamp()}, *(link.recent or {}).get("events", [])]
+    link.recent = {"events": ev[:KEEP_EVENTS]}
+
+
+# ── adding one ─────────────────────────────────────────────────────────────
+async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "", app: str = "",
+                 card_name: str = "", link: CaptureLink | None = None, account: int | None = None,
+                 today: date | None = None, notify: bool = True) -> dict[str, Any]:  # fmt: skip
+    """Read one alert and add it. Never raises for an alert that isn't a transaction."""
+    today = today or date.today()
+    cid = require_couple(user)
+    parsed = alerts.parse(text, title=title, app=app, today=today)
+    excerpt = re.sub(r"\s+", " ", f"{title} {text}" if title and title not in text else text).strip()[:140]
+    if parsed is None:
+        await _remember(link, {"source": source, "result": "ignored", "text": excerpt})
+        await ctx.db.commit()
+        return {"added": False, "reason": "That doesn't look like a payment or transfer"}
+    raw_accounts = await _visible_items(ctx, user, "account")
+    accounts = [_plain(a) for a in raw_accounts if a.user_id == user.id or (a.data or {}).get("joint")]
+    cfg = await _cfg(ctx, user)
+    base_cur = (cfg.data or {}).get("base_currency") if cfg else None
+    country = alerts_country(parsed) or inst.COUNTRY_OF_CURRENCY.get(base_cur or "")
+    if account:
+        acc = next((a for a in accounts if a["id"] == account), None)
+        why = "the account you picked" if acc else ""
+    else:
+        acc, why = _pick_account(parsed, card_name, accounts, link.account_id if link else None, country)
+    acc_id = acc["id"] if acc else 0
+    ref = _ref(user.id, parsed)
+    expenses = await _visible_items(ctx, user, "expense")
+    existing = [_plain(i) for i in expenses]
+    # The same alert again (the notification and the email of one purchase).
+    for x in existing:
+        if x.get("capture_ref") == ref:
+            await _remember(link, {"source": source, "result": "duplicate", "text": excerpt})
+            await ctx.db.commit()
+            return {"added": False, "duplicate": True, "id": x["id"], "reason": "Already added"}
+    # …or worded differently by another source a few minutes apart.
+    soon = utcnow() - timedelta(minutes=30)
+    for i in expenses:
+        d = i.data or {}
+        signed = float(d.get("amount") or 0) * (1 if d.get("type") == "income" else -1)
+        if (d.get("captured") and d.get("captured") != source and d.get("date") == parsed["date"].isoformat()
+                and abs(signed - parsed["amount"]) < 0.005 and i.created_at and _aware(i.created_at) >= soon):  # fmt: skip
+            await _remember(link, {"source": source, "result": "duplicate", "text": excerpt, "id": i.id})
+            await ctx.db.commit()
+            return {"added": False, "duplicate": True, "id": i.id, "reason": "Already added"}
+    desc = parsed["merchant"] or excerpt
+    rules = (cfg.data or {}).get("import_rules", []) if cfg else []
+    all_acc = _with_patterns(accounts, acc or {}, country)
+    line = {"date": parsed["date"], "desc": desc, "amount": parsed["amount"], "balance": None}
+    pv = st.preview([line], existing, acc_id, rules, all_acc)[0]
+    now = utcnow()
+    # Typed in already (same account, same amount, within 3 days): link, don't add again.
+    if acc and pv["status"] == "match" and pv.get("match"):
+        x = next(i for i in expenses if i.id == pv["match"]["id"])
+        x.data = {**(x.data or {}), "capture_ref": ref}
+        x.updated_at = now
+        await _remember(link, {"source": source, "result": "linked", "text": excerpt, "id": x.id})
+        await ctx.db.commit()
+        return {"added": False, "linked": x.id, "reason": "Matched a transaction you already added"}
+    amount = parsed["amount"]
+    cur = parsed["currency"] or (acc or {}).get("currency") or base_cur
+    typ = (
+        pv.get("type")
+        if pv.get("type") in ("expense", "income", "transfer")
+        else ("income" if amount > 0 else "expense")
+    )
+    doc: dict[str, Any] = {
+        "type": typ, "amount": abs(amount), "title": desc[:200], "date": parsed["date"].isoformat(), "cat": pv.get("cat"),
+        "split": "mine", "capture_ref": ref, "captured": source,
+    }  # fmt: skip
+    if cur:
+        doc["currency"] = cur
+    acc_private = bool(acc and acc.get("private") and not acc.get("joint"))
+    private = acc_private
+    to = next((a for a in accounts if a["id"] == pv.get("to_account")), None) if typ == "transfer" else None
+    if typ == "transfer" and acc and to:
+        doc["account"], doc["to_account"] = (acc_id, to["id"]) if amount < 0 else (to["id"], acc_id)
+        doc["cat"] = doc["cat"] or "Savings"
+        private = acc_private and bool(to.get("private")) and not to.get("joint")
+    else:
+        if typ == "transfer":
+            doc["type"] = "income" if amount > 0 else "expense"
+            doc["cat"] = "Transfer"
+        if doc["type"] == "income" and amount < 0:
+            doc["type"] = "expense"
+        if doc["type"] == "expense" and amount > 0:
+            doc["type"] = "income"
+        if acc:
+            doc["account"] = acc_id
+    item = Item(couple_id=cid, user_id=user.id, kind="expense", private=private, data=_check(ctx, "expense", doc),
+                created_at=now, updated_at=now)  # fmt: skip
+    ctx.db.add(item)
+    if link is not None:
+        link.count = (link.count or 0) + 1
+        link.last_used_at = now
+    await ctx.db.flush()
+    await _remember(link, {"source": source, "result": "added", "text": excerpt, "id": item.id})
+    await ctx.db.commit()
+    await notify_couple(ctx, cid, {"t": "items", "kind": "expense", "by": user.id, "action": "reload"})
+    money = f"{cur + ' ' if cur else ''}{abs(amount):,.2f}"
+    where = f" · {acc['name']}" if acc else ""
+    if notify:
+        verb = "Received" if doc["type"] == "income" else "Moved" if doc["type"] == "transfer" else "Spent"
+        await push.notify_self(ctx, user, f"{verb} {money}", f"{desc[:60]}{f' · {doc['cat']}' if doc.get('cat') else ''}{where}",
+                               url="/#/life/budget/tx", tag=f"capture-{item.id}")  # fmt: skip
+    return {"added": True, "id": item.id, "type": doc["type"], "amount": abs(amount), "currency": cur, "title": doc["title"],
+            "cat": doc.get("cat"), "account": acc_id or None, "account_name": acc["name"] if acc else None, "why": why,
+            "date": doc["date"]}  # fmt: skip
+
+
+def _aware(t: Any) -> Any:
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def alerts_country(parsed: dict[str, Any]) -> str | None:
+    if parsed.get("inst") and (i := inst.get(parsed["inst"])):
+        return i.get("country") or None
+    return inst.COUNTRY_OF_CURRENCY.get(parsed.get("currency") or "")
+
+
+def read_only(text: str, today: date | None = None) -> dict[str, Any] | None:
+    """What an alert would add, without adding it (for "Try it")."""
+    p = alerts.parse(text, today=today)
+    return {**p, "date": p["date"].isoformat()} if p else None
+
+
+# ── from outside: the link and the email worker ────────────────────────────
+async def _by_token(ctx: Ctx, token: str) -> tuple[CaptureLink, User]:
+    if not re.fullmatch(r"[a-z0-9]{16,40}", token or ""):
+        raise NotFound("Unknown link")
+    link = await ctx.db.scalar(select(CaptureLink).where(CaptureLink.token == token))
+    user = await ctx.db.get(User, link.user_id) if link else None
+    if link is None or user is None or user.disabled or not user.couple_id:
+        raise NotFound("Unknown link")
+    if not await ctx.limiter.hit(f"capture:{link.id}", limit=PER_HOUR, window_s=3600):
+        raise TooMany("Too many alerts this hour")
+    return link, user
+
+
+async def hook(ctx: Ctx, token: str, body: dict[str, Any]) -> dict[str, Any]:
+    """POST /hooks/capture/<token>: {text, title?, app?} from the Android app or anything
+    else, or {merchant, amount, card} from an iPhone Shortcut's Wallet transaction."""
+    link, user = await _by_token(ctx, token)
+    text = str(body.get("text") or body.get("body") or body.get("message") or "")[:5000]
+    card = str(body.get("card") or "")[:60]
+    source = str(body.get("source") or "")[:20]
+    if not text and (body.get("amount") or body.get("merchant")):
+        text, source = alerts.from_wallet(body), source or "wallet"
+    if not text.strip():
+        raise BadRequest("Send the alert's text")
+    return await ingest(ctx, user, text, title=str(body.get("title") or "")[:200], app=str(body.get("app") or "")[:100],
+                        card_name=card, source=source or ("notification" if body.get("app") else "link"), link=link)  # fmt: skip
+
+
+def _mail_text(raw: bytes) -> tuple[str, str, str]:
+    """(from, subject, plain text) of an email."""
+    msg = email.message_from_bytes(raw, policy=email.policy.default)
+    sender = str(msg.get("from") or "")
+    subject = str(msg.get("subject") or "")
+    part = msg.get_body(preferencelist=("plain", "html"))
+    body = ""
+    if part is not None:
+        try:
+            body = part.get_content()
+        except (LookupError, ValueError):
+            body = (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
+        if part.get_content_type() == "text/html":
+            body = re.sub(r"(?is)<(script|style|head).*?</\1>", " ", body)
+            body = re.sub(r"(?i)<br\s*/?>|</(p|div|tr|li|h\d)>", "\n", body)
+            body = re.sub(r"(?i)</t[dh]>", " ", body)
+            body = html.unescape(re.sub(r"<[^>]+>", " ", body))
+    body = re.sub(r"[ \t\xa0]+", " ", body)
+    body = re.sub(r"\n\s*\n+", "\n", body).strip()
+    return sender, subject, body[:8000]
+
+
+async def email_hook(ctx: Ctx, secret: str, to: str, raw: bytes) -> dict[str, Any]:
+    """POST /hooks/email from the email worker: an alert forwarded to <token>@domain."""
+    want = ctx.settings.email_hook_secret
+    if not want or not secrets.compare_digest(secret or "", want):
+        raise NotFound("Not found")
+    local = (to or "").split("@", 1)[0].lower().split("+", 1)[0]
+    link, user = await _by_token(ctx, local)
+    sender, subject, body = _mail_text(raw[:2_000_000])
+    # Gmail and Outlook first send a confirmation to a new forwarding address: pass it on.
+    if re.search(
+        r"forwarding-noreply@google\.com|Forwarding Confirmation|confirm.*forward|verify.*forward",
+        f"{sender} {subject}",
+        re.I,
+    ):
+        code = re.search(r"\b(\d{6,9})\b", f"{subject} {body}")
+        url = re.search(r"https://mail(?:-settings)?\.google\.com/\S+", body)
+        note = f"Confirmation code {code.group(1)}" if code else "Open it to confirm forwarding"
+        await _remember(link, {"source": "email", "result": "confirm", "text": f"{subject[:80]} · {note}",
+                               "link": url.group(0)[:500] if url else None, "code": code.group(1) if code else None})  # fmt: skip
+        await ctx.db.commit()
+        await push.notify_self(
+            ctx,
+            user,
+            "Email forwarding",
+            f"{note} (from {sender[:60]})",
+            url="/#/life/budget/accounts",
+            tag="capture-confirm",
+        )
+        return {"added": False, "confirm": True}
+    return await ingest(ctx, user, body, title=subject, source="email", link=link)
+
+
+async def paste(ctx: Ctx, user: User, text: str, account: int | None) -> dict[str, Any]:
+    """Text you pasted or shared into the app (an SMS, a notification, an email)."""
+    if not (text or "").strip():
+        raise BadRequest("Paste the alert's text")
+    res = await ingest(
+        ctx, user, text[:5000], source="paste", link=await link_of(ctx, user), account=account, notify=False
+    )
+    return res

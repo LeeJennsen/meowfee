@@ -2,7 +2,7 @@
 // API calls always go to the network.
 const CACHE = "meowfee-v9";
 // The minimum to open offline. Every other file is cached the first time it loads.
-const SHELL = ["/", "/static/css/app.css", "/static/css/stickers.css", "/static/css/effects.css", "/static/css/editor.css", "/static/css/calm.css", "/static/css/layout.css", "/static/css/simple.css", "/static/css/period.css", "/static/css/auth.css", "/static/css/kit.css", "/static/css/personal.css", "/static/icon.svg", "/static/manifest.webmanifest", "/static/css/pet.css", "/static/css/community.css", "/static/css/fx3d.css", "/static/css/brand.css",
+const SHELL = ["/", "/static/css/app.css", "/static/css/stickers.css", "/static/css/effects.css", "/static/css/editor.css", "/static/css/calm.css", "/static/css/layout.css", "/static/css/simple.css", "/static/css/period.css", "/static/css/auth.css", "/static/css/kit.css", "/static/css/personal.css", "/static/icon.svg", "/static/manifest.webmanifest", "/static/css/pet.css", "/static/css/community.css", "/static/css/fx3d.css", "/static/css/seasons.css", "/static/css/brand.css",
   "/static/js/theme-boot.js", "/static/js/app.js", "/static/vendor/leaflet/leaflet.js", "/static/vendor/leaflet/leaflet.css"];
 
 self.addEventListener("install", (e) => {

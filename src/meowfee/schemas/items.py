@@ -72,6 +72,10 @@ class Expense(_Doc):
     # Income only: who earned it, when it isn't the person who recorded it.
     earner: Literal["me", "partner"] | None = None
     import_ref: Annotated[str, Field(max_length=40)] | None = None  # the statement line it came from
+    capture_ref: Annotated[str, Field(max_length=40)] | None = None  # the bank alert it came from
+    captured: Annotated[str, Field(max_length=20)] | None = (
+        None  # added automatically: notification, email, wallet…
+    )
     relief: Annotated[str, Field(max_length=40)] | None = (
         None  # tax relief this spending counts towards (e.g. "lifestyle")
     )
@@ -113,6 +117,8 @@ class Account(_Doc):
     balance_from: Literal["schedule", "transactions"] | None = None
     due_day: Annotated[int, Field(ge=1, le=31)] | None = None  # repayment due on this day of the month
     joint: bool = False  # shared / joint: both partners' ("ours")
+    # Last 4 digits of the cards on this account, so card alerts land here.
+    cards: Annotated[list[Annotated[str, Field(pattern=r"^\d{4}$")]], Field(max_length=8)] = []
 
 
 class Goal(_Doc):

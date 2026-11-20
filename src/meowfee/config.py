@@ -106,6 +106,14 @@ class Settings(BaseSettings):
         description="Requests that make the server fetch the internet (GIFs, link previews, food, weather) per IP per minute",
     )
     signups_per_hour: int = Field(default=5, description="New accounts allowed per IP address per hour")
+    email_capture_domain: str = Field(
+        default="",
+        description="Domain whose email is routed to POST /hooks/email (Cloudflare Email Routing worker): "
+        "people forward bank alerts to <their token>@<domain>. Empty: no email address is offered",
+    )
+    email_hook_secret: str = Field(
+        default="", description="Shared secret the email worker sends in x-meowfee-hook"
+    )
     community: bool = Field(
         default=False,
         description="The community (posts, stories, follows, explore). Off: friends and friend chats still work",

@@ -195,6 +195,8 @@ export function accountForm(m, a = {}) {
     { name: "currency", label: "Currency", type: "select", value: a.currency || fx.base, options: currencyOptions() },
     { name: "institution", label: "Bank / e-wallet (optional)", type: "custom", render: (inputs) => (picker = instPicker(a, picked(inputs))),
       hint: "Pick it from the list for its logo, and so imported statements know which lines are moves to or from it." },
+    { name: "cards", label: "Card ending (last 4 digits, optional)", value: (a.cards || []).join(", "), placeholder: "1234, 5678", inputmode: "numeric",
+      hint: "So card alerts that say “card ending 1234” land in this account (Automatic transactions)." },
     { name: "rate", label: liab ? "Interest charged (% a year)" : "Interest earned (% a year, optional)", type: "number", value: a.rate ?? "", step: "0.01", inputmode: "decimal" },
     sharingField(a, "private"),
     { name: "emoji", label: "Icon (optional)", value: a.emoji || "" },
@@ -203,6 +205,7 @@ export function accountForm(m, a = {}) {
     const owed = ACCOUNT_TYPES[d.type]?.[2] === "liability";
     const out = { ...d, opening: (owed ? -1 : 1) * Math.abs(d.opening || 0), rate: d.rate === null ? null : d.rate };
     delete out.sharing;
+    out.cards = [...new Set(String(d.cards || "").match(/\d{4}(?!\d)/g) || [])].slice(0, 8);
     out.inst = picker?.inst || null;
     if (!a.id) out.private = true;
     applySharing(out, d, a);

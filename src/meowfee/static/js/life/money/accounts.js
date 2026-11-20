@@ -7,6 +7,7 @@ import { accountForm, adjustBalance } from "./forms.js";
 import { debtInfo, LOAN_KINDS, loanLead } from "./debts.js";
 import { assetsCard } from "./assets.js";
 import { importSheet } from "./import.js";
+import { autoAddSheet, autoStatus } from "./autoadd.js";
 import { relinkPrompt } from "./institutions.js";
 import { card, list, row, glyph, disclosure, button } from "../../ui/kit.js";
 import { accountLead, leadIcon } from "./typeicons.js";
@@ -55,6 +56,8 @@ export function accounts(m, state, draw, ctx) {
         split("chain", "Debts", `−${money(-nw.debts)}`, () => ctx.go("debts"), true)),
       fx.date ? h("small.muted", `Other currencies at ${fx.source} rates, ${fx.date}.`) : null),
 
+    autoCard(m),
+
     card({ id: "acc-cash", title: "Cash, bank & e-wallets", icon: "bank" },
       cash.length ? list(cash.map(accountRow)) : h("p.muted", "Add your bank accounts, e-wallets and cash in any currency. Transactions linked to them keep the balances right.")),
 
@@ -78,4 +81,14 @@ export function accounts(m, state, draw, ctx) {
     archived.length ? disclosure(`Archived (${archived.length})`, { icon: "clock" },
       list(archived.map((a) => row({ ...accountLead(a), title: a.name, chevron: true, onclick: () => accountForm(m, a) })))) : null,
     h("small.muted.center", { style: { display: "block" } }, "Accounts are private to you."));
+}
+
+// Automatic transactions: on or off, and how many it has added.
+function autoCard(m) {
+  const sub = h("span", "Add what you spend from bank, card & e-wallet alerts");
+  const r = row({ icon: "sparkle", title: "Automatic transactions", sub, chevron: true, onclick: () => autoAddSheet(m) });
+  autoStatus().then((st) => {
+    if (st?.on) sub.textContent = `On · ${st.count ? `${st.count} added so far` : "waiting for the first alert"}`;
+  });
+  return card({ cls: "auto-card" }, list([r]));
 }

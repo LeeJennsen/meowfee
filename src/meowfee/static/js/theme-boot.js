@@ -28,6 +28,12 @@
       if (opts[a].indexOf(v) > 0) document.documentElement.dataset[a] = v;
     }
     document.documentElement.dataset.icons = opts.icons.indexOf(t.icons) >= 0 ? t.icons : "line";
+    // Today's holiday theme (app/seasons.js keeps this up to date), unless switched off.
+    try {
+      var sn = JSON.parse(localStorage.getItem("meowfee.season.now") || "null"), d = new Date();
+      var today = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+      if (t.season !== "off" && sn && sn.id && sn.day === today) document.documentElement.dataset.season = sn.id;
+    } catch (e) {}
     // The rounded calm font is the only one from Google Fonts: load it only when in use.
     if (t.look !== "cafe" && (!t.font || t.font === "auto")) {
       var l = document.createElement("link");

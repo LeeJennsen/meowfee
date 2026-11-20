@@ -23,10 +23,12 @@ import {
   addItem,
   saveItem,
   removeItem,
+  dateLabel,
 } from "../core.js";
 import { lockSupported, lockEnabled, lockAfter, setPin, setLockAfter, clearPin } from "./lock.js";
 import { homeSections, homeHidden, setHomeHidden } from "./home.js";
 import { THEMES } from "../data.js";
+import { seasonChoices } from "./seasons.js";
 import { authScreen, logout, refreshMe, providerButton } from "./session.js";
 import { themeGet, themeSet, lookGet, ensureCalmFonts } from "./theme.js";
 import { toolIcon } from "./icons.js";
@@ -311,6 +313,26 @@ function partnerPage(view) {
 // Quick styles first (each sets several options at once), then a live preview,
 // then each option on its own. Everything is saved in meowfee.theme, so it follows
 // the account like the colours do.
+// Holiday themes: automatic (the default), off, or try one now.
+function seasonCard(t, again) {
+  const pref = t.season || "auto";
+  const body = h("div", h("small.muted", "Loading…"));
+  const pick = (v) => { themeSet({ season: v }); again(); };
+  seasonChoices().then(({ all, now, next }) => {
+    const chip = (v, label, extra = "") => h("button.chip" + (pref === v ? ".on" : ""), { type: "button", "aria-pressed": String(pref === v), onclick: () => pick(v) }, extra, label);
+    body.replaceChildren(
+      now && pref !== "off" ? h("div.season-now", h("span.em", now.emoji), h("div", h("b", now.trying ? `Trying: ${now.name}` : now.name), h("br"),
+        h("small.muted", now.trying ? "Pick Automatic to go back to the calendar." : "On now"))) : null,
+      h("div.chips", chip("auto", "Automatic"), chip("off", "Off")),
+      pref === "auto" && !now && next ? h("small.muted", `Next: ${next.emoji} ${next.name}, from ${dateLabel(next.start)}`) : null,
+      h("div.theme-group", "Try one now"),
+      h("div.season-pick", all.map((x) => chip(x.id, x.name, h("span", x.emoji)))),
+      h("small.muted", "Christmas, Chinese New Year, Hari Raya, Deepavali, Mid-Autumn, Wesak, Halloween, Valentine's, national days, and your birthdays and anniversary. Dates follow your country's holiday calendar."));
+  }).catch(() => body.replaceChildren(h("small.muted", "Couldn't load the holiday calendar.")));
+  return h("div.card", h("h3", "Holiday themes"),
+    h("p.muted", h("small", "Meowfee dresses up for the holidays: festive colours, a ribbon, and a few decorations when you open it.")), body);
+}
+
 // Background patterns: [key, name]. "auto" is the style's own paper.
 const BG_PATTERNS = [["auto", "Style's own"], ["plain", "Plain"], ["dots", "Dot paper"], ["grid", "Grid"], ["lined", "Lined"],
   ["gingham", "Gingham"], ["stripes", "Stripes"], ["hearts", "Hearts"], ["stars", "Stars"], ["waves", "Waves"], ["linen", "Linen"], ["wood", "Oak grain"]];
@@ -397,6 +419,7 @@ function lookPage(view) {
       h("div.theme-group", "Light or dark"),
       h("div.chips", [["light", "Light"], ["dark", "Dark"]].map(([k, l]) =>
         h("button.chip" + ((t.mode || "light") === k ? ".on" : ""), { "aria-pressed": String((t.mode || "light") === k), onclick: () => { themeSet({ mode: k }); again(); } }, l)))),
+    seasonCard(t, again),
     h("div.card", h("h3", "Background"),
       h("div.ap-bgs",
         // Your own photo is one of the choices: picking a pattern switches to it (the photo

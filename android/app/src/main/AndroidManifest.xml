@@ -45,6 +45,31 @@
 
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
 
+        <!-- Automatic transactions: the web app opens meowfee://capture?url=…&token=… to set it up -->
+        <activity
+            android:name=".CaptureSetupActivity"
+            android:exported="true"
+            android:label="Automatic transactions"
+            android:theme="@android:style/Theme.DeviceDefault.Light">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="meowfee" android:host="capture" />
+            </intent-filter>
+        </activity>
+
+        <!-- Reads bank / card / e-wallet notifications (only after you allow it) -->
+        <service
+            android:name=".AlertListener"
+            android:exported="true"
+            android:label="Meowfee bank alerts"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- "Site settings" shortcut + "Manage storage" in Android's app info: Chrome's
              settings for meowfee (notifications, location...). The launcher enables it at start. -->
         <activity

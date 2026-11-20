@@ -1,0 +1,217 @@
+"""Automatic transactions from bank, card and e-wallet alerts: the reader, the capture
+link (Android notifications, iPhone Wallet shortcut), email forwarding and pasting."""
+
+from datetime import date
+
+import pytest
+
+from meowfee.finance.alerts import parse
+
+from .conftest import H
+
+T = date(2026, 11, 20)
+
+
+@pytest.mark.parametrize(
+    ("text", "app", "amount", "cur", "who", "card"),
+    [
+        ("RM12.30 was charged to your card ending 1234 at STARBUCKS KLCC on 20/11/2026", "", -12.3, "MYR", "STARBUCKS KLCC", "1234"),
+        ("CIMB: Card ending 5678 was used for RM45.90 at GRABFOOD on 19-11-2026", "", -45.9, "MYR", "GRABFOOD", "5678"),
+        ("You've paid RM5.00 to KEDAI MAJU", "my.com.tngdigital.ewallet", -5.0, "MYR", "KEDAI MAJU", None),
+        ("Amount: SGD12.30\nFrom: DBS/POSB card ending 4321\nTo: STARBUCKS", "", -12.3, "SGD", "STARBUCKS", "4321"),
+        ("A transaction of SGD 88.00 was made with your UOB Card ending 1111 on 18/11/26 at FAIRPRICE FINEST.", "", -88.0, "SGD", "FAIRPRICE FINEST", "1111"),
+        ("Transaksi Rp50.000 di INDOMARET dgn Kartu Kredit BCA 1234", "", -50000.0, "IDR", "INDOMARET", "1234"),
+        ("Pembayaran Rp25.000 ke Kopi Kenangan berhasil", "com.gojek.app", -25000.0, "IDR", "Kopi Kenangan", None),
+        ("You have received RM100.00 from ALI BIN ABU via DuitNow", "", 100.0, "MYR", "ALI BIN ABU", None),
+        ("m-BCA: Dana masuk Rp 1.000.000,00 dari BUDI SANTOSO", "", 1000000.0, "IDR", "BUDI SANTOSO", None),
+        ("Reload of RM50.00 successful. Balance RM120.00", "my.com.tngdigital.ewallet", 50.0, "MYR", "", None),
+        ("Your OCBC card ending 9999 has been charged SGD 1,234.50 at SINGAPORE AIRLINES on 15/11/2026.", "", -1234.5, "SGD", "SINGAPORE AIRLINES", "9999"),
+    ],
+)  # fmt: skip
+def test_reads_alerts(text, app, amount, cur, who, card):
+    r = parse(text, app=app, today=T)
+    assert r is not None
+    assert (r["amount"], r["currency"], r["merchant"], r["card"]) == (amount, cur, who, card)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Your OTP for RM12.00 payment is 123456. Do not share.",
+        "Your card ending 1234 transaction of RM50 was declined",
+        "Get up to 50% cashback on RM10 reloads! T&C apply",
+        "Your statement is ready. Minimum payment RM50.00 due 25/11",
+        "See you at 8!",
+    ],
+)
+def test_ignores_what_isnt_a_payment(text):
+    assert parse(text, today=T) is None
+
+
+def test_alert_dates():
+    assert parse("RM5.00 spent at A on 18/11/2026", today=T)["date"] == date(2026, 11, 18)
+    assert parse("RM5.00 spent at A on 18 Nov", today=T)["date"] == date(2026, 11, 18)
+    assert parse("RM5.00 spent at A on 01/01/2020", today=T)["date"] == T  # too old: today
+
+
+def _setup(c):
+    c.post("/api/items/fincfg", json={"base_currency": "MYR"}, headers=H)
+    card = c.post(
+        "/api/items/account",
+        json={"name": "Visa", "type": "card", "institution": "Maybank", "cards": ["1234"]},
+        headers=H,
+    ).json()
+    tng = c.post(
+        "/api/items/account", json={"name": "Touch 'n Go", "type": "ewallet", "inst": "tng"}, headers=H
+    ).json()
+    bank = c.post(
+        "/api/items/account", json={"name": "Savings", "type": "bank", "inst": "cimb"}, headers=H
+    ).json()
+    return card["id"], tng["id"], bank["id"]
+
+
+def _tx(c):
+    return {x["id"]: x for x in c.get("/api/items/expense").json()}
+
+
+def test_capture_link_end_to_end(pair, client):
+    a, b = pair
+    card, _tng, bank = _setup(a)
+    assert a.get("/api/capture").json()["on"] is False
+    link = a.post("/api/capture/link", json={"account": bank}, headers=H).json()
+    assert link["on"] and link["url"].endswith(f"/hooks/capture/{link['token']}")
+    url = "/hooks/capture/" + link["token"]
+
+    # Android: a card notification -> the card account, categorised, no session needed
+    r = client.post(
+        url,
+        json={
+            "app": "com.maybank2u.m2umobile",
+            "title": "Maybank",
+            "text": "RM12.30 was charged to your card ending 1234 at STARBUCKS",
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["added"] is True
+    tx = _tx(a)
+    got = next(x for x in tx.values() if x.get("title") == "STARBUCKS")
+    assert (got["type"], got["amount"], got["account"], got["cat"], got["captured"]) == (
+        "expense",
+        12.3,
+        card,
+        "Food",
+        "notification",
+    )
+    # the partner sees it like any other transaction
+    assert any(x.get("title") == "STARBUCKS" for x in b.get("/api/items/expense").json())
+
+    # the same purchase again from email: added once
+    r = client.post(
+        url,
+        content="Your card ending 1234: RM12.30 was charged at STARBUCKS",
+        headers={"content-type": "text/plain"},
+    )
+    assert r.json()["added"] is False and r.json()["duplicate"] is True
+
+    # an e-wallet notification -> the e-wallet, from the app that sent it
+    r = client.post(
+        url, json={"app": "my.com.tngdigital.ewallet", "text": "You've paid RM5.00 to KEDAI MAJU"}
+    ).json()
+    assert r["added"] and r["account_name"] == "Touch 'n Go"
+
+    # iPhone Shortcut (Wallet transaction): nothing names the account -> your usual one
+    r = client.post(url, json={"merchant": "Jaya Grocer", "amount": "RM23.50", "card": "Apple Card"}).json()
+    assert r["added"] and r["account_name"] == "Savings" and r["cat"] == "Groceries"
+
+    # a code or a promotion adds nothing
+    r = client.post(url, json={"text": "Your TAC is 123456 for RM100 transfer. Do not share"}).json()
+    assert r["added"] is False
+    events = a.get("/api/capture").json()["events"]
+    assert [e["result"] for e in events][:2] == ["ignored", "added"]
+
+    # a transaction you typed in yourself is linked, not added twice
+    typed = a.post(
+        "/api/items/expense",
+        json={"type": "expense", "amount": 30, "title": "lunch", "account": bank, "date": "2026-11-20"},
+        headers=H,
+    ).json()
+    n = len(_tx(a))
+    r = client.post(
+        url,
+        json={"text": "CIMB: RM30.00 was debited from your account for payment to NASI KANDAR on 20/11/2026"},
+    ).json()
+    assert r["linked"] == typed["id"] and len(_tx(a)) == n
+
+    # a wrong or old link does nothing
+    assert (
+        client.post("/hooks/capture/notarealtokenatall", json={"text": "RM1 spent at X"}).status_code == 404
+    )
+    old = link["token"]
+    a.post("/api/capture/link", json={}, headers=H)
+    assert client.post(f"/hooks/capture/{old}", json={"text": "RM1 spent at X"}).status_code == 404
+    a.delete("/api/capture/link", headers=H)
+    assert a.get("/api/capture").json()["on"] is False
+
+
+def test_paste_an_alert(pair):
+    a, _ = pair
+    _, tng, _ = _setup(a)
+    dry = a.post(
+        "/api/capture/paste", json={"text": "You've paid RM8.00 to MAMAK ALI", "dry": True}, headers=H
+    ).json()
+    assert dry["parsed"]["amount"] == -8.0 and dry["parsed"]["merchant"] == "MAMAK ALI"
+    r = a.post(
+        "/api/capture/paste", json={"text": "You've paid RM8.00 to MAMAK ALI", "account": tng}, headers=H
+    ).json()
+    assert r["added"] and r["account"] == tng and r["cat"] == "Food"
+    assert a.post("/api/capture/paste", json={"text": "hello"}, headers=H).json()["added"] is False
+
+
+EMAIL = b"""From: DBS Alerts <ibanking.alert@dbs.com>
+To: someone@gmail.com
+Subject: Card Transaction Alert
+Content-Type: text/html; charset=utf-8
+
+<html><body><table><tr><td>Amount:</td><td>SGD12.30</td></tr>
+<tr><td>From:</td><td>DBS/POSB card ending 4321</td></tr>
+<tr><td>To:</td><td>TOAST BOX</td></tr></table></body></html>
+"""
+
+CONFIRM = b"""From: Gmail Team <forwarding-noreply@google.com>
+Subject: (#123456789) Gmail Forwarding Confirmation - Receive Mail from someone@gmail.com
+Content-Type: text/plain
+
+Confirmation code: 123456789
+To allow, click https://mail-settings.google.com/mail/vf-abc
+"""
+
+
+def test_email_forwarding(pair, client):
+    a, _ = pair
+    a.post("/api/items/fincfg", json={"base_currency": "SGD"}, headers=H)
+    a.post(
+        "/api/items/account",
+        json={"name": "DBS card", "type": "card", "inst": "dbs", "cards": ["4321"]},
+        headers=H,
+    )
+    s = client.app.state.settings
+    s.email_capture_domain, s.email_hook_secret = "in.example.com", "s3cret"
+    try:
+        link = a.post("/api/capture/link", json={}, headers=H).json()
+        assert link["email"] == f"{link['token']}@in.example.com"
+        hdr = {"x-meowfee-hook": "s3cret", "x-meowfee-to": link["email"], "content-type": "message/rfc822"}
+        assert (
+            client.post("/hooks/email", content=EMAIL, headers={**hdr, "x-meowfee-hook": "wrong"}).status_code
+            == 404
+        )
+        r = client.post("/hooks/email", content=EMAIL, headers=hdr)
+        assert r.status_code == 200, r.text
+        assert r.json()["added"] is True
+        got = next(x for x in a.get("/api/items/expense").json() if x.get("title") == "TOAST BOX")
+        assert got["amount"] == 12.3 and got["currency"] == "SGD" and got["captured"] == "email"
+        # Gmail's forwarding confirmation is passed on, with its code
+        assert client.post("/hooks/email", content=CONFIRM, headers=hdr).json()["confirm"] is True
+        ev = a.get("/api/capture").json()["events"][0]
+        assert ev["result"] == "confirm" and ev["code"] == "123456789"
+    finally:
+        s.email_capture_domain, s.email_hook_secret = "", ""
