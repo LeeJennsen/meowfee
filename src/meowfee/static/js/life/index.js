@@ -9,6 +9,7 @@ import { exercise } from "./exercise.js";
 import { sleep } from "./sleep.js";
 import { water, waterGoal } from "./water.js";
 import { weight } from "./weight.js";
+import { plan } from "./plan.js";
 import { diary } from "./diary.js";
 import { memos } from "./memos.js";
 import { lists } from "./lists.js";
@@ -51,6 +52,7 @@ export const TOOLS = [
   { key: "insights", icon: "📊", name: "Insights", get desc() { return us("The two of you in numbers", "Your life in numbers"); }, render: insights },
   { key: "calendar", icon: "📅", name: "Calendar", get desc() { return us("Plans, reminders, free time together", "Plans and reminders"); }, render: calendar },
   { key: "budget", icon: "💰", name: "Money", desc: "Spending, pay & tax, investments, goals, calculators", render: budget },
+  { key: "plan", icon: "🎯", name: "Body plan", desc: "One plan for food, exercise, water, weight & sleep around your goal", render: plan },
   { key: "food", icon: "🍱", name: "Food", desc: "Meals & calories", render: food },
   { key: "exercise", icon: "🏃", name: "Exercise", desc: "Workouts & timer", render: exercise },
   { key: "sleep", icon: "😴", name: "Sleep", desc: "Bedtime & sleep quality", render: sleep },
@@ -74,7 +76,7 @@ export const lifeRoutes = {
   ...Object.fromEntries(TOOLS.map((t) => [`life/${t.key}`, { title: () => t.name, back: "#/life", render: (v, p) => withRefresh(v, p, t) }])),
 };
 
-export const KINDS = { story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food", "fincfg"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
+export const KINDS = { story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food", "fincfg"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], plan: ["food", "exercise", "water", "weight", "sleep"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
   water: ["water"], weight: ["weight"], diary: ["diary"], memos: ["memo"], lists: ["list"], photos: ["photo"], moods: ["mood"],
   countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish", "gift"], outfit: ["outfit", "garment"], alarms: ["alarm"], health: ["medicine", "dose", "symptom"], period: ["cycle", "cycle_share"] };
 
@@ -110,14 +112,14 @@ export async function withRefresh(view, params, tool) {
 export const TOOL_GROUPS = [
   ["Our life together", ["story", "calendar", "countdowns", "photos", "letters", "family", "insights"]],
   ["Shared plans & money", ["budget", "lists", "habits", "wishes"]],
-  ["Health & body", ["health", "period", "food", "exercise", "sleep", "water", "weight"]],
+  ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Journal & mood", ["diary", "memos", "moods"]],
   ["Daily helpers", ["weather", "news", "media", "outfit", "alarms"]],
   ["Learn & enjoy", ["library", "facts", "learn", "voice"]],
 ];
 const SOLO_GROUPS = [
   ["Plans & money", ["calendar", "countdowns", "lists", "budget", "habits"]],
-  ["Health & body", ["health", "period", "food", "exercise", "sleep", "water", "weight"]],
+  ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Journal & mood", ["diary", "memos", "moods"]],
   ["Memories", ["story", "photos", "letters", "family", "wishes", "insights"]],
   ["Daily helpers", ["weather", "news", "media", "outfit", "alarms"]],

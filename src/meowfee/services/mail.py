@@ -36,13 +36,17 @@ def configured(settings: Any) -> bool:
     return bool(settings.smtp_host and settings.smtp_user and settings.smtp_password)
 
 
-def _deliver_sync(settings: Any, to: str, subject: str, text: str, html_body: str) -> None:
+def _deliver_sync(
+    settings: Any, to: str, subject: str, text: str, html_body: str, headers: dict[str, str] | None = None
+) -> None:
     msg = EmailMessage()
     name, addr = parseaddr(settings.smtp_from or settings.smtp_user)
     msg["From"] = formataddr((name or "Meowfee", addr or settings.smtp_user))
     msg["To"] = to
     msg["Subject"] = subject
     msg["Message-ID"] = make_msgid(domain=(addr or "meowfee.local").split("@")[-1])
+    for k, v in (headers or {}).items():
+        msg[k] = v
     msg.set_content(text)
     msg.add_alternative(html_body, subtype="html")
     password = (settings.smtp_password or "").replace(" ", "")  # app passwords are shown with spaces
@@ -58,15 +62,17 @@ def _deliver_sync(settings: Any, to: str, subject: str, text: str, html_body: st
             s.send_message(msg)
 
 
-async def deliver(settings: Any, to: str, subject: str, text: str, html_body: str) -> None:
-    SENT.append({"to": to, "subject": subject, "text": text})
+async def deliver(
+    settings: Any, to: str, subject: str, text: str, html_body: str, headers: dict[str, str] | None = None
+) -> None:
+    SENT.append({"to": to, "subject": subject, "text": text, **(headers or {})})
     del SENT[:-20]
     if settings.env == "test":
         return
     if not configured(settings):
         raise BadRequest("Email isn't set up on this server")
     try:
-        await asyncio.to_thread(_deliver_sync, settings, to, subject, text, html_body)
+        await asyncio.to_thread(_deliver_sync, settings, to, subject, text, html_body, headers)
     except Exception as e:  # never show SMTP details to people
         log.warning("email to %s failed: %s", to.split("@")[-1], type(e).__name__)
         raise BadRequest("Couldn't send the email right now. Try again in a little while.") from None

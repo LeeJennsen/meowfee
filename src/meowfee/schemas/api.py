@@ -42,7 +42,7 @@ class SharingIn(_In):
 
 
 # The only profile fields that hold a list or a set; everything else is plain text or a number.
-STRUCTURED = frozenset({"quick_replies", "drink_goals", "holiday_skip"})
+STRUCTURED = frozenset({"quick_replies", "drink_goals", "holiday_skip", "plan"})
 
 
 def _plain(x: Any, depth: int) -> bool:

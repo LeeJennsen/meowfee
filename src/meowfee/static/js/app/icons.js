@@ -71,6 +71,7 @@ const PATHS = {
   sleep: '<path class="f" d="M19.5 14.6A8 8 0 1 1 9.4 4.5a8.4 8.4 0 0 0 10.1 10.1z"/><path d="M14.5 3h3.3l-3.3 3.6h3.3"/>',
   water: '<path class="f" d="M12 3.2s6.2 6.4 6.2 11.2a6.2 6.2 0 0 1-12.4 0C5.8 9.6 12 3.2 12 3.2z"/><path d="M9.2 14.6a2.8 2.8 0 0 0 2.3 2.7"/>',
   weight: '<rect class="f" x="3.5" y="4" width="17" height="16.5" rx="4"/><path d="M7.5 11a4.5 4.5 0 0 1 9 0zM12 11l1.7-2.4"/>',
+  plan: '<circle class="f" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><path d="M12 12l5-5M15.5 6.5v2h2"/>',
   health: '<g transform="rotate(-45 12 12)"><rect class="f" x="3.2" y="8.3" width="17.6" height="7.4" rx="3.7"/><path d="M12 8.3v7.4"/></g>',
   story: '<path class="f" d="M5 4.5h10.5a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h10.5"/><path d="M11.8 7.4c-.9-.9-2.6-.3-2.6 1 0 1.4 2.6 3 2.6 3s2.6-1.6 2.6-3c0-1.3-1.7-1.9-2.6-1z"/>',
   period: '<circle class="f" cx="12" cy="12" r="3"/><path d="M12 9a3 3 0 1 1 3 3M15 12a3 3 0 1 1-3 3M12 15a3 3 0 1 1-3-3M9 12a3 3 0 1 1 3-3"/>',
@@ -262,7 +263,7 @@ export function icon(name, { filled = false } = {}) {
 export const ICON_CATS = {
   us: ["story", "calendar", "countdowns", "photos", "letters", "insights"],
   together: ["budget", "lists", "habits", "wishes", "community"],
-  body: ["health", "period", "food", "exercise", "sleep", "water", "weight"],
+  body: ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"],
   words: ["diary", "memos", "moods"],
   day: ["weather", "news", "media", "outfit", "alarms"],
   play: ["pet", "watch", "ttt", "c4", "draw", "memory", "wyr", "cards", "rps", "word"],
