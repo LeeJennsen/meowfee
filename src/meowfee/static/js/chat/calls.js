@@ -1,5 +1,5 @@
 // chat/calls — voice and video calls (WebRTC, signalled over the Meowfee socket).
-import { icon } from "../app/icons.js";
+import { plainIcon } from "../app/icons.js";
 import { h, $, clear, post, store, bus, send, toast, fail } from "../core.js";
 import { mediaConstraints, useSpeaker } from "../app/devices.js";
 import { avatarFill } from "../app/layout.js";
@@ -59,9 +59,14 @@ function callUI({ incoming, video, compact = false }) {
   return { ui, remote, local, status, timer, controls, info };
 }
 
-const ICONS = { "🎙️": "mic", "🔇": "micoff", "📷": "camera", "🎥": "video", "📞": "phone", "✕": "hangup", "🎧": "headphones" };
-const glyph = (label) => (ICONS[label] ? icon(ICONS[label]) : label);   // line icons that follow the theme; other labels stay text
-function btn(label, cls, fn) { return h("button" + (cls ? "." + cls : ""), { onclick: fn, title: label }, glyph(label)); }
+// The emoji each call icon stands for in the "Classic emoji" icon style.
+const EMOJI = { mic: "🎙️", micoff: "🔇", camera: "📷", video: "🎥", phone: "📞", hangup: "✕", headphones: "🎧" };
+// A line icon that follows the icon style (key), or plain text when there is no key.
+const glyph = (key, text) => (key ? plainIcon(key, EMOJI[key]) : text);
+const label = (b, title) => { b.title = title; b.setAttribute("aria-label", title); };
+function btn(key, title, cls, fn, text) {
+  return h("button" + (cls ? "." + cls : ""), { onclick: fn, title, "aria-label": title }, glyph(key, text));
+}
 
 async function getMedia(video, facing = "user") {
   return navigator.mediaDevices.getUserMedia(mediaConstraints(video, facing));   // your chosen camera/mic
@@ -100,7 +105,7 @@ async function startCall(video, opts = {}) {
   setInCall(true);
   const ui = callUI({ incoming: false, video, compact: !!opts.compact });
   call = { video, ui, pending: [], facing: "user", outgoing: true, compact: !!opts.compact };
-  ui.controls.append(btn("✕", "end", () => { send({ t: "rtc", type: "hangup" }); endCall("Cancelled"); }));
+  ui.controls.append(btn("hangup", "Cancel call", "end", () => { send({ t: "rtc", type: "hangup" }); endCall("Cancelled"); }));
   try {
     if (screen) {
       const mic = await navigator.mediaDevices.getUserMedia(mediaConstraints(false));
@@ -130,8 +135,8 @@ async function onSignal(m) {
     const stopRing = ringtone(m.compact ? "out" : "in");   // voice in Watch together rings softly
     call = { video: m.video, ui, pending: [], facing: "user", stopRing, offer: m.sdp, compact: !!m.compact };
     ui.controls.append(
-      btn("✕", "end", () => { stopRing(); send({ t: "rtc", type: "decline" }); endCall("Declined"); }),
-      btn(m.video ? "🎥" : m.compact ? "🎧" : "📞", "accept", () => acceptCall()));
+      btn("hangup", "Decline", "end", () => { stopRing(); send({ t: "rtc", type: "decline" }); endCall("Declined"); }),
+      btn(m.video ? "video" : m.compact ? "headphones" : "phone", "Answer", "accept", () => acceptCall()));
     call.timeout = setTimeout(() => { if (call && !call.started) endCall("Missed call"); }, 45000);
   } else if (!call) {
     return;
@@ -197,18 +202,19 @@ function inCallControls() {
     r.addEventListener("input", () => { setCallVolume(Number(r.value)); pct.textContent = `${Math.round(r.value * 100)}%`; });
     call.ui.info.after(h("div.call-vol", h("span", "🔈"), r, h("span", "🔊"), pct));
   }
-  const mute = btn("🎙️", "mic-toggle", () => {
+  const mute = btn("mic", "Mute", "mic-toggle", () => {
     const t = call.local.getAudioTracks()[0]; t.enabled = !t.enabled;
-    mute.classList.toggle("off", !t.enabled); mute.replaceChildren(glyph(t.enabled ? "🎙️" : "🔇"));
+    mute.classList.toggle("off", !t.enabled); mute.replaceChildren(glyph(t.enabled ? "mic" : "micoff"));
+    label(mute, t.enabled ? "Mute" : "Unmute");
   });
   c.append(mute);
   if (call.video) {
-    const cam = btn("📷", "", () => {
+    const cam = btn("camera", "Camera off", "", () => {
       const t = call.local.getVideoTracks()[0]; t.enabled = !t.enabled;
-      cam.classList.toggle("off", !t.enabled);
+      cam.classList.toggle("off", !t.enabled); label(cam, t.enabled ? "Camera off" : "Camera on");
       send({ t: "rtc", type: "video", on: t.enabled });
     });
-    const flip = btn("🔄", "", async () => {
+    const flip = btn(null, "Switch camera", "", async () => {
       try {
         call.facing = call.facing === "user" ? "environment" : "user";
         const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: call.facing } });
@@ -219,34 +225,30 @@ function inCallControls() {
         call.local.addTrack(nt);
         call.ui.local.style.transform = call.facing === "user" ? "scaleX(-1)" : "none";
       } catch (e) { fail(e); }
-    });
+    }, "🔄");
     c.append(cam, flip);
   }
   // Deafen: you hear nothing and your mic goes quiet too (like Discord)
-  const deaf = btn("🎧", "", () => {
+  const deaf = btn("headphones", "Deafen", "", () => {
     call.deaf = !call.deaf;
     const t = call.local.getAudioTracks()[0];
     if (call.deaf) { call.micBefore = t?.enabled; if (t) t.enabled = false; } else if (t) t.enabled = call.micBefore !== false;
     if (call.boost) call.boost.gain.value = call.deaf ? 0 : (soundPrefs().call_vol ?? 1.5); else call.ui.remote.muted = call.deaf;
-    deaf.classList.toggle("off", call.deaf); deaf.title = call.deaf ? "Undeafen" : "Deafen";
+    deaf.classList.toggle("off", call.deaf); label(deaf, call.deaf ? "Undeafen" : "Deafen");
     c.querySelector(".mic-toggle")?.classList.toggle("off", !(t?.enabled));
   });
-  deaf.title = "Deafen";
   c.append(deaf);
   if (!call.video) {   // a voice call can switch the camera on any time
-    const cam = btn("📷", "off", () => (call.camOn ? cameraOff(cam) : cameraOn(cam)));
-    cam.title = "Camera";
+    const cam = btn("camera", "Camera on", "off", () => (call.camOn ? cameraOff(cam) : cameraOn(cam)));
     c.append(cam);
   }
   if (navigator.mediaDevices?.getDisplayMedia) {
-    const share = btn("🖥️", "", () => (call.screen?.on ? stopShare() : shareScreen()));
-    share.title = "Share your screen"; share.classList.add("share-btn");
+    const share = btn(null, "Share your screen", "share-btn", () => (call.screen?.on ? stopShare() : shareScreen()), "🖥️");
     c.append(share);
   }
-  const size = btn(call.compact ? "⤢" : "⤡", "", () => { call.compact = !call.compact; call.ui.ui.classList.toggle("compact", call.compact); size.textContent = call.compact ? "⤢" : "⤡"; });
-  size.title = "Bigger / smaller";
+  const size = btn(null, "Bigger / smaller", "", () => { call.compact = !call.compact; call.ui.ui.classList.toggle("compact", call.compact); size.textContent = call.compact ? "⤢" : "⤡"; }, call.compact ? "⤢" : "⤡");
   c.append(size);
-  c.append(btn("✕", "end", () => { send({ t: "rtc", type: "hangup" }); endCall("Call ended"); }));
+  c.append(btn("hangup", "Hang up", "end", () => { send({ t: "rtc", type: "hangup" }); endCall("Call ended"); }));
   if (call.screen) { call.screen.on = true; send({ t: "rtc", type: "screen", on: true }); markShare(true); }
 }
 
@@ -267,14 +269,14 @@ async function cameraOn(button) {
   call.ui.local.srcObject = call.local; call.ui.local.classList.remove("hidden");
   call.ui.ui.classList.add("my-video");
   send({ t: "rtc", type: "video", on: true });
-  button.classList.remove("off");
+  button.classList.remove("off"); label(button, "Camera off");
 }
 async function cameraOff(button) {
   call.camTrack?.stop(); call.local.removeTrack(call.camTrack); call.camTrack = null; call.camOn = false;
   try { await call.videoSender?.replaceTrack(null); } catch {}
   call.ui.local.classList.add("hidden"); call.ui.ui.classList.remove("my-video");
   send({ t: "rtc", type: "video", on: false });
-  button.classList.add("off");
+  button.classList.add("off"); label(button, "Camera on");
 }
 
 // ── screen sharing ─────────────────────────────────────────────────────────
