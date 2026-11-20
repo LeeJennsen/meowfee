@@ -214,15 +214,13 @@ def test_full_logs_are_opt_in_and_never_include_intimacy(pair):
     _log_history(a)
     a.patch("/api/me", json={"profile": {"cycle_share": True}}, headers=H)
     assert "history" not in b.get("/api/cycle/partner").json()["share"]
-    # the logs switch only works together with sharing itself
-    a.patch("/api/me", json={"profile": {"cycle_share": False, "cycle_share_logs": True}}, headers=H)
-    assert b.get("/api/cycle/partner").json()["share"] is None
-    a.patch("/api/me", json={"profile": {"cycle_share": True}}, headers=H)
+    a.patch("/api/me", json={"profile": {"cycle_share_logs": True}}, headers=H)
     s = b.get("/api/cycle/partner").json()["share"]
     h = s["history"]
     assert len(h["periods"]) == 3 and h["cycles"] == [28, 28] and h["irregular"] is False
     assert h["logs"] and all("sex" not in x for x in h["logs"])
-    assert any(x.get("notes") == "secret" and x.get("temp") == 36.5 for x in h["logs"])
+    assert any(x.get("notes") == "secret" for x in h["logs"])
+    assert all("temp" not in x for x in h["logs"])  # temperature needs the fertile window shared too
     assert b.get("/api/items/cycle").json() == []  # raw items stay private
     # irregular cycles are flagged
     for x in _days(["2026-12-20", "2027-02-10"], 3):
@@ -233,3 +231,63 @@ def test_full_logs_are_opt_in_and_never_include_intimacy(pair):
         date(2026, 4, 11),
     )
     assert h["irregular"] is True
+
+
+def test_turning_sharing_off_also_turns_full_logs_off(pair):
+    a, b = pair
+    _track(a)
+    _log_history(a)
+    a.patch("/api/me", json={"profile": {"cycle_share": True, "cycle_share_logs": True}}, headers=H)
+    assert "history" in b.get("/api/cycle/partner").json()["share"]
+    # the logs switch only works together with sharing itself, and is reset with it
+    a.patch("/api/me", json={"profile": {"cycle_share": False, "cycle_share_logs": True}}, headers=H)
+    assert b.get("/api/cycle/partner").json()["share"] is None
+    assert a.get("/api/me").json()["user"]["profile"]["cycle_share_logs"] is False
+    # sharing back on does not quietly bring the full logs back
+    a.patch("/api/me", json={"profile": {"cycle_share": True}}, headers=H)
+    assert "history" not in b.get("/api/cycle/partner").json()["share"]
+    # nor does switching tracking off and on again
+    a.patch("/api/me", json={"profile": {"cycle_share_logs": True}}, headers=H)
+    assert a.post("/api/cycle/tracking", json={"on": False}, headers=H).status_code == 200
+    assert a.get("/api/me").json()["user"]["profile"]["cycle_share_logs"] is False
+
+
+def _row(b, day):
+    logs = b.get("/api/cycle/partner").json()["share"]["history"]["logs"]
+    return next(x for x in logs if x["day"] == day), logs
+
+
+def test_full_logs_respect_the_other_switches(pair):
+    a, b = pair
+    _track(a)
+    _log_history(a)
+    day = {"day": "2026-11-10", "moods": ["😢 Sad"], "symptoms": ["Cramps"]}
+    day |= {"test": "positive", "temp": 36.6, "discharge": "creamy"}
+    a.post("/api/items/cycle", json=day, headers=H)
+    a.patch("/api/me", json={"profile": {"cycle_share": True, "cycle_share_logs": True}}, headers=H)
+    row, logs = _row(b, "2026-11-10")
+    assert row["discharge"] == "creamy"
+    for k in ("moods", "symptoms", "temp", "test", "sex"):
+        assert all(k not in x for x in logs), k
+    a.patch("/api/me", json={"profile": {"cycle_share_mood": True}}, headers=H)
+    row, _ = _row(b, "2026-11-10")
+    assert row["moods"] == ["😢 Sad"]
+    assert "symptoms" not in row and "temp" not in row and "test" not in row
+    both = {"cycle_share_symptoms": True, "cycle_share_fertile": True}
+    a.patch("/api/me", json={"profile": both}, headers=H)
+    row, _ = _row(b, "2026-11-10")
+    assert row["symptoms"] == ["Cramps"] and row["temp"] == 36.6 and row["test"] == "positive"
+    assert "sex" not in row
+
+
+def test_history_gates_fields_by_switch():
+    days = _days(["2026-01-01", "2026-01-29"])
+    days[0].update(moods=["🙂"], symptoms=["Cramps"], temp=36.4, test="negative", notes="n")
+    today = date(2026, 2, 5)
+    pred = cycle.predict(days, {}, today)
+    logs = cycle.history(days, pred, today)["logs"]
+    assert logs[0] == {"day": "2026-01-01", "flow": "medium", "notes": "n"}
+    on = {"cycle_share_fertile": True, "cycle_share_mood": True, "cycle_share_symptoms": True}
+    row = cycle.history(days, pred, today, on)["logs"][0]
+    assert row["moods"] == ["🙂"] and row["symptoms"] == ["Cramps"]
+    assert row["temp"] == 36.4 and row["test"] == "negative"

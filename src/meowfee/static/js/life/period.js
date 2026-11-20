@@ -7,7 +7,8 @@
 // • Logs are private to their author. If the tracker turns sharing on, their
 //   partner gets a summary the *server* works out (services/cycle.py): phase and
 //   next period, plus the fertile window / today's mood / today's symptoms only
-//   if each is switched on. Intimacy is never shared; with "full logs" the rest of the day logs are.
+//   if each is switched on. With "full logs" also history and day logs (moods, symptoms,
+//   temperature and tests still only with their own switch). Intimacy is never shared.
 // • Two people who both track each see "Me" and the other's name as tabs.
 // Predictions come from your own history and aren't contraception.
 import { h, store, api, post, del, patch, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, dayKey, fromKey, dateLabel } from "../core.js";
@@ -222,17 +223,25 @@ function settingsSheet(after) {
   sheet("Period settings", (close) => {
     const body = h("div.stack.pt-settings");
     const num = (k, label, min, max) => { const i = h("input", { type: "number", min, max, value: st[k] }); i.addEventListener("input", () => (st[k] = Number(i.value))); return h("label.field", h("span", label), i); };
-    const sw = (k, label, sub, redraw) => { const i = h("input", { type: "checkbox", checked: st[k] }); i.addEventListener("change", () => { st[k] = i.checked; if (redraw) draw(); }); return h("li", h("div.grow", h("b", label), sub ? [h("br"), h("small.muted", sub)] : null), h("label.switch", i, h("span"))); };
+    const sw = (k, label, sub, redraw) => { const i = h("input", { type: "checkbox", checked: st[k] }); i.addEventListener("change", () => { st[k] = i.checked; if (k === "cycle_share" && !i.checked) st.cycle_share_logs = false; if (redraw) draw(); }); return h("li", h("div.grow", h("b", label), sub ? [h("br"), h("small.muted", sub)] : null), h("label.switch", i, h("span"))); };
+    // exactly what "full logs" hands over, given the other switches
+    const logsSub = () => {
+      const f = ["flow", "discharge", "pill", "notes"];
+      if (st.cycle_share_mood) f.push("mood");
+      if (st.cycle_share_symptoms) f.push("symptoms");
+      if (st.cycle_share_fertile) f.push("temperature", "ovulation tests");
+      return `${name} can see your period history, cycle lengths and the last 6 months of your daily logs (${f.join(", ")}), to follow irregularities. Mood, symptoms and temperature/tests are only included when shared above.`;
+    };
     const draw = () => body.replaceChildren(
       name ? h("section.pt-group",
         h("h3", "Sharing"),
         h("ul.list",
           sw("cycle_share", `Share with ${name}`, "Your phase and when your next period is due", true),
           st.cycle_share ? [
-            sw("cycle_share_fertile", "Fertile window", "Your estimated fertile days"),
-            sw("cycle_share_mood", "Today's mood", "The moods you log today"),
-            sw("cycle_share_symptoms", "Today's symptoms", "The symptoms you log today"),
-            sw("cycle_share_logs", "Full details and logs", `${name} can see your period history, cycle lengths and the last 6 months of your daily logs (flow, mood, symptoms, temperature, tests, notes), to follow irregularities`)] : null),
+            sw("cycle_share_fertile", "Fertile window", "Your estimated fertile days", true),
+            sw("cycle_share_mood", "Today's mood", "The moods you log today", true),
+            sw("cycle_share_symptoms", "Today's symptoms", "The symptoms you log today", true),
+            sw("cycle_share_logs", "Full details and logs", logsSub())] : null),
         h("small.muted", "Intimacy is never shared. You can stop sharing anytime.")) : null,
       h("section.pt-group",
         h("h3", "Reminders"),
@@ -322,10 +331,10 @@ function partnerScreen(s, after) {
 }
 /** The full details a partner chose to share: irregularity hint, periods, cycle lengths and day logs. */
 function historyCard(hs, name) {
-  const logs = [...hs.logs].reverse();
   const line = (d) => [d.flow ? `Flow: ${d.flow}` : null, d.moods?.length ? d.moods.join(" ") : null, d.symptoms?.length ? d.symptoms.join(", ") : null,
     d.discharge ? `Discharge: ${d.discharge}` : null, d.temp ? `${d.temp} °C` : null, d.test ? `Ovulation test: ${d.test}` : null,
-    d.pill != null ? (d.pill ? "Pill taken" : "Pill missed") : null, d.notes || null].filter(Boolean).join(" · ");
+    d.pill != null ? (d.pill ? "Pill taken" : "Pill missed") : null, d.notes || null, d.ended ? "Period ended" : null].filter(Boolean).join(" · ");
+  const logs = [...hs.logs].reverse().filter((d) => line(d));   // a day with nothing to show is skipped
   return h("section.card.pt-history",
     h("h3", `${name}'s details`),
     hs.irregular ? h("p.pt-irregular", h("small", `⚠️ Recent cycles vary a lot (${Math.min(...hs.cycles)}–${Math.max(...hs.cycles)} days). If it keeps up, it may be worth mentioning to a doctor.`)) : null,

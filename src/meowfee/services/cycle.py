@@ -12,8 +12,9 @@ the server works out here, and only the parts the tracker chose to share:
 phase & next period (the base), and optionally the fertile window, today's
 moods and today's symptoms. With the separate "full logs" choice the partner
 also gets the period history, cycle lengths and the last six months of day logs
-(flow, moods, symptoms, discharge, temperature, tests, the pill, notes) so they
-can follow irregularities. Intimacy is never shared.
+(flow, discharge, the pill, notes) so they can follow irregularities. Inside
+those logs, moods, symptoms and fertility signs (temperature, ovulation tests)
+still follow their own switches. Intimacy is never shared.
 """
 
 from __future__ import annotations
@@ -37,7 +38,9 @@ SHARE_EXTRAS = {
     "logs": "cycle_share_logs",
 }
 # What "share my full logs" includes per day. Intimacy (`sex`) is never in it.
-LOG_FIELDS = ("flow", "moods", "symptoms", "discharge", "temp", "test", "pill", "notes", "ended")
+LOG_FIELDS = ("flow", "discharge", "pill", "notes", "ended")
+# Day-log fields that also need their own sharing switch on.
+LOG_GATED = {"fertile": ("temp", "test"), "mood": ("moods",), "symptoms": ("symptoms",)}
 LOG_DAYS = 180
 IRREGULAR_SPREAD = 7  # days between the shortest and longest recent cycle
 # Profile keys about someone's cycle: never sent to their partner, wiped by "delete all".
@@ -155,19 +158,25 @@ def shared_summary(days: list[dict[str, Any]], profile: dict[str, Any], today: d
     if profile.get(SHARE_EXTRAS["symptoms"]):
         out["symptoms"] = [str(m) for m in (log.get("symptoms") or [])][:30]
     if profile.get(SHARE_EXTRAS["logs"]):
-        out["history"] = history(days, pred, today)
+        out["history"] = history(days, pred, today, profile)
     return out
 
 
-def history(days: list[dict[str, Any]], pred: dict[str, Any], today: date) -> dict[str, Any]:
-    """Period history, cycle lengths and recent day logs, for a partner who was given the full logs."""
+def history(
+    days: list[dict[str, Any]], pred: dict[str, Any], today: date, profile: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Period history, cycle lengths and recent day logs, for a partner who was given the full logs.
+    Moods, symptoms, temperature and tests are only in it when their own switch is on too."""
+    profile = profile or {}
+    gated = (f for key, fs in LOG_GATED.items() if profile.get(SHARE_EXTRAS[key]) for f in fs)
+    fields = LOG_FIELDS + tuple(gated)
     cycles = pred["cycles"][-12:]
     since = (today - timedelta(days=LOG_DAYS)).isoformat()
     logs = []
     for d in sorted(days, key=lambda x: str(x.get("day"))):
         if str(d.get("day")) < since:
             continue
-        row = {k: d[k] for k in LOG_FIELDS if d.get(k) not in (None, "", [])}
+        row = {k: d[k] for k in fields if d.get(k) not in (None, "", [])}
         if row:
             logs.append({"day": d["day"], **row})
     return {
@@ -222,6 +231,7 @@ async def set_tracking(ctx: Ctx, user: User, on: bool) -> None:
     else:
         prof["cycle_track"] = False
         prof["cycle_share"] = False
+        prof["cycle_share_logs"] = False
     user.profile = prof
     await _drop_legacy_shares(ctx, user)
     await ctx.db.commit()
