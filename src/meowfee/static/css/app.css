@@ -2604,8 +2604,13 @@ body.reading { overflow: hidden; }
 @keyframes pk-jelly { 30% { transform: scale(1.12, .9); } 50% { transform: scale(.94, 1.06); } 70% { transform: scale(1.03, .98); } }
 @media (prefers-reduced-motion: reduce) { .pk { display: none; } .pk-shake, .pk-jelly { animation: none; } }
 
-.loc-btn { font-size: 1.1rem; filter: grayscale(1); opacity: .65; }
-.loc-btn.on { filter: none; opacity: 1; color: var(--me-strong); border-color: color-mix(in srgb, var(--me) 50%, white); }
+/* top bar location button: off = faded, on = accent, paused = accent with a pause mark */
+.loc-btn { font-size: 1.1rem; color: var(--ink-soft); opacity: .6; filter: grayscale(1); -webkit-touch-callout: none; user-select: none; }
+.loc-btn .i svg { width: 22px; height: 22px; }
+.loc-btn.on, .loc-btn.paused { filter: none; opacity: 1; color: var(--me-strong); border-color: color-mix(in srgb, var(--me) 50%, white); }
+.loc-btn.on .i .f { fill: currentColor; fill-opacity: .25; }
+.loc-btn.paused::after { content: "❚❚"; position: absolute; right: 2px; bottom: 2px; font-size: 8px; line-height: 1; padding: 2px 3px;
+  border-radius: 6px; background: var(--raised); color: var(--me-strong); box-shadow: 0 0 0 1px var(--rule); }
 /* chat + call line icons follow the theme (they draw in currentColor) */
 .call .controls button .i, .chat-head .icon-btn .i, .composer .icon-btn .i { display: grid; place-items: center; }
 .call .controls button .i svg { width: 28px; height: 28px; }
