@@ -74,6 +74,9 @@ AUDIO = ("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/aac", "aud
 # Documents (PDF, Office, ZIP, text...) sent as "file" attachments in a chat.
 DOCS = tuple(t for t in mediamod.CHAT_TYPES if not t.startswith(("image/", "video/", "audio/")))
 ONCE_KINDS = ("photo", "video", "voice")
+# The kind column holds 8 characters: a checklist is stored as "list" and shown as "checklist".
+STORED_KIND = {"checklist": "list"}
+SHOWN_KIND = {v: k for k, v in STORED_KIND.items()}
 EFFECT_KINDS = ("text", "sticker", "gif", "photo")
 ALLOWED = {
     "avatar": tuple(mediamod.TYPES),
@@ -1470,7 +1473,7 @@ def _msg_out(m: SocialMessage) -> dict[str, Any]:
     if meta.get("file"):
         meta["url"] = media_url(meta["file"])
     return {
-        "id": m.id, "chat": m.chat_id, "user": m.user_id, "kind": m.kind, "at": epoch(m.created_at),
+        "id": m.id, "chat": m.chat_id, "user": m.user_id, "kind": SHOWN_KIND.get(m.kind, m.kind), "at": epoch(m.created_at),
         "body": "" if m.deleted else m.body, "meta": {} if m.deleted else meta, "deleted": m.deleted,
         "edited": epoch(m.edited_at), "reactions": m.reactions or {},
     }  # fmt: skip
@@ -1648,7 +1651,7 @@ SEARCH_KINDS = {
     "media": ("photo", "video", "gif"),
     "file": ("file",),
     "event": ("event",),
-    "checklist": ("checklist",),
+    "checklist": ("list",),
     "link": ("text",),
 }
 
@@ -1759,10 +1762,10 @@ async def send(ctx: Ctx, user: User, chat_id: int, body: dict[str, Any]) -> dict
         meta["reply_to"] = {
             "id": r.id,
             "user": r.user_id,
-            "kind": r.kind,
+            "kind": SHOWN_KIND.get(r.kind, r.kind),
             "body": "" if r.deleted else r.body[:120],
         }
-    m = SocialMessage(chat_id=chat.id, user_id=v.id, kind=kind, body=text, meta=meta)
+    m = SocialMessage(chat_id=chat.id, user_id=v.id, kind=STORED_KIND.get(kind, kind), body=text, meta=meta)
     ctx.db.add(m)
     chat.last_at = utcnow()
     await ctx.db.flush()
@@ -1889,7 +1892,7 @@ async def act(ctx: Ctx, user: User, msg_id: int, body: dict[str, Any]) -> dict[s
         rsvp = {k: x for k, x in (meta.get("rsvp") or {}).items() if k != key}
         meta["rsvp"] = {**rsvp, key: body["rsvp"]} if body["rsvp"] else rsvp
     elif body.get("check") is not None or body.get("add_item") is not None:
-        if m.kind != "checklist":
+        if m.kind != STORED_KIND["checklist"]:
             raise BadRequest("Not a checklist")
         items = [dict(i) for i in meta.get("items") or []]
         if body.get("check") is not None:
@@ -1930,7 +1933,7 @@ async def _push_message(
         "location": "📍 Location",
         "poll": "📊 Poll: " + m.body[:100],
         "event": "📅 Event: " + m.body[:100],
-        "checklist": "📝 List: " + m.body[:100],
+        "list": "📝 List: " + m.body[:100],
     }.get(m.kind, m.body[:120])
     for o in others:
         if o.muted or o.state == "left" or await ctx.hub.is_online(o.user_id):

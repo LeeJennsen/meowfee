@@ -60,6 +60,11 @@ def test_rich_kinds_and_answers(client):
     r = a.post(f"/api/social/messages/{cl['id']}/act", json={"add_item": "Snacks"}, headers=H).json()
     assert [i["t"] for i in r["meta"]["items"]] == ["Tent", "Torch", "Snacks"]
     assert b.post(f"/api/social/messages/{cl['id']}/act", json={"check": 9}, headers=H).status_code == 400
+    # stored in the 8-character kind column as "list", always shown as "checklist"
+    assert cl["kind"] == "checklist"
+    re = send(b, cid, body="on it", reply_to=cl["id"]).json()
+    assert re["meta"]["reply_to"]["kind"] == "checklist"
+    assert [m["kind"] for m in a.get(f"/api/social/chats/{cid}").json()["messages"]].count("checklist") == 1
 
     loc = send(a, cid, kind="location", body="Here", meta={"lat": 3.1, "lng": 101.6}).json()
     assert loc["meta"]["lat"] == 3.1
