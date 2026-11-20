@@ -40,7 +40,13 @@ jobs:
           KEYSTORE_B64: ${{ secrets.MEOWFEE_KEYSTORE_BASE64 || secrets.KOPIMEW_KEYSTORE_BASE64 }}
           KEYSTORE_PW: ${{ secrets.MEOWFEE_KEYSTORE_PASSWORD || secrets.KOPIMEW_KEYSTORE_PASSWORD }}
         run: |
-          [ -n "$KEYSTORE_B64" ] || { echo "::error::add the MEOWFEE_KEYSTORE_BASE64 secret"; exit 1; }
+          if [ -z "$KEYSTORE_B64" ]; then
+            # No signing key: a manual run still builds a test APK (debug-signed) so the code is checked.
+            [[ $GITHUB_REF == refs/tags/* ]] && { echo "::error::add the MEOWFEE_KEYSTORE_BASE64 secret"; exit 1; }
+            echo "::warning::No MEOWFEE_KEYSTORE_BASE64 secret: building a debug-signed test APK instead"
+            echo "MEOWFEE_SIGNED=0" >> "$GITHUB_ENV"; exit 0
+          fi
+          echo "MEOWFEE_SIGNED=1" >> "$GITHUB_ENV"
           printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.p12"
           pw=$(printf '%s' "$KEYSTORE_PW" | tr -d ' \r\n')    # tolerate pasted whitespace
           echo "::add-mask::$pw"
@@ -57,7 +63,8 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"; [[ $GITHUB_REF == refs/tags/* ]] || version="0.0.${GITHUB_RUN_NUMBER}-dev"
           set -o pipefail
-          if ! gradle --no-daemon assembleRelease bundleRelease \
+          tasks="assembleRelease bundleRelease"; [ "$MEOWFEE_SIGNED" = 1 ] || tasks="assembleDebug"
+          if ! gradle --no-daemon $tasks \
                  -PmeowfeeUrl="$MEOWFEE_URL" -PversionName="$version" -PversionCode="${GITHUB_RUN_NUMBER}" 2>&1 | tee ../gradle.log; then
             # surface the cause as an annotation (visible on the run page and via the API)
             msg=$(grep -E -A25 "What went wrong|^e: |error:" ../gradle.log | head -60)
@@ -66,6 +73,7 @@ jobs:
             exit 1
           fi
           mkdir -p ../dist
+          if [ "$MEOWFEE_SIGNED" != 1 ]; then cp app/build/outputs/apk/debug/app-debug.apk "../dist/meowfee-${version}-debug.apk"; exit 0; fi
           cp app/build/outputs/apk/release/app-release.apk "../dist/meowfee-${version}.apk"
           cp app/build/outputs/bundle/release/app-release.aab "../dist/meowfee-${version}.aab"
           rm -f "$RUNNER_TEMP/release.p12"
