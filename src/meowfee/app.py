@@ -89,7 +89,7 @@ CSP = "; ".join([
 
 async def _background_jobs(app: FastAPI, every: float = 15) -> None:
     """Send scheduled messages and clear disappeared ones. Safe to run on every instance."""
-    from meowfee.services import alerts, checkin, messages, pets, reminders
+    from meowfee.services import alerts, checkin, lifecycle, messages, pets, reminders
     from meowfee.services.context import Ctx
 
     st = app.state
@@ -116,6 +116,7 @@ async def _background_jobs(app: FastAPI, every: float = 15) -> None:
                 if tick % max(1, int(600 // every)) == 0:
                     await checkin.send_weekly(ctx)
                     await pets.check_reminders(ctx)  # opt-in, at most one gentle note a day
+                    await lifecycle.run(ctx)  # welcome, tips and a nudge after a week away
         except asyncio.CancelledError:
             raise
         except Exception:

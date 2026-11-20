@@ -3,13 +3,13 @@ import logging
 import urllib.parse
 
 from fastapi import APIRouter, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from meowfee.api.deps import COOKIE, CtxDep, UserDep, client_ip, has_app_header, session_token
 from meowfee.core.errors import AppError, BadRequest, Forbidden, TooMany
 from meowfee.schemas.api import LoginIn, MePatch, RegisterIn
-from meowfee.services import accounts, mail, oauth
+from meowfee.services import accounts, lifecycle, mail, oauth
 
 router = APIRouter(prefix="/api", tags=["auth"])
 log = logging.getLogger("meowfee.auth")
@@ -305,3 +305,15 @@ async def password_reset(body: ResetIn, request: Request, ctx: CtxDep):
         raise TooMany("Too many attempts. Try again later.")
     await mail.reset_password(ctx, body.who, body.code, body.password)
     return {"ok": True}
+
+
+@router.get("/emails/off", response_class=HTMLResponse)
+async def emails_off(u: int, t: str, ctx: CtxDep):
+    """The link at the bottom of our emails: stops welcome, tip and reminder emails."""
+    ok = await lifecycle.unsubscribe(ctx, u, t)
+    msg = "You won't get these emails any more. 🐾" if ok else "This link isn't valid."
+    return HTMLResponse(
+        f'<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:system-ui;'
+        f'text-align:center;padding:60px 20px"><h2>Meowfee</h2><p>{msg}</p></body>',
+        status_code=200 if ok else 400,
+    )

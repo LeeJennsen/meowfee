@@ -16,7 +16,7 @@ import { icon, toolIcon, placeIcon } from "./icons.js";
 import { enter, startCats } from "../fx/index.js";
 import { renderHome } from "./home.js";
 import { feedbackRoutes } from "./feedback.js";
-import { renderSettings, sharingSheet, settingsRoutes, linkPartnerBox, syncMyMusic } from "./settings.js";
+import { renderSettings, sharingSheet, toggleLocation, settingsRoutes, linkPartnerBox, syncMyMusic } from "./settings.js";
 import { openSearch } from "./search.js";
 import { loadActivity, openActivity, unseenCount } from "./activity.js";
 import { showLock, watchLock } from "./lock.js";
@@ -197,6 +197,7 @@ export function shell() {
       h("button.icon-btn.menu-btn", { onclick: toggleSidebar, "aria-label": "Menu", title: "Menu" }, "☰"),
       h("button.back.hidden", { onclick: () => history.back() }, "‹"), h("div.title", "Meowfee"), store.partner ? sharingPill() : null,
       h("div.top-actions",
+        store.partner ? locationBtn() : null,
         h("button.icon-btn", { onclick: openSearch, title: "Search", "aria-label": "Search everything" }, icon("search")),
         h("button.icon-btn.bell", { onclick: openActivity, title: "What's new", "aria-label": "What's new" }, icon("bell"), h("span.badge.hidden", { id: "bell-badge" })),
         h("button.icon-btn", { onclick: () => (location.hash = "#/settings"), title: "Settings", "aria-label": "Settings" }, icon("settings")))),
@@ -226,7 +227,16 @@ export function sharingPill() {
     paused ? "Paused" : on.includes("location") ? "Sharing location" : on.length ? "Sharing" : "Not sharing");
   return pill;
 }
-export function updatePill() { const p = $("#sharing-pill"); if (p) p.replaceWith(sharingPill()); }
+export function locationBtn() {
+  const s = store.sharing || {};
+  const on = !!s.location && !(s.paused_until > Date.now() / 1000);
+  const t = on ? "Sharing your location: tap to stop" : "Share your location";
+  return h("button.icon-btn.loc-btn" + (on ? ".on" : ""), { id: "loc-btn", onclick: toggleLocation, title: t, "aria-label": t, "aria-pressed": String(on) }, "📍");
+}
+export function updatePill() {
+  const p = $("#sharing-pill"); if (p) p.replaceWith(sharingPill());
+  const l = $("#loc-btn"); if (l) l.replaceWith(locationBtn());
+}
 
 // keepScroll: the same page drawn again (settings changed): stay where you were.
 // Every page change gets a number; only the newest one may show anything or keep its cleanup.
