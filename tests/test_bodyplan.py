@@ -126,7 +126,7 @@ def test_calorie_floor_never_turns_a_loss_plan_into_a_surplus():
     # Room for a real deficit above the floor: eat at the floor, still below maintenance.
     q = bodyplan.build({**PROFILE, "weight": 60, "goal_weight": 55, "goal_date": "2026-11-30"}, TODAY)
     assert q["kcal"] == 1200 and q["base_kcal"] - q["kcal"] >= bodyplan.MIN_DEFICIT
-    assert 0 < q["kg_per_week"] and q["finish"] > TODAY.isoformat()
+    assert q["kg_per_week"] > 0 and q["finish"] > TODAY.isoformat()
 
 
 def test_no_loss_plan_when_already_underweight():
@@ -171,7 +171,7 @@ def test_night_shift_keeps_workouts_and_meals_out_of_work_and_sleep():
         start = _mins(w["start"])
         assert not 7 * 60 <= start < 14 * 60 and not 7 * 60 < (start + 45) % 1440 <= 14 * 60  # not asleep
         if d["day"] < 5:  # after waking, before leaving for the night shift
-            assert 14 * 60 <= start and start + 45 <= 21 * 60 + 10
+            assert start >= 14 * 60 and start + 45 <= 21 * 60 + 10
     for m in p["meals"]:
         t = _mins(m["time"])
         assert not 7 * 60 <= t < 14 * 60  # never while asleep
