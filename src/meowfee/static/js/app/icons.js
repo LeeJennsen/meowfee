@@ -77,6 +77,15 @@ const PATHS = {
   story: '<path class="f" d="M5 4.5h10.5a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h10.5"/><path d="M11.8 7.4c-.9-.9-2.6-.3-2.6 1 0 1.4 2.6 3 2.6 3s2.6-1.6 2.6-3c0-1.3-1.7-1.9-2.6-1z"/>',
   period: '<circle class="f" cx="12" cy="12" r="3"/><path d="M12 9a3 3 0 1 1 3 3M15 12a3 3 0 1 1-3 3M12 15a3 3 0 1 1-3-3M9 12a3 3 0 1 1 3-3"/>',
   feedback: '<path class="f" d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5h-1A1.5 1.5 0 0 1 3 16V7a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M12 8.5v4M12 15h.01"/>',
+  facts: '<path class="f" d="M8.6 14.6A6.3 6.3 0 1 1 15.4 14.6c-.6.5-.9 1.1-.9 1.8v.6h-5v-.6c0-.7-.3-1.3-.9-1.8z"/><path d="M9.5 20.5h5M12 7v3.5M12 13h.01"/>',
+  learn: '<path class="f" d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.2c0 1.6 2.5 3.3 5.5 3.3s5.5-1.7 5.5-3.3V11M21.5 9v5.5"/>',
+  family: '<circle class="f" cx="12" cy="5.5" r="2.2"/><circle class="f" cx="5.5" cy="18" r="2.2"/><circle class="f" cx="12" cy="18" r="2.2"/><circle class="f" cx="18.5" cy="18" r="2.2"/><path d="M12 7.7v8.1M5.5 15.8v-2.6h13v2.6"/>',
+  library: '<rect class="f" x="3.5" y="4" width="4" height="16" rx="1"/><rect class="f" x="8.5" y="6" width="4" height="14" rx="1"/><path d="m14.2 6.6 3.8-1 3 13.6-3.8 1z"/>',
+  videonote: '<circle class="f" cx="12" cy="12" r="8.5"/><path d="m10.2 8.8 5 3.2-5 3.2z"/>',
+  sticker: '<path class="f" d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v7l-6 6h-7a2 2 0 0 1-2-2z"/><path d="M19.5 13.5h-4a2 2 0 0 0-2 2v4M9 10h.01M15 10h.01M9.5 13.5c.8.7 1.6 1 2.5 1"/>',
+  once: '<circle class="f" cx="12" cy="12" r="8.5" stroke-dasharray="3 2.2"/><path d="M10.6 9.3 12.4 8v8.2"/>',
+  poll: '<rect class="f" x="4" y="11" width="3.6" height="8.5" rx="1"/><rect class="f" x="10.2" y="5" width="3.6" height="14.5" rx="1"/><rect class="f" x="16.4" y="8.5" width="3.6" height="11" rx="1"/>',
+  screen: '<rect class="f" x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20M12 13V8.2M9.8 10.2 12 8l2.2 2.2"/>',
   diary: '<rect class="f" x="4.5" y="3.5" width="15" height="17" rx="1.8"/><path d="M8 3.5v17M13 3.5v6.2l1.8-1.3 1.8 1.3V3.5"/>',
   memos: '<path class="f" d="M5.5 4h13A1.5 1.5 0 0 1 20 5.5v9L14.5 20h-9A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z"/><path d="M20 14.5h-4a1.5 1.5 0 0 0-1.5 1.5v4M8 9h8M8 12.5h4.5"/>',
   lists: '<path d="M11 6.5h9M11 12h9M11 17.5h9M3.6 6.6l1.5 1.5 2.6-3M3.6 12.1l1.5 1.5 2.6-3"/><rect class="f" x="3.6" y="15.5" width="4" height="4" rx="1"/>',
@@ -218,6 +227,7 @@ const PATHS = {
 
 // The emoji each icon stands for in the "Classic emoji" style (when the caller gives none).
 export const ICON_EMOJI = {
+  facts: "💡", learn: "🎓", family: "🌳", library: "📚", videonote: "⭕", sticker: "🧸", once: "①", poll: "📊", screen: "🖥️",
   media: "🎬", feedback: "💌", news: "📰", community: "🌐", friends: "👋", facts: "💡", learn: "🎓", voice: "🎙️", library: "📚", talk: "🐱", family: "🌳", rooms: "📺", announcements: "📣", updates: "📣", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
   add: "➕", edit: "✏️", delete: "🗑️", share: "📤", lock: "🔒", unlock: "🔓", more: "⋯", pin: "📌", star: "⭐", heart: "💗", check: "✔️", close: "✖️",
   chevron: "›", undo: "↩️", repeat: "🔁", swap: "🔁", income: "📥", expense: "📤", download: "📥", filter: "🔎", info: "ℹ️", alert: "⚠️",
