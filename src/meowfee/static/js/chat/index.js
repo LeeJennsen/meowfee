@@ -15,12 +15,12 @@ import { voicePlayer } from "./voice.js";
 import { useEmoji, emojiPicker } from "./emoji.js";
 import { queue, pending, onOutbox, retry, discard, confirm, newId } from "./outbox.js";
 import { chatInfo, WALLPAPERS } from "./info.js";
-import { startCall } from "./calls.js";
+import { startCall, canShareScreen } from "./calls.js";
 import { plainIcon } from "../app/icons.js";
 import { avatarFill } from "../app/layout.js";
 import { tapProfile } from "../app/profile.js";
 import { playLink } from "../app/mediadock.js";
-import { parseLink } from "../watch.js";
+import { parseLink } from "../players.js";
 import { openPartnerRoom } from "../rooms.js";
 // the first YouTube / Spotify link in a message, if any
 const playable = (body) => (String(body || "").match(/https?:\/\/\S+/g) || []).find((u) => parseLink(u)) || null;
@@ -776,7 +776,7 @@ async function renderChat(view, split = false) {
       [["clock", "🕓"], "Send later", scheduleSheet],
       [["sparkle", "✨"], "Effects", sendOptions],
       notesMode() ? null : [["envelope", "💌"], "Nudges", nudgeSheet],
-      notesMode() ? null : [["screen", "🖥️"], "Share my screen", () => startCall("screen")],
+      notesMode() || !canShareScreen() ? null : [["screen", "🖥️"], "Share my screen", () => startCall("screen")],   // phones can't share their screen
       // watching together lives in Rooms: your partner's room, or the Rooms list from your notes
       [["watch", "🎬"], notesMode() ? "Watch & listen" : "Watch together", () => (notesMode() ? (location.hash = "#/rooms") : openPartnerRoom())],
       canDictate ? [["mic", "🗣️"], "Dictate", () => dictate(input, paintComposer)] : null,
