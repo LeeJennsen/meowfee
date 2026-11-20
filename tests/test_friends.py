@@ -103,3 +103,87 @@ def test_saving_your_settings_doesnt_ping_your_partner(client, pair, monkeypatch
     assert sent == []
     a.patch("/api/me", json={"profile": {"pronouns": "they/them"}}, headers=H)
     assert sent == [{"t": "profile"}]
+
+
+def _befriend(a, b):
+    bu = b.get("/api/me").json()["user"]["username"]
+    bid = a.get("/api/social/search", params={"q": bu}).json()[0]["id"]
+    a.post(f"/api/social/friends/{bid}/request", headers=H)
+    aid = me(a)["me"]["id"]
+    b.post(f"/api/social/friends/{aid}/accept", headers=H)
+    return aid, bid, a.post(f"/api/social/chats/dm/{bid}", headers=H).json()["id"]
+
+
+def test_friend_chat_files_and_call_lines(client):
+    a, b = user("fcA"), user("fcB")
+    _, _, cid = _befriend(a, b)
+    pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"
+    up = a.post("/api/social/upload?kind=chat", content=pdf, headers={**H, "content-type": "application/pdf"})
+    assert up.status_code == 200, up.text
+    fid = up.json()["id"]
+    r = a.post(
+        f"/api/social/chats/{cid}/messages",
+        json={"kind": "file", "file": {"id": fid}, "name": "../plan?.pdf", "size": len(pdf)},
+        headers=H,
+    )
+    assert r.status_code == 200, r.text
+    meta = r.json()["meta"]
+    assert meta["type"] == "application/pdf" and "/" not in meta["name"] and meta["size"] == len(pdf)
+    got = b.get(meta["url"])
+    assert got.status_code == 200 and got.headers["content-disposition"] == "attachment"
+    # a photo can't pass as a voice note, a fake PDF is refused
+    bad = a.post(
+        "/api/social/upload?kind=chat", content=b"not a pdf", headers={**H, "content-type": "application/pdf"}
+    )
+    assert bad.status_code == 415
+    c = a.post(
+        f"/api/social/chats/{cid}/messages",
+        json={"kind": "call", "body": "📞 Voice call · 1m 2s", "seconds": 62},
+        headers=H,
+    ).json()
+    assert c["kind"] == "call" and c["meta"]["seconds"] == 62 and c["meta"]["missed"] is False
+
+
+def test_friend_calls_only_between_friends(client, monkeypatch):
+    from meowfee.api.routes import ws
+
+    a, b, c = user("fkA"), user("fkB"), user("fkC")
+    _befriend(a, b)
+    friends = {a.get("/api/me").json()["user"]["id"]: b.get("/api/me").json()["user"]["id"]}
+    ((aid, bid),) = friends.items()
+    cid = c.get("/api/me").json()["user"]["id"]
+    ws.PENDING_CALLS.clear()
+    sent = []
+
+    async def send(ids, msg):
+        sent.append((ids, msg))
+
+    async def noop(*args, **kw):
+        return None
+
+    from meowfee.services import push
+
+    monkeypatch.setattr(push, "notify_call", noop)
+    monkeypatch.setattr(client.app.state.hub, "send", send)
+    import asyncio
+
+    from meowfee.db import User
+
+    async def go(frm, to):
+        async with client.app.state.db.session() as s:
+            ctx = ws.Ctx(
+                db=s,
+                hub=client.app.state.hub,
+                settings=client.app.state.settings,
+                storage=client.app.state.storage,
+                limiter=client.app.state.limiter,
+            )
+            await ws.friend_call(ctx, await s.get(User, frm), {"t": "rtc", "type": "offer", "to": to})
+
+    asyncio.run(go(aid, bid))
+    assert sent and sent[0][0] == [bid] and sent[0][1]["friend"] and sent[0][1]["from"] == aid
+    assert ws.PENDING_CALLS[bid]["caller"] == aid
+    sent.clear()
+    asyncio.run(go(aid, cid))  # not friends: nothing is passed on
+    assert sent == [] and cid not in ws.PENDING_CALLS
+    ws.PENDING_CALLS.clear()

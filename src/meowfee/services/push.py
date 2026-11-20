@@ -130,7 +130,9 @@ async def notify_self(
     asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload))
 
 
-async def notify_call(ctx: Ctx, caller: User, callee: User, *, video: bool) -> None:
+async def notify_call(
+    ctx: Ctx, caller: User, callee: User, *, video: bool, url: str = "/#/chat/partner"
+) -> None:
     """Ring the other phone: a notification that stays until answered or declined."""
     subs = list(await ctx.db.scalars(select(PushSubscription).where(PushSubscription.user_id == callee.id)))
     if not subs:
@@ -138,13 +140,13 @@ async def notify_call(ctx: Ctx, caller: User, callee: User, *, video: bool) -> N
     payload = {
         "title": f"{'🎥' if video else '📞'} {caller.display_name} is calling",
         "body": f"Incoming {'video' if video else 'voice'} call. Tap to answer.",
-        "tag": "call", "url": "/#/chat/partner", "call": True,
+        "tag": "call", "url": url, "call": True,
     }  # fmt: skip
     targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
     asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload, urgency="high", ttl=CALL_PUSH_TTL))
 
 
-async def notify_call_ended(ctx: Ctx, caller: User, callee: User) -> None:
+async def notify_call_ended(ctx: Ctx, caller: User, callee: User, *, url: str = "/#/chat/partner") -> None:
     """The caller hung up: replace the ringing notification with a missed call."""
     subs = list(await ctx.db.scalars(select(PushSubscription).where(PushSubscription.user_id == callee.id)))
     if not subs:
@@ -153,7 +155,7 @@ async def notify_call_ended(ctx: Ctx, caller: User, callee: User) -> None:
         "title": f"Missed call from {caller.display_name}",
         "body": "Tap to call back.",
         "tag": "call",
-        "url": "/#/chat/partner",
+        "url": url,
         "ended": True,
     }
     targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]

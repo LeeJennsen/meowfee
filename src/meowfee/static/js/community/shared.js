@@ -135,9 +135,10 @@ export const VIS = { public: ["🌐", "Everyone"], followers: ["👥", "Follower
 // ── files ──
 const MAX_MB = 25;
 /** Pick a file from the phone (photos, or photos and videos, or audio). */
-export function pickFile(accept = "image/*") {
+export function pickFile(accept = "image/*", capture = "") {
   return new Promise((resolve) => {
     const inp = h("input", { type: "file", accept });
+    if (capture) inp.setAttribute("capture", capture);   // opens the camera on phones
     inp.addEventListener("change", () => resolve(inp.files?.[0] || null), { once: true });
     inp.click();
   });

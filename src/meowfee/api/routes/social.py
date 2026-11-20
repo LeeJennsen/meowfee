@@ -77,6 +77,11 @@ class MessageIn(BaseModel):
     post: int | None = None
     reply_to: int | None = None
     duration: Annotated[float, Field(ge=0, le=3600)] | None = None
+    name: Annotated[str, Field(max_length=200)] = ""
+    size: Annotated[int, Field(ge=0)] = 0
+    video: bool = False
+    missed: bool = False
+    seconds: Annotated[int, Field(ge=0, le=86400)] = 0
     peaks: Annotated[list[int], Field(max_length=64)] = []
 
 
@@ -140,7 +145,9 @@ async def media(name: str, request: Request, ctx: CtxDep):
     if not user:
         raise NotFound("Not found")
     path, content_type = await s.media_file(ctx, user, name)
+    docs = content_type.startswith(("image/", "video/", "audio/")) is False
     return FileResponse(path, media_type=content_type, headers={
+        **({"Content-Disposition": "attachment"} if docs else {}),
         "Cache-Control": "private, max-age=86400",
         "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'; media-src 'self'",
         "X-Content-Type-Options": "nosniff",

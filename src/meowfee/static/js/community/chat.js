@@ -5,7 +5,8 @@ import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey } from
 import { card, list, row, empty, button, choose, glyph, banner } from "../ui/kit.js";
 import { S, BASE, CHATS, chatHref, openPerson, sapi, post, del, avatar, nameOf, rich, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
 import { startRecording, voicePlayer, waveform } from "../chat/voice.js";
-import { clock } from "../chat/format.js";
+import { clock, fileSize, fileIcon } from "../chat/format.js";
+import { startCall } from "../chat/calls.js";
 
 const QUICK = ["❤️", "😂", "😮", "😢", "🙏", "👍"];
 const chatAvatar = (c) => avatar({ name: c.title, avatar: c.avatar });
@@ -14,7 +15,7 @@ const preview = (c) => {
   if (!m) return c.state === "request" ? "Wants to message you" : "Say hi 👋";
   if (m.deleted) return "Message unsent";
   const who = m.user === store.me.id ? "You: " : c.kind === "group" ? `${c.members.find((x) => x.id === m.user)?.name?.split(" ")[0] || "Someone"}: ` : "";
-  return who + ({ photo: "📷 Photo", video: "🎬 Video", voice: "🎤 Voice message", post: "↗ Shared a post", system: m.body }[m.kind] || m.body);
+  return who + ({ photo: "📷 Photo", video: "🎬 Video", voice: "🎤 Voice message", file: `📎 ${m.meta?.name || "File"}`, call: m.body || "📞 Call", post: "↗ Shared a post", system: m.body }[m.kind] || m.body);
 };
 
 // ── the list ──
@@ -100,7 +101,14 @@ export async function conversation(view, chatId, setTitle) {
     h("button.icon-btn.chat-back", { type: "button", "aria-label": "All chats", onclick: () => (location.hash = CHATS) }, glyph("back")),
     chatAvatar(chat),
     h("div.grow", h("b.no-i18n", chat.title), h("small.muted.no-i18n", chat.kind === "group" ? chat.members.filter((m) => m.state === "active").map((m) => m.name.split(" ")[0]).join(", ") : `@${chat.members.find((m) => m.id !== me)?.username || ""}`)),
+    chat.kind === "dm" && chat.state === "active" && !chat.blocked && other() ? h("button.icon-btn", { type: "button", "aria-label": "Voice call", onclick: () => call(false) }, "📞") : null,
+    chat.kind === "dm" && chat.state === "active" && !chat.blocked && other() ? h("button.icon-btn", { type: "button", "aria-label": "Video call", onclick: () => call(true) }, "🎥") : null,
     h("button.icon-btn", { type: "button", "aria-label": "Chat settings", onclick: settings }, glyph("more")));
+  const other = () => chat.members.find((m) => m.id !== me);
+  const call = (video) => {
+    const o = other();
+    if (o) startCall(video, { peer: { id: o.id, name: o.name, avatar: o.avatar || null }, chat: chatId });
+  };
 
   // ── messages ──
   const atBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
@@ -137,12 +145,15 @@ export async function conversation(view, chatId, setTitle) {
     else {
       if (m.meta.reply_to) {
         const r = m.meta.reply_to;
-        body.append(h("div.c-quote.no-i18n", h("b", r.user === me ? "You" : people[r.user]?.name || "Someone"), h("span", r.body || { photo: "📷 Photo", video: "🎬 Video", voice: "🎤 Voice message", post: "↗ Post" }[r.kind] || "Message")));
+        body.append(h("div.c-quote.no-i18n", h("b", r.user === me ? "You" : people[r.user]?.name || "Someone"), h("span", r.body || { photo: "📷 Photo", video: "🎬 Video", voice: "🎤 Voice message", file: "📎 File", post: "↗ Post" }[r.kind] || "Message")));
       }
       const url = typeof m.meta.url === "string" && m.meta.url.startsWith("/social/media/") ? m.meta.url : null;
       if (m.kind === "photo" && url) body.append(h("button.c-mshot", { type: "button", "aria-label": "Open photo", onclick: async () => (await import("../chat/media.js")).viewPhoto(url, "") }, h("img", { src: url, alt: "", loading: "lazy" })));
       else if (m.kind === "video" && url) body.append(h("video.c-mvid", { src: url, controls: true, playsinline: true, preload: "metadata" }));
       else if (m.kind === "voice" && url) body.append(voicePlayer({ id: m.id, meta: { duration: m.meta.duration, peaks: m.meta.peaks } }, { mine, getSrc: async () => url }));
+      else if (m.kind === "file" && url) body.append(h("a.c-mfile.no-i18n", { href: url, download: m.meta.name || "file", target: "_blank", rel: "noopener" },
+        h("span.c-mfile-ic", fileIcon(m.meta.type, m.meta.name || "")), h("span.c-mfile-t", h("b", m.meta.name || "File"), h("small.muted", fileSize(m.meta.size || 0)))));
+      else if (m.kind === "call") body.append(h("div.c-mcall.no-i18n" + (m.meta.missed ? ".missed" : ""), m.body || "Call"));
       else if (m.kind === "post") body.append(sharedPost(m.meta.post));
       if (m.body) body.append(rich(m.body, "div.c-mtext"));
     }
@@ -196,8 +207,14 @@ export async function conversation(view, chatId, setTitle) {
   sendBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>';
   const micBtn = h("button.mic-btn", { type: "button", "aria-label": "Record voice message" });
   micBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
-  const attach = h("button.icon-btn", { type: "button", "aria-label": "Send a photo or video", onclick: sendFile }, glyph("photos"));
-  const swap = () => { const has = !!input.value.trim(); sendBtn.classList.toggle("hidden", !has && !editing); micBtn.classList.toggle("hidden", has || !!editing); };
+  const attach = h("button.icon-btn", { type: "button", "aria-label": "Attach", onclick: () => choose("Send", [
+    { emoji: "📷", label: "Take a photo", onclick: () => sendFile("image/*", "environment") },
+    { emoji: "🎬", label: "Record a video", onclick: () => sendFile("video/*", "environment") },
+    { emoji: "🖼️", label: "Photo or video from your device", onclick: () => sendFile() },
+    { emoji: "📎", label: "File", sub: "PDF, Office documents, ZIP, text…", onclick: () => sendFile("*/*", "", true) },
+  ]) }, glyph("add"));
+  const camBtn = h("button.icon-btn.cam", { type: "button", "aria-label": "Camera", onclick: () => sendFile("image/*", "environment") }, "📷");
+  const swap = () => { const has = !!input.value.trim(); sendBtn.classList.toggle("hidden", !has && !editing); micBtn.classList.toggle("hidden", has || !!editing); camBtn.classList.toggle("hidden", has || !!editing); };
   function setReply(m) {
     replyTo = m; editing = null;
     quoteBox.replaceChildren(m ? h("div.row", h("div.grow.no-i18n", h("small.muted", `Replying to ${m.user === me ? "yourself" : byId()[m.user]?.name || "them"}`), h("div.c-qt", m.body || "Attachment")),
@@ -219,13 +236,16 @@ export async function conversation(view, chatId, setTitle) {
       input.value = ""; setReply(null); quoteBox.replaceChildren(); swap(); bottom();
     } catch (e) { fail(e); } finally { sendBtn.disabled = false; }
   }
-  async function sendFile() {
-    const f = await pickFile("image/*,video/mp4,video/webm,video/quicktime");
+  const EXT = { pdf: "application/pdf", zip: "application/zip", txt: "text/plain", csv: "text/csv", mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
+  async function sendFile(accept = "image/*,video/mp4,video/webm,video/quicktime", capture = "", any = false) {
+    const f = await pickFile(accept, capture);
     if (!f) return;
     try {
       toast("Sending…");
-      const up = await upload(f, "chat");
-      upsert(await post(`/chats/${chatId}/messages`, { kind: up.type.startsWith("video/") ? "video" : "photo", file: { id: up.id }, reply_to: replyTo?.id ?? null }));
+      const type = f.type && f.type !== "application/octet-stream" ? f.type : EXT[f.name.split(".").pop().toLowerCase()] || f.type;
+      const up = await upload(type && type !== f.type ? new File([f], f.name, { type }) : f, "chat");
+      const kind = up.type.startsWith("video/") ? "video" : up.type.startsWith("image/") ? "photo" : up.type.startsWith("audio/") && !any ? "voice" : "file";
+      upsert(await post(`/chats/${chatId}/messages`, { kind, file: { id: up.id }, name: f.name, size: f.size, reply_to: replyTo?.id ?? null }));
       setReply(null); bottom();
     } catch (e) { fail(e); }
   }
@@ -271,7 +291,7 @@ export async function conversation(view, chatId, setTitle) {
           button("Delete", async () => { await post(`/chats/${chatId}`, { action: "delete" }).catch(fail); location.hash = CHATS; }, { icon: "delete" }),
           other ? button("Block", () => blockPerson(other, () => (location.hash = CHATS)), { icon: "lock" }) : null)));
     }
-    composer.replaceChildren(quoteBox, h("div.c-cin", attach, input, sendBtn, micBtn));
+    composer.replaceChildren(quoteBox, h("div.c-cin", attach, input, camBtn, sendBtn, micBtn));
     swap();
   }
 

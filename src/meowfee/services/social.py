@@ -60,11 +60,13 @@ PAGE = 20
 MENTION = re.compile(r"(?<![\w@])@([a-z0-9_.]{3,32})", re.I)
 VIDEO = ("video/mp4", "video/webm", "video/quicktime")
 AUDIO = ("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/aac", "audio/wav")
+# Documents (PDF, Office, ZIP, text...) sent as "file" attachments in a chat.
+DOCS = tuple(t for t in mediamod.CHAT_TYPES if not t.startswith(("image/", "video/", "audio/")))
 ALLOWED = {
     "avatar": tuple(mediamod.TYPES),
     "post": (*mediamod.TYPES, *VIDEO),
     "story": (*mediamod.TYPES, *VIDEO),
-    "chat": (*mediamod.TYPES, *VIDEO, *AUDIO),
+    "chat": (*mediamod.TYPES, *VIDEO, *AUDIO, *DOCS),
 }
 
 
@@ -885,7 +887,7 @@ async def upload(ctx: Ctx, user: User, kind: str, content_type: str, body: bytes
         raise Unsupported(
             "Photos"
             + (", videos" if kind != "avatar" else "")
-            + (" and voice notes" if kind == "chat" else "")
+            + (", voice notes and documents" if kind == "chat" else "")
             + " only"
         )
     limit = ctx.settings.max_upload_mb * 1024 * 1024
@@ -1599,6 +1601,21 @@ async def send(ctx: Ctx, user: User, chat_id: int, body: dict[str, Any]) -> dict
         if kind == "voice":
             meta["duration"] = float(body.get("duration") or 0)
             meta["peaks"] = [int(x) for x in (body.get("peaks") or [])][:64]
+    elif kind == "file":
+        files = await _attach(ctx, user, [body.get("file")], "chat", chat.id)
+        if not files:
+            raise BadRequest("Upload the file first")
+        meta["file"] = files[0]["id"]
+        meta["type"] = files[0]["type"]
+        meta["name"] = mediamod.SAFE_NAME.sub("", str(body.get("name") or "")).strip()[:150] or "file"
+        meta["size"] = max(0, min(int(body.get("size") or 0), 1 << 32))
+    elif kind == "call":  # a line in the chat about a call: how long, or missed
+        if chat.kind != "dm":
+            raise BadRequest("Calls are one to one")
+        meta["video"] = bool(body.get("video"))
+        meta["missed"] = bool(body.get("missed"))
+        meta["seconds"] = max(0, min(int(body.get("seconds") or 0), 86400))
+        text = text[:120]
     elif kind == "post":
         post = await _visible_post(ctx, v, int(body.get("post") or 0))
         meta["post"] = post.id
@@ -1645,6 +1662,7 @@ async def _push_message(
         "photo": "📷 Photo",
         "video": "🎬 Video",
         "voice": "🎤 Voice message",
+        "file": "📎 " + str((m.meta or {}).get("name") or "File"),
         "post": "Shared a post",
     }.get(m.kind, m.body[:120])
     for o in others:
