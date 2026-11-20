@@ -106,7 +106,7 @@ def _issue_body(f: Feedback, who: User) -> str:
 
 
 def _post_issue(repo: str, token: str, title: str, body: str) -> dict:
-    req = urllib.request.Request(  # noqa: S310 (fixed https host)
+    req = urllib.request.Request(
         f"https://api.github.com/repos/{repo}/issues",
         data=json.dumps({"title": title, "body": body, "labels": [LABEL]}).encode(),
         headers={
