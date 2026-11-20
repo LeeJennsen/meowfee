@@ -16,7 +16,7 @@ export async function compressImage(file, max = 1600, quality = 0.85) {
 export async function uploadPhoto(file, { caption = "", album = "", toChat = false, priv = false } = {}) {
   const blob = await compressImage(file);
   const qs = new URLSearchParams({ caption, album, to_chat: toChat ? 1 : 0, private: priv ? 1 : 0 });
-  return api(`/api/photos?${qs}`, { method: "POST", raw: blob, type: blob.type || "image/jpeg" });
+  return api(`/api/photos?${qs}`, { method: "POST", raw: blob, type: blob.type || "image/jpeg", label: file.name || "Photo" });
 }
 
 // Phones often send no type (or an unusual one) for files like MP3s: fall back on
