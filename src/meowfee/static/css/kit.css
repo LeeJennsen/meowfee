@@ -266,3 +266,44 @@ a.chip.k-dl { display: inline-flex; align-items: center; gap: 4px; }
 
 /* a chip with an icon: a little space between icon and words */
 .chip:has(> .k-ic) { display: inline-flex; align-items: center; gap: 5px; }
+
+/* ── Uploads & imports: file picker + progress tray ───────────────────── */
+input[type=file] {
+  width: 100%; padding: 10px; font-size: .95rem; font-weight: 600; color: var(--ink-soft); cursor: pointer;
+  border: 2px dashed var(--rule); border-radius: var(--r-ctl); background: var(--paper-2); transition: border-color .2s, background .2s;
+}
+input[type=file]:hover, input[type=file]:focus-visible { border-color: var(--me); background: var(--me-tint); outline: none; }
+input[type=file]::file-selector-button {
+  margin-right: 12px; padding: 9px 16px; border: 0; border-radius: 99px; cursor: pointer;
+  font: inherit; font-weight: 800; color: #fff; background: var(--me); box-shadow: 0 3px 0 var(--me-strong);
+}
+input[type=file]::file-selector-button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--me-strong); }
+
+/* The tray lives at the top of the toast layer (#toasts, above sheets and the open menu drawer), so
+   toasts stack under it rather than over it. Cards are compact and can be hidden with ×, so they
+   never sit for long over the top bar on a phone. */
+.transfer-tray { display: flex; flex-direction: column; gap: 6px; width: min(460px, calc(100% - 24px)); pointer-events: none; }
+.transfer {
+  pointer-events: auto; padding: 8px 10px 10px 14px; border-radius: 18px; background: var(--raised); color: var(--ink);
+  border: 2px solid var(--rule); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); transition: opacity .25s, transform .25s;
+  animation: tt-in .25s ease-out;
+}
+.transfer.out { opacity: 0; transform: translateY(-10px); }
+.transfer .tt-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.transfer .tt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+.transfer .tt-pct { display: inline-flex; align-items: center; font-weight: 800; font-size: .85rem; color: var(--me-strong); }
+.transfer .tt-hide {
+  display: grid; place-items: center; width: 28px; height: 28px; margin: -4px -2px -4px 0; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink-soft); cursor: pointer; font-size: .9rem;
+}
+.transfer .tt-hide:hover, .transfer .tt-hide:focus-visible { background: var(--paper-2); color: var(--ink); }
+.transfer .progress { height: 8px; }
+.transfer .progress.busy > i { animation: stripes 1.4s linear infinite, tt-pulse 1.2s ease-in-out infinite; }
+.transfer .tt-sub { display: block; margin-top: 5px; color: var(--ink-soft); font-size: .78rem; }
+.transfer.ok { border-color: var(--good); }
+.transfer.ok .tt-pct { color: var(--good); }
+.transfer.bad { border-color: var(--bad); }
+.transfer.bad .tt-pct { color: var(--bad); }
+.transfer.bad .progress > i { background-color: var(--bad); }
+@keyframes tt-in { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes tt-pulse { 50% { opacity: .55; } }

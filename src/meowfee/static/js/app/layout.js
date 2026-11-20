@@ -50,7 +50,7 @@ export async function shrinkImage(file, { max, square = false }) {
 }
 export async function uploadPicture(kind, file) {
   const blob = await shrinkImage(file, kind === "avatar" ? { max: 512, square: true } : { max: 1800 });
-  const r = await api(`/api/me/picture/${kind}`, { method: "POST", raw: blob, type: "image/jpeg" });
+  const r = await api(`/api/me/picture/${kind}`, { method: "POST", raw: blob, type: "image/jpeg", label: kind === "avatar" ? "Profile picture" : "Cover picture" });
   store.me = { ...store.me, profile: r.profile };
   return r.profile;
 }

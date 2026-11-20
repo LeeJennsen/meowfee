@@ -249,7 +249,6 @@ export async function conversation(view, chatId, setTitle) {
     const f = await pickFile(accept, capture);
     if (!f) return;
     try {
-      toast("Sending…");
       const type = f.type && f.type !== "application/octet-stream" ? f.type : EXT[f.name.split(".").pop().toLowerCase()] || f.type;
       const up = await upload(type && type !== f.type ? new File([f], f.name, { type }) : f, "chat");
       const kind = up.type.startsWith("video/") ? "video" : up.type.startsWith("image/") ? "photo" : up.type.startsWith("audio/") && !any ? "voice" : "file";

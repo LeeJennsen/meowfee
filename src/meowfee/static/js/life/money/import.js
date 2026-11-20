@@ -34,7 +34,7 @@ export function importSheet(m, accountId = null) {
         const q = new URLSearchParams({ account: accSel.value, name: fname, today: new Date().toLocaleDateString("en-CA") });
         if (mapping) q.set("mapping", JSON.stringify(mapping));
         if (table) q.set("table", table);
-        const pv = await api(`/api/finance/import/preview?${q}`, { method: "POST", raw: bytes, type: "application/octet-stream" });
+        const pv = await api(`/api/finance/import/preview?${q}`, { method: "POST", raw: bytes, type: "application/octet-stream", label: fname || "Statement" });
         mapping = pv.mapping; table = pv.table || "";
         box.replaceChildren(review(m, pv, close, (newMap) => { mapping = newMap; read(); }, (t) => { table = t; read(); }, read));
       } catch (e) { box.replaceChildren(h("p.warn-text", e.message), h("small.muted", "Tip: from your bank's website, download the transaction history as CSV or Excel; PDF e-statements work too unless they're scanned images.")); }

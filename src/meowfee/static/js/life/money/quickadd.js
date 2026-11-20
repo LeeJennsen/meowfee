@@ -140,7 +140,7 @@ export function quickAdd(m) {
       if (!f) return;
       preview.replaceChildren(h("small.muted", "Reading the receipt…"));
       try {
-        const r = await api("/api/finance/receipt", { method: "POST", raw: await f.arrayBuffer(), type: f.type || "image/jpeg" });
+        const r = await api("/api/finance/receipt", { method: "POST", raw: await f.arrayBuffer(), type: f.type || "image/jpeg", label: f.name || "Receipt" });
         if (!r.amount) { preview.replaceChildren(h("small.warn-text", "Couldn't find the total on that photo. Type it instead.")); return; }
         input.value = [r.merchant || "", r.amount, r.date ? r.date.split("-").reverse().slice(0, 2).join("/") + (r.date.slice(0, 4) !== String(new Date().getFullYear()) ? `/${r.date.slice(0, 4)}` : "") : ""].filter(Boolean).join(" ");
         show();

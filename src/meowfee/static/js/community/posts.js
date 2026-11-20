@@ -122,7 +122,7 @@ export function composer({ quote = null, onPosted } = {}) {
       if (files.length >= 10) return toast("Up to 10 photos or videos");
       const f = await pickFile("image/*,video/mp4,video/webm,video/quicktime");
       if (!f) return;
-      try { toast("Uploading…"); const r = await upload(f, "post"); files.push(r); drawThumbs(); } catch (e) { fail(e); }
+      try { const r = await upload(f, "post"); files.push(r); drawThumbs(); } catch (e) { fail(e); }
     };
     const go = h("button.btn.block", { type: "button" }, "Post");
     go.addEventListener("click", async () => {
@@ -203,7 +203,7 @@ export async function newStory(redraw) {
   const f = await pickFile("image/*,video/mp4,video/webm,video/quicktime");
   if (!f) return;
   let up;
-  try { toast("Uploading…"); up = await upload(f, "story"); } catch (e) { return fail(e); }
+  try { up = await upload(f, "story"); } catch (e) { return fail(e); }
   sheet("Your story", (close) => {
     const caption = h("input.no-i18n", { maxlength: 300, placeholder: "Add a caption (optional)" });
     let vis = "friends";
