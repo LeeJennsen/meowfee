@@ -8,13 +8,22 @@ from meowfee.core.time import epoch
 from meowfee.db import Couple, Item, Message, User
 
 # Profile keys only you ever get (your partner's copy leaves them out).
-OWN_ONLY = frozenset({"prefs", "wallpaper", "wall_dim", "wall_off"})
+OWN_ONLY = frozenset({"prefs", "wallpaper", "wall_dim", "wall_off", "mail_log"})
+
+
+def own_profile(profile: dict[str, Any] | None) -> dict[str, Any]:
+    """Your own profile as sent to your app: without server-only secrets (the unsubscribe token)."""
+    out = {k: v for k, v in (profile or {}).items() if k != "prefs"}
+    if isinstance(out.get("mail_log"), dict):
+        out["mail_log"] = {k: v for k, v in out["mail_log"].items() if k != "unsub"}
+    return out
 
 
 def user_out(u: User, partner: bool = False) -> dict[str, Any]:
-    hide = OWN_ONLY if partner else {"prefs"}
-    profile = {k: v for k, v in (u.profile or {}).items() if k not in hide}
-    if partner:  # cycle settings are health data: a partner only learns if a summary is shared
+    profile = own_profile(u.profile)
+    if partner:
+        profile = {k: v for k, v in profile.items() if k not in OWN_ONLY}
+        # cycle settings are health data: a partner only learns if a summary is shared
         from .cycle import partner_profile
 
         profile = partner_profile(profile)

@@ -1,4 +1,5 @@
 import hmac
+import html
 import logging
 import urllib.parse
 
@@ -8,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from meowfee.api.deps import COOKIE, CtxDep, UserDep, client_ip, has_app_header, session_token
 from meowfee.core.errors import AppError, BadRequest, Forbidden, TooMany
+from meowfee.db import User
 from meowfee.schemas.api import LoginIn, MePatch, RegisterIn
 from meowfee.services import accounts, lifecycle, mail, oauth
 
@@ -307,13 +309,34 @@ async def password_reset(body: ResetIn, request: Request, ctx: CtxDep):
     return {"ok": True}
 
 
-@router.get("/emails/off", response_class=HTMLResponse)
-async def emails_off(u: int, t: str, ctx: CtxDep):
-    """The link at the bottom of our emails: stops welcome, tip and reminder emails."""
-    ok = await lifecycle.unsubscribe(ctx, u, t)
-    msg = "You won't get these emails any more. 🐾" if ok else "This link isn't valid."
+def _emails_page(body: str, status: int = 200) -> HTMLResponse:
     return HTMLResponse(
-        f'<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:system-ui;'
-        f'text-align:center;padding:60px 20px"><h2>Meowfee</h2><p>{msg}</p></body>',
-        status_code=200 if ok else 400,
+        '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        '<title>Meowfee emails</title><body style="font-family:system-ui;text-align:center;padding:60px 20px">'
+        f"<h2>Meowfee</h2>{body}</body>",
+        status_code=status,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
     )
+
+
+@router.get("/emails/off", response_class=HTMLResponse)
+async def emails_off_page(ctx: CtxDep, u: int = 0, t: str = ""):
+    """The link at the bottom of our emails. Opening it changes nothing (mail scanners open links):
+    it shows a button that confirms with a POST."""
+    if not lifecycle.valid_token(await ctx.db.get(User, u) if 0 < u < 2**31 else None, t):
+        return _emails_page("<p>This link isn't valid.</p>", 400)
+    action = html.escape(f"/api/emails/off?{urllib.parse.urlencode({'u': u, 't': t})}")
+    return _emails_page(
+        "<p>Stop welcome, tip and reminder emails from Meowfee?</p>"
+        f'<form method="post" action="{action}"><button type="submit" style="font:inherit;padding:10px 18px;'
+        'border-radius:999px;border:0;background:#c4687e;color:#fff">Turn these emails off</button></form>'
+    )
+
+
+@router.post("/emails/off", response_class=HTMLResponse)
+async def emails_off(ctx: CtxDep, u: int = 0, t: str = ""):
+    """Confirmed from the page above, or a mail app's one-click unsubscribe (RFC 8058)."""
+    ok = 0 < u < 2**31 and await lifecycle.unsubscribe(ctx, u, t)
+    if not ok:
+        return _emails_page("<p>This link isn't valid.</p>", 400)
+    return _emails_page("<p>You won't get these emails any more. 🐾</p>")

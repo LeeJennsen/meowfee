@@ -16,7 +16,7 @@ from meowfee.db import Item, Media, User
 from . import messages
 from .context import Ctx
 from .people import notify_partner, require_couple
-from .serialize import item_out
+from .serialize import item_out, own_profile
 
 TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
@@ -304,7 +304,7 @@ async def set_picture(ctx: Ctx, user: User, kind: str, content_type: str, body: 
         from . import social
 
         await social.sync_avatar(ctx, user)
-    return dict(user.profile)
+    return own_profile(user.profile)
 
 
 async def clear_picture(ctx: Ctx, user: User, kind: str) -> dict[str, Any]:
@@ -320,7 +320,7 @@ async def clear_picture(ctx: Ctx, user: User, kind: str) -> dict[str, Any]:
         from . import social
 
         await social.sync_avatar(ctx, user)
-    return prof
+    return own_profile(prof)
 
 
 async def _drop_old_picture(ctx: Ctx, user: User, url: str | None) -> None:
