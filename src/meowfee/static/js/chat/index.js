@@ -20,6 +20,7 @@ import { avatarFill } from "../app/layout.js";
 import { tapProfile } from "../app/profile.js";
 import { playLink } from "../app/mediadock.js";
 import { parseLink } from "../watch.js";
+import { openPartnerRoom } from "../rooms.js";
 // the first YouTube / Spotify link in a message, if any
 const playable = (body) => (String(body || "").match(/https?:\/\/\S+/g) || []).find((u) => parseLink(u)) || null;
 import { openSearch, markTerm } from "./search.js";
@@ -824,7 +825,7 @@ async function renderChat(view, split = false) {
         item("✨", "Effects", sendOptions),
         notesMode() ? null : item("💌", "Nudges", nudgeSheet),
         notesMode() ? null : item("🖥️", "Share my screen", () => startCall("screen")),
-        item("🎬", notesMode() ? "Watch & listen" : "Watch together", () => (location.hash = "#/play/watch")),
+        item("🎬", notesMode() ? "Watch & listen" : "Watch together", () => (notesMode() ? (location.hash = "#/play/watch") : openPartnerRoom())),
         dictation ? item("🗣️", "Dictate", dictate) : null);
     });
   }

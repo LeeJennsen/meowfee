@@ -14,9 +14,23 @@ const VIS = {
   public: ["🌐", "Public", "Your friends see it and can join"],
   private: ["🔒", "Private", "Your friends see it, but need the code"],
   invisible: ["👻", "Invisible", "Hidden: only people with the code can join"],
+  partner: ["💞", "Partner only", "Only your partner sees it. Friends never do"],
 };
+const visOptions = () => Object.entries(VIS).filter(([k]) => k !== "partner" || store.partner);
 const EMOJI = ["📺", "🍿", "🎬", "🎵", "🎮", "🎤", "📚", "💃", "😂", "🌙", "☕", "🐱"];
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+
+// a friend started a watch-together room with you
+bus.on("ws:room", (m) => { if (m.type === "invite" && m.room) toast(`🍿 ${m.name || "A friend"} invited you to watch together`, { big: true, action: { label: "Join", fn: () => { location.hash = `#/rooms/${m.room}`; } } }); });
+
+/** Open (making it the first time) your room with your partner. */
+export async function openPartnerRoom() {
+  try { const r = await post("/api/rooms/partner"); location.hash = `#/rooms/${r.id}`; } catch (e) { fail(e); }
+}
+/** Start a private watch-together room with a friend and invite them. */
+export async function openFriendRoom(friendId) {
+  try { const r = await post(`/api/rooms/friend/${friendId}`); location.hash = `#/rooms/${r.id}`; } catch (e) { fail(e); }
+}
 
 export const roomsRoutes = { rooms: { title: (p) => (p?.[0] ? "Room" : "Rooms"), render: (view, p) => (p?.[0] ? roomScreen(view, Number(p[0])) : listScreen(view)) } };
 
@@ -35,8 +49,9 @@ async function listScreen(view) {
   };
   code.addEventListener("keydown", (e) => { if (e.key === "Enter") joinCode(); });
   view.append(h("div.wrooms-page",
-    h("p.muted", "Watch videos, listen to music and share your screen with friends, all in sync. Make a room, or join one."),
+    h("p.muted", "Watch videos, listen to music, talk and share your screen with friends or your partner, all in sync. Rooms close by themselves when nobody has been in them for a while."),
     h("div.wrooms-top", button("Make a room", () => createSheet(), { icon: "add", kind: "" }),
+      store.partner ? h("button.btn.ghost", { type: "button", onclick: openPartnerRoom }, `💞 Room with ${store.partner.display_name}`) : null,
       h("div.wr-join", code, h("button.btn.ghost", { type: "button", onclick: joinCode }, "Join"))),
     box));
   const draw = async () => {
@@ -78,7 +93,7 @@ function createSheet() {
     const name = h("input.no-i18n", { maxlength: 60, placeholder: "Room name, e.g. Friday movie night" });
     let vis = "public", emoji = "📺";
     const visBox = h("div.wr-vis");
-    const paintVis = () => visBox.replaceChildren(...Object.entries(VIS).map(([k, [e, l, d]]) => h("button.wr-vis-opt" + (k === vis ? ".on" : ""), { type: "button", onclick: () => { vis = k; paintVis(); } }, h("span", e), h("div", h("b", l), h("small.muted", d)))));
+    const paintVis = () => visBox.replaceChildren(...visOptions().map(([k, [e, l, d]]) => h("button.wr-vis-opt" + (k === vis ? ".on" : ""), { type: "button", onclick: () => { vis = k; paintVis(); } }, h("span", e), h("div", h("b", l), h("small.muted", d)))));
     const emojis = h("div.chips", EMOJI.map((e) => { const b = h("button.chip" + (e === emoji ? ".on" : ""), { type: "button", onclick: () => { emoji = e; emojis.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === b)); } }, e); return b; }));
     paintVis();
     setTimeout(() => name.focus(), 50);
@@ -99,7 +114,7 @@ async function roomScreen(view, id) {
   }
   document.querySelector(".topbar .title").textContent = room.name;
   const me = store.me.id;
-  const R = { player: null, src: null, quiet: 0, people: room.people, sharing: room.state.sharing || null, stream: null, pcs: new Map(), remote: null, chat: room.state.chat || [], queue: room.state.queue || [] };
+  const R = { player: null, src: null, quiet: 0, people: room.people, sharing: room.state.sharing || null, stream: null, pcs: new Map(), call: { on: false, local: null, pcs: new Map(), tiles: new Map(), muted: false, camOff: false, members: new Set(room.state.call || []) }, remote: null, chat: room.state.chat || [], queue: room.state.queue || [] };
   const tell = (m) => send({ t: "room", room: id, ...m });
   const quiet = (ms = 1200) => (R.quiet = Date.now() + ms);
 
@@ -111,6 +126,8 @@ async function roomScreen(view, id) {
   const linkIn = h("input", { type: "url", placeholder: "Paste a YouTube, Spotify or video link", inputmode: "url", autocomplete: "off" });
   const queueBox = h("div.wr-queue");
   const shareBtn = h("button.btn.small.ghost", { type: "button" }, "🖥️ Share screen");
+  const callBox = h("div.chips.wr-callbar");
+  const callTiles = h("div.wr-tiles");
   const reacts = h("div.watch-reacts", ["❤️", "😂", "😮", "😢", "🔥", "👏", "🍿"].map((e) => h("button", { type: "button", onclick: () => { tell({ type: "react", emoji: e }); float(e); } }, e)));
   const float = (e) => { const f = h("span.watch-float", { style: { left: `${10 + Math.random() * 80}%` } }, e); stage.append(f); setTimeout(() => f.remove(), 2600); };
   const [vi, vl] = VIS[room.visibility] || VIS.public;
@@ -127,15 +144,15 @@ async function roomScreen(view, id) {
           h("a.chip", { href: "https://www.youtube.com/", target: "_blank", rel: "noopener" }, "🔎 YouTube"),
           h("a.chip", { href: "https://open.spotify.com/search", target: "_blank", rel: "noopener" }, "🎧 Spotify"),
           h("button.chip", { type: "button", onclick: () => { tell({ type: "hello" }); toast("Syncing…"); } }, "🔄 Sync")),
-        queueBox),
+        callBox, callTiles, queueBox),
       h("div.wr-right", h("h4", "In the room"), who, h("h4", "Chat"), chatList,
         h("form.wr-chat-form", { onsubmit: (e) => { e.preventDefault(); const t = chatIn.value.trim(); if (!t) return; tell({ type: "chat", text: t }); chatIn.value = ""; } }, chatIn, h("button.btn.small", { type: "submit" }, "Send"))))));
 
   // ── people & chat ──
   const paintPeople = () => who.replaceChildren(...R.people.map((p) => h("div.wr-person" + (p.here ? ".here" : ""), avatar(p, "sm"),
-    h("span.no-i18n", p.id === me ? `${p.name} (you)` : p.name), p.owner ? h("small", "👑") : null, R.sharing === p.id ? h("small", "🖥️") : null,
+    h("span.no-i18n", p.id === me ? `${p.name} (you)` : p.name), p.owner ? h("small", "👑") : null, R.sharing === p.id ? h("small", "🖥️") : null, R.call.members.has(p.id) ? h("small", "🎙️") : null,
     room.mine && p.id !== me ? h("button.icon-btn.wr-kick", { type: "button", "aria-label": `Remove ${p.name}`, onclick: async () => { if (await confirmBox(`Remove ${p.name} from the room?`)) { await post(`/api/rooms/${id}/kick/${p.id}`).catch(fail); refreshPeople(); } } }, "✕") : null)));
-  const refreshPeople = async () => { try { const d = await api(`/api/rooms/${id}`, { quiet: true }); R.people = d.people; R.sharing = d.state.sharing || null; paintPeople(); } catch {} };
+  const refreshPeople = async () => { try { const d = await api(`/api/rooms/${id}`, { quiet: true }); R.people = d.people; R.sharing = d.state.sharing || null; R.call.members = new Set(d.state.call || []); paintPeople(); paintCall(); } catch {} };
   const paintChat = () => {
     const near = chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight < 60;
     chatList.replaceChildren(...(R.chat.length ? R.chat.map((c) => h("div.wr-msg" + (c.from === me ? ".me" : ""), h("b.no-i18n", c.from === me ? "You" : c.name), " ", h("span.no-i18n", c.text), h("small.muted", ` ${ago(c.at)}`))) : [h("small.muted", "No messages yet. Say hi 👋")]));
@@ -229,6 +246,73 @@ async function roomScreen(view, id) {
   }
   const askToView = (uid) => { if (uid && uid !== me) tell({ type: "sig", to: uid, kind: "want" }); };
 
+  // ── voice & camera (a small mesh: everyone in the call connects to everyone else in it) ──
+  const C = R.call;
+  const tileFor = (uid) => {
+    let t = C.tiles.get(uid);
+    if (t) return t;
+    const v = h("video.wr-tile-video", { autoplay: true, playsinline: true });
+    t = { v, el: h("div.wr-tile", v, h("small.no-i18n", R.people.find((p) => p.id === uid)?.name || "Someone")) };
+    C.tiles.set(uid, t); callTiles.append(t.el);
+    return t;
+  };
+  const dropPeer = (uid) => { C.pcs.get(uid)?.close(); C.pcs.delete(uid); C.tiles.get(uid)?.el.remove(); C.tiles.delete(uid); };
+  const callPc = (uid) => {
+    let pc = C.pcs.get(uid);
+    if (pc) return pc;
+    pc = new RTCPeerConnection({ iceServers: ICE });
+    pc.onicecandidate = (e) => { if (e.candidate) tell({ type: "sig", chan: "call", to: uid, kind: "ice", ice: e.candidate.toJSON() }); };
+    C.local?.getTracks().forEach((t) => pc.addTrack(t, C.local));
+    pc.ontrack = (e) => { const t = tileFor(uid); t.v.srcObject = e.streams[0]; t.v.play().catch(() => {}); };
+    pc.onconnectionstatechange = () => { if (["failed", "closed"].includes(pc.connectionState)) dropPeer(uid); };
+    C.pcs.set(uid, pc);
+    return pc;
+  };
+  async function offerTo(uid) {
+    try { const pc = callPc(uid); await pc.setLocalDescription(await pc.createOffer()); tell({ type: "sig", chan: "call", to: uid, kind: "offer", sdp: pc.localDescription.toJSON() }); } catch (e) { console.warn("call", e); }
+  }
+  async function onCallSig(m) {
+    try {
+      if (!C.on) return;
+      if (m.kind === "offer") {
+        let pc = C.pcs.get(m.from);
+        if (pc && pc.signalingState === "have-local-offer") { if (me < m.from) return; dropPeer(m.from); pc = null; }  // both offered: the lower id wins
+        pc = callPc(m.from);
+        await pc.setRemoteDescription(m.sdp);
+        await pc.setLocalDescription(await pc.createAnswer());
+        tell({ type: "sig", chan: "call", to: m.from, kind: "answer", sdp: pc.localDescription.toJSON() });
+      } else if (m.kind === "answer") await C.pcs.get(m.from)?.setRemoteDescription(m.sdp);
+      else if (m.kind === "ice") await C.pcs.get(m.from)?.addIceCandidate(m.ice);
+    } catch (e) { console.warn("call", e); }
+  }
+  async function joinCall(withCamera) {
+    if (!navigator.mediaDevices?.getUserMedia) return toast("Voice and camera need a browser with microphone access (and https)");
+    if (C.on) leaveCall(false);
+    try { C.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: withCamera ? { facingMode: "user", width: 640 } : false }); }
+    catch { return toast(withCamera ? "Couldn't use the camera or microphone" : "Couldn't use the microphone"); }
+    C.on = true; C.muted = false; C.camOff = false; C.members.add(me);
+    if (C.local.getVideoTracks().length) { const t = tileFor(me); t.v.srcObject = C.local; t.v.muted = true; t.v.play().catch(() => {}); t.el.classList.add("me"); }
+    tell({ type: "call", on: true }); paintCall(); paintPeople();
+  }
+  function leaveCall(announce = true) {
+    C.local?.getTracks().forEach((t) => t.stop()); C.local = null;
+    for (const uid of [...C.pcs.keys(), ...C.tiles.keys()]) dropPeer(uid);
+    callTiles.replaceChildren();
+    if (C.on && announce) tell({ type: "call", on: false });
+    C.on = false; C.members.delete(me); paintCall(); paintPeople();
+  }
+  const hasCam = () => !!C.local?.getVideoTracks().length;
+  function paintCall() {
+    const others = [...C.members].filter((i) => i !== me).length;
+    if (!C.on) { callBox.replaceChildren(h("button.chip", { type: "button", onclick: () => joinCall(false) }, others ? `🎙️ Join voice (${others})` : "🎙️ Voice chat"), h("button.chip", { type: "button", onclick: () => joinCall(true) }, "📹 Camera")); return; }
+    callBox.replaceChildren(
+      h("button.chip" + (C.muted ? ".on" : ""), { type: "button", onclick: () => { C.muted = !C.muted; C.local?.getAudioTracks().forEach((t) => (t.enabled = !C.muted)); paintCall(); } }, C.muted ? "🔇 Unmute" : "🎙️ Mute"),
+      hasCam() ? h("button.chip" + (C.camOff ? ".on" : ""), { type: "button", onclick: () => { C.camOff = !C.camOff; C.local.getVideoTracks().forEach((t) => (t.enabled = !C.camOff)); paintCall(); } }, C.camOff ? "📷 Camera on" : "📷 Camera off")
+        : h("button.chip", { type: "button", onclick: () => joinCall(true) }, "📹 Turn camera on"),
+      h("button.chip", { type: "button", onclick: () => leaveCall() }, "📞 Leave call"));
+  }
+  paintCall();
+
   // ── messages ──
   const offs = [bus.on("ws:room", (m) => {
     if (m.room !== id) return;
@@ -241,7 +325,8 @@ async function roomScreen(view, id) {
       if (R.stream) { R.pcs.get(m.from)?.close(); R.pcs.delete(m.from); }
       return;
     }
-    if (m.type === "bye") { refreshPeople(); R.pcs.get(m.from)?.close(); R.pcs.delete(m.from); return; }
+    if (m.type === "bye") { C.members.delete(m.from); dropPeer(m.from); refreshPeople(); R.pcs.get(m.from)?.close(); R.pcs.delete(m.from); return; }
+    if (m.type === "call") { if (m.on) { C.members.add(m.from); if (C.on) offerTo(m.from); } else { C.members.delete(m.from); dropPeer(m.from); } paintPeople(); paintCall(); return; }
     if (m.type === "here") { const src = parseLink(m.src?.url); if (src && (!R.src || R.src.url !== src.url)) { load(src, false); setTimeout(() => applyState(m), 1500); } else applyState(m); return; }
     if (m.type === "load") { const src = parseLink(m.src?.url); if (src) { load(src, false); toast(`${m.name} started something 🎬`); } return; }
     if ((m.type === "state" || m.type === "tick") && R.player) { if (m.type === "tick" && Math.abs(R.player.time() - (m.pos + (Date.now() - m.sent) / 1000)) < 2) return; applyState(m); return; }
@@ -249,7 +334,7 @@ async function roomScreen(view, id) {
     if (m.type === "chat") { R.chat = [...R.chat, m].slice(-60); paintChat(); return; }
     if (m.type === "queue") { R.queue = (m.items || []).filter((x) => parseLink(x.url)); paintQueue(); return; }
     if (m.type === "share") { R.sharing = m.on ? m.from : null; paintPeople(); if (m.on) askToView(m.from); else stopViewing(); return; }
-    if (m.type === "sig") onSig(m);
+    if (m.type === "sig") { if (m.chan === "call") onCallSig(m); else onSig(m); }
   }), bus.on("ws:open", () => tell({ type: "hello" }))];
 
   // start: what's already playing, then say hello (members answer with where they are)
@@ -263,7 +348,7 @@ async function roomScreen(view, id) {
   const drift = setInterval(() => { if (R.player?.playing() && Date.now() >= R.quiet) tell({ type: "tick", playing: true, pos: R.player.time(), sent: Date.now() }); }, 8000);
   return () => {
     offs.forEach((o) => o()); clearInterval(ping); clearInterval(drift);
-    if (R.stream) stopShare(); stopViewing();
+    if (R.stream) stopShare(); stopViewing(); leaveCall(false);
     R.player?.destroy(); mediaPlaying("watch", false);
     tell({ type: "bye" });
   };
@@ -276,7 +361,7 @@ function settingsSheet(room) {
       h("button.btn.line.block", { type: "button", onclick: async () => { if (await confirmBox("Leave this room?")) { try { await post(`/api/rooms/${room.id}/leave`); close(); location.hash = "#/rooms"; } catch (e) { fail(e); } } } }, "Leave room"));
     const name = h("input.no-i18n", { value: room.name, maxlength: 60, "aria-label": "Room name" });
     let vis = room.visibility;
-    const seg = () => segmented(Object.entries(VIS).map(([k, [e, l]]) => [k, `${e} ${l}`]), vis, (v) => { vis = v; segBox.replaceChildren(seg()); }, { label: "Who can come in", small: true });
+    const seg = () => segmented(visOptions().map(([k, [e, l]]) => [k, `${e} ${l}`]), vis, (v) => { vis = v; segBox.replaceChildren(seg()); }, { label: "Who can come in", small: true });
     const segBox = h("div", seg());
     return h("div.stack", h("label.field", h("span", "Name"), name), h("b", "Who can come in"), segBox,
       h("button.btn", { type: "button", onclick: async () => { try { await patch(`/api/rooms/${room.id}`, { name: name.value.trim(), visibility: vis }); close(); toast("Saved"); location.reload(); } catch (e) { fail(e); } } }, "Save"),
