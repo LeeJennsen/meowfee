@@ -10,7 +10,7 @@ export function burnIdeas(kg = 65, target = 300) {
   return picks.map((name) => {
     const [icon, , met] = EXERCISES.find((e) => e[1] === name) || [];
     if (!met) return null;
-    const perMin = (met * 3.5 * kg) / 200;
+    const perMin = (Math.max(met - 1, 0) * 3.5 * kg) / 200; // net of the calories you'd burn anyway
     return { icon, name, minutes: Math.round(target / perMin) };
   }).filter(Boolean);
 }
@@ -39,13 +39,13 @@ const byName = new Map(FOODS.map((f) => [f[0], f]));
 const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((x) => x[1]);
 
 /** [{meal, items: [FOOD row]}] adding up to roughly `kcal` (±10%). */
-export function planDay(kcal = 2000) {
+export function planDay(kcal = 2000, allow = () => true) {
   const share = { Breakfast: 0.25, Lunch: 0.33, Dinner: 0.3, Snack: 0.12 };
   return Object.entries(PLAN).map(([meal, names]) => {
     const want = kcal * share[meal];
     const items = []; let total = 0;
     for (const n of shuffle(names)) {
-      const f = byName.get(n); if (!f || items.includes(f)) continue;
+      const f = byName.get(n); if (!f || items.includes(f) || !allow(n)) continue;
       if (total + f[2] <= want * 1.1) { items.push(f); total += f[2]; }
       if (total >= want * 0.85) break;
     }
