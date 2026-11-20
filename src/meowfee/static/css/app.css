@@ -2171,3 +2171,28 @@ details.suggest .chips { padding-top: 6px; }
   background: var(--paper-2); box-shadow: 0 0 0 2px var(--raised), 0 2px 6px color-mix(in srgb, var(--ink) 18%, transparent);
 }
 .avatar > .av-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; border-radius: 50%; }
+
+/* ── Clock: world clock, stopwatch, timers ── */
+.wc-here .wc-big { font-family: var(--display); font-size: clamp(2.6rem, 12vw, 4rem); line-height: 1.1; font-variant-numeric: tabular-nums; margin: 4px 0; }
+.wc-time { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.wc-analog { display: inline-grid; width: 40px; height: 40px; }
+.wc-analog svg { width: 40px; height: 40px; }
+.wc-analog .wc-face { fill: var(--raised); stroke: var(--rule); stroke-width: 1.5; }
+.wc-analog .wc-h { stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; }
+.wc-analog .wc-m { stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; }
+.wc-analog .wc-dot { fill: var(--me); }
+.wc-analog.night .wc-face { fill: #2d2540; stroke: #2d2540; }
+.wc-analog.night .wc-h, .wc-analog.night .wc-m { stroke: #f4ecff; }
+.sw-face { font-family: var(--display); font-size: clamp(3rem, 16vw, 5rem); font-variant-numeric: tabular-nums; letter-spacing: .02em; padding: 18px 0 10px; }
+.sw-btns { display: flex; justify-content: center; gap: 22px; padding-bottom: 8px; }
+.sw-b { width: 88px; height: 88px; border-radius: 50%; padding: 0; font-weight: 800; }
+.sw-b.stop { background: color-mix(in srgb, var(--bad, #d9534f) 85%, var(--me)); }
+.sw-best .k-val b { color: var(--good); } .sw-worst .k-val b { color: var(--bad, #d9534f); }
+.tm-card .tm-top { display: flex; align-items: center; gap: 8px; }
+.tm-left { display: block; font-family: var(--display); font-size: 2.2rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tm-card.paused .tm-left { opacity: .55; }
+.tm-track { height: 6px; border-radius: 99px; background: var(--rule); overflow: hidden; margin-top: 10px; }
+.tm-bar { display: block; height: 100%; background: var(--me); border-radius: inherit; transition: width .25s linear; }
+.tm-custom { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0 10px; }
+.tm-field { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tm-in { width: 72px; text-align: center; font-size: 1.6rem; font-variant-numeric: tabular-nums; padding: 8px 4px; }

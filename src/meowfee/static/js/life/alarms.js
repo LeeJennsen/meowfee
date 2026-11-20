@@ -3,9 +3,15 @@
 // alarm with your chosen tone (getting louder), vibration, Snooze and Stop, and an
 // optional wake-up challenge so you don't switch it off half asleep.
 import { h, store, post, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, fromKey, dateLabel, bus } from "../core.js";
-import { toolPage, card, list as klist, row, empty, fab, banner, disclosure, button, kicon } from "../ui/kit.js";
+import { toolPage, sectionKey, card, list as klist, row, empty, fab, banner, disclosure, button, kicon } from "../ui/kit.js";
 
-const SECTIONS = [{ key: "all", label: "Alarms", icon: "alarms", cat: "day" }];
+const SECTIONS = [
+  { key: "all", label: "Alarms", icon: "alarms", cat: "day" },
+  { key: "world", label: "World clock", icon: "globe", cat: "day" },
+  { key: "stopwatch", label: "Stopwatch", icon: "stopwatch", cat: "day" },
+  { key: "timer", label: "Timer", icon: "clock", cat: "day" },
+];
+import { worldClock, stopwatch, timersPage, watchTimers } from "./clock.js";
 import { anyRingTone as ringTone, ALARM_TONES } from "../fx/sound.js";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -136,6 +142,7 @@ function ringScreen(a, key) {
 let watching = false;
 export function watchAlarms() {
   if (watching) return; watching = true;
+  watchTimers();
   const check = async () => {
     if (!store.me || document.visibilityState !== "visible" || ringing) return;
     let list = [];
@@ -155,7 +162,12 @@ export function watchAlarms() {
 }
 
 // ── the screen ─────────────────────────────────────────────────────────────
-export async function alarms(_params, state, draw) {
+export async function alarms(params, state, draw) {
+  const key = sectionKey(params, SECTIONS);
+  if (key !== "all") {
+    const page = { world: () => worldClock(draw), stopwatch: () => stopwatch(), timer: () => timersPage(draw) }[key]();
+    return toolPage({ tool: "alarms", sections: SECTIONS, current: key, cls: "life-tool alarms clock-" + key }, page);
+  }
   await loadItems("sound").catch(() => []);   // your own sounds can be alarm tones
   const list = (await loadItems("alarm")).filter(mine).sort((a, b) => a.time.localeCompare(b.time));
   const notif = "Notification" in window ? Notification.permission : "unsupported";
@@ -169,7 +181,7 @@ export async function alarms(_params, state, draw) {
     try { await addItem("alarm", { time: t.toTimeString().slice(0, 5), date: dayKey(t), days: [], label: `${min}-minute nap`, sound: "sunrise", ramp: true, max_snooze: 1, snooze_min: 5 }); toast(`Wake-up set for ${t.toTimeString().slice(0, 5)}`); }
     catch (e) { fail(e); }
   };
-  return toolPage({ tool: "alarms", sections: SECTIONS, current: "all", cls: "life-tool alarms", action: fab({ label: "New alarm", onclick: () => alarmSheet(null) }),
+  return toolPage({ tool: "alarms", sections: SECTIONS, current: key, cls: "life-tool alarms", action: fab({ label: "New alarm", onclick: () => alarmSheet(null) }),
     banners: notif !== "granted" ? banner({ icon: "bell", tone: "warn", text: "Turn on notifications so alarms ring even when Meowfee is closed. Settings, Sound & notifications. While Meowfee is open, alarms ring right here." }) : null },
     nd ? card({ cls: "next-alarm", title: "Next alarm", icon: "alarms" },
       h("div.row.between", h("b.alarm-big", na.time), h("div.right", h("b", `in ${inText(nd)}`), h("br"), h("small", nd.toLocaleDateString([], { weekday: "long" })))),

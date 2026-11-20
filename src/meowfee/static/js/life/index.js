@@ -35,7 +35,7 @@ export const TOOLS = [
   { key: "story", icon: "💞", get name() { return us("Our story", "My story"); }, get desc() { return us("Days together, milestones, your timeline", "Milestones and memories on one timeline"); }, render: story },
   { key: "weather", icon: "🌤️", name: "Weather", get desc() { return us("Live forecast for you and your partner", "Live forecast where you are"); }, render: weather },
   { key: "outfit", icon: "👗", name: "Outfit", desc: "What to wear: weather, occasion, your style and wardrobe", render: outfit },
-  { key: "alarms", icon: "⏰", name: "Alarms", desc: "Sounds, snooze rules, wake-up challenges, naps, bedtime", render: alarms },
+  { key: "alarms", icon: "⏰", name: "Clock", desc: "Alarms, world clock, stopwatch and timers", render: alarms },
   { key: "news", icon: "📰", name: "News", desc: "Latest headlines: your country or the world", render: news },
   { key: "media", icon: "🎬", name: "Media", desc: "Download audio or video from a link, convert files", render: media },
   { key: "insights", icon: "📊", name: "Insights", get desc() { return us("The two of you in numbers", "Your life in numbers"); }, render: insights },
