@@ -40,6 +40,7 @@ export const FAQ = [
     ["How do I pin tools?", "In Life, pin the ones you use most so they sit at the top. Pins are saved on this device.", "#/life"],
     ["What do the daily helpers do?", "Weather, News, Outfit (what to wear), Clock & alarms (alarms, world clock, timers) and Media converter (download or convert audio and video from a link).", "#/life"],
     ["Where are books, music and courses?", "“Books, music & films” has free books, audiobooks, films, music and radio. “Learn” has free courses, quizzes and flashcards.", "#/life"],
+    ["Can I leave the screen while something uploads?", "Yes. Uploads and imports (photos, media files, bank statements, post and chat attachments) show their progress in a card at the top of the screen and keep going while you move around the app. Tap × to hide the card; the upload carries on. Closing the app or tab stops it, so Meowfee asks first."],
   ]],
   ["Pet & games", "🐾", [
     ["What is the pet?", "A little companion you look after. It reacts to how you're doing and has its own area with games and care.", "#/pet"],

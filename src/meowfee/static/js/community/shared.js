@@ -156,7 +156,7 @@ export async function upload(file, kind) {
   if (file.size > MAX_MB * 1024 * 1024) throw new Error(`The file is larger than ${MAX_MB} MB`);
   const blob = await prepare(file);
   const name = file.name ? `&name=${encodeURIComponent(file.name.slice(0, 200))}` : "";   // lets the server tell Office files apart
-  return sapi(`/upload?kind=${kind}${name}`, { method: "POST", raw: blob, type: blob.type || file.type || "application/octet-stream" });
+  return sapi(`/upload?kind=${kind}${name}`, { method: "POST", raw: blob, type: blob.type || file.type || "application/octet-stream", label: file.name || "File" });
 }
 
 // ── what you can do about a person ──

@@ -46,11 +46,11 @@ function upload(file, format, onProgress, { url = "/api/media/convert", field = 
     x.setRequestHeader("x-meowfee", "1");
     x.upload.onprogress = (e) => { if (!e.lengthComputable) return; const p = Math.round((e.loaded / e.total) * 100); onProgress(p); t.progress(p, `Uploading · ${mb(e.loaded)} of ${mb(e.total)}`); };
     x.upload.onload = () => t.progress(100, "Uploaded. Starting…");
-    x.onerror = () => { t.fail("No connection"); const e = new Error("Can't reach the server. Check your connection and try again."); e.status = 0; reject(e); };
+    x.onerror = x.onabort = x.ontimeout = () => { t.fail("No connection"); const e = new Error("Can't reach the server. Check your connection and try again."); e.status = 0; reject(e); };
     x.onload = () => {
       let b = {};
       try { b = JSON.parse(x.responseText); } catch {}
-      if (x.status >= 200 && x.status < 300) { t.done("Uploaded. Keep going in My files"); return resolve(b); }
+      if (x.status >= 200 && x.status < 300) { t.done("Uploaded. Converting now: see My files"); return resolve(b); }
       t.fail(typeof b.detail === "string" ? b.detail : "That didn't work");
       const e = new Error(typeof b.detail === "string" ? b.detail : "That didn't work. Try again.");
       e.status = x.status; e.field = b.field || null;
