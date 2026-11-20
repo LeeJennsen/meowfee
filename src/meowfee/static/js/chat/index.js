@@ -16,6 +16,7 @@ import { useEmoji, emojiPicker } from "./emoji.js";
 import { queue, pending, onOutbox, retry, discard, confirm, newId } from "./outbox.js";
 import { chatInfo, WALLPAPERS } from "./info.js";
 import { startCall } from "./calls.js";
+import { plainIcon } from "../app/icons.js";
 import { avatarFill } from "../app/layout.js";
 import { tapProfile } from "../app/profile.js";
 import { playLink } from "../app/mediadock.js";
@@ -932,19 +933,19 @@ async function renderChat(view, split = false) {
     }));
     if (open) input.blur();
   }
-  const emojiBtn = h("button.icon-btn", { "aria-label": "Emoji, GIFs and stickers", onclick: () => toggleXp() }, "😊");
+  const emojiBtn = h("button.icon-btn", { "aria-label": "Emoji, GIFs and stickers", onclick: () => toggleXp() }, plainIcon("moods", "😊"));
 
   // ── layout ──
   const p = notesMode() ? null : store.partner;
-  composer.append(emojiBtn, input, h("button.icon-btn", { "aria-label": "Attach", onclick: attachMenu }, "📎"),
-    h("button.icon-btn.cam", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, "📷"), sendBtn, micBtn);
+  composer.append(emojiBtn, input, h("button.icon-btn", { "aria-label": "Attach", onclick: attachMenu }, plainIcon("attach")),
+    h("button.icon-btn.cam", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, plainIcon("camera")), sendBtn, micBtn);
   const header = h("div.chat-head",
     split ? null : backToChats(),
     h("button.chat-who", { onclick: () => chatInfo(ctx) }, p ? tapProfile(h("span.avatar.sm.you", avatarFill(p)), "partner") : h("span.avatar.sm.notes-av", "🔖"), h("div.grow", h("b", p ? p.display_name : "Notes to self"), status)),
-    h("button.icon-btn", { "aria-label": "Search messages", onclick: () => openSearch({ header, jump, nameOf, setTerm }) }, "🔍"),
-    p ? h("button.icon-btn", { "aria-label": "Voice call", onclick: () => startCall(false) }, "📞") : null,
-    p ? h("button.icon-btn", { "aria-label": "Video call", onclick: () => startCall(true) }, "🎥") : null,
-    h("button.icon-btn", { "aria-label": "Chat info", onclick: () => chatInfo(ctx) }, "⋮"));
+    h("button.icon-btn", { "aria-label": "Search messages", onclick: () => openSearch({ header, jump, nameOf, setTerm }) }, plainIcon("search")),
+    p ? h("button.icon-btn", { "aria-label": "Voice call", onclick: () => startCall(false) }, plainIcon("phone")) : null,
+    p ? h("button.icon-btn", { "aria-label": "Video call", onclick: () => startCall(true) }, plainIcon("video")) : null,
+    h("button.icon-btn", { "aria-label": "Chat info", onclick: () => chatInfo(ctx) }, plainIcon("more", "⋮")));
   const wrap = h("div.chat", header, pinBar, h("div.msgs-wrap", msgs, toBottom), replyBar, previewBar, suggest, effectChip, composer, xpBox, fileIn);
   view.append(wrap);
   // Fill exactly the space between the top bar and the bottom of what you can see:
