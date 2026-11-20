@@ -739,7 +739,7 @@ async def notify(
                 rcpt,
                 "Meowfee",
                 f"{who.display_name} {PUSH_TEXT[kind]}",
-                url="/#/chat/friends"
+                url="/#/friends/requests"
                 if kind.startswith("friend") or not ctx.settings.community
                 else "/#/community/alerts",
                 tag=f"social-{kind}",
@@ -805,7 +805,8 @@ async def read_notifications(ctx: Ctx, user: User) -> dict[str, Any]:
 
 
 async def summary(ctx: Ctx, user: User) -> dict[str, Any]:
-    """Unread counts for the badges: notifications, chats with new messages, message requests."""
+    """Unread counts for the badges: notifications, chats with new messages, message requests,
+    and friend requests waiting for you."""
     notes = int(
         await ctx.db.scalar(
             select(func.count())
@@ -842,7 +843,26 @@ async def summary(ctx: Ctx, user: User) -> dict[str, Any]:
                 requests += 1
             elif not m.muted:
                 unread_chats += 1
-    return {"unread": {"notifications": notes, "chats": unread_chats, "requests": requests}}
+    friend_requests = int(
+        await ctx.db.scalar(
+            select(func.count())
+            .select_from(SocialFriend)
+            .where(
+                or_(SocialFriend.a_id == user.id, SocialFriend.b_id == user.id),
+                SocialFriend.status == "pending",
+                SocialFriend.requested_by != user.id,
+            )
+        )
+        or 0
+    )
+    return {
+        "unread": {
+            "notifications": notes,
+            "chats": unread_chats,
+            "requests": requests,
+            "friends": friend_requests,
+        }
+    }
 
 
 def _thumb(p: SocialPost) -> str | None:

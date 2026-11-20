@@ -8,10 +8,10 @@ import { h, api, bus, store, toast, fail, ago, sheet, confirmBox } from "../core
 import { row, choose } from "../ui/kit.js";
 
 export const BASE = "#/community";
-// Friend chats live in Chat → Friends, whether or not the community is on.
-export const CHATS = "#/chat/friends";
+// Friend chats live in Chat (next to your partner), whether or not the community is on.
+export const CHATS = "#/chat";
 export const chatHref = (id) => `#/chat/f/${id}`;
-export const S = { me: null, joined: null, community: false, unread: { notifications: 0, chats: 0, requests: 0 } };
+export const S = { me: null, joined: null, community: false, unread: { notifications: 0, chats: 0, requests: 0, friends: 0 } };
 /** The community is switched on for this server and you've joined it. */
 export const communityOn = () => !!(store.features?.community && S.joined);
 
@@ -65,15 +65,15 @@ export const nameOf = (p) => h("span.no-i18n", p?.name || "Someone");
 export const handle = (p) => h("span.c-handle.no-i18n", `@${p?.username || ""}`);
 export const profileUrl = (p) => `${BASE}/u/${encodeURIComponent(p.username)}`;
 
-/** New friend chats and requests: on the Friends tab in Chat (and the Chat place in the
- * menu). With the community off, its notifications are friend requests and accepts. */
+/** Friend chats with new messages, and message requests: counted on Chat's badge. */
 export function friendsUnread() {
   const u = S.unread || {};
-  return (u.chats || 0) + (u.requests || 0) + (store.features?.community ? 0 : u.notifications || 0);
+  return (u.chats || 0) + (u.requests || 0);
 }
+/** Friend requests waiting for you: the badge on Friends. */
 export function paintFriendsBadge() {
-  const n = friendsUnread();
-  for (const b of document.querySelectorAll("#chat-friends-badge")) { b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hidden", !n); }
+  const n = S.unread?.friends || 0;
+  for (const b of document.querySelectorAll("#side-friends-badge, #inbox-friends-badge")) { b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hidden", !n); }
 }
 bus.on("chat:friends-badge", paintFriendsBadge);
 

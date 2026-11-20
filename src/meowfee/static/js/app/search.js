@@ -58,7 +58,7 @@ function render(r, tools, q, go) {
   }
   if (r.messages.length) {
     sections.push(h("section", h("h3", "💬 Messages"), h("ul.list", r.messages.map((m) =>
-      h("li.hit", { onclick: () => go("#/chat") },
+      h("li.hit", { onclick: () => go(m.meta?.note ? "#/chat/notes" : "#/chat/partner") },
         h("div.grow", h("b", nameOf(m.user_id)), h("small", ` · ${ago(m.created_at)}`), h("br"), h("small", highlight(m.body, q))))))));
   }
   const any = sections.some(Boolean);

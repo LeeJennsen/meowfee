@@ -6,7 +6,8 @@ import { lifeRoutes, toolGroups, toolsIn } from "../life.js";
 import { playRoutes, GAMES } from "../games.js";
 import { petRoutes, PET_PAGES } from "../pet/index.js";
 import { communityRoutes, initCommunity } from "../community/index.js";
-import { friendsUnread } from "../community/shared.js";
+import { friendsRoutes } from "../chat/friends.js";
+import { friendsUnread, paintFriendsBadge } from "../community/shared.js";
 import { petIcon } from "../pet/icons.js";
 import { app } from "./session.js";
 import { startDevice } from "./device.js";
@@ -34,7 +35,7 @@ import { single } from "./solo.js";
 // ── router ─────────────────────────────────────────────────────────────────
 // Every place, with its name for who's here: on your own, Chat is your private
 // notes and the Map is your places.
-export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["community", "🌐", "Community"], ["pet", "🐾", "Pet"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
+export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["friends", "👋", "Friends"], ["community", "🌐", "Community"], ["pet", "🐾", "Pet"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
 const navLabel = (k, l) => (single() ? { map: "My places" }[k] || l : l);
 // The dock holds the main places only (at most 5 tabs); everything else is in the menu.
 // Your pet is a main place, in the middle of the dock. Play lives in the pet's area
@@ -47,7 +48,7 @@ function dockItems() {
   return keys.map((k) => [k, navLabel(k, NAV.find((x) => x[0] === k)[2])]);
 }
 export const routes = { home: { title: () => "Meowfee", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/home" },
-  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes, ...feedbackRoutes, ...communityRoutes };
+  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes, ...feedbackRoutes, ...communityRoutes, ...friendsRoutes };
 
 // Live 2-player games need someone on the other side. Nothing else is locked:
 // on your own, Chat is your notes and the Map shows your places.
@@ -125,7 +126,7 @@ function toggleGroup(k, el) {
 function sidebar() {
   const sameClose = (e) => { if (e.currentTarget.getAttribute("href") === location.hash) closeDrawer(); };
   const link = (k, l) => h("a.side-link", { href: `#/${k}`, "data-k": k, onclick: sameClose }, h("span.i", placeIcon(k)), h("span.l", l),
-    k === "chat" ? h("span.badge.hidden", { id: "side-chat-badge" }) : k === "community" ? h("span.badge.hidden", { id: "side-community-badge" }) : null);
+    k === "chat" ? h("span.badge.hidden", { id: "side-chat-badge" }) : k === "community" ? h("span.badge.hidden", { id: "side-community-badge" }) : k === "friends" ? h("span.badge.hidden", { id: "side-friends-badge" }) : null);
   const group = (k, l) => {
     const isOpen = openGroups().includes(k);
     const el = h("div.side-group" + (isOpen ? ".open" : ""), { "data-k": k },
@@ -200,6 +201,7 @@ export function shell() {
     navBar(),
   );
   updateBadge();
+  paintFriendsBadge();
   updateBell();
   watchTitle();
 }

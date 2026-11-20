@@ -32,8 +32,12 @@ def test_community_is_off_but_friends_work(client):
     bid = found[0]["id"]
     assert a.post(f"/api/social/friends/{bid}/request", headers=H).json()["friend"] == "sent"
     aid = me(a)["me"]["id"]
+    # the request waits on b's Friends badge (not on a's, who sent it)
+    assert b.get("/api/social/summary").json()["unread"]["friends"] == 1
+    assert a.get("/api/social/summary").json()["unread"]["friends"] == 0
     assert b.post(f"/api/social/friends/{aid}/accept", headers=H).json()["friend"] == "friends"
     assert [f["username"] for f in a.get("/api/social/friends").json()["friends"]] == [bu]
+    assert b.get("/api/social/summary").json()["unread"]["friends"] == 0
 
     # a friends-only profile isn't joining the community
     assert me(a)["joined"] is False and me(a)["me"]["searchable"] is False

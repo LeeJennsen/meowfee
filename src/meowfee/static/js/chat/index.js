@@ -4,7 +4,9 @@
 // view once, pins, stars, reminders, disappearing messages, link previews,
 // formatting, drafts, quick replies, multi-select, offline outbox and send later.
 import { h, clear, api, post, patch, store, bus, send, toast, fail, sheet, confirmBox, timeOf, dateLabel, tsDay, ago, initial, backLayer } from "../core.js";
-import { currentRoute, updateBadge } from "../app.js";
+import { currentRoute, updateBadge, rerender } from "../app.js";
+import { inbox } from "./inbox.js";
+import { pinChat, wide, backToChats } from "./pane.js";
 import { catArt } from "../ui/brand.js";
 import { NUDGES } from "../data.js";
 import { rich, emojiCount, firstUrl, fileSize, clock, fileIcon, plain } from "./format.js";
@@ -38,45 +40,57 @@ const prefs = () => store.me?.profile || {};
 const quickReacts = () => (Array.isArray(prefs().quick_reactions) && prefs().quick_reactions.length === 6 ? prefs().quick_reactions : DEFAULT_QUICK);
 const summary = (m) => (m.kind === "text" || m.kind === "poll" || m.kind === "event" || m.kind === "checklist" ? (m.kind !== "text" ? LABEL[m.kind] + ": " : "") + plain(m.body || "") : m.body && m.kind !== "sticker" ? `${LABEL[m.kind] || ""} ${plain(m.body)}` : LABEL[m.kind] || plain(m.body || ""));
 
-// On your own the chat is your private notes (like "Saved Messages"): jot things
-// down, keep links, photos and voice notes, set reminders. Nothing is locked.
-// Linked with a partner, Chat has three tabs: your partner, your own Notes (only you
-// see them) and Friends (add people by username and chat with them).
-//   #/chat           your partner (on your own: your notes)
-//   #/chat/notes     notes to yourself
-//   #/chat/friends   friends, requests and friend chats
+// Chat is a list of every conversation (your partner, your own Notes, friends and
+// groups); tap one to open it. On a computer the list stays on the left.
+//   #/chat           the list (on a computer: the list and your partner's chat)
+//   #/chat/partner   your partner
+//   #/chat/notes     notes to yourself (only you see them)
 //   #/chat/f/<id>    a chat with a friend (or a group of friends)
+// Friends themselves (requests, adding people) have their own place: #/friends.
 const tabKey = (p = []) => String(p[0] || "").split("?")[0];
 function chatTitle(p) {
   const k = tabKey(p);
-  if (k === "friends" || k === "f") return "Friends";
-  return k === "notes" || single() ? "Notes" : store.partner?.display_name || "Notes";
+  if (k === "f") return "Chat";
+  if (k === "notes" || (k === "partner" && single())) return "Notes";
+  if (k === "partner") return store.partner?.display_name || "Notes";
+  return "Chats";
 }
 export const chatRoutes = { chat: { title: chatTitle, render: chatScreen } };
 
 async function chatScreen(view, params = []) {
-  const k = tabKey(params);
-  if (k === "friends" || k === "f") {
-    T.notes = false; store.chatTab = "friends";
-    const { friendsScreen } = await import("./friends.js");
-    return friendsScreen(view, params);
+  let k = tabKey(params);
+  if (k === "friends") { location.replace("#/friends"); return; }   // old links
+  const split = wide();
+  if (!k && !split) { store.chatTab = "list"; return listScreen(view); }
+  if (!k || (k === "partner" && single())) k = store.partner && !single() ? "partner" : "notes";
+  const current = k === "f" ? Number(params[1]) : k;
+  // On a computer: the list on the left of the open chat.
+  const side = split ? inbox({ current, side: true }) : null;
+  if (side) view.append(side.el);
+  // Turning the phone or resizing the window across the breakpoint: lay it out again.
+  const mq = matchMedia("(min-width: 900px)");
+  const relayout = () => { if (currentRoute() === "chat") rerender(); };
+  mq.addEventListener("change", relayout);
+  let stop;
+  if (k === "f") {
+    T.notes = false; store.chatTab = "friend";
+    const { friendChat } = await import("./friends.js");
+    stop = await friendChat(view, current, split);
+  } else {
+    T.notes = k === "notes" && !single();
+    store.chatTab = notesMode() ? "notes" : "partner";
+    stop = await renderChat(view, split);
   }
-  T.notes = k === "notes" && !single();
-  store.chatTab = notesMode() ? "notes" : "partner";
-  return renderChat(view);
+  return () => { mq.removeEventListener("change", relayout); side?.stop(); stop?.(); };
 }
 
-/** The tabs on top of every Chat screen. */
-export function chatTabs() {
-  const cur = store.chatTab || "partner";
-  const p = store.partner;
-  const tab = (key, href, label, lead) => h("a.chat-tab" + (cur === key ? ".on" : ""), { href, "aria-current": cur === key ? "page" : null }, lead, h("span.no-i18n", label));
-  const badge = h("span.c-tabbadge.hidden", { id: "chat-friends-badge" });
-  queueMicrotask(() => bus.emit("chat:friends-badge"));
-  return h("nav.chat-tabs", { "aria-label": "Chats" },
-    p ? tab("partner", "#/chat", p.display_name, h("span.avatar.xs.you", avatarFill(p))) : null,
-    tab("notes", p ? "#/chat/notes" : "#/chat", "Notes", h("span.ct-i", "🔖")),
-    tab("friends", "#/chat/friends", "Friends", h("span.ct-i", "👋")), badge);
+function listScreen(view) {
+  const box = inbox();
+  view.append(h("div.inbox-page", box.el));
+  const mq = matchMedia("(min-width: 900px)");
+  const relayout = () => { if (currentRoute() === "chat") rerender(); };
+  mq.addEventListener("change", relayout);
+  return () => { mq.removeEventListener("change", relayout); box.stop(); };
 }
 
 // ── unread badge, delivery receipts and reminders (whatever screen you're on) ──
@@ -96,14 +110,13 @@ export async function unreadInit() {
   });
   bus.on("ws:reminder", ({ body, message_id }) => {
     navigator.vibrate?.([30, 60, 30]);
-    toast(`⏰ ${body}`, { ms: 12000, action: message_id ? { label: "Show", fn: () => { store.chatJump = message_id; if (currentRoute() === "chat") bus.emit("chat:jump", message_id); else location.hash = "#/chat"; } } : undefined });
+    toast(`⏰ ${body}`, { ms: 12000, action: message_id ? { label: "Show", fn: () => { store.chatJump = message_id; if (currentRoute() === "chat" && (store.chatTab === "partner" || store.chatTab === "notes")) bus.emit("chat:jump", message_id); else location.hash = "#/chat/partner"; } } : undefined });
   });
 }
 
 // ── the chat screen ────────────────────────────────────────────────────────
-async function renderChat(view) {
+async function renderChat(view, split = false) {
   if (!T.notes) { store.unread = 0; updateBadge(); }
-  document.body.classList.add("in-chat"); // keeps the walking cats off the message box
   const S = {
     list: [], byId: new Map(), oldest: 0, newest: 0, doneOld: false, history: false, loading: false,
     reply: null, editing: null, preview: null, previewUrl: null, settings: { disappear: 0, wallpaper: "", theme: "", dim: 0 },
@@ -926,37 +939,20 @@ async function renderChat(view) {
   composer.append(emojiBtn, input, h("button.icon-btn", { "aria-label": "Attach", onclick: attachMenu }, "📎"),
     h("button.icon-btn.cam", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, "📷"), sendBtn, micBtn);
   const header = h("div.chat-head",
+    split ? null : backToChats(),
     h("button.chat-who", { onclick: () => chatInfo(ctx) }, p ? tapProfile(h("span.avatar.sm.you", avatarFill(p)), "partner") : h("span.avatar.sm.notes-av", "🔖"), h("div.grow", h("b", p ? p.display_name : "Notes to self"), status)),
     h("button.icon-btn", { "aria-label": "Search messages", onclick: () => openSearch({ header, jump, nameOf, setTerm }) }, "🔍"),
     p ? h("button.icon-btn", { "aria-label": "Voice call", onclick: () => startCall(false) }, "📞") : null,
     p ? h("button.icon-btn", { "aria-label": "Video call", onclick: () => startCall(true) }, "🎥") : null,
     h("button.icon-btn", { "aria-label": "Chat info", onclick: () => chatInfo(ctx) }, "⋮"));
-  const wrap = h("div.chat", chatTabs(), header, pinBar, h("div.msgs-wrap", msgs, toBottom), replyBar, previewBar, suggest, effectChip, composer, xpBox, fileIn);
+  const wrap = h("div.chat", header, pinBar, h("div.msgs-wrap", msgs, toBottom), replyBar, previewBar, suggest, effectChip, composer, xpBox, fileIn);
   view.append(wrap);
   // Fill exactly the space between the top bar and the bottom of what you can see:
   // above the keyboard when it's open (phones that don't resize the page for it).
-  const fit = () => {
-    const vv = window.visualViewport;
-    const top = document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0;
-    const visibleBottom = vv ? vv.height + vv.offsetTop : innerHeight;
-    const kb = Math.max(0, innerHeight - visibleBottom);
-    const root = document.documentElement.style;
-    root.setProperty("--chat-top", `${Math.max(0, top)}px`);
-    root.setProperty("--chat-kb", `${kb}px`);
-    document.body.classList.toggle("kb-open", kb > 80 || (vv && vv.height < innerHeight * 0.75));
-  };
-  fit();
-  const keepBottom = () => { const near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120; fit(); if (near) msgs.scrollTop = msgs.scrollHeight; };
-  window.visualViewport?.addEventListener("resize", keepBottom);
-  window.visualViewport?.addEventListener("scroll", fit);
-  addEventListener("resize", keepBottom);
-  input.addEventListener("focus", () => setTimeout(keepBottom, 300));
-  const unfit = () => {
-    window.visualViewport?.removeEventListener("resize", keepBottom);
-    window.visualViewport?.removeEventListener("scroll", fit);
-    removeEventListener("resize", keepBottom);
-    document.body.classList.remove("kb-open");
-  };
+  const keepBottom = () => { const near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120; if (near) msgs.scrollTop = msgs.scrollHeight; };
+  const pin = pinChat({ split, onResize: keepBottom });
+  input.addEventListener("focus", () => setTimeout(() => { pin.fit(); keepBottom(); }, 300));
+  const unfit = pin.stop;
   const ctx = { jump, settings: () => S.settings, reload: async () => { S.list = []; S.byId.clear(); S.doneOld = false; await loadOlder(); }, applyPrefs };
   function setTerm(t) { if (t === S.term) return; S.term = t; draw(true); }
 
@@ -1006,5 +1002,5 @@ async function renderChat(view) {
   const onVis = () => markRead();
   document.addEventListener("visibilitychange", onVis);
   const tick = setInterval(paintStatus, 30000);
-  return () => { offs.forEach((o) => o()); document.removeEventListener("visibilitychange", onVis); clearInterval(tick); document.body.classList.remove("in-chat"); unfit(); };
+  return () => { offs.forEach((o) => o()); document.removeEventListener("visibilitychange", onVis); clearInterval(tick); unfit(); };
 }

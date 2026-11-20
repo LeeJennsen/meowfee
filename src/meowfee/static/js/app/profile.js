@@ -54,7 +54,7 @@ export function openProfile(who = "me") {
       : h("p.muted.center", mine ? "Add a few things about you so your partner and friends know you better." : "Nothing added yet."),
     h("div.ps-actions",
       mine ? h("a.btn.block", { href: "#/settings/profile", onclick: () => close() }, "Edit profile")
-        : h("a.btn.block", { href: "#/chat", onclick: () => close() }, "Message"),
+        : h("a.btn.block", { href: "#/chat/partner", onclick: () => close() }, "Message"),
       h("button.btn.ghost.block", { onclick: () => close() }, "Close"))));
 }
 

@@ -1863,9 +1863,58 @@ details.suggest .chips { padding-top: 6px; }
 .in-chat.kb-open .nav { display: none !important; }
 .in-chat.kb-open .chat { bottom: var(--chat-kb, 0px); }
 @media (min-width: 900px) { .in-chat .chat { left: var(--side-w); bottom: 0; } }
-/* no sliding entrance for the chat panel: it simply fades in */
-.enter > .chat { animation: chat-in .25s ease-out both !important; transform: none !important; }
+/* No sliding entrance for the chat panels: they simply fade in. And no 3D depth on the
+   page while they do: perspective on #view makes it the frame that position: fixed is
+   measured from, so the chat sat in the wrong place until the entrance ended, then
+   jumped back. */
+.enter > :is(.chat, .inbox-side) { animation: chat-in .25s ease-out both !important; transform: none !important; }
+#view.enter:has(> .chat) { perspective: none !important; }
 @keyframes chat-in { from { opacity: 0; } }
+
+/* ── the list of chats ── */
+.inbox-page { max-width: 680px; margin: 0 auto; }
+.inbox { display: flex; flex-direction: column; min-height: 0; }
+.inbox-head { display: flex; align-items: center; gap: 6px; padding: 2px 0 10px; }
+.inbox-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 999px; background: var(--raised); border: 1.5px solid var(--rule); }
+.inbox-search .k-ic, .inbox-search .ticon { width: 18px; height: 18px; flex: none; opacity: .6; }
+.inbox-search input { flex: 1; min-width: 0; border: 0; background: none; box-shadow: none; padding: 9px 0; outline: none; }
+.inbox-acts { display: flex; gap: 4px; flex: none; }
+.inbox-acts .icon-btn { width: 40px; height: 40px; position: relative; text-decoration: none; }
+.inbox-acts .badge { position: absolute; top: -3px; right: -3px; }
+.inbox-body { display: flex; flex-direction: column; gap: 6px; }
+.inbox-h { font-size: .74rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); padding: 10px 6px 2px; }
+.inbox-group { display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r, 20px); overflow: hidden; }
+.inbox-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: var(--ink); text-decoration: none; min-height: 64px; }
+.inbox-row + .inbox-row { border-top: 1px solid var(--rule); }
+.inbox-row:hover { background: color-mix(in srgb, var(--me) 6%, transparent); }
+.inbox-row.on { background: var(--me-tint); }
+.inbox-row.hidden { display: none; }
+.inbox-av .avatar { width: 46px; height: 46px; font-size: 1.15rem; flex: none; box-shadow: none; }
+.inbox-av .notes-av { display: grid; place-items: center; background: var(--paper); }
+.inbox-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.inbox-text b, .inbox-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inbox-text small { color: var(--ink-soft); font-size: .84rem; }
+.inbox-text small.hl, .inbox-row.unread .inbox-text b { color: var(--ink); font-weight: 700; }
+.inbox-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+.inbox-meta small { color: var(--ink-soft); font-size: .72rem; }
+.inbox-row.unread .inbox-meta small { color: var(--me); font-weight: 700; }
+.inbox-empty { padding: 14px 6px; display: flex; flex-direction: column; gap: 8px; }
+.inbox-none { padding: 10px 6px; }
+/* a computer: the list on the left, the open chat on the right */
+:root { --chat-list-w: 320px; }
+.inbox-side { position: fixed; z-index: 5; top: var(--chat-top, 64px); bottom: 0; left: var(--side-w); width: var(--chat-list-w); padding: 10px 10px 0; background: var(--paper); border-right: 1px solid var(--rule); }
+.inbox-side .inbox-body { flex: 1; overflow-y: auto; padding-bottom: 14px; overscroll-behavior: contain; }
+.in-chat.chat-split .chat { left: calc(var(--side-w) + var(--chat-list-w)); max-width: none; margin: 0; }
+@media (min-width: 1400px) { :root { --chat-list-w: 360px; } }
+/* back to the list: phones only (on a computer the list is right there) */
+.chat-split .chat-back { display: none; }
+.chat-head .chat-back { font-size: 1.7rem; line-height: 1; width: 34px; }
+
+/* a friend's chat fills the same panel as your partner's */
+.chat.f-conv { display: flex; flex-direction: column; }
+.chat.f-conv > .c-chat { flex: 1; height: auto; min-height: 0; border: 0; border-radius: 0; max-width: none; margin: 0; }
+.chat.f-conv .c-chead { padding: 8px 10px; background: color-mix(in srgb, var(--raised) 80%, transparent); border-bottom: 2px solid var(--rule); }
+.chat.f-conv .c-chead .avatar { width: 36px; height: 36px; font-size: .95rem; flex: none; }
 .in-chat .fab { display: none; }
 .composer textarea { overflow-y: hidden; scrollbar-width: thin; }
 .send-btn, .mic-btn { display: grid; place-items: center; font-size: 0; }

@@ -129,6 +129,7 @@ const PATHS = {
   clock: '<circle class="f" cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   user: '<circle class="f" cx="12" cy="8" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
   community: '<circle class="f" cx="12" cy="7" r="2.8"/><circle cx="5.5" cy="10" r="2.2"/><circle cx="18.5" cy="10" r="2.2"/><path d="M7.2 19.5a4.8 4.8 0 0 1 9.6 0"/><path d="M2.5 18.5a3.2 3.2 0 0 1 4.6-2.9M21.5 18.5a3.2 3.2 0 0 0-4.6-2.9"/>',
+  friends: '<circle class="f" cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5a6.2 6.2 0 0 1 12.4 0"/><path d="M15.2 5.4a3.3 3.3 0 0 1 0 6.2M17.4 13.9a6.2 6.2 0 0 1 3.8 5.6"/>',
   users: '<circle class="f" cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5a6.2 6.2 0 0 1 12.4 0"/><path d="M15.2 5.4a3.3 3.3 0 0 1 0 6.2M17.4 13.9a6.2 6.2 0 0 1 3.8 5.6"/>',
   grid: '<rect class="f" x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect class="f" x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
   gear: gear(12, 12, 8, 9.2, 6.9) + '<circle cx="12" cy="12" r="2.6"/>',
@@ -192,7 +193,7 @@ const PATHS = {
 
 // The emoji each icon stands for in the "Classic emoji" style (when the caller gives none).
 export const ICON_EMOJI = {
-  media: "🎬", feedback: "💌", news: "📰", community: "🌐", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
+  media: "🎬", feedback: "💌", news: "📰", community: "🌐", friends: "👋", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
   add: "➕", edit: "✏️", delete: "🗑️", share: "📤", lock: "🔒", unlock: "🔓", more: "⋯", pin: "📌", star: "⭐", heart: "💗", check: "✔️", close: "✖️",
   chevron: "›", undo: "↩️", repeat: "🔁", swap: "🔁", income: "📥", expense: "📤", download: "📥", filter: "🔎", info: "ℹ️", alert: "⚠️",
   bulb: "💡", sparkle: "✨", clock: "🕒", user: "🙋", users: "👫", grid: "▦", gear: "⚙️", doc: "📜", cup: "☕", glass: "🥛",

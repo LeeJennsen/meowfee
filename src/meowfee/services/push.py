@@ -105,7 +105,7 @@ async def notify_message(ctx: Ctx, sender: User, msg: Message) -> None:
         "title": sender.display_name if msg.kind != "system" else "Meowfee",
         "body": ("New message" if not show or once else _preview(sender, msg)),
         "tag": f"chat-{msg.couple_id}",
-        "url": "/#/chat",
+        "url": "/#/chat/partner",
         "id": msg.id,
     }
     targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
@@ -113,7 +113,7 @@ async def notify_message(ctx: Ctx, sender: User, msg: Message) -> None:
 
 
 async def notify_self(
-    ctx: Ctx, user: User, title: str, body: str, *, url: str = "/#/chat", tag: str = "reminder"
+    ctx: Ctx, user: User, title: str, body: str, *, url: str = "/#/chat/partner", tag: str = "reminder"
 ) -> None:
     """A notification to your own devices (message reminders, price alerts)."""
     subs = list(await ctx.db.scalars(select(PushSubscription).where(PushSubscription.user_id == user.id)))
@@ -138,7 +138,7 @@ async def notify_call(ctx: Ctx, caller: User, callee: User, *, video: bool) -> N
     payload = {
         "title": f"{'🎥' if video else '📞'} {caller.display_name} is calling",
         "body": f"Incoming {'video' if video else 'voice'} call. Tap to answer.",
-        "tag": "call", "url": "/#/chat", "call": True,
+        "tag": "call", "url": "/#/chat/partner", "call": True,
     }  # fmt: skip
     targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
     asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload, urgency="high", ttl=CALL_PUSH_TTL))
@@ -153,7 +153,7 @@ async def notify_call_ended(ctx: Ctx, caller: User, callee: User) -> None:
         "title": f"Missed call from {caller.display_name}",
         "body": "Tap to call back.",
         "tag": "call",
-        "url": "/#/chat",
+        "url": "/#/chat/partner",
         "ended": True,
     }
     targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
