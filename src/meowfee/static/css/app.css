@@ -2493,3 +2493,23 @@ body.reading { overflow: hidden; }
 .ft-photo { width: 76px; height: 76px; border-radius: 50%; border: 2px dashed var(--rule); background: var(--paper); font-size: 1.6rem; overflow: hidden; padding: 0; cursor: pointer; flex: none; }
 .ft-photo-prev, .ft-photo-prev img { display: grid; place-items: center; width: 100%; height: 100%; object-fit: cover; }
 .fb-issue { display: inline-block; margin-top: 6px; font-weight: 700; }
+
+/* press effects by kind (fx/presskind.js) */
+.pk { position: fixed; z-index: 9999; pointer-events: none; border-radius: 50%; transform: translate(-50%, -50%) scale(0); }
+.pk-open { background: radial-gradient(circle, color-mix(in srgb, var(--me) 55%, transparent) 0 40%, color-mix(in srgb, var(--me) 22%, transparent) 70%, transparent 100%);
+  animation: pk-open .55s cubic-bezier(.2, .7, .2, 1) forwards; }
+.pk-ring { border: 3px solid var(--me-strong, var(--me)); animation: pk-ring .6s ease-out forwards; }
+.pk-good { border-color: var(--good, #5f7a58); }
+.pk-bad { border-color: var(--bad, #b33); }
+.pk-check { display: grid; place-items: center; color: #fff; background: var(--good, #5f7a58); font-weight: 900; font-size: 22px;
+  animation: pk-check .7s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+.pk-implode { border: 2px solid color-mix(in srgb, var(--ink) 35%, transparent); transform: translate(-50%, -50%) scale(1); animation: pk-implode .4s ease-in forwards; }
+.pk-shake { animation: pk-shake .45s ease; }
+.pk-jelly { animation: pk-jelly .5s ease; }
+@keyframes pk-open { 0% { transform: translate(-50%, -50%) scale(0); opacity: .9; } 70% { opacity: .55; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+@keyframes pk-ring { to { transform: translate(-50%, -50%) scale(1); opacity: 0; border-width: 1px; } }
+@keyframes pk-check { 0% { transform: translate(-50%, -50%) scale(0); } 35% { transform: translate(-50%, -50%) scale(1.15); } 70% { opacity: 1; } 100% { transform: translate(-50%, -80%) scale(1); opacity: 0; } }
+@keyframes pk-implode { to { transform: translate(-50%, -50%) scale(.1); opacity: 0; } }
+@keyframes pk-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+@keyframes pk-jelly { 30% { transform: scale(1.12, .9); } 50% { transform: scale(.94, 1.06); } 70% { transform: scale(1.03, .98); } }
+@media (prefers-reduced-motion: reduce) { .pk { display: none; } .pk-shake, .pk-jelly { animation: none; } }

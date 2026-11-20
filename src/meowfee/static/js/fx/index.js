@@ -2,12 +2,14 @@
 import { apply } from "./state.js";
 import { initParticles } from "./particles.js";
 import { initInteract } from "./interact.js";
+import { initPressKinds } from "./presskind.js";
 import { initCats } from "./shimeji.js";
 
 export function initFx() {
   apply();
   initParticles();
   initInteract();
+  initPressKinds();
   initCats();
 }
 export { enter } from "./interact.js";
