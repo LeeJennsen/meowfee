@@ -1,0 +1,314 @@
+// life/family — Family tree: add your family (parents, partners, children, siblings),
+// with photos, dates and places, and see everyone as a tree you can pan and zoom, or as
+// a list. Each person shows how they're related to you (mother, cousin, sister-in-law…).
+// Stored as "relative" items, linked by their parents and partners; children and
+// siblings follow from those links. Shared with your partner, like your other plans.
+import { h, store, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, removeItem, trustedHTML, esc } from "../core.js";
+import { toolPage, sectionKey, empty, button, list as klist, row } from "../ui/kit.js";
+import { uploadChatFile, compressImage } from "../chat/media.js";
+
+const SECTIONS = [{ key: "tree", label: "Tree", icon: "tree", cat: "us" }, { key: "list", label: "Everyone", icon: "users", cat: "us" }];
+const W = 132, HGT = 84, GAP = 26, PGAP = 18, VGAP = 70;
+const year = (d) => (d ? String(d).slice(0, 4) : "");
+const lifespan = (p) => (p.born || p.died ? `${year(p.born) || "?"}${p.died ? `–${year(p.died)}` : ""}` : "");
+function ageOf(p) {
+  if (!p.born) return null;
+  const end = p.died ? new Date(p.died.length === 4 ? `${p.died}-07-01` : p.died) : new Date();
+  const b = new Date(p.born.length === 4 ? `${p.born}-07-01` : p.born);
+  const a = Math.floor((end - b) / 31557600000);
+  return Number.isFinite(a) && a >= 0 && a < 130 ? a : null;
+}
+
+// ── relationships ───────────────────────────────────────────────────────────
+function graph(people) {
+  const by = new Map(people.map((p) => [p.id, p]));
+  const kids = new Map(people.map((p) => [p.id, []]));
+  const partners = new Map(people.map((p) => [p.id, new Set()]));
+  for (const p of people) {
+    for (const q of p.parents || []) if (by.has(q)) kids.get(q).push(p.id);
+    for (const q of p.partners || []) if (by.has(q)) { partners.get(p.id).add(q); partners.get(q).add(p.id); }
+  }
+  const parents = (id) => (by.get(id)?.parents || []).filter((q) => by.has(q));
+  const siblings = (id) => { const ps = parents(id); return ps.length ? [...new Set(ps.flatMap((q) => kids.get(q)))].filter((x) => x !== id) : []; };
+  return { by, kids, partners, parents, siblings };
+}
+// The shortest path from you: U = to a parent, D = to a child, P = to a partner.
+function pathsFrom(g, start) {
+  const out = new Map([[start, ""]]), q = [start];
+  while (q.length) {
+    const id = q.shift(), path = out.get(id);
+    if (path.length >= 6) continue;
+    const step = (x, s) => { if (!out.has(x)) { out.set(x, path + s); q.push(x); } };
+    g.parents(id).forEach((x) => step(x, "U"));
+    g.kids.get(id).forEach((x) => step(x, "D"));
+    g.partners.get(id).forEach((x) => step(x, "P"));
+  }
+  return out;
+}
+const G = (p, f, m, x) => (p.gender === "f" ? f : p.gender === "m" ? m : x);
+function kinship(path, p) {
+  const great = (n) => "great-".repeat(Math.max(0, n));
+  if (path === "") return "You";
+  if (/^U+$/.test(path)) { const n = path.length; return n === 1 ? G(p, "Mother", "Father", "Parent") : `${great(n - 2)}${G(p, "grandmother", "grandfather", "grandparent")}`.replace(/^./, (c) => c.toUpperCase()); }
+  if (/^D+$/.test(path)) { const n = path.length; return n === 1 ? G(p, "Daughter", "Son", "Child") : `${great(n - 2)}${G(p, "granddaughter", "grandson", "grandchild")}`.replace(/^./, (c) => c.toUpperCase()); }
+  const T = {
+    P: G(p, "Wife", "Husband", "Partner"), UD: G(p, "Sister", "Brother", "Sibling"), UP: G(p, "Stepmother", "Stepfather", "Step-parent"),
+    UUD: G(p, "Aunt", "Uncle", "Aunt or uncle"), UUDP: G(p, "Aunt", "Uncle", "Aunt or uncle"), UDD: G(p, "Niece", "Nephew", "Niece or nephew"), UUDD: "Cousin", UUUDD: "First cousin once removed", UUDDD: "First cousin once removed", UUUDDD: "Second cousin",
+    PU: G(p, "Mother-in-law", "Father-in-law", "Parent-in-law"), PUU: G(p, "Grandmother-in-law", "Grandfather-in-law", "Grandparent-in-law"), PUD: G(p, "Sister-in-law", "Brother-in-law", "Sibling-in-law"), UDP: G(p, "Sister-in-law", "Brother-in-law", "Sibling-in-law"),
+    DP: G(p, "Daughter-in-law", "Son-in-law", "Child-in-law"), PD: G(p, "Stepdaughter", "Stepson", "Stepchild"), UUUD: G(p, "Great-aunt", "Great-uncle", "Great-aunt or uncle"), UDDD: G(p, "Grandniece", "Grandnephew", "Grandniece or nephew"),
+    PUDD: G(p, "Niece", "Nephew", "Niece or nephew"), PUUD: G(p, "Aunt", "Uncle", "Aunt or uncle"), DPU: "Co-parent-in-law", UDPU: "Relative by marriage",
+  };
+  return T[path] || (path.includes("P") ? "Relative by marriage" : "Relative");
+}
+
+// ── layout ──────────────────────────────────────────────────────────────────
+function layout(people, focus) {
+  const g = graph(people);
+  const gen = new Map(), order = [];
+  const visit = (start, base) => {
+    gen.set(start, base); const q = [start];
+    while (q.length) {
+      const id = q.shift(); order.push(id);
+      const at = gen.get(id);
+      for (const [xs, d] of [[g.parents(id), -1], [g.kids.get(id), 1], [[...g.partners.get(id)], 0]]) for (const x of xs) if (!gen.has(x)) { gen.set(x, at + d); q.push(x); }
+    }
+  };
+  if (focus && g.by.has(focus)) visit(focus, 0);
+  for (const p of people) if (!gen.has(p.id)) visit(p.id, 0);
+  const levels = new Map();
+  for (const id of order) { const l = gen.get(id); if (!levels.has(l)) levels.set(l, []); levels.get(l).push(id); }
+  const keys = [...levels.keys()].sort((a, b) => a - b);
+  // units: a person with their partners on the same row, kept side by side
+  const unitsOf = (ids) => {
+    const seen = new Set(), units = [];
+    for (const id of ids) {
+      if (seen.has(id)) continue;
+      const u = [id]; seen.add(id);
+      for (const q of g.partners.get(id)) if (gen.get(q) === gen.get(id) && !seen.has(q)) { u.push(q); seen.add(q); }
+      units.push(u);
+    }
+    return units;
+  };
+  const rows = new Map(keys.map((k) => [k, unitsOf(levels.get(k))]));
+  const x = new Map();
+  const widthOf = (u) => u.length * W + (u.length - 1) * PGAP;
+  const place = (k) => { let at = 0; for (const u of rows.get(k)) { u.forEach((id, i) => x.set(id, at + i * (W + PGAP))); at += widthOf(u) + GAP; } };
+  keys.forEach(place);
+  const centre = (u) => u.reduce((s, id) => s + x.get(id) + W / 2, 0) / u.length;
+  const anchor = (u, dir) => { const xs = u.flatMap((id) => (dir < 0 ? g.parents(id) : g.kids.get(id))).filter((q) => x.has(q)).map((q) => x.get(q) + W / 2); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+  // a few sweeps: order each row by where its parents (then children) are, then pull
+  // each unit towards them without overlapping
+  for (let pass = 0; pass < 4; pass++) {
+    const seq = pass % 2 ? [...keys].reverse() : keys;
+    for (const k of seq) {
+      const dir = pass % 2 ? 1 : -1;
+      const us = rows.get(k);
+      us.sort((a, b) => (anchor(a, dir) ?? centre(a)) - (anchor(b, dir) ?? centre(b)));
+      let min = -Infinity;
+      for (const u of us) {
+        const want = (anchor(u, dir) ?? anchor(u, -dir) ?? centre(u)) - widthOf(u) / 2;
+        const start = Math.max(min, want);
+        u.forEach((id, i) => x.set(id, start + i * (W + PGAP)));
+        min = start + widthOf(u) + GAP;
+      }
+    }
+  }
+  const y = new Map([...gen].map(([id, l]) => [id, (l - keys[0]) * (HGT + VGAP)]));
+  return { g, x, y, gen, keys };
+}
+
+function treeSVG(people, focus, rel) {
+  const { g, x, y } = layout(people, focus);
+  const lines = [], nodes = [];
+  // couples
+  for (const p of people) for (const q of g.partners.get(p.id)) if (p.id < q && y.get(p.id) === y.get(q)) {
+    const [a, b] = [p.id, q].sort((m, n) => x.get(m) - x.get(n));
+    lines.push(`<path class="ft-couple" d="M${x.get(a) + W},${y.get(a) + HGT / 2}H${x.get(b)}"/>`);
+  }
+  // children, grouped by their parents
+  const fam = new Map();
+  for (const p of people) { const ps = g.parents(p.id); if (!ps.length) continue; const key = [...ps].sort().join(","); if (!fam.has(key)) fam.set(key, { ps, kids: [] }); fam.get(key).kids.push(p.id); }
+  for (const { ps, kids } of fam.values()) {
+    const top = Math.max(...ps.map((q) => y.get(q))) + (ps.length === 2 ? HGT / 2 : HGT);
+    const from = ps.reduce((s, q) => s + x.get(q) + W / 2, 0) / ps.length;
+    const kidTop = Math.min(...kids.map((k) => y.get(k)));
+    const mid = kidTop - VGAP / 2;
+    const xs = kids.map((k) => x.get(k) + W / 2);
+    lines.push(`<path class="ft-line" d="M${from},${top}V${mid}M${Math.min(from, ...xs)},${mid}H${Math.max(from, ...xs)}${xs.map((cx, i) => `M${cx},${mid}V${y.get(kids[i])}`).join("")}"/>`);
+  }
+  for (const p of people) {
+    const px = x.get(p.id), py = y.get(p.id), r = rel.get(p.id);
+    const pic = p.photo ? `<clipPath id="c${p.id}"><circle cx="${px + 30}" cy="${py + HGT / 2}" r="20"/></clipPath><image href="/media/${esc(p.photo)}" x="${px + 10}" y="${py + HGT / 2 - 20}" width="40" height="40" preserveAspectRatio="xMidYMid slice" clip-path="url(#c${p.id})"/>`
+      : `<circle cx="${px + 30}" cy="${py + HGT / 2}" r="20" class="ft-av ft-${p.gender || "x"}"/><text x="${px + 30}" y="${py + HGT / 2 + 6}" text-anchor="middle" class="ft-ini">${esc((p.name || "?").trim().charAt(0).toUpperCase())}</text>`;
+    nodes.push(`<g class="ft-node${p.me ? " me" : ""}${p.died ? " gone" : ""}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.name)}">
+      <rect x="${px}" y="${py}" width="${W}" height="${HGT}" rx="16"/>${pic}
+      <text x="${px + 58}" y="${py + 30}" class="ft-name">${esc(p.name.length > 10 ? p.name.slice(0, 9) + "…" : p.name)}</text>
+      <text x="${px + 58}" y="${py + 48}" class="ft-sub">${esc(lifespan(p))}</text>
+      ${r ? `<text x="${px + 58}" y="${py + 65}" class="ft-rel">${esc(r.length > 14 ? r.slice(0, 13) + "…" : r)}</text>` : ""}</g>`);
+  }
+  const xsAll = people.map((p) => x.get(p.id)), ysAll = people.map((p) => y.get(p.id));
+  const box = { x: Math.min(...xsAll) - 30, y: Math.min(...ysAll) - 30, w: Math.max(...xsAll) - Math.min(...xsAll) + W + 60, h: Math.max(...ysAll) - Math.min(...ysAll) + HGT + 60 };
+  return { svg: `<g class="ft-lines">${lines.join("")}</g>${nodes.join("")}`, box, x, y };
+}
+
+// ── the tool ────────────────────────────────────────────────────────────────
+export async function family(params, state, draw) {
+  const key = sectionKey(params, SECTIONS);
+  const people = await loadItems("relative");
+  const me = people.find((p) => p.me && p.user_id === store.me.id) || people.find((p) => p.me);
+  const g = graph(people);
+  const paths = me ? pathsFrom(g, me.id) : new Map();
+  const rel = new Map(people.map((p) => [p.id, paths.has(p.id) ? kinship(paths.get(p.id), p) : ""]));
+  const ctx = { people, g, rel, draw, me };
+  const add = () => editSheet(null, ctx, {});
+  if (!people.length) {
+    return toolPage({ tool: "family", sections: SECTIONS, current: key, cls: "life-tool family" },
+      empty({ icon: "tree", title: "Start your family tree", text: "Begin with yourself, then add your parents, partner, children and siblings. Add photos, birthdays and places.",
+        action: { label: "Start with me", onclick: () => editSheet(null, ctx, { me: true, name: store.me.display_name, gender: { female: "f", male: "m" }[store.me.profile?.gender] || null }) } }));
+  }
+  const body = key === "list" ? listView(ctx) : treeView(ctx, state);
+  return toolPage({ tool: "family", sections: SECTIONS, current: key, cls: "life-tool family" },
+    h("div.stack", h("div.row.between.wrap", h("small.muted", `${people.length} ${people.length === 1 ? "person" : "people"}${me ? "" : " · tap someone and choose “This is me” to see how everyone's related to you"}`),
+      button("Add someone", add, { icon: "add", kind: "" })), body));
+}
+
+function treeView(ctx, state) {
+  const { people, me } = ctx;
+  const { svg, box, x, y } = treeSVG(people, me?.id || people[0].id, ctx.rel);
+  const wrap = h("div.ft-wrap");
+  const el = trustedHTML("div", `<svg class="ft-svg" xmlns="http://www.w3.org/2000/svg"><g class="ft-world">${svg}</g></svg>`).firstElementChild;
+  wrap.append(el);
+  const world = el.querySelector(".ft-world");
+  const v = state.view || { k: 1, tx: 0, ty: 0 };
+  const apply = () => { world.setAttribute("transform", `translate(${v.tx} ${v.ty}) scale(${v.k})`); state.view = v; };
+  const fit = (on) => {
+    const r = wrap.getBoundingClientRect(); const w = r.width || 360, hh = r.height || 480;
+    if (on != null) { v.k = Math.min(1.1, Math.max(0.5, Math.min(w / (W * 3), 1))); v.tx = w / 2 - (x.get(on) + W / 2) * v.k; v.ty = hh / 2 - (y.get(on) + HGT / 2) * v.k; }
+    else { v.k = Math.max(0.25, Math.min(1.1, w / box.w, hh / box.h)); v.tx = (w - box.w * v.k) / 2 - box.x * v.k; v.ty = (hh - box.h * v.k) / 2 - box.y * v.k; }
+    apply();
+  };
+  // pan and zoom: drag, wheel, pinch
+  const pts = new Map(); let last = null, moved = 0;
+  el.addEventListener("pointerdown", (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId); last = null; moved = 0; });
+  el.addEventListener("pointermove", (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) { v.tx += e.clientX - prev[0]; v.ty += e.clientY - prev[1]; moved += Math.abs(e.clientX - prev[0]) + Math.abs(e.clientY - prev[1]); apply(); }
+    else if (pts.size === 2) {
+      const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (last) { const r = el.getBoundingClientRect(), cx = (a[0] + b[0]) / 2 - r.left, cy = (a[1] + b[1]) / 2 - r.top; zoomAt(cx, cy, d / last); }
+      last = d; moved = 99;
+    }
+  });
+  const up = (e) => {
+    pts.delete(e.pointerId); if (pts.size < 2) last = null;
+    // the pointer is captured by the tree, so find the person under the finger
+    if (moved < 6) { const n = document.elementFromPoint(e.clientX, e.clientY)?.closest?.(".ft-node"); if (n) personSheet(ctx.g.by.get(Number(n.dataset.id)), ctx); }
+  };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", (e) => pts.delete(e.pointerId));
+  el.addEventListener("keydown", (e) => { const n = e.target.closest?.(".ft-node"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); personSheet(ctx.g.by.get(Number(n.dataset.id)), ctx); } });
+  const zoomAt = (cx, cy, f) => { const k = Math.max(0.2, Math.min(2.5, v.k * f)); v.tx = cx - ((cx - v.tx) * k) / v.k; v.ty = cy - ((cy - v.ty) * k) / v.k; v.k = k; apply(); };
+  el.addEventListener("wheel", (e) => { e.preventDefault(); const r = el.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+  const zoomBtn = (f) => () => { const r = el.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, f); };
+  requestAnimationFrame(() => (state.view ? apply() : fit(me?.id ?? null)));
+  return h("div.ft",
+    wrap,
+    h("div.ft-ctl", h("button.icon-btn", { type: "button", "aria-label": "Zoom in", onclick: zoomBtn(1.25) }, "+"), h("button.icon-btn", { type: "button", "aria-label": "Zoom out", onclick: zoomBtn(0.8) }, "−"),
+      h("button.icon-btn", { type: "button", "aria-label": "Show everyone", title: "Show everyone", onclick: () => fit(null) }, "⤢"),
+      me ? h("button.icon-btn", { type: "button", "aria-label": "Centre on me", title: "Centre on me", onclick: () => fit(me.id) }, "◎") : null),
+    h("small.muted", "Drag to move, pinch or scroll to zoom, tap someone to see or add family."));
+}
+
+function listView(ctx) {
+  const { people, rel } = ctx;
+  const sorted = [...people].sort((a, b) => (a.born || "9999").localeCompare(b.born || "9999") || a.name.localeCompare(b.name));
+  return klist(sorted.map((p) => row({ lead: avatarOf(p), title: h("span.no-i18n", p.name), sub: [rel.get(p.id), lifespan(p), p.place].filter(Boolean).join(" · "), chevron: true, onclick: () => personSheet(p, ctx) })));
+}
+
+function avatarOf(p, size = "") {
+  const el = h("span.avatar.ft-avatar" + (size ? "." + size : "") + ".ft-" + (p.gender || "x"));
+  if (p.photo) el.append(h("img.av-img", { src: `/media/${p.photo}`, alt: "" })); else el.append((p.name || "?").charAt(0).toUpperCase());
+  return el;
+}
+
+function personSheet(p, ctx) {
+  if (!p) return;
+  const { g, rel } = ctx;
+  const link = (ids, label) => (ids.length ? h("div.ft-rels", h("small.muted", label), h("div.chips", ids.map((id) => g.by.get(id)).filter(Boolean).map((q) => h("button.chip", { type: "button", onclick: () => { close(); personSheet(q, ctx); } }, q.name)))) : null);
+  let close = () => {};
+  sheet(null, (c) => {
+    close = c;
+    const age = ageOf(p);
+    const canSibling = g.parents(p.id).length > 0;
+    return h("div.stack.ft-person",
+      h("div.ft-head", avatarOf(p, "xl"), h("div", h("h2.no-i18n", p.name), h("p.muted", [rel.get(p.id), lifespan(p), age != null ? (p.died ? `lived ${age} years` : `${age} years old`) : null].filter(Boolean).join(" · ")),
+        p.place ? h("small.muted.no-i18n", `📍 ${p.place}`) : null)),
+      p.note ? h("p.no-i18n.ft-note", p.note) : null,
+      link(g.parents(p.id), "Parents"), link([...g.partners.get(p.id)], "Partners"), link(g.siblings(p.id), "Siblings"), link(g.kids.get(p.id), "Children"),
+      h("b", "Add"),
+      h("div.chips",
+        g.parents(p.id).length < 2 ? h("button.chip", { type: "button", onclick: () => { close(); editSheet(null, ctx, { childOf: p }); } }, "+ Parent") : null,
+        h("button.chip", { type: "button", onclick: () => { close(); editSheet(null, ctx, { partnerOf: p }); } }, "+ Partner"),
+        h("button.chip", { type: "button", onclick: () => { close(); editSheet(null, ctx, { parentOf: p }); } }, "+ Child"),
+        h("button.chip", { type: "button", onclick: () => { close(); if (!canSibling) { toast("Add a parent first, so the sibling shares them"); editSheet(null, ctx, { childOf: p }); } else editSheet(null, ctx, { siblingOf: p }); } }, "+ Sibling")),
+      h("div.row", h("button.btn.ghost", { type: "button", onclick: () => { close(); editSheet(p, ctx, {}); } }, "Edit"),
+        h("button.btn.line", { type: "button", onclick: async () => {
+          if (!(await confirmBox(`Remove ${p.name} from the tree?`, { danger: true, ok: "Remove" }))) return;
+          try {
+            for (const q of ctx.people) if (q.id !== p.id && ((q.parents || []).includes(p.id) || (q.partners || []).includes(p.id)))
+              await saveItem("relative", q.id, { parents: (q.parents || []).filter((x) => x !== p.id), partners: (q.partners || []).filter((x) => x !== p.id) });
+            await removeItem("relative", p.id); close(); ctx.draw();
+          } catch (e) { fail(e); }
+        } }, "Remove")));
+  });
+}
+
+function editSheet(p, ctx, how) {
+  const title = p ? `Edit ${p.name}` : how.me ? "You" : how.childOf ? `${how.childOf.name}'s parent` : how.partnerOf ? `${how.partnerOf.name}'s partner` : how.parentOf ? `${how.parentOf.name}'s child` : how.siblingOf ? `${how.siblingOf.name}'s sibling` : "Add someone";
+  sheet(title, (close) => {
+    const st = { name: p?.name || how.name || "", gender: p?.gender ?? how.gender ?? null, born: p?.born || "", died: p?.died || "", place: p?.place || "", note: p?.note || "", photo: p?.photo || "", me: p?.me ?? !!how.me };
+    const name = h("input.no-i18n", { value: st.name, maxlength: 80, placeholder: "Name" });
+    const gbox = h("div.chips");
+    const paintG = () => gbox.replaceChildren(...[["f", "Female"], ["m", "Male"], ["x", "Other"]].map(([k, l]) => h("button.chip" + (st.gender === k ? ".on" : ""), { type: "button", onclick: () => { st.gender = st.gender === k ? null : k; paintG(); } }, l)));
+    paintG();
+    const dateIn = (k, ph) => { const i = h("input", { value: st[k], placeholder: ph, maxlength: 10, inputmode: "numeric", "aria-label": ph }); i.addEventListener("input", () => { st[k] = i.value.trim(); }); return i; };
+    const place = h("input.no-i18n", { value: st.place, maxlength: 80, placeholder: "Place (born in, lives in)" });
+    const note = h("textarea.no-i18n", { rows: 3, maxlength: 1000, placeholder: "Notes: stories, job, what they're like" }); note.value = st.note;
+    const me = h("input", { type: "checkbox", checked: st.me });
+    const photoPrev = h("span.ft-photo-prev", st.photo ? h("img", { src: `/media/${st.photo}`, alt: "" }) : "📷");
+    const fileIn = h("input.hidden", { type: "file", accept: "image/*" });
+    fileIn.addEventListener("change", async () => {
+      const f = fileIn.files[0]; if (!f) return;
+      try { toast("Uploading…", { ms: 1200 }); const small = await compressImage(f, 600).catch(() => f); const up = await uploadChatFile(small, "photo.jpg"); st.photo = up.file; photoPrev.replaceChildren(h("img", { src: `/media/${up.file}`, alt: "" })); } catch (e) { fail(e); }
+    });
+    const save = async () => {
+      st.name = name.value.trim(); st.place = place.value.trim(); st.note = note.value.trim(); st.me = me.checked;
+      if (!st.name) return toast("Add a name");
+      const bad = [st.born, st.died].find((d) => d && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(d));
+      if (bad) return toast("Dates as a year (1965) or a date (1965-04-21)");
+      try {
+        if (st.me) for (const q of ctx.people) if (q.me && q.id !== p?.id && q.user_id === store.me.id) await saveItem("relative", q.id, { me: false });
+        if (p) { await saveItem("relative", p.id, st); close(); ctx.draw(); return; }
+        const data = { ...st, parents: [], partners: [] };
+        if (how.parentOf) data.parents = [how.parentOf.id, ...[...ctx.g.partners.get(how.parentOf.id)].slice(0, 1)];
+        if (how.siblingOf) data.parents = ctx.g.parents(how.siblingOf.id);
+        if (how.partnerOf) data.partners = [how.partnerOf.id];
+        const made = await addItem("relative", data);
+        if (how.partnerOf) await saveItem("relative", how.partnerOf.id, { partners: [...new Set([...(how.partnerOf.partners || []), made.id])].slice(0, 6) });
+        if (how.childOf) {
+          const kid = how.childOf, ps = [...(kid.parents || []), made.id].slice(0, 2);
+          await saveItem("relative", kid.id, { parents: ps });
+          const other = ps.find((x) => x !== made.id);   // the other parent becomes their partner
+          if (other) { await saveItem("relative", made.id, { partners: [other] }); const o = ctx.g.by.get(other); if (o) await saveItem("relative", other, { partners: [...new Set([...(o.partners || []), made.id])].slice(0, 6) }); }
+        }
+        close(); toast(`${st.name} added`); ctx.draw();
+      } catch (e) { fail(e); }
+    };
+    setTimeout(() => name.focus(), 60);
+    return h("div.stack",
+      h("div.ft-edit-top", h("button.ft-photo", { type: "button", onclick: () => fileIn.click(), "aria-label": "Photo" }, photoPrev), h("div.grow.stack", name, gbox)),
+      h("div.grid2", h("label.field", h("span", "Born"), dateIn("born", "1965 or 1965-04-21")), h("label.field", h("span", "Died"), dateIn("died", "leave empty if alive"))),
+      place, note, h("label.row", me, h("span", "This is me")), fileIn,
+      h("button.btn.block", { type: "button", onclick: save }, p ? "Save" : "Add"));
+  });
+}

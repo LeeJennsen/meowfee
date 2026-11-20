@@ -2459,3 +2459,36 @@ body.reading { overflow: hidden; }
 .tc-pitch { display: flex; align-items: center; gap: 8px; justify-content: center; }
 .tc-pitch input { flex: 1; max-width: 260px; accent-color: var(--me); }
 @media (prefers-reduced-motion: reduce) { .tc-svg, .tc-svg * { animation: none !important; } }
+
+/* ── Family tree ── */
+.ft { display: flex; flex-direction: column; gap: 8px; position: relative; }
+.ft-wrap { height: min(68vh, 640px); border-radius: 20px; border: 1px solid var(--rule); background: var(--raised) radial-gradient(color-mix(in srgb, var(--me) 12%, transparent) 1px, transparent 1.5px) 0 0 / 22px 22px; overflow: hidden; touch-action: none; }
+.ft-svg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
+.ft-svg:active { cursor: grabbing; }
+.ft-line, .ft-couple { fill: none; stroke: color-mix(in srgb, var(--ink) 35%, transparent); stroke-width: 2.2; }
+.ft-couple { stroke: var(--me); stroke-width: 3; stroke-dasharray: 2 5; stroke-linecap: round; }
+.ft-node rect { fill: var(--paper); stroke: var(--rule); stroke-width: 1.5; filter: drop-shadow(0 3px 6px rgba(40, 20, 10, .08)); }
+.ft-node { cursor: pointer; }
+.ft-node:hover rect, .ft-node:focus rect { stroke: var(--me); }
+.ft-node:focus { outline: none; }
+.ft-node.me rect { stroke: var(--me); stroke-width: 3; fill: var(--me-tint); }
+.ft-node.gone { opacity: .78; }
+.ft-name { font-weight: 800; font-size: 14px; fill: var(--ink); }
+.ft-sub { font-size: 11.5px; fill: var(--ink-soft); }
+.ft-rel { font-size: 11px; font-weight: 700; fill: var(--me); }
+.ft-av { fill: #cfc2dd; } .ft-av.ft-f { fill: #f6c3d3; } .ft-av.ft-m { fill: #bcd5f2; }
+.ft-ini { font-weight: 800; font-size: 17px; fill: #fff; }
+.ft-ctl { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 6px; }
+.ft-ctl .icon-btn { width: 38px; height: 38px; font-size: 1.1rem; font-weight: 800; }
+.ft-avatar { display: grid; place-items: center; overflow: hidden; color: #fff; font-weight: 800; background: #cfc2dd; }
+.ft-avatar.ft-f { background: #f6c3d3; } .ft-avatar.ft-m { background: #bcd5f2; }
+.ft-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.ft-avatar.xl { width: 84px; height: 84px; font-size: 2rem; flex: none; }
+.ft-head { display: flex; gap: 14px; align-items: center; }
+.ft-head h2 { margin: 0; }
+.ft-head p { margin: 2px 0; }
+.ft-note { white-space: pre-wrap; margin: 0; }
+.ft-rels { display: flex; flex-direction: column; gap: 4px; }
+.ft-edit-top { display: flex; gap: 12px; align-items: flex-start; }
+.ft-photo { width: 76px; height: 76px; border-radius: 50%; border: 2px dashed var(--rule); background: var(--paper); font-size: 1.6rem; overflow: hidden; padding: 0; cursor: pointer; flex: none; }
+.ft-photo-prev, .ft-photo-prev img { display: grid; place-items: center; width: 100%; height: 100%; object-fit: cover; }

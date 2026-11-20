@@ -32,6 +32,7 @@ import { facts } from "./facts.js";
 import { learn } from "./learn.js";
 import { voice } from "./voice.js";
 import { library } from "./library.js";
+import { family } from "./family.js";
 import { period, periodMode } from "./period.js";
 import { us, single } from "../app/solo.js";
 
@@ -42,6 +43,7 @@ export const TOOLS = [
   { key: "alarms", icon: "⏰", name: "Clock", desc: "Alarms, world clock, stopwatch and timers", render: alarms },
   { key: "facts", icon: "💡", name: "Fun facts", desc: "Hundreds of facts by topic, today in history, random discoveries", render: facts },
   { key: "learn", icon: "🎓", name: "Education", desc: "Free courses by subject, quizzes, flashcards, focus timer", render: learn },
+  { key: "family", icon: "🌳", name: "Family tree", desc: "Parents, partners, children and siblings, with photos and dates", render: family },
   { key: "library", icon: "📚", name: "Entertainment", desc: "Free books, audiobooks, films, music and radio", render: library },
   { key: "voice", icon: "🎙️", name: "Voice memos", desc: "Record anything: ideas, songs, reminders. Only you hear them", render: voice },
   { key: "news", icon: "📰", name: "News", desc: "Latest headlines: your country or the world", render: news },
@@ -106,7 +108,7 @@ export async function withRefresh(view, params, tool) {
 // Tools grouped by what they're about. On your own there's no "Us": the
 // same tools sit under plain names (plans, memories).
 export const TOOL_GROUPS = [
-  ["Us", ["story", "calendar", "countdowns", "photos", "letters", "insights"]],
+  ["Us", ["story", "calendar", "countdowns", "photos", "letters", "family", "insights"]],
   ["Together", ["budget", "lists", "habits", "wishes"]],
   ["Body", ["health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Words & feelings", ["diary", "memos", "moods"]],
@@ -117,7 +119,7 @@ const SOLO_GROUPS = [
   ["Plans & money", ["calendar", "countdowns", "lists", "budget", "habits"]],
   ["Body", ["health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Words & feelings", ["diary", "memos", "moods"]],
-  ["Memories", ["story", "photos", "letters", "wishes", "insights"]],
+  ["Memories", ["story", "photos", "letters", "family", "wishes", "insights"]],
   ["Every day", ["weather", "news", "media", "outfit", "alarms"]],
   ["Learn & fun", ["library", "facts", "learn", "voice"]],
 ];

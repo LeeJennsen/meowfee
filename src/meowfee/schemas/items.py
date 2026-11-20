@@ -677,6 +677,22 @@ class Flashcard(_Doc):
     reps: Annotated[int, Field(ge=0, le=100_000)] = 0
 
 
+class Relative(_Doc):
+    """Someone in your family tree (Life → Family tree), linked to their parents and partners;
+    children and siblings follow from those links."""
+
+    name: Annotated[str, Field(min_length=1, max_length=80)]
+    gender: Literal["f", "m", "x"] | None = None
+    born: Annotated[str, Field(pattern=r"^(\d{4}(-\d{2}(-\d{2})?)?)?$")] = ""
+    died: Annotated[str, Field(pattern=r"^(\d{4}(-\d{2}(-\d{2})?)?)?$")] = ""
+    place: Annotated[str, Field(max_length=80)] = ""
+    note: Annotated[str, Field(max_length=1000)] = ""
+    photo: Annotated[str, Field(pattern=r"^([0-9a-f]{32}\.(jpg|png|webp|gif))?$")] = ""
+    parents: Annotated[list[int], Field(max_length=2)] = []
+    partners: Annotated[list[int], Field(max_length=6)] = []
+    me: bool = False  # this person is you
+
+
 class CycleDay(_Doc):
     """One day of the period tracker (always private)."""
 
@@ -714,7 +730,7 @@ SCHEMAS: dict[str, type[_Doc]] = {
     "salary": Salary, "fincfg": FinanceSettings, "holding": Holding, "itx": InvestTx,
     "asset": Asset, "watch": Watchlist, "envelope": Envelope, "moneydate": MoneyDate, "gift": Gift,
     "outfit": Outfit, "garment": Garment, "alarm": Alarm, "medicine": Medicine, "dose": Dose, "symptom": Symptom, "sound": Sound, "cycle": CycleDay, "cycle_share": CycleShare,
-    "recording": Recording, "flashcard": Flashcard,
+    "recording": Recording, "flashcard": Flashcard, "relative": Relative,
 }  # fmt: skip
 KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.
