@@ -188,6 +188,8 @@ function ensurePlayer() {
   audio.addEventListener("pause", () => { playBtn.textContent = "▶"; });
   audio.addEventListener("timeupdate", () => { if (!p.live && audio.duration) { seek.value = String((audio.currentTime / audio.duration) * 1000); pos.textContent = `${fmt(audio.currentTime)} / ${fmt(audio.duration)}`; } });
   audio.addEventListener("ended", () => { if (p.queue && p.i + 1 < p.queue.tracks.length) load(p.i + 1); });
+  // something else started playing (a film, a video, YouTube…): close this player
+  audio.addEventListener("km-superseded", () => x.click());
   audio.addEventListener("error", () => toast(p.live ? "This station isn't playing right now. Try another." : "Couldn't play this track"));
   seek.addEventListener("input", () => { if (audio.duration) audio.currentTime = (Number(seek.value) / 1000) * audio.duration; });
   prev.addEventListener("click", () => p.queue && p.i > 0 && load(p.i - 1));

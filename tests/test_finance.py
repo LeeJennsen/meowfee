@@ -683,8 +683,10 @@ def test_salary_late_not_yet_then_received(pair):
         json={"hold_until": (today + timedelta(days=1)).isoformat()},
         headers=H,
     )
-    assert a.post("/api/finance/recurring/run", headers=H).json()["posted"] == []
-    assert b.post("/api/finance/recurring/run", headers=H).json()["posted"] == []
+    # pass the day explicitly: the server's "today" is in local time (UTC+8), the runner's is UTC
+    run_today = f"/api/finance/recurring/run?today={today.isoformat()}"
+    assert a.post(run_today, headers=H).json()["posted"] == []
+    assert b.post(run_today, headers=H).json()["posted"] == []
     # The day after the hold, it posts on that day and the delay is cleared.
     posted = a.post(
         f"/api/finance/recurring/run?today={(today + timedelta(days=1)).isoformat()}", headers=H

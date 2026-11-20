@@ -2516,3 +2516,4 @@ body.reading { overflow: hidden; }
 @keyframes pk-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 @keyframes pk-jelly { 30% { transform: scale(1.12, .9); } 50% { transform: scale(.94, 1.06); } 70% { transform: scale(1.03, .98); } }
 @media (prefers-reduced-motion: reduce) { .pk { display: none; } .pk-shake, .pk-jelly { animation: none; } }
+.attach-item span .i, .attach-item span .i svg { width: 26px; height: 26px; color: var(--me-strong); }

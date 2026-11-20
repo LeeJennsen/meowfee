@@ -80,7 +80,7 @@ export function playLink(url, title = "") {
   const player = makePlayer(src);
   cur = { player, kind: src.kind, title: title || (src.kind === "spotify" ? "Spotify" : src.kind === "youtube" ? "YouTube" : "Media"), pinned: true, loop: prefs().loop };
   player.onUser(() => {
-    mediaPlaying("dock", player.playing());
+    mediaPlaying("dock", player.playing(), player);
     // YouTube says "ended" as state 0: loop by starting again
     if (cur?.player === player && cur.loop && !player.playing() && player.duration() && player.time() >= player.duration() - 1) { player.seek(0); player.play(); }
     paint();
