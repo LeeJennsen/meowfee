@@ -175,11 +175,9 @@ def test_friend_calls_only_between_friends(client, monkeypatch):
 
     monkeypatch.setattr(push, "notify_call", noop)
     monkeypatch.setattr(client.app.state.hub, "send", send)
-    import asyncio
-
     from meowfee.db import User
 
-    async def go(frm, to, kind="offer", **extra):
+    async def go(frm, to):
         async with client.app.state.db.session() as s:
             ctx = ws.Ctx(
                 db=s,
@@ -188,13 +186,13 @@ def test_friend_calls_only_between_friends(client, monkeypatch):
                 storage=client.app.state.storage,
                 limiter=client.app.state.limiter,
             )
-            await ws.friend_call(ctx, await s.get(User, frm), {"t": "rtc", "type": kind, "to": to, **extra})
+            await ws.friend_call(ctx, await s.get(User, frm), {"t": "rtc", "type": "offer", "to": to})
 
-    asyncio.run(go(aid, bid))
+    client.portal.call(go, aid, bid)
     assert sent and sent[0][0] == [bid] and sent[0][1]["friend"] and sent[0][1]["from"] == aid
     assert ws.PENDING_CALLS[bid]["caller"] == aid
     sent.clear()
-    asyncio.run(go(aid, cid))  # not friends: nothing is passed on, the caller hears "unavailable"
+    client.portal.call(go, aid, cid)  # not friends: nothing is passed on, the caller hears "unavailable"
     assert sent == [([aid], {"t": "rtc", "type": "unavailable", "from": cid, "friend": True})]
     assert cid not in ws.PENDING_CALLS
     ws.PENDING_CALLS.clear()
@@ -202,8 +200,6 @@ def test_friend_calls_only_between_friends(client, monkeypatch):
 
 
 def test_friend_call_lines_come_from_the_server(client, monkeypatch):
-    import asyncio
-
     from meowfee.api.routes import ws
     from meowfee.db import User
     from meowfee.services import push
@@ -223,7 +219,7 @@ def test_friend_call_lines_come_from_the_server(client, monkeypatch):
     monkeypatch.setattr(push, "notify_call_ended", noop)
     monkeypatch.setattr(client.app.state.hub, "send", send)
 
-    async def sig(frm, to, kind, **extra):
+    async def sig(frm, to, kind, video=False):
         async with client.app.state.db.session() as s:
             ctx = ws.Ctx(
                 db=s,
@@ -232,19 +228,20 @@ def test_friend_call_lines_come_from_the_server(client, monkeypatch):
                 storage=client.app.state.storage,
                 limiter=client.app.state.limiter,
             )
-            await ws.friend_call(ctx, await s.get(User, frm), {"t": "rtc", "type": kind, "to": to, **extra})
+            msg = {"t": "rtc", "type": kind, "to": to, "video": video}
+            await ws.friend_call(ctx, await s.get(User, frm), msg)
 
     def calls():
         msgs = a.get(f"/api/social/chats/{cid}").json()["messages"]
         return [m for m in msgs if m["kind"] == "call"]
 
-    asyncio.run(sig(aid, bid, "offer", video=True))
-    asyncio.run(sig(aid, bid, "hangup"))  # nobody answered
-    asyncio.run(sig(aid, bid, "offer"))
-    asyncio.run(sig(bid, aid, "decline"))
-    asyncio.run(sig(aid, bid, "offer"))
-    asyncio.run(sig(bid, aid, "answer"))
-    asyncio.run(sig(bid, aid, "hangup"))
+    client.portal.call(sig, aid, bid, "offer", True)
+    client.portal.call(sig, aid, bid, "hangup")  # nobody answered
+    client.portal.call(sig, aid, bid, "offer")
+    client.portal.call(sig, bid, aid, "decline")
+    client.portal.call(sig, aid, bid, "offer")
+    client.portal.call(sig, bid, aid, "answer")
+    client.portal.call(sig, bid, aid, "hangup")
     lines = calls()
     assert [m["user"] for m in lines] == [aid, aid, aid]  # always from the caller
     assert lines[0]["body"] == "📞 Missed video call" and lines[0]["meta"]["missed"] is True
