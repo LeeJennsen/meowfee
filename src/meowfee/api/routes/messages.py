@@ -18,22 +18,32 @@ async def page(
     kind: str = "",
     starred: bool = False,
     sender: str = "",
+    thread: str = "chat",
 ):
-    """sender: "me" or "them" narrows a search to one person."""
+    """sender: "me" or "them" narrows a search to one person. thread: chat | notes."""
     return await messages.page(
-        ctx, user, before, limit, q, after=after, kind=kind, starred=starred, sender=sender
+        ctx,
+        user,
+        before,
+        limit,
+        q,
+        after=after,
+        kind=kind,
+        starred=starred,
+        sender=sender,
+        thread="notes" if thread == "notes" else "chat",
     )
 
 
 @router.get("/date")
-async def at_date(ts: float, user: UserDep, ctx: CtxDep):
+async def at_date(ts: float, user: UserDep, ctx: CtxDep, thread: str = "chat"):
     """The first message on or after a time (for jump to date)."""
-    return {"id": await messages.at_date(ctx, user, ts)}
+    return {"id": await messages.at_date(ctx, user, ts, "notes" if thread == "notes" else "chat")}
 
 
 @router.get("/around/{message_id}")
-async def around(message_id: int, user: UserDep, ctx: CtxDep):
-    return await messages.around(ctx, user, message_id)
+async def around(message_id: int, user: UserDep, ctx: CtxDep, thread: str = "chat"):
+    return await messages.around(ctx, user, message_id, thread="notes" if thread == "notes" else "chat")
 
 
 @router.post("")

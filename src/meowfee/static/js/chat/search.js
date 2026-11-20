@@ -2,6 +2,7 @@
 // ▲ ▼ to step through matches (newest first), "3 of 12", highlighted words in
 // the bubbles, filters (who sent it, what kind) and jump to a date.
 import { h, api, store, sheet, toast, backLayer } from "../core.js";
+import { threadQs } from "./thread.js";
 
 const FILTERS = [["", "All"], ["me", "From me"], ["them", "From partner"], ["media", "📷 Photos"], ["link", "🔗 Links"], ["file", "📄 Docs"], ["event", "📅 Events"], ["checklist", "📝 Lists"]];
 
@@ -74,6 +75,7 @@ export function openSearch(ctx) {
     if (kindFilter) qs.set("kind", kindFilter);
     if (sender) qs.set("sender", sender);
     try {
+      if (threadQs()) qs.set("thread", "notes");
       const rows = await api(`/api/messages?${qs}`);
       if (mine !== seq) return; // a newer search started
       results = rows.reverse(); // newest first
@@ -103,7 +105,7 @@ export function openSearch(ctx) {
       const d = h("input", { type: "date", max: new Date().toISOString().slice(0, 10), value: new Date().toISOString().slice(0, 10) });
       return h("div.stack", d, h("button.btn.block", { onclick: async () => {
         if (!d.value) return;
-        const { id } = await api(`/api/messages/date?ts=${new Date(d.value + "T00:00").getTime() / 1000}`);
+        const { id } = await api(`/api/messages/date?ts=${new Date(d.value + "T00:00").getTime() / 1000}${threadQs()}`);
         closeSheet();
         if (id) ctx.jump(id, { top: true }); else toast("No messages yet");
       } }, "Go"));

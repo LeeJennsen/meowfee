@@ -3,6 +3,8 @@ comments, likes, reposts, media access, chats, blocks, reports and leaving."""
 
 from datetime import timedelta
 
+import pytest
+
 from meowfee.services import social
 
 from .conftest import H, user
@@ -11,6 +13,15 @@ from .test_server import PNG
 
 IMG = {**H, "content-type": "image/png"}
 WEBM = b"\x1aE\xdf\xa3" + b"\x00" * 300
+
+
+@pytest.fixture(autouse=True)
+def community_on(client):
+    """These tests are about the community itself, so it's switched on for them."""
+    settings = client.app.state.settings
+    was, settings.community = settings.community, True
+    yield
+    settings.community = was
 
 
 def member(name, *, bio="", **settings):
@@ -43,7 +54,7 @@ def upload(c, kind="post", body=PNG, headers=IMG):
 
 def test_joining_is_opt_in_and_needs_the_rules():
     c = user("sjoin")
-    assert c.get("/api/social/me").json() == {"joined": False}
+    assert c.get("/api/social/me").json()["joined"] is False
     assert c.get("/api/social/feed").status_code == 409  # not a member yet
     assert c.post("/api/social/join", json={"accept": False}, headers=H).status_code == 400
     r = c.post("/api/social/join", json={"accept": True, "bio": "hi"}, headers=H).json()
@@ -395,13 +406,13 @@ def test_leaving_deletes_everything_and_fixes_counts():
     a[0].post(f"/api/social/posts/{theirs['id']}/comments", json={"text": "hi"}, headers=H)
     f = upload(a[0])
     mine = post(a[0], "a's post", files=[{"id": f["id"]}])
-    assert a[0].post("/api/social/leave", headers=H).json() == {"joined": False}
+    assert a[0].post("/api/social/leave", headers=H).json()["joined"] is False
     after = b[0].get(f"/api/social/posts/{theirs['id']}").json()
     assert after["post"]["likes"] == 0 and after["post"]["comments"] == 0 and after["comments"] == []
     assert b[0].get(f"/api/social/posts/{mine['id']}").status_code == 404
     assert b[0].get("/api/social/friends").json()["friends"] == []
     assert b[0].get(mine["files"][0]["url"]).status_code == 404
-    assert a[0].get("/api/social/me").json() == {"joined": False}
+    assert a[0].get("/api/social/me").json()["joined"] is False
 
 
 def test_stories_expire(monkeypatch):

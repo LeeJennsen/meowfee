@@ -3,17 +3,29 @@ comments, likes, chats, notifications and reports. See services/social.py."""
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from meowfee.api.deps import CtxDep, UserDep, session_token
-from meowfee.core.errors import NotFound, TooLarge
+from meowfee.core.errors import Conflict, NotFound, TooLarge
 from meowfee.services import accounts
 from meowfee.services import social as s
 
 router = APIRouter(tags=["community"])
 P = "/api/social"
+
+
+async def _community(user: UserDep, ctx: CtxDep) -> None:
+    """Posts, stories, follows and suggestions: only while the community is switched on,
+    and for people who joined it. Friends, friend chats, blocks and reports always work."""
+    s.require_community(ctx)
+    p = await s.profile_of(ctx, user.id)
+    if p is None or not p.community:
+        raise Conflict("Join the community first")
+
+
+ON = [Depends(_community)]
 
 
 class JoinIn(BaseModel):
@@ -141,7 +153,7 @@ async def search(user: UserDep, ctx: CtxDep, q: str = ""):
     return await s.search_people(ctx, user, q)
 
 
-@router.get(f"{P}/suggestions")
+@router.get(f"{P}/suggestions", dependencies=ON)
 async def suggestions(user: UserDep, ctx: CtxDep):
     return await s.suggestions(ctx, user)
 
@@ -151,12 +163,12 @@ async def person(username: str, user: UserDep, ctx: CtxDep):
     return await s.profile(ctx, user, username)
 
 
-@router.get(f"{P}/people/{{uid}}/posts")
+@router.get(f"{P}/people/{{uid}}/posts", dependencies=ON)
 async def person_posts(uid: int, user: UserDep, ctx: CtxDep, before: int | None = None):
     return await s.user_posts(ctx, user, uid, before)
 
 
-@router.get(f"{P}/people/{{uid}}/{{which}}")
+@router.get(f"{P}/people/{{uid}}/{{which}}", dependencies=ON)
 async def person_list(uid: int, which: str, user: UserDep, ctx: CtxDep):
     if which == "friends":
         return (await s.friends(ctx, user, of=uid))["friends"]
@@ -173,7 +185,7 @@ async def friend(uid: int, action: str, user: UserDep, ctx: CtxDep):
     return await s.friend_action(ctx, user, uid, action)
 
 
-@router.post(f"{P}/follow/{{uid}}/{{action}}")
+@router.post(f"{P}/follow/{{uid}}/{{action}}", dependencies=ON)
 async def follow(uid: int, action: str, user: UserDep, ctx: CtxDep):
     return await s.follow_action(ctx, user, uid, action)
 
@@ -194,84 +206,84 @@ async def unblock(uid: int, user: UserDep, ctx: CtxDep):
 
 
 # ── posts and stories ──
-@router.get(f"{P}/feed")
+@router.get(f"{P}/feed", dependencies=ON)
 async def feed(user: UserDep, ctx: CtxDep, before: int | None = None):
     return await s.feed(ctx, user, before)
 
 
-@router.get(f"{P}/explore")
+@router.get(f"{P}/explore", dependencies=ON)
 async def explore(user: UserDep, ctx: CtxDep, before: int | None = None, q: str = "", sort: str = "new"):
     return await s.explore(ctx, user, before, q, sort)
 
 
-@router.post(f"{P}/posts")
+@router.post(f"{P}/posts", dependencies=ON)
 async def new_post(body: PostIn, user: UserDep, ctx: CtxDep):
     data = body.model_dump()
     data["files"] = [f.id for f in body.files]
     return await s.create_post(ctx, user, data)
 
 
-@router.get(f"{P}/posts/{{pid}}")
+@router.get(f"{P}/posts/{{pid}}", dependencies=ON)
 async def get_post(pid: int, user: UserDep, ctx: CtxDep):
     return await s.get_post(ctx, user, pid)
 
 
-@router.patch(f"{P}/posts/{{pid}}")
+@router.patch(f"{P}/posts/{{pid}}", dependencies=ON)
 async def edit_post(pid: int, body: PostEdit, user: UserDep, ctx: CtxDep):
     return await s.edit_post(ctx, user, pid, _clean(body))
 
 
-@router.delete(f"{P}/posts/{{pid}}")
+@router.delete(f"{P}/posts/{{pid}}", dependencies=ON)
 async def delete_post(pid: int, user: UserDep, ctx: CtxDep):
     return await s.delete_post(ctx, user, pid)
 
 
-@router.post(f"{P}/posts/{{pid}}/like")
+@router.post(f"{P}/posts/{{pid}}/like", dependencies=ON)
 async def like_post(pid: int, user: UserDep, ctx: CtxDep):
     return await s.like(ctx, user, "post", pid, True)
 
 
-@router.delete(f"{P}/posts/{{pid}}/like")
+@router.delete(f"{P}/posts/{{pid}}/like", dependencies=ON)
 async def unlike_post(pid: int, user: UserDep, ctx: CtxDep):
     return await s.like(ctx, user, "post", pid, False)
 
 
-@router.get(f"{P}/posts/{{pid}}/likes")
+@router.get(f"{P}/posts/{{pid}}/likes", dependencies=ON)
 async def post_likers(pid: int, user: UserDep, ctx: CtxDep):
     return await s.likers(ctx, user, pid)
 
 
-@router.post(f"{P}/posts/{{pid}}/comments")
+@router.post(f"{P}/posts/{{pid}}/comments", dependencies=ON)
 async def comment(pid: int, body: CommentIn, user: UserDep, ctx: CtxDep):
     return await s.add_comment(ctx, user, pid, body.text, body.parent)
 
 
-@router.delete(f"{P}/comments/{{cid}}")
+@router.delete(f"{P}/comments/{{cid}}", dependencies=ON)
 async def delete_comment(cid: int, user: UserDep, ctx: CtxDep):
     return await s.delete_comment(ctx, user, cid)
 
 
-@router.post(f"{P}/comments/{{cid}}/like")
+@router.post(f"{P}/comments/{{cid}}/like", dependencies=ON)
 async def like_comment(cid: int, user: UserDep, ctx: CtxDep):
     return await s.like(ctx, user, "comment", cid, True)
 
 
-@router.delete(f"{P}/comments/{{cid}}/like")
+@router.delete(f"{P}/comments/{{cid}}/like", dependencies=ON)
 async def unlike_comment(cid: int, user: UserDep, ctx: CtxDep):
     return await s.like(ctx, user, "comment", cid, False)
 
 
-@router.get(f"{P}/stories")
+@router.get(f"{P}/stories", dependencies=ON)
 async def stories(user: UserDep, ctx: CtxDep):
     return await s.stories(ctx, user)
 
 
-@router.post(f"{P}/stories/{{sid}}/view")
+@router.post(f"{P}/stories/{{sid}}/view", dependencies=ON)
 async def view_story(sid: int, user: UserDep, ctx: CtxDep):
     return await s.view_story(ctx, user, sid)
 
 
-@router.get(f"{P}/stories/{{sid}}/viewers")
+@router.get(f"{P}/stories/{{sid}}/viewers", dependencies=ON)
 async def story_viewers(sid: int, user: UserDep, ctx: CtxDep):
     return await s.story_viewers(ctx, user, sid)
 

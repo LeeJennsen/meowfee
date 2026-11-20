@@ -180,3 +180,39 @@
   .community .c-feed, .community .c-post, .community .c-compose-cta, .community .c-stories, .community .c-feedtools,
   .community .k-card, .community .k-seg, .community .tool-search, .community .c-chat { max-width: 680px; margin-left: auto; margin-right: auto; }
 }
+
+/* ── Chat tabs: partner · Notes · Friends ─────────────────────────────────── */
+.chat-tabs { display: flex; gap: 6px; padding: 8px 10px 6px; overflow-x: auto; scrollbar-width: none; flex: none; align-items: center; }
+.chat-tabs::-webkit-scrollbar { display: none; }
+.chat-tab { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border-radius: 999px; border: 1.5px solid var(--rule); background: var(--raised); color: var(--ink); text-decoration: none; font-weight: 600; font-size: .9rem; white-space: nowrap; max-width: 46vw; }
+.chat-tab span.no-i18n { overflow: hidden; text-overflow: ellipsis; }
+.chat-tab.on { background: var(--me-tint); border-color: var(--me); color: var(--ink); }
+.chat-tab .avatar.xs { width: 22px; height: 22px; font-size: .7rem; box-shadow: none; flex: none; }
+.chat-tab .ct-i { font-size: 1rem; line-height: 1; }
+.chat-tabs .c-tabbadge { position: static; margin-left: -10px; align-self: flex-start; }
+.chat-tabs .c-tabbadge.hidden { display: none; }
+.friends-page { max-width: 680px; margin: 0 auto; }
+.friends-page .chat-tabs { padding: 0 0 10px; }
+.friends-body { display: flex; flex-direction: column; gap: 12px; }
+.f-add { display: flex; align-items: center; gap: 6px; margin: 10px 0 8px; }
+.f-add .f-at { font-weight: 700; color: var(--ink-soft); }
+.f-add input { flex: 1; min-width: 0; }
+.f-mine { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.f-chatpage .c-chat { height: calc(100dvh - var(--nav-h, 76px) - 190px); }
+@media (min-width: 900px) { .f-chatpage .c-chat { height: calc(100dvh - 210px); } }
+.c-av-btn { background: none; border: 0; padding: 0; cursor: pointer; }
+button.c-tag.linklike { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+
+/* ── profile sheet (you, your partner, a friend) ──────────────────────────── */
+.profile-sheet { display: flex; flex-direction: column; gap: 14px; }
+.ps-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.ps-head h2 { margin: 6px 0 0; }
+.ps-head .avatar.xl, .ps-head .avatar.c-av.xl { width: 96px; height: 96px; font-size: 2.4rem; }
+.ps-bio { margin: 6px 0 0; white-space: pre-wrap; max-width: 34ch; }
+.ps-facts { margin: 0; }
+.ps-actions { display: flex; flex-direction: column; gap: 8px; }
+.tap-profile { cursor: pointer; }
+.tap-profile:focus-visible { outline: 3px solid var(--me); outline-offset: 2px; }
+.cafe-pair { display: inline-flex; vertical-align: middle; margin-right: 8px; }
+.cafe-pair .avatar.sm { width: 28px; height: 28px; font-size: .8rem; }
+.cafe-pair .avatar + .avatar { margin-left: -8px; }

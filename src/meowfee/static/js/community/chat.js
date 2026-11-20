@@ -3,7 +3,7 @@
 // reactions, editing, unsending, read receipts, typing, and group settings.
 import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey } from "../core.js";
 import { card, list, row, empty, button, choose, glyph, banner } from "../ui/kit.js";
-import { S, BASE, sapi, post, del, avatar, nameOf, rich, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread, profileUrl } from "./shared.js";
+import { S, BASE, CHATS, chatHref, openPerson, sapi, post, del, avatar, nameOf, rich, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
 import { startRecording, voicePlayer, waveform } from "../chat/voice.js";
 import { clock } from "../chat/format.js";
 
@@ -24,7 +24,7 @@ export async function chatList(redraw) {
   const item = (c) => row({ lead: chatAvatar(c), title: h("span.no-i18n", c.title),
     sub: h("span.no-i18n" + (c.unread ? ".c-unread-t" : ""), preview(c)), value: when(c.at),
     badge: c.unread && !c.muted ? h("span.c-count", String(c.unread)) : c.muted ? "🔕" : null,
-    onclick: () => (location.hash = `${BASE}/chat/${c.id}`) });
+    onclick: () => (location.hash = chatHref(c.id)) });
   return [
     h("div.row.c-chat-tools", button("New chat", () => newChat(), { icon: "add", kind: "" }), button("New group", () => newGroup(), { icon: "users" })),
     r.requests.length ? card({ title: `Message requests (${r.requests.length})`, icon: "bell", cls: "c-requests" },
@@ -47,7 +47,7 @@ export async function newChat() {
       let people = friends.filter((f) => !t || f.name.toLowerCase().includes(t) || f.username.includes(t));
       if (t.length >= 2) { try { const more = await sapi(`/search?q=${encodeURIComponent(t)}`); people = [...people, ...more.filter((m) => !people.some((p) => p.id === m.id))]; } catch {} }
       box.replaceChildren(people.length ? list(people.map((p) => row({ lead: avatar(p), title: nameOf(p), sub: h("span.no-i18n", `@${p.username}${friends.some((f) => f.id === p.id) ? " · friend" : ""}`), chevron: true,
-        onclick: async () => { try { const c = await post(`/chats/dm/${p.id}`); close(); location.hash = `${BASE}/chat/${c.id}`; } catch (e) { fail(e); } } })))
+        onclick: async () => { try { const c = await post(`/chats/dm/${p.id}`); close(); location.hash = chatHref(c.id); } catch (e) { fail(e); } } })))
         : h("p.muted", t ? "No one found" : "Add friends first, or search for someone."));
     };
     let tm = 0;
@@ -74,7 +74,7 @@ export async function newGroup(preset = []) {
       if (!title.value.trim()) return toast("Name the group");
       if (!picked.size) return toast("Pick at least one friend");
       go.disabled = true;
-      try { const c = await post("/chats/group", { title: title.value, users: [...picked] }); close(); location.hash = `${BASE}/chat/${c.id}`; } catch (e) { fail(e); go.disabled = false; }
+      try { const c = await post("/chats/group", { title: title.value, users: [...picked] }); close(); location.hash = chatHref(c.id); } catch (e) { fail(e); go.disabled = false; }
     });
     return h("div.stack", title, h("div.c-picks", items), go);
   });
@@ -83,7 +83,7 @@ export async function newGroup(preset = []) {
 // ── a conversation ──
 export async function conversation(view, chatId, setTitle) {
   let data;
-  try { data = await sapi(`/chats/${chatId}`); } catch (e) { view.append(empty({ icon: "alert", title: "This chat isn't available", text: e.message, action: { label: "All chats", onclick: () => (location.hash = `${BASE}/chats`) } })); return () => {}; }
+  try { data = await sapi(`/chats/${chatId}`); } catch (e) { view.append(empty({ icon: "alert", title: "This chat isn't available", text: e.message, action: { label: "All chats", onclick: () => (location.hash = CHATS) } })); return () => {}; }
   let chat = data.chat, msgs = data.messages, more = data.more, replyTo = null, editing = null, typingT = 0;
   const me = store.me.id;
   const byId = () => Object.fromEntries(chat.members.map((m) => [m.id, m]));
@@ -97,7 +97,7 @@ export async function conversation(view, chatId, setTitle) {
   view.append(root);
 
   const drawHead = () => head.replaceChildren(
-    h("button.icon-btn", { type: "button", "aria-label": "Back to chats", onclick: () => (location.hash = `${BASE}/chats`) }, glyph("back")),
+    h("button.icon-btn", { type: "button", "aria-label": "Back to chats", onclick: () => (location.hash = CHATS) }, glyph("back")),
     chatAvatar(chat),
     h("div.grow", h("b.no-i18n", chat.title), h("small.muted.no-i18n", chat.kind === "group" ? chat.members.filter((m) => m.state === "active").map((m) => m.name.split(" ")[0]).join(", ") : `@${chat.members.find((m) => m.id !== me)?.username || ""}`)),
     h("button.icon-btn", { type: "button", "aria-label": "Chat settings", onclick: settings }, glyph("more")));
@@ -150,7 +150,7 @@ export async function conversation(view, chatId, setTitle) {
     const el = h("div.c-b" + (mine ? ".mine" : "") + (first ? ".first" : ""), { "data-id": m.id },
       !mine && chat.kind === "group" && first ? h("small.c-b-who.no-i18n", who?.name || "Someone") : null,
       h("div.c-b-row",
-        !mine && chat.kind === "group" ? (first ? h("a", { href: who ? profileUrl(who) : "#", "aria-label": who?.name || "" }, avatar(who || {}, "xs")) : h("span.c-av-gap")) : null,
+        !mine && chat.kind === "group" ? (first ? h("button.c-av-btn", { type: "button", onclick: () => who && openPerson(who), "aria-label": who?.name || "" }, avatar(who || {}, "xs")) : h("span.c-av-gap")) : null,
         h("div.c-b-in", { tabindex: "0", role: "button", "aria-label": "Message options" }, body,
           h("small.c-b-time", when(m.at), m.edited ? " · edited" : ""))),
       reacts.length ? h("div.c-reacts", reacts.map(([e, us]) => h("button.c-react" + (us.includes(me) ? ".on" : ""), { type: "button", onclick: () => react(m, e), title: us.map((u) => people[u]?.name || "").join(", ") }, `${e}${us.length > 1 ? ` ${us.length}` : ""}`))) : null);
@@ -268,8 +268,8 @@ export async function conversation(view, chatId, setTitle) {
       return composer.replaceChildren(h("div.c-reqbar",
         h("p.no-i18n", `${chat.title} wants to message you. They won't know you've seen this unless you accept.`),
         h("div.row", button("Accept", async () => { try { chat = (await post(`/chats/${chatId}`, { action: "accept" })).chat; drawComposer(); refreshUnread(); } catch (e) { fail(e); } }, { kind: "", icon: "check" }),
-          button("Delete", async () => { await post(`/chats/${chatId}`, { action: "delete" }).catch(fail); location.hash = `${BASE}/chats`; }, { icon: "delete" }),
-          other ? button("Block", () => blockPerson(other, () => (location.hash = `${BASE}/chats`)), { icon: "lock" }) : null)));
+          button("Delete", async () => { await post(`/chats/${chatId}`, { action: "delete" }).catch(fail); location.hash = CHATS; }, { icon: "delete" }),
+          other ? button("Block", () => blockPerson(other, () => (location.hash = CHATS)), { icon: "lock" }) : null)));
     }
     composer.replaceChildren(quoteBox, h("div.c-cin", attach, input, sendBtn, micBtn));
     swap();
@@ -280,16 +280,16 @@ export async function conversation(view, chatId, setTitle) {
     const items = [{ icon: "bell", label: chat.muted ? "Unmute" : "Mute", sub: chat.muted ? "" : "No notifications from this chat", onclick: async () => { chat = (await post(`/chats/${chatId}`, { action: "mute", on: !chat.muted }).catch(fail))?.chat || chat; } }];
     if (chat.kind === "dm") {
       const other = chat.members.find((m) => m.id !== me);
-      if (other) items.push({ icon: "user", label: "View profile", onclick: () => (location.hash = profileUrl(other)) });
-      items.push({ icon: "delete", label: "Delete chat", sub: "Only for you; it comes back if they message again", onclick: async () => { if (await confirmBox("Delete this chat for you?", { ok: "Delete", danger: true })) { await post(`/chats/${chatId}`, { action: "delete" }).catch(fail); location.hash = `${BASE}/chats`; } } });
-      if (other) items.push({ icon: "lock", label: `Block ${other.name}`, onclick: () => blockPerson(other, () => (location.hash = `${BASE}/chats`)) });
+      if (other) items.push({ icon: "user", label: "View profile", onclick: () => (openPerson(other)) });
+      items.push({ icon: "delete", label: "Delete chat", sub: "Only for you; it comes back if they message again", onclick: async () => { if (await confirmBox("Delete this chat for you?", { ok: "Delete", danger: true })) { await post(`/chats/${chatId}`, { action: "delete" }).catch(fail); location.hash = CHATS; } } });
+      if (other) items.push({ icon: "lock", label: `Block ${other.name}`, onclick: () => blockPerson(other, () => (location.hash = CHATS)) });
     } else {
       items.push({ icon: "users", label: "Members", sub: `${chat.members.filter((m) => m.state === "active").length} people`, onclick: members });
       if (chat.role === "admin") {
         items.push({ icon: "edit", label: "Rename group", onclick: rename });
         items.push({ icon: "photos", label: "Group photo", onclick: groupPhoto });
       }
-      items.push({ icon: "back", label: "Leave group", onclick: async () => { if (await confirmBox(`Leave “${chat.title}”?`, { ok: "Leave", danger: true })) { await post(`/chats/${chatId}`, { action: "leave" }).catch(fail); location.hash = `${BASE}/chats`; } } });
+      items.push({ icon: "back", label: "Leave group", onclick: async () => { if (await confirmBox(`Leave “${chat.title}”?`, { ok: "Leave", danger: true })) { await post(`/chats/${chatId}`, { action: "leave" }).catch(fail); location.hash = CHATS; } } });
     }
     choose(chat.title, items);
   }
@@ -311,7 +311,7 @@ export async function conversation(view, chatId, setTitle) {
         trailing: admin && m.id !== me ? h("button.icon-btn", { type: "button", "aria-label": `Options for ${m.name}`, onclick: () => choose(m.name, [
           { icon: "star", label: m.role === "admin" ? "Remove as admin" : "Make admin", onclick: async () => { chat = (await post(`/chats/${chatId}`, { action: "admin", user: m.id, on: m.role !== "admin" }).catch(fail))?.chat || chat; close(); } },
           { icon: "delete", label: "Remove from group", onclick: async () => { if (await confirmBox(`Remove ${m.name}?`)) { chat = (await post(`/chats/${chatId}`, { action: "remove", user: m.id }).catch(fail))?.chat || chat; close(); } } },
-        ]) }, glyph("more")) : null, onclick: () => { close(); location.hash = profileUrl(m); } }));
+        ]) }, glyph("more")) : null, onclick: () => { close(); openPerson(m); } }));
       return h("div.stack", list(rows), admin ? button("Add friends", async () => {
         const friends = (await sapi("/friends")).friends.filter((f) => !chat.members.some((m) => m.id === f.id && m.state === "active"));
         if (!friends.length) return toast("All your friends are here");
@@ -339,7 +339,7 @@ export async function conversation(view, chatId, setTitle) {
     else if (m.what === "read") { const mm = chat.members.find((x) => x.id === m.user); if (mm) mm.last_read = m.last_read; draw(); }
     else if (m.what === "typing") { typing.textContent = `${m.name} is typing…`; clearTimeout(typingTimer); typingTimer = setTimeout(() => (typing.textContent = ""), 4000); }
     else if (m.what === "chat") { try { const r = await sapi(`/chats/${chatId}`); chat = r.chat; drawHead(); drawComposer(); draw(); } catch {} }
-    else if (m.what === "removed") { toast("You were removed from this group"); location.hash = `${BASE}/chats`; }
+    else if (m.what === "removed") { toast("You were removed from this group"); location.hash = CHATS; }
   });
   const onVis = () => { if (!document.hidden) markRead(); };
   document.addEventListener("visibilitychange", onVis);

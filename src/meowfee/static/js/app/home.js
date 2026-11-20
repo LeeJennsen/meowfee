@@ -29,6 +29,7 @@ import { topTools, todayCalories, monthSpend } from "../life.js";
 import { single, us, inviteHidden, hideInvite, forMe } from "./solo.js";
 import { rerender } from "./router.js";
 import { avatarFill } from "./layout.js";
+import { tapProfile } from "./profile.js";
 import { mountCafe } from "../fx/index.js";
 import { myStatus, sendNudge, setStatus } from "./device.js";
 import { recentActivity, activityRow, openActivity } from "./activity.js";
@@ -111,11 +112,17 @@ function greeting() {
   const hr = new Date().getHours();
   return `${hr < 5 ? "Good night" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening"}, ${store.me?.display_name || ""}.`;
 }
+// The two of you (or just you): tap a picture to see that profile.
+function pair() {
+  return h("span.cafe-pair",
+    tapProfile(h("span.avatar.sm.me", avatarFill(store.me)), "me"),
+    store.partner ? tapProfile(h("span.avatar.sm.you", avatarFill(store.partner)), "partner") : null);
+}
 function cafeSub() {
-  if (single()) return h("p.cafe-sub", greeting());
+  if (single()) return h("p.cafe-sub", pair(), greeting());
   const { days, next, milestone } = daysInfo();
   const where = distanceText(distanceNow());
-  return h("p.cafe-sub",
+  return h("p.cafe-sub", pair(),
     where === "Together" ? "You're together right now 💕 " : where ? `${where}. ` : "",
     next === 0 ? "Happy anniversary! 🎉" : next != null ? `Anniversary in ${next} days` : "Add your anniversary in Settings",
     milestone && next != null ? `, day ${milestone} in ${milestone - days}.` : ".");
@@ -151,7 +158,7 @@ export function partnerCard(keepMap = null) {
   const where = l.place || distanceText(distanceNow()) || (l.location ? "On the map" : l.sharing?.location ? "Finding…" : "Not shared");
   const card = h("section.card.partner-card",
     h("div.row",
-      h("div.avatar.lg.you", avatarFill(p), h("i.dot" + (l.online ? ".on" : ""))),
+      tapProfile(h("div.avatar.lg.you", avatarFill(p), h("i.dot" + (l.online ? ".on" : ""))), "partner"),
       h("div.grow.who",
         h("h2", p.display_name),
         paused ? h("div.doing", `Sharing paused until ${hhmm(l.paused_until)}`)

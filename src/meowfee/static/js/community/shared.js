@@ -8,7 +8,12 @@ import { h, api, bus, store, toast, fail, ago, sheet, confirmBox } from "../core
 import { row, choose } from "../ui/kit.js";
 
 export const BASE = "#/community";
-export const S = { me: null, joined: null, unread: { notifications: 0, chats: 0, requests: 0 } };
+// Friend chats live in Chat → Friends, whether or not the community is on.
+export const CHATS = "#/chat/friends";
+export const chatHref = (id) => `#/chat/f/${id}`;
+export const S = { me: null, joined: null, community: false, unread: { notifications: 0, chats: 0, requests: 0 } };
+/** The community is switched on for this server and you've joined it. */
+export const communityOn = () => !!(store.features?.community && S.joined);
 
 export const sapi = (path, opts) => api(`/api/social${path}`, opts);
 export const post = (path, body) => sapi(path, { method: "POST", body: body ?? {} });
@@ -20,7 +25,8 @@ export async function loadMe(force = false) {
   if (S.joined !== null && !force) return S;
   const r = await sapi("/me");
   S.joined = !!r.joined;
-  S.me = r.joined ? { ...r.me, counts: r.counts, admin: r.admin } : null;
+  S.community = !!r.community;
+  S.me = r.me ? { ...r.me, counts: r.counts, admin: r.admin } : null;
   if (r.unread) setUnread(r.unread);
   return S;
 }
@@ -31,12 +37,13 @@ export function setUnread(u) {
   const n = (S.unread.notifications || 0) + (S.unread.chats || 0) + (S.unread.requests || 0);
   const b = document.getElementById("side-community-badge");
   if (b) { b.textContent = n > 99 ? "99+" : n; b.classList.toggle("hidden", !n); }
+  paintFriendsBadge();
   bus.emit("community:unread", S.unread);
 }
 let summaryTimer = 0;
 export function refreshUnread() {
   clearTimeout(summaryTimer);
-  summaryTimer = setTimeout(() => { if (S.joined) sapi("/summary").then((r) => setUnread(r.unread)).catch(() => {}); }, 250);
+  summaryTimer = setTimeout(() => { if (S.me) sapi("/summary").then((r) => setUnread(r.unread)).catch(() => {}); }, 250);
 }
 
 // ── people ──
@@ -58,10 +65,50 @@ export const nameOf = (p) => h("span.no-i18n", p?.name || "Someone");
 export const handle = (p) => h("span.c-handle.no-i18n", `@${p?.username || ""}`);
 export const profileUrl = (p) => `${BASE}/u/${encodeURIComponent(p.username)}`;
 
+/** New friend chats and requests: on the Friends tab in Chat (and the Chat place in the
+ * menu). With the community off, its notifications are friend requests and accepts. */
+export function friendsUnread() {
+  const u = S.unread || {};
+  return (u.chats || 0) + (u.requests || 0) + (store.features?.community ? 0 : u.notifications || 0);
+}
+export function paintFriendsBadge() {
+  const n = friendsUnread();
+  for (const b of document.querySelectorAll("#chat-friends-badge")) { b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hidden", !n); }
+}
+bus.on("chat:friends-badge", paintFriendsBadge);
+
+/** Someone's profile: their community page, or (friends only) a sheet. */
+export function openPerson(p) {
+  if (!p?.username) return;
+  if (communityOn()) { location.hash = profileUrl(p); return; }
+  personSheet(p.username);
+}
+export async function personSheet(username, after) {
+  let r;
+  try { r = await sapi(`/people/${encodeURIComponent(username)}`); } catch (e) { return fail(e); }
+  const p = r.person, rel = r.relation || {};
+  sheet(null, (close) => {
+    const act = async (action, msg) => { try { await post(`/friends/${p.id}/${action}`); if (msg) toast(msg); close(); after?.(); } catch (e) { fail(e); } };
+    const message = async () => { try { const c = await post(`/chats/dm/${p.id}`); close(); location.hash = chatHref(c.id); } catch (e) { fail(e); } };
+    const friendBtn = r.me ? null
+      : rel.friend === "friends" ? h("button.btn.ghost.block", { onclick: async () => { if (await confirmBox(`Remove ${p.name} as a friend?`)) act("remove", "Removed"); } }, "Unfriend")
+      : rel.friend === "sent" ? h("button.btn.ghost.block", { onclick: () => act("cancel", "Request cancelled") }, "Cancel friend request")
+      : rel.friend === "received" ? h("div.row", h("button.btn.grow", { onclick: () => act("accept", `You and ${p.name} are friends`) }, "Accept"), h("button.btn.ghost.grow", { onclick: () => act("decline") }, "Decline"))
+      : h("button.btn.block", { onclick: () => act("request", "Friend request sent") }, "Add friend");
+    return h("div.profile-sheet",
+      h("div.ps-head", avatar(p, "xl"), h("h2.no-i18n", p.name), h("div.muted.no-i18n", `@${p.username}`), p.bio ? h("p.ps-bio.no-i18n", p.bio) : null,
+        rel.friend === "friends" ? h("span.chip.on", "Friends") : null),
+      h("div.ps-actions",
+        r.me ? null : h("button.btn.block", { onclick: message }, r.message_is_request ? "Send a message request" : "Message"),
+        friendBtn,
+        r.me ? null : h("button.btn.line.block", { onclick: () => { close(); personMenu(p, rel, after); } }, "More…")));
+  });
+}
+
 /** A person as a list row: picture, name, @username (and whatever `sub` adds). */
 export function personRow(p, { sub, trailing, onclick } = {}) {
   return row({ lead: avatar(p), title: h("span", nameOf(p), p.private ? h("span.c-lock", { title: "Private account", "aria-label": "Private account" }, " 🔒") : null),
-    sub: sub ?? h("span", handle(p)), trailing, chevron: !trailing, onclick: onclick || (() => (location.hash = profileUrl(p))) });
+    sub: sub ?? h("span", handle(p)), trailing, chevron: !trailing, onclick: onclick || (() => openPerson(p)) });
 }
 
 // ── text ──
@@ -73,8 +120,8 @@ export function rich(text, tag = "div.c-text") {
   for (const m of String(text || "").matchAll(TOKEN)) {
     if (m.index > last) el.append(text.slice(last, m.index));
     const t = m[0];
-    if (t[0] === "#") el.append(h("a.c-tag", { href: `${BASE}/explore?q=${encodeURIComponent(t)}` }, t));
-    else if (t[0] === "@") el.append(h("a.c-tag", { href: `${BASE}/u/${encodeURIComponent(t.slice(1).toLowerCase())}` }, t));
+    if (t[0] === "#") el.append(communityOn() ? h("a.c-tag", { href: `${BASE}/explore?q=${encodeURIComponent(t)}` }, t) : t);
+    else if (t[0] === "@") el.append(communityOn() ? h("a.c-tag", { href: `${BASE}/u/${encodeURIComponent(t.slice(1).toLowerCase())}` }, t) : h("button.c-tag.linklike", { type: "button", onclick: () => personSheet(t.slice(1).toLowerCase()) }, t));
     else el.append(h("a.c-link", { href: t, target: "_blank", rel: "noopener noreferrer nofollow" }, t.replace(/^https?:\/\//, "").slice(0, 60)));
     last = m.index + t.length;
   }

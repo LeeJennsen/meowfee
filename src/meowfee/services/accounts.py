@@ -369,6 +369,7 @@ async def me(ctx: Ctx, user: User) -> dict[str, Any]:
         "sharing": sharing_of(user),
         "couple": couple_out(couple) if couple else None,
         "partner": user_out(partner, partner=True) if partner else None,
+        "features": {"community": bool(ctx.settings.community)},
     }
 
 

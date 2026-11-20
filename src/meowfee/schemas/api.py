@@ -173,6 +173,7 @@ class GifSaveIn(_In):
 class ScheduleIn(_In):
     body: Annotated[str, Field(min_length=1, max_length=4000)]
     send_at: float
+    note: bool = False  # from your Notes: it arrives as a note to yourself
 
 
 class PushSubscriptionIn(_In):

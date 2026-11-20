@@ -98,6 +98,10 @@ def test_notes_to_self_work_on_your_own():
     assert any(m["body"] == "buy oat milk" for m in a.get("/api/search?q=oat").json()["messages"])
 
 
+def _notes(c):
+    return [m["body"] for m in c.get("/api/messages?thread=notes").json()]
+
+
 def test_notes_stay_private_when_you_link_and_leave():
     host, joiner = user("notehost"), user("notejoin")
     host.post("/api/couple", headers=H)
@@ -105,20 +109,44 @@ def test_notes_stay_private_when_you_link_and_leave():
     host.post("/api/messages", json={"body": "host secret note"}, headers=H)
     joiner.post("/api/messages", json={"body": "joiner secret note"}, headers=H)
     assert joiner.post("/api/couple/join", json={"code": _code(host)}, headers=H).status_code == 200
-    # each still sees their own notes, never the other's
-    assert _bodies(host) == ["host secret note"]
-    assert _bodies(joiner) == ["joiner secret note"]
+    # each keeps their notes in their own Notes, never the other's; the shared chat starts empty
+    assert _notes(host) == ["host secret note"] and _bodies(host) == []
+    assert _notes(joiner) == ["joiner secret note"] and _bodies(joiner) == []
     assert not host.get("/api/search?q=joiner").json()["messages"]
     assert not joiner.get("/api/search?q=host").json()["messages"]
     assert host.get("/api/chat/unread").json()["unread"] == 0
     assert joiner.get("/api/chat/unread").json()["unread"] == 0
-    assert host.get("/api/messages").json()[0]["meta"].get("note") is True
-    # the shared chat works as usual
+    assert host.get("/api/messages?thread=notes").json()[0]["meta"].get("note") is True
+    # the shared chat works as usual, and notes stay out of it
     joiner.post("/api/messages", json={"body": "hi you"}, headers=H)
-    assert "hi you" in _bodies(host)
+    assert _bodies(host) == ["hi you"] and "hi you" not in _notes(host)
     assert host.get("/api/chat/unread").json()["unread"] == 1
     # leaving takes your notes with you; the shared chat stays
     assert joiner.post("/api/couple/leave", headers=H).status_code == 200
-    assert _bodies(joiner) == ["joiner secret note"]
-    assert "joiner secret note" not in _bodies(host)
+    assert _notes(joiner) == ["joiner secret note"]
+    assert "joiner secret note" not in _bodies(host) + _notes(host)
     assert "hi you" in _bodies(host)
+
+
+def test_notes_while_linked_are_yours_alone():
+    a, b = user("lnotea"), user("lnoteb")
+    a.post("/api/couple", headers=H)
+    assert b.post("/api/couple/join", json={"code": _code(a)}, headers=H).status_code == 200
+    r = a.post("/api/messages", json={"body": "gift idea: scarf", "meta": {"note": True}}, headers=H).json()
+    assert r["meta"]["note"] is True and r["read_at"]
+    a.post("/api/messages", json={"body": "hello b"}, headers=H)
+    assert _notes(a) == ["gift idea: scarf"] and _bodies(a) == ["hello b"]
+    # the partner never sees it: not in the chat, notes, search, or unread count
+    assert _bodies(b) == ["hello b"] and _notes(b) == []
+    assert not b.get("/api/search?q=scarf").json()["messages"]
+    assert b.get("/api/chat/unread").json()["unread"] == 1  # just "hello b"
+    # notes don't disappear with disappearing messages, and calls or polls can't be notes
+    assert (
+        a.post(
+            "/api/messages",
+            json={"kind": "poll", "body": "?", "meta": {"note": True, "options": ["a", "b"]}},
+            headers=H,
+        ).status_code
+        == 400
+    )
+    assert a.get(f"/api/messages/around/{r['id']}?thread=notes").json()[0]["body"] == "gift idea: scarf"

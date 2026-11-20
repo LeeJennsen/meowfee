@@ -15,6 +15,7 @@ import { queue, pending, onOutbox, retry, discard, confirm, newId } from "./outb
 import { chatInfo, WALLPAPERS } from "./info.js";
 import { startCall } from "./calls.js";
 import { avatarFill } from "../app/layout.js";
+import { tapProfile } from "../app/profile.js";
 import { playLink } from "../app/mediadock.js";
 import { parseLink } from "../watch.js";
 // the first YouTube / Spotify link in a message, if any
@@ -26,6 +27,7 @@ import { openEditor } from "./editor.js";
 import { eventSheet, eventBlock, checklistSheet, checklistBlock, remindSheet, recordVideoNote, quickReplies } from "./extras.js";
 import { play, setInCall } from "../fx/sound.js";
 import { single } from "../app/solo.js";
+import { T, notesMode, threadQs, inThread } from "./thread.js";
 
 const DEFAULT_QUICK = ["❤️", "😂", "😮", "😢", "🙏", "👍"];
 const DRAFT = "meowfee.chat.draft";
@@ -38,7 +40,44 @@ const summary = (m) => (m.kind === "text" || m.kind === "poll" || m.kind === "ev
 
 // On your own the chat is your private notes (like "Saved Messages"): jot things
 // down, keep links, photos and voice notes, set reminders. Nothing is locked.
-export const chatRoutes = { chat: { title: () => store.partner?.display_name || "Notes", render: renderChat } };
+// Linked with a partner, Chat has three tabs: your partner, your own Notes (only you
+// see them) and Friends (add people by username and chat with them).
+//   #/chat           your partner (on your own: your notes)
+//   #/chat/notes     notes to yourself
+//   #/chat/friends   friends, requests and friend chats
+//   #/chat/f/<id>    a chat with a friend (or a group of friends)
+const tabKey = (p = []) => String(p[0] || "").split("?")[0];
+function chatTitle(p) {
+  const k = tabKey(p);
+  if (k === "friends" || k === "f") return "Friends";
+  return k === "notes" || single() ? "Notes" : store.partner?.display_name || "Notes";
+}
+export const chatRoutes = { chat: { title: chatTitle, render: chatScreen } };
+
+async function chatScreen(view, params = []) {
+  const k = tabKey(params);
+  if (k === "friends" || k === "f") {
+    T.notes = false; store.chatTab = "friends";
+    const { friendsScreen } = await import("./friends.js");
+    return friendsScreen(view, params);
+  }
+  T.notes = k === "notes" && !single();
+  store.chatTab = notesMode() ? "notes" : "partner";
+  return renderChat(view);
+}
+
+/** The tabs on top of every Chat screen. */
+export function chatTabs() {
+  const cur = store.chatTab || "partner";
+  const p = store.partner;
+  const tab = (key, href, label, lead) => h("a.chat-tab" + (cur === key ? ".on" : ""), { href, "aria-current": cur === key ? "page" : null }, lead, h("span.no-i18n", label));
+  const badge = h("span.c-tabbadge.hidden", { id: "chat-friends-badge" });
+  queueMicrotask(() => bus.emit("chat:friends-badge"));
+  return h("nav.chat-tabs", { "aria-label": "Chats" },
+    p ? tab("partner", "#/chat", p.display_name, h("span.avatar.xs.you", avatarFill(p))) : null,
+    tab("notes", p ? "#/chat/notes" : "#/chat", "Notes", h("span.ct-i", "🔖")),
+    tab("friends", "#/chat/friends", "Friends", h("span.ct-i", "👋")), badge);
+}
 
 // ── unread badge, delivery receipts and reminders (whatever screen you're on) ──
 let deliverTimer = null, deliverUpto = 0;
@@ -53,7 +92,7 @@ export async function unreadInit() {
   bus.on("ws:msg", ({ msg }) => {
     if (mineMsg(msg)) { confirm(msg); return; }
     ackDelivered(msg.id);
-    if (currentRoute() !== "chat" && msg.kind !== "system") { store.unread++; bus.emit("unread"); }
+    if ((currentRoute() !== "chat" || store.chatTab !== "partner") && msg.kind !== "system" && !msg.meta?.note) { store.unread++; bus.emit("unread"); }
   });
   bus.on("ws:reminder", ({ body, message_id }) => {
     navigator.vibrate?.([30, 60, 30]);
@@ -63,7 +102,7 @@ export async function unreadInit() {
 
 // ── the chat screen ────────────────────────────────────────────────────────
 async function renderChat(view) {
-  store.unread = 0; updateBadge();
+  if (!T.notes) { store.unread = 0; updateBadge(); }
   document.body.classList.add("in-chat"); // keeps the walking cats off the message box
   const S = {
     list: [], byId: new Map(), oldest: 0, newest: 0, doneOld: false, history: false, loading: false,
@@ -78,7 +117,7 @@ async function renderChat(view) {
   const replyBar = h("div.reply-bar.hidden");
   const previewBar = h("div.link-preview-bar.hidden");
   const suggest = h("div.qr-suggest.hidden", { role: "listbox" });
-  const input = h("textarea", { rows: 1, placeholder: single() ? "Write a note" : "Message", enterkeyhint: "send", "aria-label": "Message" });
+  const input = h("textarea", { rows: 1, placeholder: notesMode() ? "Write a note" : "Message", enterkeyhint: "send", "aria-label": "Message" });
   const svgBtn = (cls, label, title, svg) => { const b = h(cls, { "aria-label": label, title }); b.innerHTML = svg; return b; };
   // Drawn icons in the theme's colours (emoji differ by phone: a big blue mic on some)
   const SEND_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>';
@@ -105,7 +144,7 @@ async function renderChat(view) {
     if (S.loading || S.doneOld) return;
     S.loading = true;
     try {
-      const older = await api(`/api/messages?limit=50${S.oldest ? `&before=${S.oldest}` : ""}`);
+      const older = await api(`/api/messages?limit=50${S.oldest ? `&before=${S.oldest}` : ""}${threadQs()}`);
       if (older.length < 50) S.doneOld = true;
       const before = msgs.scrollHeight, top = msgs.scrollTop;
       older.forEach(add);
@@ -117,7 +156,7 @@ async function renderChat(view) {
     if (S.loading || !S.history) return;
     S.loading = true;
     try {
-      const newer = await api(`/api/messages?after=${S.newest}&limit=50`);
+      const newer = await api(`/api/messages?after=${S.newest}&limit=50${threadQs()}`);
       newer.forEach(add);
       if (newer.length < 50) S.history = false;
       draw(true);
@@ -134,7 +173,7 @@ async function renderChat(view) {
     S.quiet = Date.now() + 1200;
     if (!S.byId.has(id)) {
       try {
-        const around = await api(`/api/messages/around/${id}`);
+        const around = await api(`/api/messages/around/${id}${threadQs("?")}`);
         S.list = []; S.byId.clear(); around.forEach(add); S.history = true; S.doneOld = false;
       } catch (e) { return fail(e); }
     }
@@ -150,7 +189,7 @@ async function renderChat(view) {
 
   // ── rendering ──
   const ticks = (m) => {
-    if (single() || !mineMsg(m) || ["system", "call"].includes(m.kind)) return null;
+    if (notesMode() || !mineMsg(m) || ["system", "call"].includes(m.kind)) return null;
     if (m.read_at) return h("span.ticks.read", { title: `Read ${ago(m.read_at)}` }, "✓✓");
     if (m.delivered_at) return h("span.ticks", { title: "Delivered" }, "✓✓");
     return h("span.ticks", { title: "Sent" }, "✓");
@@ -366,13 +405,13 @@ async function renderChat(view) {
     const atBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 90;
     const prevH = msgs.scrollHeight, prevTop = msgs.scrollTop;
     const frag = document.createDocumentFragment();
-    if (!S.list.length && !pending().length) {
-      frag.append(single() ? h("div.empty.notes-empty", catArt("sleep"), h("b", "Your private notes"),
+    if (!S.list.length && !pending().filter(inThread).length) {
+      frag.append(notesMode() ? h("div.empty.notes-empty", catArt("sleep"), h("b", "Your private notes"),
         h("small.muted", { style: { display: "block", marginTop: "6px" } }, "Jot down ideas, links, photos, voice notes and lists. Set a reminder with 📎 → Send later. Only you can see them."))
         : h("div.empty", catArt("peek"), `Say hi to ${store.partner?.display_name || "your partner"}!`,
           h("small.muted", { style: { display: "block", marginTop: "6px" } }, "Messages stay on your own server.")));
     }
-    if (S.doneOld && S.list.length) frag.append(h("div.msg.system", single() ? "🔒 Your private notes start here" : "🔒 This is the start of your chat"));
+    if (S.doneOld && S.list.length) frag.append(h("div.msg.system", notesMode() ? "🔒 Your private notes start here" : "🔒 This is the start of your chat"));
     let day = null, section = null;
     const fresh = [];
     for (let i = 0; i < S.list.length; i++) {
@@ -395,7 +434,7 @@ async function renderChat(view) {
     S.drawn = true;
     if (!S.history) {
       const tail = section || frag;
-      for (const p of pending()) tail.append(pendingBubble(p));
+      for (const p of pending().filter(inThread)) tail.append(pendingBubble(p));
       for (const u of S.uploads.values()) tail.append(uploadBubble(u));
       if (S.partnerTyping) tail.append(h("div.msg.them.typing-bubble", h("span.dots", h("i"), h("i"), h("i"))));
     }
@@ -446,7 +485,7 @@ async function renderChat(view) {
   // ── presence line ──
   function paintStatus() {
     const l = store.live.partner || {};
-    if (single()) { status.textContent = "Only you can see these"; return; }
+    if (notesMode()) { status.textContent = "Only you can see these"; return; }
     if (S.partnerTyping) status.textContent = S.partnerTyping === "recording" ? "recording audio…" : "typing…";
     else if (l.paused_until > Date.now() / 1000) status.textContent = "⏸ Sharing paused";
     else if (l.online) status.textContent = "online";
@@ -606,7 +645,7 @@ async function renderChat(view) {
     if (qr) { const hit = quickReplies().find(([k]) => k === qr[1].toLowerCase()); if (hit) input.value = hit[1]; }
     paintComposer();
     try { localStorage.setItem(DRAFT, input.value); } catch {}
-    if (Date.now() - lastTyping > 2500 && input.value) { lastTyping = Date.now(); send({ t: "typing", what: "text" }); }
+    if (!notesMode() && Date.now() - lastTyping > 2500 && input.value) { lastTyping = Date.now(); send({ t: "typing", what: "text" }); }
     clearTimeout(previewTimer);
     previewTimer = setTimeout(loadPreview, 700);
   });
@@ -691,7 +730,7 @@ async function renderChat(view) {
         h("small.muted", "It's sent from the server at that time, even if your phone is off."),
         h("button.btn.block", { onclick: async () => {
           try {
-            await post("/api/chat/scheduled", { body: t.value, send_at: new Date(when.value).getTime() / 1000 });
+            await post("/api/chat/scheduled", { body: t.value, send_at: new Date(when.value).getTime() / 1000, note: notesMode() });
             if (t.value.trim() === body) { input.value = ""; paintComposer(); try { localStorage.removeItem(DRAFT); } catch {} }
             toast(`Scheduled for ${new Date(when.value).toLocaleString()}`); close();
           } catch (e) { fail(e); }
@@ -765,14 +804,14 @@ async function renderChat(view) {
         item("🧸", "Stickers & GIFs", () => toggleXp(true)),
         item("①", "View once", () => pick("image/*,video/*", { once: true })),
         item("📍", "Location", shareLocation),
-        single() ? null : item("📊", "Poll", pollSheet),
+        notesMode() ? null : item("📊", "Poll", pollSheet),
         item("📅", "Event", () => eventSheet(sendMsg)),
         item("📝", "Checklist", () => checklistSheet(sendMsg)),
         item("🕓", "Send later", scheduleSheet),
         item("✨", "Effects", sendOptions),
-        single() ? null : item("💌", "Nudges", nudgeSheet),
-        single() ? null : item("🖥️", "Share my screen", () => startCall("screen")),
-        item("🎬", single() ? "Watch & listen" : "Watch together", () => (location.hash = "#/play/watch")),
+        notesMode() ? null : item("💌", "Nudges", nudgeSheet),
+        notesMode() ? null : item("🖥️", "Share my screen", () => startCall("screen")),
+        item("🎬", notesMode() ? "Watch & listen" : "Watch together", () => (location.hash = "#/play/watch")),
         dictation ? item("🗣️", "Dictate", dictate) : null);
     });
   }
@@ -830,7 +869,7 @@ async function renderChat(view) {
       rec = await startRecording((secs, levels) => {
         time.textContent = clock(secs);
         live.replaceChildren(waveform(levels.slice(-40).map((v) => Math.max(6, v)), 1));
-        if (Date.now() - typingT > 2500) { typingT = Date.now(); send({ t: "typing", what: "recording" }); }
+        if (!notesMode() && Date.now() - typingT > 2500) { typingT = Date.now(); send({ t: "typing", what: "recording" }); }
         if (secs > 15 * 60) done(true);
       });
     } catch (e) { setInCall(false); return fail(e.name === "NotAllowedError" ? new Error("Allow the microphone to record voice messages") : e); }
@@ -883,16 +922,16 @@ async function renderChat(view) {
   const emojiBtn = h("button.icon-btn", { "aria-label": "Emoji, GIFs and stickers", onclick: () => toggleXp() }, "😊");
 
   // ── layout ──
-  const p = store.partner;
+  const p = notesMode() ? null : store.partner;
   composer.append(emojiBtn, input, h("button.icon-btn", { "aria-label": "Attach", onclick: attachMenu }, "📎"),
     h("button.icon-btn.cam", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, "📷"), sendBtn, micBtn);
   const header = h("div.chat-head",
-    h("button.chat-who", { onclick: () => chatInfo(ctx) }, p ? h("span.avatar.sm.you", avatarFill(p)) : h("span.avatar.sm.notes-av", "🔖"), h("div.grow", h("b", p ? p.display_name : "Notes to self"), status)),
+    h("button.chat-who", { onclick: () => chatInfo(ctx) }, p ? tapProfile(h("span.avatar.sm.you", avatarFill(p)), "partner") : h("span.avatar.sm.notes-av", "🔖"), h("div.grow", h("b", p ? p.display_name : "Notes to self"), status)),
     h("button.icon-btn", { "aria-label": "Search messages", onclick: () => openSearch({ header, jump, nameOf, setTerm }) }, "🔍"),
     p ? h("button.icon-btn", { "aria-label": "Voice call", onclick: () => startCall(false) }, "📞") : null,
     p ? h("button.icon-btn", { "aria-label": "Video call", onclick: () => startCall(true) }, "🎥") : null,
     h("button.icon-btn", { "aria-label": "Chat info", onclick: () => chatInfo(ctx) }, "⋮"));
-  const wrap = h("div.chat", header, pinBar, h("div.msgs-wrap", msgs, toBottom), replyBar, previewBar, suggest, effectChip, composer, xpBox, fileIn);
+  const wrap = h("div.chat", chatTabs(), header, pinBar, h("div.msgs-wrap", msgs, toBottom), replyBar, previewBar, suggest, effectChip, composer, xpBox, fileIn);
   view.append(wrap);
   // Fill exactly the space between the top bar and the bottom of what you can see:
   // above the keyboard when it's open (phones that don't resize the page for it).
@@ -934,7 +973,7 @@ async function renderChat(view) {
   try { S.settings = await api("/api/chat/settings"); } catch {}
   applyWallpaper();
   let unreadN = 0;
-  try { unreadN = (await api("/api/chat/unread")).unread; } catch {}
+  if (!notesMode()) try { unreadN = (await api("/api/chat/unread")).unread; } catch {}
   await loadOlder();
   if (unreadN) { const theirs = S.list.filter((m) => !mineMsg(m) && m.kind !== "system"); S.unreadFrom = theirs[Math.max(0, theirs.length - unreadN)]?.id || null; draw(); }
   markRead(); paintStatus();
@@ -944,6 +983,7 @@ async function renderChat(view) {
   let typingTimer;
   const offs = [
     bus.on("ws:msg", ({ msg }) => {
+      if (!inThread(msg)) return;   // the other tab's message (a note, or one from your partner)
       if (S.history) { if (!mineMsg(msg)) S.newBelow++; paintToBottom(); return; }
       const away = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight > 300;
       add(msg); if (mineMsg(msg)) confirm(msg);
@@ -955,9 +995,9 @@ async function renderChat(view) {
     bus.on("ws:msg_gone", ({ ids }) => { ids.forEach(remove); draw(true); }),
     bus.on("ws:delivered", ({ upto, at }) => { let ch = false; for (const m of S.list) if (mineMsg(m) && m.id <= upto && !m.delivered_at) { m.delivered_at = at; ch = true; } if (ch) draw(true); }),
     bus.on("ws:read", ({ upto, at }) => { let ch = false; for (const m of S.list) if (mineMsg(m) && m.id <= upto && !m.read_at) { m.read_at = at; m.delivered_at ||= at; ch = true; } if (ch) draw(true); }),
-    bus.on("ws:typing", ({ what }) => { S.partnerTyping = what === "recording" ? "recording" : "typing"; paintStatus(); draw(true); clearTimeout(typingTimer); typingTimer = setTimeout(() => { S.partnerTyping = null; paintStatus(); draw(true); }, 4000); }),
+    bus.on("ws:typing", ({ what }) => { if (notesMode()) return; S.partnerTyping = what === "recording" ? "recording" : "typing"; paintStatus(); draw(true); clearTimeout(typingTimer); typingTimer = setTimeout(() => { S.partnerTyping = null; paintStatus(); draw(true); }, 4000); }),
     bus.on("ws:chat_settings", ({ settings }) => { S.settings = settings; applyWallpaper(); }),
-    bus.on("outbox:sent", (msg) => { if (!S.history) { add(msg); draw(); } }),
+    bus.on("outbox:sent", (msg) => { if (!S.history && inThread(msg)) { add(msg); draw(); } }),
     bus.on("chat:jump", (id) => { store.chatJump = null; jump(id); }),
     bus.on("chat:prefs", applyPrefs),
     bus.on("live", paintStatus),

@@ -25,9 +25,9 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy import and_, delete, false, func, or_, select, update
 
-from meowfee.core.errors import BadRequest, Conflict, Forbidden, NotFound, TooLarge, TooMany, Unsupported
+from meowfee.core.errors import BadRequest, Forbidden, NotFound, TooLarge, TooMany, Unsupported
 from meowfee.core.time import epoch, utcnow
 from meowfee.db import (
     SocialBlock,
@@ -92,10 +92,66 @@ async def profile_of(ctx: Ctx, user_id: int) -> SocialProfile | None:
     return await ctx.db.get(SocialProfile, user_id)
 
 
+async def ensure_profile(ctx: Ctx, user: User) -> SocialProfile:
+    """A profile for friends and friend chats, made the first time you use them. It isn't
+    joining the community: nobody can find you by name, only by your exact username.
+    It starts with your profile picture."""
+    p = await profile_of(ctx, user.id)
+    if p is not None:
+        return p
+    p = SocialProfile(user_id=user.id, searchable=False, community=False, dm="friends")
+    ctx.db.add(p)
+    await ctx.db.commit()
+    await sync_avatar(ctx, user)
+    return p
+
+
+async def sync_avatar(ctx: Ctx, user: User) -> None:
+    """Friends-only profiles follow your main profile picture (as a copy: the original
+    belongs to your couple space)."""
+    p = await profile_of(ctx, user.id)
+    if p is None or p.community:
+        return
+    src = str((user.profile or {}).get("avatar") or "")
+    old, p.avatar = p.avatar, None
+    if src.startswith("/media/"):
+        with contextlib.suppress(Exception):
+            path = ctx.storage.path(src.rsplit("/", 1)[-1])
+            ext = src.rsplit(".", 1)[-1].lower()
+            ct = {
+                "jpg": "image/jpeg",
+                "jpeg": "image/jpeg",
+                "png": "image/png",
+                "webp": "image/webp",
+                "gif": "image/gif",
+            }.get(ext)
+            if path is not None and ct and path.exists() and path.stat().st_size < 10 * 1024 * 1024:
+                body = path.read_bytes()
+                name = f"s{uuid.uuid4().hex}.{ext}"
+                await ctx.storage.save(name, body)
+                ctx.db.add(
+                    SocialMedia(id=name, user_id=user.id, content_type=ct, size=len(body), kind="avatar")
+                )
+                p.avatar = name
+    await ctx.db.commit()
+    if old and old != p.avatar:
+        m = await ctx.db.get(SocialMedia, old)
+        if m is not None and m.user_id == user.id:
+            await ctx.db.delete(m)
+            await ctx.db.commit()
+            with contextlib.suppress(Exception):
+                await ctx.storage.delete(old)
+
+
+def require_community(ctx: Ctx) -> None:
+    if not ctx.settings.community:
+        raise NotFound("The community is switched off")
+
+
 async def viewer(ctx: Ctx, user: User) -> Viewer:
-    """You, as the community sees you. Joining first is required for everything but /me."""
-    if await profile_of(ctx, user.id) is None:
-        raise Conflict("Join the community first")
+    """You, as friends (and the community) see you. Friends need no joining: a quiet
+    profile is made the first time."""
+    await ensure_profile(ctx, user)
     v = Viewer(user=user, admin=(user.role or "user") == "admin")
     rows = await ctx.db.execute(
         select(SocialFriend.a_id, SocialFriend.b_id).where(
@@ -215,12 +271,12 @@ async def _limit(ctx: Ctx, key: str, n: int, window: int, what: str) -> None:
 
 # ── your profile ────────────────────────────────────────────────────────────
 async def me(ctx: Ctx, user: User) -> dict[str, Any]:
-    p = await profile_of(ctx, user.id)
-    if p is None:
-        return {"joined": False}
+    on = bool(ctx.settings.community)
+    p = await ensure_profile(ctx, user)
     v = await viewer(ctx, user)
     return {
-        "joined": True,
+        "joined": p.community,
+        "community": on,
         "me": {**person_out(user, p), "searchable": p.searchable, "dm": p.dm},
         "counts": await _counts(ctx, user.id),
         "friends": len(v.friends),
@@ -260,16 +316,19 @@ async def _counts(ctx: Ctx, uid: int) -> dict[str, int]:
 async def join(ctx: Ctx, user: User, *, bio: str = "", accept: bool = False) -> dict[str, Any]:
     if not accept:
         raise BadRequest("Agree to the community rules to join")
-    if await profile_of(ctx, user.id) is None:
+    require_community(ctx)
+    p = await profile_of(ctx, user.id)
+    if p is None:
         ctx.db.add(SocialProfile(user_id=user.id, bio=bio.strip()[:300]))
-        await ctx.db.commit()
+    elif not p.community:  # used friends before: now joins, found by name like everyone
+        p.community, p.searchable = True, True
+        p.bio = bio.strip()[:300] or p.bio
+    await ctx.db.commit()
     return await me(ctx, user)
 
 
 async def update_me(ctx: Ctx, user: User, patch: dict[str, Any]) -> dict[str, Any]:
-    p = await profile_of(ctx, user.id)
-    if p is None:
-        raise Conflict("Join the community first")
+    p = await ensure_profile(ctx, user)
     if "bio" in patch:
         p.bio = str(patch["bio"] or "").strip()[:300]
     if "private" in patch:
@@ -365,17 +424,22 @@ async def search_people(ctx: Ctx, user: User, q: str) -> list[dict[str, Any]]:
     if len(q) < 2:
         return []
     like = "%" + q.replace("\\", "").replace("%", "\\%").replace("_", "\\_") + "%"
+    # Everyone can be added by their exact username, even before they've used friends.
+    exact = await ctx.db.scalar(select(User).where(User.username == q, User.disabled.is_(False)))
+    if exact is not None and exact.id != user.id:
+        await ensure_profile(ctx, exact)
     rows = await ctx.db.execute(
         select(User, SocialProfile)
         .join(SocialProfile, SocialProfile.user_id == User.id)
         .where(
             User.disabled.is_(False),
             User.id != user.id,
-            # Exact usernames always; names only for people who let search find them.
+            # Exact usernames always; names only for people who let search find them, and
+            # only while the community is on.
             or_(
                 User.username == q,
                 and_(
-                    SocialProfile.searchable.is_(True),
+                    SocialProfile.searchable.is_(True) if ctx.settings.community else false(),
                     or_(
                         func.lower(User.username).like(like, escape="\\"),
                         func.lower(User.display_name).like(like, escape="\\"),
@@ -665,9 +729,11 @@ async def notify(
             await push.notify_self(
                 ctx,
                 rcpt,
-                "Meowfee community",
+                "Meowfee",
                 f"{who.display_name} {PUSH_TEXT[kind]}",
-                url="/#/community/alerts",
+                url="/#/chat/friends"
+                if kind.startswith("friend") or not ctx.settings.community
+                else "/#/community/alerts",
                 tag=f"social-{kind}",
             )
 
@@ -782,7 +848,7 @@ async def upload(ctx: Ctx, user: User, kind: str, content_type: str, body: bytes
     """Store a photo, video or voice note for a post, story, chat or your profile picture.
     It's only reachable by others once it's attached to something they may see."""
     await viewer(ctx, user)
-    if kind not in ALLOWED:
+    if kind not in ALLOWED or (kind in ("post", "story") and not ctx.settings.community):
         raise BadRequest("Unknown kind of file")
     await _limit(ctx, f"upload:{user.id}", 120, 3600, "uploads")
     ct = (content_type or "").split(";")[0].strip().lower()
@@ -1562,7 +1628,7 @@ async def _push_message(
         title = v.user.display_name if chat.kind == "dm" else f"{v.user.display_name} · {chat.title}"
         body = "Message request" if o.state == "request" else preview
         await push.notify_self(
-            ctx, rcpt, title, body, url=f"/#/community/chat/{chat.id}", tag=f"social-chat-{chat.id}"
+            ctx, rcpt, title, body, url=f"/#/chat/f/{chat.id}", tag=f"social-chat-{chat.id}"
         )
 
 

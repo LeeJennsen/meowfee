@@ -7,6 +7,7 @@ import { MOODS } from "../data.js";
 import { single } from "../app/solo.js";
 import { toolPage, sectionKey, keep, card, list, row, stats, stat, segmented, disclosure } from "../ui/kit.js";
 import { avatarFill } from "../app/layout.js";
+import { tapProfile } from "../app/profile.js";
 import { spendBetween } from "./money/shared.js";
 
 // Overview (wellbeing, you and your partner) · Trends (moods, messages) · Data (all time, export). See ui/kit.js.
@@ -66,7 +67,7 @@ export async function insights(params, state, draw) {
       stats([stat("Check-in streak", `${data.together_streak} days`, { icon: "heart", sub: "both of you checked in" }), stat("Messages", msgs.toLocaleString(), { icon: "chat", sub: `this ${period}` })]),
       await wellbeing(state.days),
       card({ title: "You and " + name, icon: "users", cls: "compare" },
-        h("div.compare-head", h("span.avatar.sm", avatarFill(store.me)), h("span.grow"), h("span.avatar.sm.you", avatarFill(store.partner))),
+        h("div.compare-head", tapProfile(h("span.avatar.sm", avatarFill(store.me)), "me"), h("span.grow"), tapProfile(h("span.avatar.sm.you", avatarFill(store.partner)), "partner")),
         ROWS.map(([k, label, fmt, cap]) => {
           const a = me[k] ?? 0, b = them[k] ?? 0;
           const top = cap || Math.max(1, a, b);

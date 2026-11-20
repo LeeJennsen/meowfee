@@ -106,6 +106,10 @@ class Settings(BaseSettings):
         description="Requests that make the server fetch the internet (GIFs, link previews, food, weather) per IP per minute",
     )
     signups_per_hour: int = Field(default=5, description="New accounts allowed per IP address per hour")
+    community: bool = Field(
+        default=False,
+        description="The community (posts, stories, follows, explore). Off: friends and friend chats still work",
+    )
     max_body_kb: int = Field(
         default=1024, description="Largest JSON request body in KB (uploads have their own limits)"
     )

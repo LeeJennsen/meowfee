@@ -6,6 +6,7 @@ import { lifeRoutes, toolGroups, toolsIn } from "../life.js";
 import { playRoutes, GAMES } from "../games.js";
 import { petRoutes, PET_PAGES } from "../pet/index.js";
 import { communityRoutes, initCommunity } from "../community/index.js";
+import { friendsUnread } from "../community/shared.js";
 import { petIcon } from "../pet/icons.js";
 import { app } from "./session.js";
 import { startDevice } from "./device.js";
@@ -20,6 +21,7 @@ import { showLock, watchLock } from "./lock.js";
 import { wordmark } from "../ui/brand.js";
 import { logout } from "./session.js";
 import { initLayout, toggleSidebar, closeDrawer, applyWallpaper, avatarFill } from "./layout.js";
+import { tapProfile } from "./profile.js";
 import { startI18n } from "../core/i18n.js";
 import { initSleepDetect } from "../life/sleepdetect.js";
 import { initFabLayer } from "./fablayer.js";
@@ -31,7 +33,7 @@ import { single } from "./solo.js";
 // Every place, with its name for who's here: on your own, Chat is your private
 // notes and the Map is your places.
 export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["community", "🌐", "Community"], ["pet", "🐾", "Pet"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
-const navLabel = (k, l) => (single() ? { chat: "Notes", map: "My places" }[k] || l : l);
+const navLabel = (k, l) => (single() ? { map: "My places" }[k] || l : l);
 // The dock holds the main places only (at most 5 tabs); everything else is in the menu.
 // Your pet is a main place, in the middle of the dock. Play lives in the pet's area
 // ("Games") and in the menu; the Map stays a tab for couples, who use it most.
@@ -138,9 +140,9 @@ function sidebar() {
     h("div.side-head",
       h("a.side-brand", { href: "#/home", onclick: sameClose }, h("span.side-title", h("img.side-icon", { src: "/static/icon.svg", alt: "" }), h("span.side-logo", wordmark())), store.partner ? h("span.l.side-sub", `you & ${store.partner.display_name}`) : null),
       h("button.side-collapse", { onclick: toggleSidebar, "aria-label": "Collapse or expand the menu", title: "Collapse menu" }, "«")),
-    h("nav.side-nav", NAV.map(([k, , l]) => (SUBS[k] ? group(k, navLabel(k, l)) : link(k, navLabel(k, l)))), link("feedback", "Feedback")),
+    h("nav.side-nav", NAV.filter(([k]) => k !== "community" || store.features?.community).map(([k, , l]) => (SUBS[k] ? group(k, navLabel(k, l)) : link(k, navLabel(k, l)))), link("feedback", "Feedback")),
     h("div.side-sep"),
-    h("a.side-me", { href: "#/settings", onclick: sameClose, "data-k": "settings" }, h("span.avatar.sm", avatarFill(me)), h("span.l", me?.display_name || ""), h("span.side-me-sub", "Settings")));
+    h("a.side-me", { href: "#/settings", onclick: sameClose, "data-k": "settings" }, tapProfile(h("span.avatar.sm", avatarFill(me)), "me"), h("span.l", me?.display_name || ""), h("span.side-me-sub", "Settings")));
 }
 
 // The icon style changed (Settings → Appearance): redraw the menu so its icons follow.
@@ -274,11 +276,14 @@ export function route({ keepScroll = false } = {}) {
 export const currentRoute = () => current;
 export function rerender() { route({ keepScroll: true }); }
 
+// Chat's badge: your partner's new messages, plus new friend chats and requests.
 export function updateBadge() {
+  const n = (current === "chat" && store.chatTab === "partner" ? 0 : store.unread) + friendsUnread();
   for (const b of [$("#chat-badge"), $("#side-chat-badge")]) {
     if (!b) continue;
-    b.textContent = store.unread > 99 ? "99+" : store.unread;
-    b.classList.toggle("hidden", !store.unread || current === "chat");
+    b.textContent = n > 99 ? "99+" : n;
+    b.classList.toggle("hidden", !n);
   }
 }
 bus.on("unread", updateBadge);
+bus.on("community:unread", updateBadge);

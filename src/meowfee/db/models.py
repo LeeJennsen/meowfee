@@ -23,6 +23,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -277,6 +278,8 @@ class SocialProfile(Base):
     dm: Mapped[str] = mapped_column(
         String(10), default="friends"
     )  # who can message you directly: everyone | friends
+    # Joined the community (agreed to its rules). False: only uses friends and friend chats.
+    community: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 

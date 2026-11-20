@@ -62,7 +62,7 @@ async def scheduled(user: UserDep, ctx: CtxDep):
 
 @router.post("/scheduled")
 async def schedule(body: ScheduleIn, user: UserDep, ctx: CtxDep):
-    return await messages.schedule(ctx, user, body.body, body.send_at)
+    return await messages.schedule(ctx, user, body.body, body.send_at, note=body.note)
 
 
 @router.delete("/scheduled/{sid}")

@@ -15,7 +15,7 @@
 //   #/community/post/<id>     A post and its comments
 import { h, bus, store, toast, fail, sheet, confirmBox } from "../core.js";
 import { toolPage, sectionKey, setToolBase, card, list, row, empty, button, stats, stat, segmented, banner, glyph, choose } from "../ui/kit.js";
-import { S, BASE, sapi, post, del, patchSocial, loadMe, setUnread, refreshUnread, avatar, nameOf, handle, personRow, rich, when, upload, pickFile, personMenu, report } from "./shared.js";
+import { S, BASE, CHATS, chatHref, sapi, post, del, patchSocial, loadMe, setUnread, refreshUnread, avatar, nameOf, handle, personRow, rich, when, upload, pickFile, personMenu, report } from "./shared.js";
 import { postCard, composer, postPage, storiesRow } from "./posts.js";
 import { chatList, conversation, newChat } from "./chat.js";
 
@@ -62,6 +62,9 @@ export function initCommunity() {
 }
 
 async function renderCommunity(view, params = []) {
+  // Switched off (or an old link to a chat): friends and their chats are in Chat → Friends.
+  const chatId = params[0] === "chat" && Number(params[1]) ? Number(params[1]) : 0;
+  if (!store.features?.community || chatId) { location.replace(chatId ? chatHref(chatId) : CHATS); return; }
   let state = { params };
   let seq = 0, running = null, again = false, cleanup = null;
   // Same rules as the rest of the app: only the newest drawing is shown.
@@ -233,7 +236,7 @@ async function profilePage(username, redraw) {
       rel.following === "accepted" ? button("Following", act(`/follow/${p.id}/unfollow`), { icon: "check" })
         : rel.following === "pending" ? button("Requested", act(`/follow/${p.id}/unfollow`), { icon: "clock" })
         : button(rel.follows_you === "accepted" ? "Follow back" : "Follow", act(`/follow/${p.id}/follow`), { icon: "add" }),
-      button("Message", async () => { try { const ch = await post(`/chats/dm/${p.id}`); location.hash = `${BASE}/chat/${ch.id}`; } catch (e) { fail(e); } }, { icon: "chat" }),
+      button("Message", async () => { try { const ch = await post(`/chats/dm/${p.id}`); location.hash = chatHref(ch.id); } catch (e) { fail(e); } }, { icon: "chat" }),
       h("button.icon-btn", { type: "button", "aria-label": "More", onclick: () => personMenu(p, rel, redraw) }, glyph("more")),
     ];
   const list_ = (which, title) => async () => {
@@ -301,7 +304,7 @@ async function friendsPage(redraw) {
     sugg.length ? card({ title: "People you may know", icon: "sparkle" }, list(sugg.map((p) => personRow(p, {
       sub: h("span", handle(p), ` · ${p.mutual} mutual`), trailing: button("Add", answer(`/friends/${p.id}/request`), { icon: "add" }) })))) : null,
     card({ title: `Friends (${fr.friends.length})`, icon: "users" }, fr.friends.length ? list(fr.friends.map((p) => personRow(p, {
-      trailing: h("button.icon-btn", { type: "button", "aria-label": `Message ${p.name}`, onclick: async (e) => { e.stopPropagation(); try { const c = await post(`/chats/dm/${p.id}`); location.hash = `${BASE}/chat/${c.id}`; } catch (err) { fail(err); } } }, glyph("chat")) }))) : h("p.muted", "No friends yet. Search for people you know, or share your username: ", handle(S.me))),
+      trailing: h("button.icon-btn", { type: "button", "aria-label": `Message ${p.name}`, onclick: async (e) => { e.stopPropagation(); try { const c = await post(`/chats/dm/${p.id}`); location.hash = chatHref(c.id); } catch (err) { fail(err); } } }, glyph("chat")) }))) : h("p.muted", "No friends yet. Search for people you know, or share your username: ", handle(S.me))),
     fr.outgoing.length ? card({ title: "Sent requests", icon: "clock" }, list(fr.outgoing.map((p) => personRow(p, { trailing: button("Cancel", answer(`/friends/${p.id}/cancel`)) })))) : null,
   ];
 }

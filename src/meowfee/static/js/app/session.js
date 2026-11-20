@@ -34,7 +34,7 @@ export function renderOffline(e) {
 
 export async function refreshMe() {
   const r = await api("/api/me", { quiet: true });
-  store.me = r.user; store.partner = r.partner; store.couple = r.couple; store.sharing = r.sharing; store.account = r.account || {};
+  store.me = r.user; store.partner = r.partner; store.couple = r.couple; store.sharing = r.sharing; store.account = r.account || {}; store.features = r.features || {};
   if (r.user.profile?.theme && !themeGet().theme) themeSet({ theme: r.user.profile.theme });
   applyPrefs(applyAccountPrefs(r.account?.prefs));
   return r;

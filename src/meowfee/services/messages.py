@@ -124,6 +124,19 @@ def _like_escape(q: str) -> str:
 
 
 # ── reading ────────────────────────────────────────────────────────────────
+def _in_thread(m: Message, user: User, thread: str, single: bool) -> bool:
+    """Notes are your own private thread; the partner chat never shows them. On your own
+    the chat *is* your notes (older notes from then aren't marked)."""
+    note = bool((m.meta or {}).get("note"))
+    if thread == "notes":
+        return m.user_id == user.id and (note or single)
+    return single or not note
+
+
+async def _single(ctx: Ctx, user: User) -> bool:
+    return len(await _people(ctx, require_couple(user))) < 2
+
+
 async def page(
     ctx: Ctx,
     user: User,
@@ -135,10 +148,12 @@ async def page(
     kind: str = "",
     starred: bool = False,
     sender: str = "",
+    thread: str = "chat",
 ) -> list[dict[str, Any]]:
     """Messages newest-first window, returned oldest-first.
 
     kind: media (photos & videos) | voice | file | link | pinned. Filters skip hidden messages.
+    thread: "chat" (with your partner) or "notes" (your private notes to yourself).
     """
     limit = max(1, min(limit, 200))
     stmt = select(Message).where(*_visible(user))
@@ -168,17 +183,26 @@ async def page(
             Message.kind == "text", or_(Message.body.ilike("%http://%"), Message.body.ilike("%https://%"))
         )
     order = Message.id.asc() if after else Message.id.desc()
-    # Over-fetch a little so hidden/starred filtering still fills the page.
-    rows = list(
-        await ctx.db.scalars(stmt.order_by(order).limit(limit * 3 if (starred or kind) else limit + 50))
-    )
     people = await _people(ctx, user.couple_id)
+    single = len(people) < 2
+    if thread == "notes" and not single:
+        stmt = stmt.where(Message.user_id == user.id)
+    # Over-fetch so hidden/starred/thread filtering still fills the page.
+    rows = list(
+        await ctx.db.scalars(
+            stmt.order_by(order).limit(
+                limit * 3 if (starred or kind) else limit * 4 + 50 if not single else limit + 50
+            )
+        )
+    )
     show_read = all(_receipts_on(p) for p in people)
     keep = []
     now = utcnow().timestamp()
     for m in rows:
         meta = m.meta or {}
         if user.id in (meta.get("hidden") or []):
+            continue
+        if not _in_thread(m, user, thread, single):
             continue
         if starred and user.id not in (meta.get("starred") or []):
             continue
@@ -192,22 +216,25 @@ async def page(
     return [out(m, user.id, show_read) for m in keep]
 
 
-async def around(ctx: Ctx, user: User, message_id: int, span: int = 30) -> list[dict[str, Any]]:
+async def around(
+    ctx: Ctx, user: User, message_id: int, span: int = 30, thread: str = "chat"
+) -> list[dict[str, Any]]:
     """Messages around one (for jumping to a reply, a pin or a search result)."""
     target = await _get(ctx, user, message_id)
-    older = await page(ctx, user, target.id + 1, span, "")
-    newer = await page(ctx, user, 0, span, "", after=target.id)
+    older = await page(ctx, user, target.id + 1, span, "", thread=thread)
+    newer = await page(ctx, user, 0, span, "", after=target.id, thread=thread)
     return older + newer
 
 
-async def at_date(ctx: Ctx, user: User, ts: float) -> int | None:
+async def at_date(ctx: Ctx, user: User, ts: float, thread: str = "chat") -> int | None:
     """The first visible message on or after a moment (for "jump to date")."""
     when = from_epoch(ts)
+    single = await _single(ctx, user)
     rows = await ctx.db.scalars(
-        select(Message).where(*_visible(user), Message.created_at >= when).order_by(Message.id).limit(50)
+        select(Message).where(*_visible(user), Message.created_at >= when).order_by(Message.id).limit(200)
     )
     for m in rows:
-        if user.id not in ((m.meta or {}).get("hidden") or []):
+        if user.id not in ((m.meta or {}).get("hidden") or []) and _in_thread(m, user, thread, single):
             return m.id
     last = await ctx.db.scalar(select(Message.id).where(*_visible(user)).order_by(Message.id.desc()).limit(1))
     return last
@@ -359,7 +386,8 @@ async def post(
         if existing:
             return out(existing, user.id)
     settings = await _couple_settings(ctx, cid)
-    ttl = int(settings.get("disappear") or 0)
+    note = bool(meta.get("note"))
+    ttl = 0 if note else int(settings.get("disappear") or 0)  # notes to yourself never disappear
     msg = Message(
         couple_id=cid,
         user_id=user.id,
@@ -370,6 +398,13 @@ async def post(
         client_id=client_id,
         expires_at=utcnow() + timedelta(seconds=ttl) if ttl and kind not in ("system", "call") else None,
     )
+    if note:
+        # Only you ever see a note: hidden from everyone else in the space, read already.
+        others = [p.id for p in await _people(ctx, cid) if p.id != user.id]
+        if others:
+            msg.meta = {**meta, "hidden": sorted({*(meta.get("hidden") or []), *others})}
+        msg.delivered_at = msg.read_at = utcnow()
+        push = False
     ctx.db.add(msg)
     try:
         await ctx.db.commit()
@@ -436,6 +471,11 @@ async def send(ctx: Ctx, user: User, body: MessageIn) -> dict[str, Any]:
         meta["forwarded"] = True
     if raw.get("effect") in EFFECTS and kind in ("text", "sticker", "gif", "photo", "nudge"):
         meta["effect"] = raw["effect"]
+    # Your notes to yourself (on your own, everything you write here is one).
+    if raw.get("note") or await _single(ctx, user):
+        if kind in ("call", "nudge", "poll"):
+            raise BadRequest("That doesn't go in your notes")
+        meta["note"] = True
     return await post(ctx, user, kind, text, meta, client_id=body.client_id)
 
 
@@ -716,7 +756,7 @@ async def update_settings(
 
 
 # ── scheduled ──────────────────────────────────────────────────────────────
-async def schedule(ctx: Ctx, user: User, body: str, send_at: float) -> dict[str, Any]:
+async def schedule(ctx: Ctx, user: User, body: str, send_at: float, *, note: bool = False) -> dict[str, Any]:
     when = from_epoch(send_at)
     if when <= utcnow() + timedelta(seconds=30):
         raise BadRequest("Pick a time at least a minute from now")
@@ -725,7 +765,12 @@ async def schedule(ctx: Ctx, user: User, body: str, send_at: float) -> dict[str,
     if not body.strip():
         raise BadRequest("Empty message")
     s = ScheduledMessage(
-        couple_id=require_couple(user), user_id=user.id, kind="text", body=body.strip()[:4000], send_at=when
+        couple_id=require_couple(user),
+        user_id=user.id,
+        kind="text",
+        body=body.strip()[:4000],
+        send_at=when,
+        meta={"note": True} if note else {},
     )
     ctx.db.add(s)
     await ctx.db.commit()

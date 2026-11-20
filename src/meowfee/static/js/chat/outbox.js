@@ -2,6 +2,7 @@
 // unreachable) wait here and are sent when the connection returns. Each has a
 // client id, so a retry can never create a second copy on the server.
 import { post, bus } from "../core.js";
+import { notesMode } from "./thread.js";
 
 const KEY = "meowfee.chat.outbox";
 let items = load();
@@ -15,6 +16,8 @@ export const newId = () => (crypto.randomUUID?.() || `${Date.now()}${Math.random
 
 // Send a message body ({kind, body, meta, reply_to}); shows as pending until the server confirms.
 export async function queue(payload) {
+  // Written in your Notes: stays a note to yourself, whichever tab is open when it's sent.
+  if (notesMode()) payload = { ...payload, meta: { ...(payload.meta || {}), note: true } };
   const item = { ...payload, client_id: payload.client_id || newId(), created_at: Date.now() / 1000, status: "sending" };
   items.push(item); save();
   await attempt(item);

@@ -301,6 +301,9 @@ async def set_picture(ctx: Ctx, user: User, kind: str, content_type: str, body: 
     await _drop_old_picture(ctx, user, old)
     if kind == "avatar":
         await notify_partner(ctx, user, {"t": "profile"})
+        from . import social
+
+        await social.sync_avatar(ctx, user)
     return dict(user.profile)
 
 
@@ -314,6 +317,9 @@ async def clear_picture(ctx: Ctx, user: User, kind: str) -> dict[str, Any]:
     await _drop_old_picture(ctx, user, old)
     if kind == "avatar":
         await notify_partner(ctx, user, {"t": "profile"})
+        from . import social
+
+        await social.sync_avatar(ctx, user)
     return prof
 
 

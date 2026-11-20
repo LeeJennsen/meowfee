@@ -7,7 +7,9 @@ import { viewPhoto, uploadChatFile, compressImage } from "./media.js";
 import { pushSupported, pushOn, enablePush, disablePush } from "./push.js";
 import { emojiPicker } from "./emoji.js";
 import { avatarFill } from "../app/layout.js";
+import { tapProfile } from "../app/profile.js";
 import { quickRepliesEditor, insightsSheet } from "./extras.js";
+import { notesMode, threadQs } from "./thread.js";
 
 // [key, label, bubble colour] — Messenger-style chat themes
 export const THEMES = [["", "Strawberry", "#f0679a"], ["berry", "Berry", "#b0306a"], ["ocean", "Ocean", "#2f7fd8"], ["matcha", "Matcha", "#3f9e6c"],
@@ -21,7 +23,7 @@ const TIMERS = [[0, "Off"], [86400, "24 hours"], [604800, "7 days"], [7776000, "
 const TABS = [["media", "Media"], ["gif", "GIFs"], ["file", "Docs"], ["link", "Links"], ["voice", "Voice"], ["event", "Events"], ["checklist", "Lists"], ["starred", "Starred"], ["pinned", "Pinned"]];
 
 export function chatInfo(ctx) {
-  const p = store.partner;
+  const p = notesMode() ? null : store.partner;
   sheet(null, (close) => {
     const body = h("div.info-tab");
     const tabs = h("div.chips", TABS.map(([k, l]) => h("button.chip", { onclick: (e) => { tabs.querySelectorAll(".chip").forEach((c) => c.classList.remove("on")); e.target.classList.add("on"); load(k); } }, l)));
@@ -29,7 +31,7 @@ export function chatInfo(ctx) {
     async function load(k) {
       body.replaceChildren(h("small.muted", "Loading…"));
       const qs = k === "starred" ? "starred=true" : `kind=${k}`;
-      const rows = (await api(`/api/messages?limit=200&${qs}`).catch(() => [])).reverse();
+      const rows = (await api(`/api/messages?limit=200&${qs}${threadQs()}`).catch(() => [])).reverse();
       if (!rows.length) return body.replaceChildren(h("p.muted.center", { media: "No photos or videos yet.", file: "No documents yet.", link: "No links yet.", voice: "No voice messages yet.", starred: "Long-press a message and tap ⭐ Star to keep it here.", pinned: "Nothing pinned right now.", gif: "No GIFs yet.", event: "No events yet. Tap 📎 → Event to plan one.", checklist: "No lists yet. Tap 📎 → Checklist." }[k]));
       if (k === "gif") return body.replaceChildren(h("div.media-grid", rows.map((m) => h("button", { style: { backgroundImage: `url(/media/${m.meta.file})` }, onclick: () => go(m.id), "aria-label": "GIF" }))));
       if (k === "media") {
@@ -93,7 +95,7 @@ export function chatInfo(ctx) {
     }).catch(() => {});
 
     const box = h("div.chat-info",
-      p ? h("div.center", h("div.avatar.lg.you", { style: { margin: "0 auto" } }, avatarFill(p)), h("h2", p.display_name), h("small.muted", `@${p.username}`))
+      p ? h("div.center", tapProfile(h("div.avatar.lg.you", { style: { margin: "0 auto" } }, avatarFill(p)), "partner"), h("h2", p.display_name), h("small.muted", `@${p.username}`))
         : h("div.center", h("div.avatar.lg", { style: { margin: "0 auto" } }, "🔖"), h("h2", "Notes to self"), h("small.muted", "Only you can see these")),
       tabs, body,
       h("h3", "⏱ Disappearing messages"), h("small.muted", p ? "New messages vanish for both of you after this time. Tap 🔖 Keep in chat on any message to save it." : "New notes vanish after this time. Tap 🔖 Keep in chat on any note to save it."), timerChips,
