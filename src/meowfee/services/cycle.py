@@ -10,8 +10,11 @@ Who sees what: cycle logs are only ever their author's. Tracking needs explicit
 consent (recorded on the profile, `cycle_consent`). A partner gets a summary that
 the server works out here, and only the parts the tracker chose to share:
 phase & next period (the base), and optionally the fertile window, today's
-moods and today's symptoms. Raw logs (intimacy, notes, temperature, tests,
-discharge, the pill) are never shared.
+moods and today's symptoms. With the separate "full logs" choice the partner
+also gets the period history, cycle lengths and the last six months of day logs
+(flow, discharge, the pill, notes) so they can follow irregularities. Inside
+those logs, moods, symptoms and fertility signs (temperature, ovulation tests)
+still follow their own switches. Intimacy is never shared.
 """
 
 from __future__ import annotations
@@ -32,7 +35,14 @@ SHARE_EXTRAS = {
     "fertile": "cycle_share_fertile",
     "mood": "cycle_share_mood",
     "symptoms": "cycle_share_symptoms",
+    "logs": "cycle_share_logs",
 }
+# What "share my full logs" includes per day. Intimacy (`sex`) is never in it.
+LOG_FIELDS = ("flow", "discharge", "pill", "notes", "ended")
+# Day-log fields that also need their own sharing switch on.
+LOG_GATED = {"fertile": ("temp", "test"), "mood": ("moods",), "symptoms": ("symptoms",)}
+LOG_DAYS = 180
+IRREGULAR_SPREAD = 7  # days between the shortest and longest recent cycle
 # Profile keys about someone's cycle: never sent to their partner, wiped by "delete all".
 _OWN_KEYS = ("period_len", "luteal_len")
 
@@ -147,7 +157,35 @@ def shared_summary(days: list[dict[str, Any]], profile: dict[str, Any], today: d
         out["moods"] = [str(m) for m in (log.get("moods") or [])][:12]
     if profile.get(SHARE_EXTRAS["symptoms"]):
         out["symptoms"] = [str(m) for m in (log.get("symptoms") or [])][:30]
+    if profile.get(SHARE_EXTRAS["logs"]):
+        out["history"] = history(days, pred, today, profile)
     return out
+
+
+def history(
+    days: list[dict[str, Any]], pred: dict[str, Any], today: date, profile: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Period history, cycle lengths and recent day logs, for a partner who was given the full logs.
+    Moods, symptoms, temperature and tests are only in it when their own switch is on too."""
+    profile = profile or {}
+    gated = (f for key, fs in LOG_GATED.items() if profile.get(SHARE_EXTRAS[key]) for f in fs)
+    fields = LOG_FIELDS + tuple(gated)
+    cycles = pred["cycles"][-12:]
+    since = (today - timedelta(days=LOG_DAYS)).isoformat()
+    logs = []
+    for d in sorted(days, key=lambda x: str(x.get("day"))):
+        if str(d.get("day")) < since:
+            continue
+        row = {k: d[k] for k in fields if d.get(k) not in (None, "", [])}
+        if row:
+            logs.append({"day": d["day"], **row})
+    return {
+        "periods": [{"start": a.isoformat(), "end": b.isoformat(), "days": (b - a).days + 1} for a, b in pred["periods"][-12:]],
+        "cycles": cycles,
+        "avg_cycle": round(sum(cycles) / len(cycles)) if cycles else None,
+        "irregular": len(cycles) >= 3 and max(cycles) - min(cycles) > IRREGULAR_SPREAD,
+        "logs": logs,
+    }  # fmt: skip
 
 
 def local_today(ctx: Ctx) -> date:
@@ -193,6 +231,7 @@ async def set_tracking(ctx: Ctx, user: User, on: bool) -> None:
     else:
         prof["cycle_track"] = False
         prof["cycle_share"] = False
+        prof["cycle_share_logs"] = False
     user.profile = prof
     await _drop_legacy_shares(ctx, user)
     await ctx.db.commit()
