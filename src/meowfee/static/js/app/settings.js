@@ -56,9 +56,15 @@ export async function saveSharing(patchData) {
   bus.emit("sharing");
 }
 
-// One tap on the top bar: start or stop sharing your live location.
+// One tap on the top bar: start or stop sharing your live location (or resume it while paused).
 export async function toggleLocation() {
   try {
+    const paused = store.sharing.location && store.sharing.paused_until > Date.now() / 1000;
+    if (paused) {
+      await saveSharing({ paused_until: 0 });
+      toast("📍 Sharing your location again");
+      return;
+    }
     const turnOn = !store.sharing.location;
     if (turnOn && navigator.geolocation) {
       await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 15000 })).catch(() => {

@@ -230,7 +230,7 @@ export function sharingPill() {
 export function locationBtn() {
   const s = store.sharing || {};
   const on = !!s.location && !(s.paused_until > Date.now() / 1000);
-  const t = on ? "Sharing your location: tap to stop" : "Share your location";
+  const t = on ? "Sharing your location: tap to stop" : s.location ? "Location sharing paused: tap to resume" : "Share your location";
   return h("button.icon-btn.loc-btn" + (on ? ".on" : ""), { id: "loc-btn", onclick: toggleLocation, title: t, "aria-label": t, "aria-pressed": String(on) }, "📍");
 }
 export function updatePill() {
