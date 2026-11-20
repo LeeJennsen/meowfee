@@ -98,6 +98,12 @@ const PATHS = {
   rps: '<circle class="f" cx="6.5" cy="6.8" r="2.6"/><circle class="f" cx="6.5" cy="17.2" r="2.6"/><path d="M8.7 8.3 20 16.5M8.7 15.7 20 7.5"/>',
   word: '<path d="M3.5 18.5 7.6 6.5l4.1 12M5 14.5h5.2"/><path d="M14.8 9.2a2.6 2.6 0 1 1 3.7 2.4c-.7.3-1 .9-1 1.5v.7"/><path d="M17.5 17.8h.01" stroke-width="2.6"/>',
 
+  // ── chat bar ──
+  attach: '<path d="m19.5 11.5-7.2 7.2a4.5 4.5 0 0 1-6.4-6.4l7.6-7.6a3 3 0 0 1 4.2 4.2l-7.5 7.5a1.5 1.5 0 0 1-2.1-2.1l6.9-6.9"/>',
+  camera: '<path class="f" d="M4.5 7.5h3L9 5h6l1.5 2.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/>',
+  phone: '<path class="f" d="M6.5 3.8h2.8l1.5 4-2 1.4a11 11 0 0 0 5 5l1.4-2 4 1.5v2.8a1.8 1.8 0 0 1-1.9 1.8A15.5 15.5 0 0 1 4.7 5.7 1.8 1.8 0 0 1 6.5 3.8z"/>',
+  video: '<rect class="f" x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="m15.5 11 5-3v8l-5-3"/>',
+
   // ── actions ──
   add: '<path d="M12 5v14M5 12h14"/>',
   edit: '<path class="f" d="M4.2 19.8l.9-4.5L15.6 4.8a1.6 1.6 0 0 1 2.3 0l1.3 1.3a1.6 1.6 0 0 1 0 2.3L8.7 18.9z"/><path d="M13.6 6.8l3.6 3.6"/>',
@@ -222,6 +228,7 @@ export const ICON_EMOJI = {
   route: "🗺️", car: "🚗", walk: "🚶", bike: "🚲", navigate: "🧭", straight: "⬆️", "turn-left": "⬅️", "turn-right": "➡️", uturn: "↩️",
   roundabout: "🔄", flag: "🏁", voice: "🔊", mute: "🔇",
   fuel: "⛽", toilets: "🚻", parking: "🅿️", ev: "🔌", ferry: "⛴️", road: "🛣️", "arrow-up": "⬆️", "arrow-down": "⬇️", stop: "📍",
+  attach: "📎", camera: "📷", phone: "📞", video: "🎥", moods: "😊",
   sun: "☀️", thermo: "🌡️", flag: "🎌", slideshow: "▶️", "chevron-up": "ˆ",
 };
 
@@ -270,6 +277,14 @@ export function toolIcon(key, emoji = "", { style, cat } = {}) {
   const el = h(`span.ticon.ticon-${s}`, { "aria-hidden": "true", "data-cat": cat || CAT_OF[key] || "us" });
   el.innerHTML = svg(key, false);
   return el;
+}
+
+/**
+ * A plain drawn icon (never a coloured tile) in the user's icon style: the line drawing,
+ * or the emoji for "Classic emoji". For buttons that already have their own background.
+ */
+export function plainIcon(key, emoji = ICON_EMOJI[key] || "") {
+  return iconStyle() === "emoji" || !hasIcon(key) ? h("span.ticon.ticon-emoji", { "aria-hidden": "true" }, emoji) : icon(key);
 }
 
 /** A main place (home, chat, life, play…) in the user's icon style: tabs, side menu. */
