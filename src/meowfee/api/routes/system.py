@@ -13,9 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from meowfee.api.deps import CtxDep, UserDep, has_app_header
 from meowfee.core.errors import Forbidden
-from meowfee.services import foods, live, navigation, weather
+from meowfee.services import foods, learn, live, navigation, weather
 from meowfee.services import holidays as hol
-from meowfee.services import learn
 from meowfee.services import news as newsmod
 from meowfee.services import seasons as seasons_svc
 

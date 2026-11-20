@@ -74,7 +74,9 @@ def _page(p: dict[str, Any]) -> dict[str, Any]:
     return {
         "title": p.get("normalizedtitle") or p.get("title") or "",
         "text": (p.get("extract") or "")[:900],
-        "image": thumb if isinstance(thumb, str) and thumb.startswith("https://upload.wikimedia.org/") else None,
+        "image": thumb
+        if isinstance(thumb, str) and thumb.startswith("https://upload.wikimedia.org/")
+        else None,
         "url": ((p.get("content_urls") or {}).get("desktop") or {}).get("page"),
     }
 

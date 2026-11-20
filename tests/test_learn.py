@@ -58,11 +58,17 @@ def test_learn_sources(pair, monkeypatch):
 def test_recordings_and_flashcards_are_private(pair):
     a, b = pair
     f = "0" * 32 + ".weba"
-    r = a.post("/api/items/recording", json={"file": f, "duration": 3.2, "peaks": [10, 50], "title": "idea"}, headers=H)
+    r = a.post(
+        "/api/items/recording",
+        json={"file": f, "duration": 3.2, "peaks": [10, 50], "title": "idea"},
+        headers=H,
+    )
     assert r.status_code == 200, r.text
     assert r.json()["private"] is True
     assert a.post("/api/items/recording", json={"file": "../etc/passwd"}, headers=H).status_code in (400, 422)
-    c = a.post("/api/items/flashcard", json={"deck": "Malay", "front": "Kucing", "back": "Cat"}, headers=H).json()
+    c = a.post(
+        "/api/items/flashcard", json={"deck": "Malay", "front": "Kucing", "back": "Cat"}, headers=H
+    ).json()
     assert c["private"] is True
     assert b.get("/api/items/recording").json() == [] and b.get("/api/items/flashcard").json() == []
     assert len(a.get("/api/items/flashcard").json()) == 1
