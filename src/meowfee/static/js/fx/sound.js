@@ -197,7 +197,7 @@ export function catSound(kind) {
 /** A pet's voice: petVoice("dog", "meow") barks. */
 export function petVoice(species, kind) {
   const p = soundPrefs();
-  if (inCall || p.pets === false || document.visibilityState !== "visible") return;
+  if (inCall || playingNow.size > 0 || p.pets === false || document.visibilityState !== "visible") return;
   try { ((PET_VOICES[species] || PET_VOICES.cat)[kind] || CAT[kind])?.(); } catch {}
 }
 
@@ -478,22 +478,64 @@ function updateDuck() {
   ducked = on;
   if (musicBus && ctx) musicBus.gain.setTargetAtTime(on ? 0.0001 : (current ? musicLevel() : 0.0001), ctx.currentTime, on ? 0.25 : 1.2);
 }
-/** mediaPlaying("watch", true) while an embedded player (YouTube, Spotify) plays. */
-export function mediaPlaying(key, on) { on ? playingNow.add(key) : playingNow.delete(key); updateDuck(); }
+// Embedded players (YouTube, Spotify) can't be seen like <audio>/<video>, so they report in
+// with a way to pause them: one source plays at a time, whatever kind it is.
+const embedded = new Map();   // key -> the player ({ el, pause })
+/** mediaPlaying("watch", true, player) while an embedded player plays. */
+export function mediaPlaying(key, on, player) {
+  if (on) {
+    stopOthers(key);
+    playingNow.add(key);
+    if (player) embedded.set(key, player);
+  } else {
+    playingNow.delete(key);
+  }
+  updateDuck();
+}
 export const isMediaPlaying = () => playingNow.size > 0;
-if (typeof HTMLMediaElement !== "undefined") {
-  const origPlay = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function (...args) {
-    const el = this;
-    if (!el.__kmWatched && !el.dataset?.kmInternal) {
-      el.__kmWatched = true;
-      const off = () => { playingNow.delete(el); updateDuck(); };
-      el.addEventListener("pause", off); el.addEventListener("ended", off); el.addEventListener("emptied", off);
-      el.addEventListener("playing", () => { if (!el.muted && el.volume > 0) { playingNow.add(el); updateDuck(); } });
-      el.addEventListener("volumechange", () => { el.muted || el.volume === 0 ? off() : !el.paused && (playingNow.add(el), updateDuck()); });
+
+// A new source started: pause and close the previous one (an audiobook, radio, film, video…).
+// "km-superseded" lets a player close itself (e.g. the Entertainment mini player).
+// the same player seen twice (an embedded player showing a plain <video>) isn't "another" source
+const samePlayer = (a, b) => {
+  const pa = embedded.get(a), pb = embedded.get(b);
+  const elOf = (x, p) => (p ? p.el : x);
+  const ea = elOf(a, pa), eb = elOf(b, pb);
+  return ea instanceof Element && eb instanceof Element && (ea === eb || ea.contains(eb) || eb.contains(ea));
+};
+function stopOthers(keep) {
+  for (const o of [...playingNow]) {
+    if (o === keep || samePlayer(o, keep)) continue;
+    if (o instanceof HTMLMediaElement) {
+      o.pause();
+      o.dispatchEvent(new Event("km-superseded"));
+    } else {
+      try { embedded.get(o)?.pause(); } catch {}
     }
-    return origPlay.apply(el, args);
-  };
+    playingNow.delete(o);
+  }
+}
+const isInternal = (el) => el.dataset?.kmInternal;   // our own music/ringtones: not "media"
+function started(el) {
+  if (isInternal(el) || el.muted || el.volume === 0) return;
+  stopOthers(el);
+  playingNow.add(el); updateDuck();
+}
+function watch(el) {
+  if (el.__kmWatched || isInternal(el)) return;
+  el.__kmWatched = true;
+  const off = () => { playingNow.delete(el); updateDuck(); };
+  el.addEventListener("pause", off); el.addEventListener("ended", off); el.addEventListener("emptied", off);
+  el.addEventListener("playing", () => started(el));
+  el.addEventListener("volumechange", () => { el.muted || el.volume === 0 ? off() : !el.paused && started(el); });
+}
+if (typeof HTMLMediaElement !== "undefined") {
+  // media started from code (new Audio(), .play()) — including players not on the page
+  const origPlay = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function (...args) { watch(this); return origPlay.apply(this, args); };
+  // media started with its own controls (a film's ▶): media events don't bubble, but capture sees them
+  document.addEventListener("play", (e) => { if (e.target instanceof HTMLMediaElement) watch(e.target); }, true);
+  document.addEventListener("playing", (e) => { if (e.target instanceof HTMLMediaElement) started(e.target); }, true);
 }
 
 // While a call rings or is in progress: no music, effects or pet sounds.

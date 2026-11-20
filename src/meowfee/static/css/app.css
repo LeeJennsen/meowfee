@@ -2521,3 +2521,4 @@ body.reading { overflow: hidden; }
 .call .controls button .i, .chat-head .icon-btn .i, .composer .icon-btn .i { display: grid; place-items: center; }
 .call .controls button .i svg { width: 28px; height: 28px; }
 .chat-head .icon-btn .i svg, .composer .icon-btn .i svg { width: 22px; height: 22px; }
+.attach-item span .i, .attach-item span .i svg { width: 26px; height: 26px; color: var(--me-strong); }
