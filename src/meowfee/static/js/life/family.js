@@ -150,10 +150,10 @@ function treeSVG(people, focus, rel, hl) {
     const pic = p.photo ? `<clipPath id="c${p.id}"><circle cx="${px + 30}" cy="${py + HGT / 2}" r="20"/></clipPath><image href="/media/${esc(p.photo)}" x="${px + 10}" y="${py + HGT / 2 - 20}" width="40" height="40" preserveAspectRatio="xMidYMid slice" clip-path="url(#c${p.id})"/>`
       : `<circle cx="${px + 30}" cy="${py + HGT / 2}" r="20" class="ft-av ft-${p.gender || "x"}"/><text x="${px + 30}" y="${py + HGT / 2 + 6}" text-anchor="middle" class="ft-ini">${esc((p.name || "?").trim().charAt(0).toUpperCase())}</text>`;
     nodes.push(`<g class="ft-node${p.me ? " me" : ""}${p.died ? " gone" : ""}${p.id === hl ? " hl" : ""}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.name)}">
-      <rect x="${px}" y="${py}" width="${W}" height="${HGT}" rx="16"/>${pic}
-      <text x="${px + 58}" y="${py + 30}" class="ft-name">${esc(p.name.length > 12 ? p.name.slice(0, 11) + "…" : p.name)}</text>
+      <rect x="${px}" y="${py}" width="${W}" height="${HGT}" rx="16"/>${pic}<clipPath id="t${p.id}"><rect x="${px + 54}" y="${py}" width="${W - 60}" height="${HGT}"/></clipPath><g clip-path="url(#t${p.id})">
+      <text x="${px + 58}" y="${py + 30}" class="ft-name">${esc(fitText(p.name, 13))}</text>
       <text x="${px + 58}" y="${py + 48}" class="ft-sub">${esc(lifespan(p))}</text>
-      ${r ? `<text x="${px + 58}" y="${py + 65}" class="ft-rel">${esc(r.length > 16 ? r.slice(0, 15) + "…" : r)}</text>` : ""}</g>`);
+      ${r ? `<text x="${px + 58}" y="${py + 65}" class="ft-rel">${esc(fitText(r, 15))}</text>` : ""}</g></g>`);
   }
   const xsAll = people.map((p) => x.get(p.id)), ysAll = people.map((p) => y.get(p.id));
   const box = { x: Math.min(...xsAll) - 30, y: Math.min(...ysAll) - 30, w: Math.max(...xsAll) - Math.min(...xsAll) + W + 60, h: Math.max(...ysAll) - Math.min(...ysAll) + HGT + 60 };
@@ -173,6 +173,13 @@ function branchOf(g, id) {
 }
 const norm = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
 const matches = (p, q) => !q || norm([p.name, p.place, p.note].join(" ")).includes(norm(q));
+
+// Shorten to fit a card: wide (CJK) characters count double.
+function fitText(t, units) {
+  let n = 0, out = "";
+  for (const ch of String(t || "")) { n += /[\u2e80-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(ch) ? 2 : 1; if (n > units) return out.trimEnd() + "…"; out += ch; }
+  return out;
+}
 
 // ── the tool ────────────────────────────────────────────────────────────────
 export async function family(params, state, draw) {
@@ -255,11 +262,11 @@ function treeView(ctx, state) {
     ? h("div.ft-branch", h("span", "Branch of ", h("b.no-i18n", ctx.g.by.get(state.focus)?.name || "")),
       button("Whole tree", () => { state.focus = null; state.view = null; ctx.draw(); }, { icon: "tree", kind: "" }))
     : keys.length > 1 ? h("div.chips.ft-gens", keys.map((k, i) => h("button.chip", { type: "button", onclick: () => toGen(k) }, `Generation ${i + 1}`))) : null;
-  return h("div.ft", head,
-    wrap,
-    h("div.ft-ctl", h("button.icon-btn", { type: "button", "aria-label": "Zoom in", onclick: zoomBtn(1.25) }, "+"), h("button.icon-btn", { type: "button", "aria-label": "Zoom out", onclick: zoomBtn(0.8) }, "−"),
+  const ctl = h("div.ft-ctl", h("button.icon-btn", { type: "button", "aria-label": "Zoom in", onclick: zoomBtn(1.25) }, "+"), h("button.icon-btn", { type: "button", "aria-label": "Zoom out", onclick: zoomBtn(0.8) }, "−"),
       h("button.icon-btn", { type: "button", "aria-label": "Show everyone", title: "Show everyone", onclick: () => fit(null) }, "⤢"),
-      me ? h("button.icon-btn", { type: "button", "aria-label": "Centre on me", title: "Centre on me", onclick: () => fit(me.id) }, "◎") : null),
+      me ? h("button.icon-btn", { type: "button", "aria-label": "Centre on me", title: "Centre on me", onclick: () => fit(me.id) }, "◎") : null);
+  wrap.append(ctl);   // inside the frame, so the buttons sit in its corner
+  return h("div.ft", head, wrap,
     h("small.muted", "Drag to move, pinch or scroll to zoom, tap someone to see or add family."));
 }
 
@@ -314,8 +321,14 @@ function personSheet(p, ctx) {
     close = c;
     const age = ageOf(p);
     const canSibling = g.parents(p.id).length > 0;
+    const claim = p.me ? null : button("This is me", async () => {
+      try {
+        for (const q of ctx.people) if (q.me && q.id !== p.id && q.user_id === store.me.id) await saveItem("relative", q.id, { me: false });
+        await saveItem("relative", p.id, { me: true }); toast("Now everyone shows how they're related to you"); close(); ctx.draw();
+      } catch (e) { fail(e); }
+    }, { icon: "user" });
     const branchBtn = ctx.state ? button("Show their branch", () => { ctx.state.focus = p.id; ctx.state.hl = p.id; ctx.state.view = null; close(); ctx.draw(); }, { icon: "tree" }) : null;
-    return h("div.stack.ft-person", branchBtn,
+    return h("div.stack.ft-person", h("div.row.wrap", claim, branchBtn),
       h("div.ft-head", avatarOf(p, "xl"), h("div", h("h2.no-i18n", p.name), h("p.muted", [rel.get(p.id), lifespan(p), age != null ? (p.died ? `lived ${age} years` : `${age} years old`) : null].filter(Boolean).join(" · ")),
         p.place ? h("small.muted.no-i18n", `📍 ${p.place}`) : null)),
       p.note ? h("p.no-i18n.ft-note", p.note) : null,
@@ -365,12 +378,13 @@ function editSheet(p, ctx, how) {
       if (!st.name) return toast("Add a name");
       // "<1910", "before 1910", "c. 1950", "~1950": roughly, as old records often are
       const bm = st.born.match(/^(<|>|~|c\.?|ca\.?|about|before|after)?\s*(\d{4}(-\d{2}(-\d{2})?)?)$/i);
-      if (st.born && !bm) return toast("Born: a year (1965), a date (1965-04-21) or roughly (<1910, c. 1950)");
-      if (st.died && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(st.died)) return toast("Dates as a year (1965) or a date (1965-04-21)");
+      const keptBorn = p && st.born === `${p.born_approx || ""}${p.born || ""}`;
+      if (st.born && !bm && !keptBorn) return toast("Born: a year (1965), a date (1965-04-21) or roughly (<1910, c. 1950)");
+      if (st.died && st.died !== (p?.died || "") && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(st.died)) return toast("Dates as a year (1965) or a date (1965-04-21)");
       if (st.phone && !/^\+?[\d\s\-().]{3,30}$/.test(st.phone)) return toast("Phone: digits, spaces and + only");
       const pre = (bm?.[1] || "").toLowerCase();
       st.born_approx = pre === "<" || pre === "before" ? "<" : pre === ">" || pre === "after" ? ">" : pre ? "~" : "";
-      st.born = bm ? bm[2] : "";
+      if (keptBorn && !bm) { st.born_approx = p.born_approx || ""; st.born = p.born || ""; } else st.born = bm ? bm[2] : "";
       try {
         if (st.me) for (const q of ctx.people) if (q.me && q.id !== p?.id && q.user_id === store.me.id) await saveItem("relative", q.id, { me: false });
         if (p) { await saveItem("relative", p.id, st); close(); ctx.draw(); return; }
