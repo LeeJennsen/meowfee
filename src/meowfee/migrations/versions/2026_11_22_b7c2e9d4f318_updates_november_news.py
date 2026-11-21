@@ -6,7 +6,7 @@ Create Date: 2026-11-22 10:00:00
 """
 
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
 from alembic import op
@@ -179,6 +179,7 @@ def upgrade() -> None:
     for i, (day, kind, pinned, title, body) in enumerate(reversed(NEWS)):
         # same-day posts keep their order: later in the list = a little earlier in time
         at = datetime.fromisoformat(day).replace(hour=9, minute=i, tzinfo=UTC)
+        at = min(at, datetime.now(UTC) - timedelta(minutes=len(NEWS) - i))  # never dated in the future
         rows.append(
             {"title": title, "body": body, "kind": kind, "pinned": pinned, "created_at": at, "updated_at": at}
         )
