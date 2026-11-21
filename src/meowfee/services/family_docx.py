@@ -15,9 +15,19 @@ Family trees typed by hand are paragraphs, not tables, for example::
 
 How deep someone is in the tree comes from, in order: the paragraph's outline level
 (Word's "Heading N" styles), its list level (numbering), its indentation, and last the
-list markers people type ("First –", "1)", "a)") — a list that starts again at 1 is the
-children of the person just above. Each person's parents are the person above them and
-that person's spouse.
+list markers people type ("First –", "1)", "a)"):
+
+* a list that starts again at 1 is the children of the person just above;
+* "n)" continues the nearest list above whose last entry was "n-1)" — the nearest one,
+  never an older generation's list just because a "Children: N" count was used up
+  (counts in hand-typed trees are often wrong);
+* the explicit levels are cross-checked against the numbering and the counts.
+
+When the signals disagree, or can't decide (two lists could continue, a level is skipped,
+a parent has several spouses), the person is placed by the most local reading and marked
+``unsure`` with the reason, so the preview can ask instead of guessing silently. The other
+parent of a child is the parent's spouse: the one whose surname the child shares, else
+the one not marked divorced.
 """
 
 from __future__ import annotations
@@ -491,6 +501,8 @@ class Person:
     level: int = 0
     marker: tuple[str | None, int | None] = (None, None)
     line: int = 0
+    deceased: bool = False
+    why: str = ""  # why the place in the tree is unsure ("" when it isn't)
 
     def out(self) -> dict[str, Any]:
         note = "\n".join(self.notes)[:1000]
@@ -509,6 +521,10 @@ class Person:
             "parents": self.parents,
             "partners": self.partners,
             "spouse_of": self.spouse_of,
+            "lineage": "spouse" if self.spouse_of else "blood",
+            "living": "deceased" if self.died or self.deceased else "unknown",
+            "unsure": bool(self.why),
+            "why": self.why,
         }
 
 
@@ -595,6 +611,7 @@ class _Builder:
             s.notes += extra.get("notes", [])
             if extra.get("deceased"):
                 s.notes.append("Passed away")
+                s.deceased = True
             s.partners.append(p.key)
             p.partners.append(s.key)
             if extra.get("divorced"):
@@ -657,6 +674,7 @@ def parse_lines(lines: list[Line]) -> dict[str, Any]:
         p.notes += extra.get("notes", [])
         if extra.get("deceased"):
             p.notes.append("Passed away")
+            p.deceased = True
         if ln.outline is not None:
             p.level = ln.outline
         elif ln.ilvl is not None:
@@ -667,8 +685,7 @@ def parse_lines(lines: list[Line]) -> dict[str, Any]:
             p.level = -1  # decided from the markers below
         current = p
 
-    _levels_from_markers([p for p in b.people if p.spouse_of is None])
-    _link(b)
+    _structure(b)
     people = [p.out() for p in b.people]
     gens = {p["gen"] for p in people}
     incomplete = []
@@ -677,6 +694,8 @@ def parse_lines(lines: list[Line]) -> dict[str, Any]:
             listed = sum(1 for q in b.people if p.key in q.parents)
             if listed < p.kids_total:
                 incomplete.append({"key": p.key, "name": p.name, "listed": listed, "total": p.kids_total})
+            elif listed > p.kids_total:
+                b.warn(f"{p.name}: {listed} children listed, but the file says {p.kids_total}")
     if not people:
         raise DocxError("No people found. Each person needs a name line followed by lines like “Dob: 1950”.")
     return {
@@ -688,62 +707,137 @@ def parse_lines(lines: list[Line]) -> dict[str, Any]:
     }
 
 
-def _levels_from_markers(people: list[Person]) -> None:
-    """Fill in levels for people whose paragraphs didn't say: "1)" after someone starts their
-    children; "2)" continues the list that had "1)" (the deepest such list whose parent
-    doesn't have all their children yet); no marker at all is the top."""
-    stack: list[Person] = []  # the people above, one per level
-    kids: dict[str, int] = {}
+def _surnames(name: str) -> set[str]:
+    """What a name's family name could be: the first Chinese character, and the first and
+    last romanised words ("Ooi Su Yi" → ooi/yi, "Mary Yap" → mary/yap)."""
+    out = set()
+    cjk = CJK.search(name)
+    if cjk:
+        out.add(cjk.group(0))
+    words = re.findall(r"[A-Za-z]+", name)
+    if words:
+        out.add(words[0].lower())
+        if len(words) > 1:
+            out.add(words[-1].lower())
+    return out
+
+
+def _other_parent(parent: Person, child: Person, by: dict[str, Person]) -> tuple[list[str], str]:
+    """The child's other parent among `parent`'s spouses, and why that's unsure ("" if it isn't)."""
+    sp = parent.partners
+    if len(sp) <= 1:
+        return sp[:1], ""
+    mine = _surnames(child.name) - _surnames(parent.name)  # the parent's own surname says nothing
+    same = [k for k in sp if mine & _surnames(by[k].name)]
+    if len(same) == 1:
+        return same, ""
+    live = [k for k in sp if k not in parent.divorced]
+    if len(live) == 1:
+        return live, ""
+    return (live or sp)[:1], f"{parent.name} has {len(sp)} spouses; check who the other parent is"
+
+
+def _plausible(parent: Person | None, child: Person) -> bool | None:
+    """Could `parent` be `child`'s parent, going by birth years? None if a year is missing."""
+    if parent is None or not parent.born[:4].isdigit() or not child.born[:4].isdigit():
+        return None
+    return 13 <= int(child.born[:4]) - int(parent.born[:4]) <= 65
+
+
+def _structure(b: _Builder) -> None:
+    """Each person's level, parents and generation (see the module's docstring)."""
+    by = {p.key: p for p in b.people}
+    stack: list[Person] = []  # the line above the current person: stack[i] is stack[i + 1]'s parent
+    kids: dict[str | None, list[Person]] = {}  # parent key (None: the eldest) → children so far
     prev: Person | None = None
 
-    def full(i: int) -> bool:  # stack[i]'s parent has all the children it said it has
-        parent = stack[i - 1] if i > 0 else None
-        return bool(parent and parent.kids_total is not None and kids.get(parent.key, 0) >= parent.kids_total)
+    def parent_at(i: int) -> Person | None:
+        return stack[i - 1] if i > 0 else None
 
-    for p in people:
+    def full(q: Person | None) -> bool:
+        return bool(q and q.kids_total is not None and len(kids.get(q.key, [])) >= q.kids_total)
+
+    def ages_fit(i: int, p: Person) -> bool | None:
+        """Do birth years fit p being in the list stack[i] ends: their parent's, and the
+        sibling just before? None if they don't say."""
+        sib = stack[i]
+        sib_ok = None
+        if sib.born[:4].isdigit() and p.born[:4].isdigit():
+            sib_ok = abs(int(p.born[:4]) - int(sib.born[:4])) <= 22
+        votes = {_plausible(parent_at(i), p), sib_ok} - {None}
+        return None if not votes else all(votes)
+
+    def _pick(exact: list[int], p: Person) -> int:
+        """Which of the lists that could continue: the nearest, unless its parent already has
+        all their children (by the count) or is too young to be the parent (by birth years)."""
+
+        def score(j: int) -> float:
+            q = parent_at(exact[j])
+            s = 0.5 if j == 0 else 0.0
+            if q is not None and q.kids_total is not None:
+                s += -2 if full(q) else 1
+            s += {True: 1, False: -4, None: 0}[ages_fit(exact[j], p)]
+            return s
+
+        return exact[max(range(len(exact)), key=score)]  # ties go to the nearest
+
+    for p in (q for q in b.people if q.spouse_of is None):
         kind, n = p.marker
-        if p.level >= 0:
-            pass
-        elif prev is None:
-            p.level = 0
-        elif kind is None:
-            p.level = 0 if not stack else min(q.level for q in stack)
-        elif n == 1 or (kind == "bullet" and prev.marker[0] != "bullet"):
-            p.level = prev.level + 1
-        else:
-            same = [i for i in range(len(stack) - 1, -1, -1) if stack[i].marker[0] == kind]
-            exact = [i for i in same if n is None or stack[i].marker[1] == n - 1]
-            pick = next((i for i in exact if not full(i)), None)
-            pick = pick if pick is not None else next(iter(exact or same), None)
-            p.level = stack[pick].level if pick is not None else prev.level + 1
-        stack = [q for q in stack if q.level < p.level]
-        if stack:
-            kids[stack[-1].key] = kids.get(stack[-1].key, 0) + 1
-        stack.append(p)
-        prev = p
-
-
-def _link(b: _Builder) -> None:
-    by = {p.key: p for p in b.people}
-    above: list[Person] = []
-    for p in b.people:
-        if p.spouse_of is not None:
-            continue
-        while above and above[-1].level >= p.level:
-            above.pop()
-        if above:
-            parent = above[-1]
-            # the other parent: a spouse who isn't marked divorced (else the only spouse)
-            sp = [k for k in parent.partners if k not in parent.divorced] or (
-                parent.partners if len(parent.partners) == 1 else []
-            )
-            p.parents = [parent.key, *sp[:1]]
+        why = ""
+        if p.level < 0:  # nothing in the paragraph itself: the markers decide
+            if prev is None:
+                p.level = 0
+            elif kind is None:
+                p.level = 0
+                why = "no numbering or heading says where they belong"
+            elif n == 1 or (kind == "bullet" and prev.marker[0] != "bullet"):
+                p.level = prev.level + 1
+            else:
+                same = [i for i in range(len(stack) - 1, -1, -1) if stack[i].marker[0] == kind]
+                exact = [i for i in same if n is None or stack[i].marker[1] == n - 1]
+                pick = _pick(exact, p) if exact else (same[0] if same else None)
+                if pick is None:
+                    p.level = prev.level + 1
+                    why = f"numbered {n}, but there's no list here it continues"
+                else:
+                    p.level = stack[pick].level
+                    near = parent_at(exact[0]) if exact else None
+                    if not exact:
+                        why = f"numbered {n}, but the list above it ends at {stack[pick].marker[1]}"
+                    elif pick != exact[0] and ages_fit(exact[0], p) is not False:
+                        # only a count says they're not in the nearest list: counts can be wrong
+                        why = (
+                            f"could also be {near.name if near else ''}'s child (the file's counts disagree)"
+                        )
+                    elif (
+                        pick == exact[0]
+                        and len(exact) > 1
+                        and full(near)
+                        and any(ages_fit(i, p) is not False for i in exact[1:])
+                    ):
+                        why = f"{near.name if near else ''} would have more children than the file says"
+        while stack and stack[-1].level >= p.level:
+            stack.pop()
+        parent = stack[-1] if stack else None
+        if parent is not None and p.level > parent.level + 1 and not why:
+            why = "a level is skipped above them"
+        if not why and kind not in (None, "bullet") and n is not None and p.level >= 0:
+            want = len(kids.get(parent.key if parent else None, [])) + 1
+            if n != want and parent is not None:
+                why = f"numbered {n}, but is child {want} of {parent.name} here"
+        kids.setdefault(parent.key if parent else None, []).append(p)
+        if parent is not None:
+            other, doubt = _other_parent(parent, p, by)
+            p.parents = [parent.key, *other]
             p.gen = parent.gen + 1
+            why = why or doubt
         else:
             p.gen = 0
+        p.why = why
         for k in p.partners:
             by[k].gen = p.gen
-        above.append(p)
+        stack.append(p)
+        prev = p
 
 
 def parse_docx(data: bytes) -> dict[str, Any]:

@@ -713,6 +713,12 @@ class Relative(_Doc):
     media: Annotated[list[RelativeMedia], Field(max_length=40)] = []  # videos and voice recordings
     friend: int | None = None  # linked to a friend (their user id), checked on the server
     friend_by: int | None = None  # whose friend: set by the server, never by the app
+    died_approx: Literal["", "<", ">", "~"] = ""  # before / after / about the date in `died`
+    # living, deceased or unknown; "" (older people) means a death date says deceased, else living
+    living: Literal["", "living", "deceased", "unknown"] = ""
+    # blood: a child of people in this tree; spouse: married in (no parents here); "" = inferred
+    lineage: Literal["", "blood", "spouse"] = ""
+    about: Annotated[str, Field(max_length=5000)] = ""  # a longer life story, plain text
 
 
 class CycleDay(_Doc):

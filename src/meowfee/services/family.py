@@ -6,8 +6,10 @@ Who may do what in a tree, checked on every call:
   view   see the tree and its files, export it, keep a copy of it
   edit   also add, change and remove people (and restore them from the trash)
   admin  also share it (members and roles), rename it, empty the trash, delete it
-The owner is always an admin. While the tree is shared with the owner's space
-(`couple_id`), the partner is an editor, as before trees were their own thing.
+The owner is always an admin. The owner's partner is a member like anyone else, with
+the role an admin gives them; while the tree is shared with the owner's space
+(`couple_id`) a partner without a membership row yet (one who joined the space later)
+can edit, as before trees were their own thing. Nobody can give a role above their own.
 Someone with no access gets 404, as if the tree weren't there.
 """
 
@@ -31,6 +33,7 @@ from .context import Ctx
 
 KIND = "relative"
 ROLES = {"view": 1, "edit": 2, "admin": 3}
+BATCH = ("import", "merge")  # changes to many people at once, undone together
 
 
 # ── access ──────────────────────────────────────────────────────────────────
@@ -42,10 +45,11 @@ async def tree_role(ctx: Ctx, user: User, tree_id: int) -> str | None:
 def _role(tree: FamilyTree, m: FamilyMember | None, user: User) -> str | None:
     if tree.owner_id == user.id:
         return "admin"
-    role = m.role if m else None
-    if tree.couple_id and user.couple_id == tree.couple_id and ROLES.get(role or "", 0) < ROLES["edit"]:
-        role = "edit"
-    return role
+    if m:
+        return m.role
+    if tree.couple_id and user.couple_id == tree.couple_id:
+        return "edit"
+    return None
 
 
 async def _access(ctx: Ctx, user: User, tree_id: int, need: str = "view") -> tuple[FamilyTree, str]:
@@ -152,7 +156,28 @@ async def _new_tree(ctx: Ctx, user: User, name: str) -> FamilyTree:
     ctx.db.add(tree)
     await ctx.db.flush()
     ctx.db.add(FamilyMember(tree_id=tree.id, user_id=user.id, role="admin", created_at=utcnow()))
+    await _partner_rows(ctx, tree, user)
     return tree
+
+
+async def _partner_rows(ctx: Ctx, tree: FamilyTree, by: User | None) -> None:
+    """While a tree is shared with its owner's space, the partner is a member (edit to begin
+    with; an admin can change that)."""
+    if not tree.couple_id:
+        return
+    for uid in await ctx.db.scalars(
+        select(User.id).where(User.couple_id == tree.couple_id, User.id != tree.owner_id)
+    ):
+        if await ctx.db.get(FamilyMember, (tree.id, uid)) is None:
+            ctx.db.add(
+                FamilyMember(
+                    tree_id=tree.id,
+                    user_id=uid,
+                    role="edit",
+                    added_by=by.id if by else None,
+                    created_at=utcnow(),
+                )
+            )
 
 
 async def create_tree(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, Any]:
@@ -173,9 +198,17 @@ async def update_tree(ctx: Ctx, user: User, tree_id: int, body: dict[str, Any]) 
     if "name" in body:
         old, tree.name = tree.name, _name(body["name"])
         await _log(ctx, tree, user, "rename", f"Renamed “{old}” to “{tree.name}”")
-    if "partner" in body:  # share with the owner's space (their partner edits) or not
+    if "partner" in body:  # share with the owner's partner (a member who can edit) or not
         owner = await ctx.db.get(User, tree.owner_id)
+        if not body["partner"] and tree.couple_id:
+            for uid in await ctx.db.scalars(
+                select(User.id).where(User.couple_id == tree.couple_id, User.id != tree.owner_id)
+            ):
+                m = await ctx.db.get(FamilyMember, (tree.id, uid))
+                if m:
+                    await ctx.db.delete(m)
         tree.couple_id = owner.couple_id if body["partner"] and owner else None
+        await _partner_rows(ctx, tree, user)
         await _log(
             ctx, tree, user, "share", "Shared with the owner's partner" if tree.couple_id else "Unshared"
         )
@@ -216,11 +249,12 @@ async def list_members(ctx: Ctx, user: User, tree_id: int) -> dict[str, Any]:
     }
     rows[tree.owner_id] = "admin"
     partners = set()
-    if tree.couple_id:
-        for u in await ctx.db.scalars(select(User.id).where(User.couple_id == tree.couple_id)):
-            if u not in rows or ROLES[rows[u]] < ROLES["edit"]:
-                rows[u] = "edit"
-            partners.add(u)
+    owner = await ctx.db.get(User, tree.owner_id)
+    if owner and owner.couple_id:  # the owner's partner, marked (a member like anyone else)
+        for u in await ctx.db.scalars(select(User.id).where(User.couple_id == owner.couple_id)):
+            if u in rows or tree.couple_id == owner.couple_id:
+                rows.setdefault(u, "edit")
+                partners.add(u)
     users = {u.id: u for u in await ctx.db.scalars(select(User).where(User.id.in_(list(rows))))}
     out = [
         {
@@ -238,17 +272,19 @@ async def list_members(ctx: Ctx, user: User, tree_id: int) -> dict[str, Any]:
     return {"members": out, "role": role}
 
 
-def _want_role(body: dict[str, Any]) -> str:
+def _want_role(body: dict[str, Any], mine: str = "admin") -> str:
     role = body.get("role")
     if role not in ROLES:
         raise BadRequest("role: admin, edit or view")
+    if ROLES[str(role)] > ROLES[mine]:
+        raise Forbidden("You can't give a role above your own")
     return str(role)
 
 
 async def add_member(ctx: Ctx, user: User, tree_id: int, body: dict[str, Any]) -> dict[str, Any]:
     """Share the tree with one of your friends (accepted, and neither has blocked the other)."""
-    tree, _ = await _access(ctx, user, tree_id, "admin")
-    role = _want_role(body)
+    tree, mine = await _access(ctx, user, tree_id, "admin")
+    role = _want_role(body, mine)
     try:
         uid = int(body.get("user_id"))
     except (TypeError, ValueError):
@@ -274,13 +310,18 @@ async def add_member(ctx: Ctx, user: User, tree_id: int, body: dict[str, Any]) -
 
 
 async def update_member(ctx: Ctx, user: User, tree_id: int, uid: int, body: dict[str, Any]) -> dict[str, Any]:
-    tree, _ = await _access(ctx, user, tree_id, "admin")
-    role = _want_role(body)
+    tree, mine = await _access(ctx, user, tree_id, "admin")
+    role = _want_role(body, mine)
     m = await ctx.db.get(FamilyMember, (tree.id, uid))
-    if uid == tree.owner_id or not m:
-        raise BadRequest("The owner stays an admin" if uid == tree.owner_id else "They're not a member")
-    m.role = role
     target = await ctx.db.get(User, uid)
+    if uid == tree.owner_id:
+        raise BadRequest("The owner stays an admin")
+    if not m and target and tree.couple_id and target.couple_id == tree.couple_id:
+        m = FamilyMember(tree_id=tree.id, user_id=uid, role=role, added_by=user.id, created_at=utcnow())
+        ctx.db.add(m)  # the partner, who had no row yet
+    if not m:
+        raise BadRequest("They're not a member")
+    m.role = role
     await _log(ctx, tree, user, "share", f"{target.display_name if target else 'Someone'} can now {role}")
     await ctx.db.commit()
     return await list_members(ctx, user, tree.id)
@@ -292,9 +333,14 @@ async def remove_member(ctx: Ctx, user: User, tree_id: int, uid: int) -> dict[st
     if uid == tree.owner_id:
         raise BadRequest("The owner can't leave their own tree")
     m = await ctx.db.get(FamilyMember, (tree.id, uid))
+    target = await ctx.db.get(User, uid)
+    if target and tree.couple_id and target.couple_id == tree.couple_id:
+        tree.couple_id = None  # the partner leaves (or is taken off): no longer shared with the space
+        if not m:
+            await _log(ctx, tree, user, "share", f"{target.display_name} was removed")
+            await ctx.db.commit()
     if m:
         await ctx.db.delete(m)
-        target = await ctx.db.get(User, uid)
         await _log(ctx, tree, user, "share", f"{target.display_name if target else 'Someone'} was removed")
         await ctx.db.commit()
     if uid == user.id:
@@ -501,7 +547,8 @@ async def history(ctx: Ctx, user: User, tree_id: int, limit: int = 200) -> dict[
                 "action": r.action,
                 "summary": r.summary,
                 "person_id": r.person_id,
-                "undo": r.action == "edit" and r.before is not None,
+                "undo": r.before is not None
+                and (r.action == "edit" or (r.action in BATCH and not r.before.get("undone"))),
             }
             for r in rows
         ]
@@ -512,6 +559,8 @@ async def revert(ctx: Ctx, user: User, tree_id: int, change_id: int) -> dict[str
     """Put a person back the way they were before a change."""
     tree, _ = await _access(ctx, user, tree_id, "edit")
     ch = await ctx.db.get(FamilyChange, change_id)
+    if ch and ch.tree_id == tree.id and ch.action in BATCH and ch.before:
+        return await _undo_batch(ctx, user, tree, ch)
     if not ch or ch.tree_id != tree.id or ch.action != "edit" or not ch.before or not ch.person_id:
         raise NotFound("Not found")
     p = await ctx.db.get(FamilyPerson, ch.person_id)
@@ -602,31 +651,16 @@ async def export(ctx: Ctx, user: User, tree_id: int, fmt: str) -> tuple[str, str
 
 
 async def import_json(ctx: Ctx, user: User, raw: dict[str, Any]) -> dict[str, Any]:
-    """A new tree from a JSON export. Files and friend links aren't brought in (they belong to
-    someone's account); everything else is: names, dates, places, phones, notes and links."""
+    """A new tree from a JSON family file (see family_export for the format). Files and
+    friend links aren't brought in (they belong to someone's account)."""
     try:
-        doc = family_export.read_json(raw)
-    except ValueError as e:
+        prev = family_export.read_json(raw)
+    except family_export.FileError as e:
         raise BadRequest(str(e)) from None
-    tree = await _new_tree(ctx, user, _name(doc["name"], "Imported family"))
-    now = utcnow()
-    made: dict[Any, FamilyPerson] = {}
-    for key, _ in doc["people"]:
-        p = FamilyPerson(tree_id=tree.id, user_id=user.id, data={}, created_at=now, updated_at=now)
-        ctx.db.add(p)
-        made[key] = p
-    await ctx.db.flush()
-    for key, d in doc["people"]:
-        d = dict(d)
-        d["parents"] = [made[x].id for x in d.get("parents") or [] if x in made and x != key][:2]
-        d["partners"] = [made[x].id for x in d.get("partners") or [] if x in made and x != key][:6]
-        try:
-            made[key].data = validate_item(KIND, d)
-        except ItemValidationError as e:
-            raise BadRequest(f"{d.get('name', '')}: {e}") from None
-    await _log(ctx, tree, user, "import", f"Imported {len(made)} people from a file")
-    await ctx.db.commit()
-    return await _tree_out(ctx, tree, "admin")
+    r = await confirm_import(
+        ctx, user, None, {"name": prev["title"] or "Imported family", "people": prev["people"]}
+    )
+    return r["tree"]
 
 
 # ── the friends people in a tree are linked to ──────────────────────────────
@@ -654,28 +688,76 @@ async def linked_friends(ctx: Ctx, user: User, tree_id: int) -> dict[str, Any]:
     return {"friends": out}
 
 
-# ── importing from Word ─────────────────────────────────────────────────────
+# ── importing (Word, GEDCOM, JSON) ───────────────────────────────────────────
+MAX_IMPORT_BYTES = family_docx.MAX_DOCX_BYTES
+CJK_RX = re.compile(r"[㐀-鿿豈-﫿]+")
+
+
 def _norm(name: str) -> str:
     return re.sub(r"\s+", " ", (name or "")).strip().casefold()
+
+
+def name_parts(name: str) -> set[str]:
+    """The ways a name can match another: its Chinese characters, and its romanised words in
+    any order ("黄文 Wong Man" → {"黄文", "man wong"}), each on its own."""
+    n = _norm(name)
+    out = set()
+    cjk = "".join(CJK_RX.findall(n))
+    if cjk:
+        out.add(cjk)
+    words = sorted(re.findall(r"[^\W\d_]+", CJK_RX.sub(" ", n)))
+    if words:
+        out.add(" ".join(words))
+    return out or ({n} if n else set())
 
 
 def _match_key(name: str, born: str) -> tuple[str, str]:
     return _norm(name), (born or "")[:4]
 
 
-async def preview_import(ctx: Ctx, user: User, tree_id: int, body: bytes) -> dict[str, Any]:
-    """Read a .docx and say who's in it (nothing is saved). People already in the tree
-    (same name and birth year) are marked with `exists`."""
-    tree, _ = await _access(ctx, user, tree_id, "edit")
-    if len(body) > family_docx.MAX_DOCX_BYTES:
-        raise TooLarge(f"Word files can be up to {family_docx.MAX_DOCX_BYTES // (1024 * 1024)} MB")
+def parse_file(data: bytes) -> dict[str, Any]:
+    """Any family file (Word, GEDCOM or JSON, told apart by what's in it) as a preview."""
+    kind = family_export.detect(data)
     try:
-        out = family_docx.parse_docx(body)
-    except family_docx.DocxError as e:
+        if kind == "docx":
+            out = family_docx.parse_docx(data)
+        elif kind == "json":
+            import json
+
+            try:
+                raw = json.loads(data.decode("utf-8-sig"))
+            except UnicodeDecodeError:
+                raise BadRequest("The JSON file should be saved as UTF-8 text") from None
+            except json.JSONDecodeError as e:
+                raise BadRequest(
+                    f"The JSON can't be read: line {e.lineno}, column {e.colno}: {e.msg}"
+                ) from None
+            out = family_export.read_json(raw)
+        elif kind == "ged":
+            out = family_export.read_gedcom(data)
+        else:
+            raise BadRequest("Choose a family file: Word (.docx), GEDCOM (.ged) or JSON (.json)")
+    except (family_docx.DocxError, family_export.FileError) as e:
         raise BadRequest(str(e)) from None
-    have = {
-        _match_key(p.data.get("name", ""), p.data.get("born", "")): p.id for p in await _people(ctx, tree.id)
-    }
+    out["format"] = kind
+    blank = family_export._blank("", "")
+    out["people"] = [{**blank, **p} for p in out["people"]]
+    return out
+
+
+async def preview_import(ctx: Ctx, user: User, tree_id: int | None, body: bytes) -> dict[str, Any]:
+    """Read a family file and say who's in it (nothing is saved). Into an existing tree,
+    people already there (same name and birth year) are marked with `exists`."""
+    tree = (await _access(ctx, user, tree_id, "edit"))[0] if tree_id is not None else None
+    if len(body) > MAX_IMPORT_BYTES:
+        raise TooLarge(f"Files can be up to {MAX_IMPORT_BYTES // (1024 * 1024)} MB")
+    out = parse_file(body)
+    have = {}
+    if tree is not None:
+        have = {
+            _match_key(p.data.get("name", ""), p.data.get("born", "")): p.id
+            for p in await _people(ctx, tree.id)
+        }
     for p in out["people"]:
         p["exists"] = have.get(_match_key(p["name"], p["born"]))
     return out
@@ -691,9 +773,13 @@ class ImportPerson(BaseModel):
     born: str = ""
     born_approx: str = ""
     died: str = ""
+    died_approx: str = ""
+    living: str = ""
+    lineage: str = ""
     place: Annotated[str, Field(max_length=80)] = ""
     phone: str = ""
     note: Annotated[str, Field(max_length=1000)] = ""
+    about: Annotated[str, Field(max_length=5000)] = ""
     kids_total: int | None = None
     parents: Annotated[list[Key], Field(max_length=2)] = []
     partners: Annotated[list[Key], Field(max_length=6)] = []
@@ -701,21 +787,30 @@ class ImportPerson(BaseModel):
 
 
 class ImportIn(BaseModel):
-    people: Annotated[list[ImportPerson], Field(min_length=1, max_length=family_docx.MAX_PEOPLE)]
+    people: Annotated[list[ImportPerson], Field(min_length=1, max_length=family_export.MAX_PEOPLE)]
+    name: Annotated[str, Field(max_length=80)] = ""
 
 
-FILL = ("gender", "born", "born_approx", "died", "place", "phone", "kids_total", "note")
+FILL = (
+    "gender", "born", "born_approx", "died", "died_approx", "living", "lineage", "place", "phone",
+    "kids_total", "note", "about",
+)  # fmt: skip
 
 
-async def confirm_import(ctx: Ctx, user: User, tree_id: int, raw: dict[str, Any]) -> dict[str, Any]:
-    """Add the previewed people to the tree. Someone already there (same name and birth
-    year) isn't added again: their empty fields are filled in and the new links join them."""
-    tree, _ = await _access(ctx, user, tree_id, "edit")
+async def confirm_import(ctx: Ctx, user: User, tree_id: int | None, raw: dict[str, Any]) -> dict[str, Any]:
+    """Add the previewed people to the tree (or, with no tree, to a new one called `name`).
+    Someone already there (same name and birth year) isn't added again: their empty fields
+    are filled in and the new links join them. It can be undone from the history."""
     try:
         body = ImportIn.model_validate(raw)
     except ValidationError as e:
         first = e.errors()[0]
         raise BadRequest(f"{'.'.join(str(x) for x in first['loc'])}: {first['msg']}") from None
+    if tree_id is None:
+        tree = await _new_tree(ctx, user, _name(body.name, "Imported family"))
+        await _log(ctx, tree, user, "create", f"Started “{tree.name}”")
+    else:
+        tree = (await _access(ctx, user, tree_id, "edit"))[0]
     people = [p for p in body.people if not p.skip]
     keys = {p.key for p in people}
     if len(keys) != len(people):
@@ -725,14 +820,16 @@ async def confirm_import(ctx: Ctx, user: User, tree_id: int, raw: dict[str, Any]
     target: dict[str, FamilyPerson] = {}
     created: list[FamilyPerson] = []
     matched: list[FamilyPerson] = []
+    before: dict[str, Any] = {}
     now = utcnow()
     for p in people:
         doc = {k: v for k, v in p.model_dump().items() if k in ("name", *FILL) and v not in (None, "")}
         k = _match_key(p.name, p.born)
         if k in have:
             item = have[k]
-            if item not in matched:
+            if item not in matched and item not in created:
                 matched.append(item)
+                before[str(item.id)] = dict(item.data or {})
             target[p.key] = item
             continue
         try:
@@ -778,6 +875,8 @@ async def confirm_import(ctx: Ctx, user: User, tree_id: int, raw: dict[str, Any]
             if other is not None and item.id not in (other.data or {}).get("partners", []):
                 ps = list((other.data or {}).get("partners") or [])
                 if len(ps) < 6:
+                    if other not in created and str(other.id) not in before:
+                        before[str(other.id)] = dict(other.data or {})
                     other.data = {**(other.data or {}), "partners": [*ps, item.id]}
                     changed[id(other)] = other
     for item in changed.values():
@@ -787,11 +886,257 @@ async def confirm_import(ctx: Ctx, user: User, tree_id: int, raw: dict[str, Any]
             raise BadRequest(f"{item.data.get('name', '')}: {e}") from None
         item.updated_at = now
     await _log(
-        ctx, tree, user, "import", f"Imported {len(created)} people from Word ({len(matched)} matched)"
+        ctx,
+        tree,
+        user,
+        "import",
+        f"Imported {len(created)} people from a file ({len(matched)} matched)",
+        before={"created": [i.id for i in created], "changed": before},
     )
     await ctx.db.commit()
     return {
+        "tree": await _tree_out(
+            ctx, tree, "admin" if tree_id is None else (await _access(ctx, user, tree.id))[1]
+        ),
         "created": len(created),
         "matched": len(matched),
         "people": [person_out(i, user) for i in changed.values()],
     }
+
+
+# ── merging another tree into this one ───────────────────────────────────────
+def _born_year(d: dict[str, Any]) -> int | None:
+    y = str(d.get("born") or "")[:4]
+    return int(y) if y.isdigit() else None
+
+
+def match_people(theirs: list[dict[str, Any]], ours: list[dict[str, Any]]) -> list[tuple[int, int, float]]:
+    """Who in `theirs` is someone already in `ours`: (their id, our id, score), each person
+    at most once. A match needs the same name (the Chinese or the romanised part, in any
+    order) and birth years that agree (within a year, or five if either is approximate);
+    the same parents' names make it surer, different ones less sure."""
+    t_names = {p["id"]: p.get("name", "") for p in theirs}
+    o_names = {p["id"]: p.get("name", "") for p in ours}
+
+    def parent_names(p: dict[str, Any], names: dict[int, str]) -> set[str]:
+        return {x for q in p.get("parents") or [] for x in name_parts(names.get(q, ""))}
+
+    o_parts = [(o, name_parts(o.get("name", ""))) for o in ours]
+    found = []
+    for t in theirs:
+        tp = name_parts(t.get("name", ""))
+        for o, op in o_parts:
+            if not tp & op:
+                continue
+            score = 2.0
+            yt, yo = _born_year(t), _born_year(o)
+            if yt and yo:
+                tol = 5 if (t.get("born_approx") or o.get("born_approx")) else 1
+                if abs(yt - yo) > tol:
+                    continue
+                score += 2 if yt == yo else 1
+            pt, po = parent_names(t, t_names), parent_names(o, o_names)
+            if pt and po:
+                score += 2 if pt & po else -1.5
+            found.append((score, t["id"], o["id"]))
+    found.sort(key=lambda x: -x[0])
+    used_t: set[int] = set()
+    used_o: set[int] = set()
+    out = []
+    for score, tid, oid in found:
+        if tid not in used_t and oid not in used_o:
+            used_t.add(tid)
+            used_o.add(oid)
+            out.append((tid, oid, score))
+    return out
+
+
+async def merge_preview(ctx: Ctx, user: User, tree_id: int, src_id: int) -> dict[str, Any]:
+    """What merging tree `src_id` into this one would do: who matches whom, who's new."""
+    tree, _ = await _access(ctx, user, tree_id, "admin")
+    src, src_role = await _access(ctx, user, src_id)
+    if src.id == tree.id:
+        raise BadRequest("Pick a different tree to merge in")
+    theirs = [person_out(p, user) for p in await _people(ctx, src.id)]
+    ours = [person_out(p, user) for p in await _people(ctx, tree.id)]
+    pairs = match_people(theirs, ours)
+    t_by = {p["id"]: p for p in theirs}
+    o_by = {p["id"]: p for p in ours}
+    paired = {tid for tid, _, _ in pairs}
+    return {
+        "source": await _tree_out(ctx, src, src_role),
+        "pairs": [{"source": t_by[t], "target": o_by[o], "sure": sc >= 3} for t, o, sc in pairs],
+        "new": [p for p in theirs if p["id"] not in paired],
+        "target": [{"id": p["id"], "name": p["name"], "born": p.get("born", "")} for p in ours],
+    }
+
+
+def _join_text(a: str, b: str, limit: int) -> tuple[str, str]:
+    """(joined, left over) for keeping both notes: b after a, unless it's already there."""
+    a, b = (a or "").strip(), (b or "").strip()
+    if not b or b in a:
+        return a, ""
+    if not a:
+        return b[:limit], b[limit:]
+    joined = f"{a}\n\n{b}"
+    return (joined, "") if len(joined) <= limit else (a, b)
+
+
+MERGE_FILL = ("gender", "died", "died_approx", "place", "phone", "kids_total", "lineage")
+
+
+async def merge(ctx: Ctx, user: User, tree_id: int, body: dict[str, Any]) -> dict[str, Any]:
+    """Merge another tree you can see into this one (you're its admin): matched people become
+    one (empty fields filled in, both notes kept), everyone else is copied in with their
+    links, photos and recordings, and two people can be made partners. The other tree isn't
+    changed. Undo it from the history."""
+    tree, _ = await _access(ctx, user, tree_id, "admin")
+    try:
+        src_id = int(body.get("source"))
+    except (TypeError, ValueError):
+        raise BadRequest("source: the tree to merge in") from None
+    src, _ = await _access(ctx, user, src_id)
+    if src.id == tree.id:
+        raise BadRequest("Pick a different tree to merge in")
+    theirs = {p.id: p for p in await _people(ctx, src.id)}
+    ours = {p.id: p for p in await _people(ctx, tree.id)}
+    skip = {x for x in body.get("skip") or [] if isinstance(x, int)}
+    pairs: dict[int, int] = {}
+    for pair in body.get("pairs") or []:
+        if not (isinstance(pair, list) and len(pair) == 2 and all(isinstance(x, int) for x in pair)):
+            raise BadRequest("pairs: [[their id, our id], …]")
+        t, o = pair
+        if t not in theirs or o not in ours or t in pairs or o in pairs.values():
+            raise BadRequest("pairs: each person can be matched once, to someone in this tree")
+        pairs[t] = o
+    now = utcnow()
+    to: dict[int, FamilyPerson] = {}
+    created: list[FamilyPerson] = []
+    for t in theirs:
+        if t in skip and t not in pairs:
+            continue
+        if t in pairs:
+            to[t] = ours[pairs[t]]
+        else:
+            q = FamilyPerson(tree_id=tree.id, user_id=user.id, data={}, created_at=now, updated_at=now)
+            ctx.db.add(q)
+            to[t] = q
+            created.append(q)
+    await ctx.db.flush()
+    files: dict[str, str | None] = {}
+
+    async def copy(name: str) -> str | None:
+        if name not in files:
+            files[name] = await _copy_file(ctx, user, name, tree) if await _file_of(ctx, name, src) else None
+        return files[name]
+
+    i_am_here = any((p.data or {}).get("me_user") == user.id for p in ours.values())
+    before: dict[str, Any] = {}
+    for t, s in theirs.items():
+        if t not in to:
+            continue
+        q = to[t]
+        sd = dict(s.data or {})
+        links = {
+            k: [to[x].id for x in sd.get(k) or [] if x in to and to[x] is not q]
+            for k in ("parents", "partners")
+        }
+        media = []
+        for m in sd.get("media") or []:
+            new = await copy(str(m.get("file") or ""))
+            if new:
+                media.append({**m, "file": new})
+        photo = await copy(sd["photo"]) if sd.get("photo") else None
+        if q in created:
+            d = {**sd, **links, "media": media, "photo": photo or ""}
+            if d.get("me_user") != user.id or i_am_here:
+                d["me_user"] = None
+        else:
+            before[str(q.id)] = dict(q.data or {})
+            d = dict(q.data or {})
+            for f in MERGE_FILL:
+                if d.get(f) in (None, "") and sd.get(f) not in (None, ""):
+                    d[f] = sd[f]
+            if not d.get("born") and sd.get("born"):
+                d["born"], d["born_approx"] = sd["born"], sd.get("born_approx", "")
+            if d.get("living") in (None, "", "unknown") and sd.get("living") in ("living", "deceased"):
+                d["living"] = sd["living"]
+            d["note"], extra = _join_text(d.get("note", ""), sd.get("note", ""), 1000)
+            d["about"], _ = _join_text(
+                d.get("about", ""), "\n\n".join(x for x in (extra, sd.get("about")) if x), 5000
+            )
+            if not d.get("photo") and photo:
+                d["photo"] = photo
+            have = {m.get("file") for m in d.get("media") or []}
+            d["media"] = [*(d.get("media") or []), *(m for m in media if m["file"] not in have)][:40]
+            if sd.get("me_user") == user.id and not i_am_here:
+                d["me_user"] = user.id
+            for k, most in (("parents", 2), ("partners", 6)):
+                d[k] = list(dict.fromkeys([*(d.get(k) or []), *links[k]]))[:most]
+        q.data = d
+    # partners both ways, then the couple the merge brings together
+    pick = body.get("link")
+    couple: list[FamilyPerson] = []
+    if pick:
+        if not (isinstance(pick, list) and len(pick) == 2):
+            raise BadRequest("link: two people to make partners")
+        for ref in pick:
+            side, _, num = str(ref).partition(":")
+            who = (to.get(int(num)) if side == "s" else ours.get(int(num))) if num.isdigit() else None
+            if who is None:
+                raise BadRequest("link: pick two people who'll be in the tree")
+            couple.append(who)
+        if couple[0] is couple[1]:
+            raise BadRequest("link: pick two different people")
+    everyone = {p.id: p for p in [*ours.values(), *created]}
+    pairs_of = [
+        (a, b)
+        for a in everyone.values()
+        for b in (everyone.get(x) for x in (a.data or {}).get("partners") or [])
+    ]
+    if couple:
+        pairs_of.append((couple[0], couple[1]))
+    for a, b in pairs_of:
+        for x, y in ((a, b), (b, a)):
+            if x is None or y is None:
+                continue
+            ps = list((x.data or {}).get("partners") or [])
+            if y.id not in ps and len(ps) < 6:
+                if x not in created and str(x.id) not in before:
+                    before[str(x.id)] = dict(x.data or {})
+                x.data = {**(x.data or {}), "partners": [*ps, y.id]}
+    for q in [*created, *(ours[int(k)] for k in before)]:
+        q.data = _valid(q.data)
+        _check_size(ctx, q.data)
+        q.updated_at = now
+    await _log(
+        ctx,
+        tree,
+        user,
+        "merge",
+        f"Merged “{src.name}” in: {len(created)} added, {len(pairs)} matched",
+        before={"created": [q.id for q in created], "changed": before},
+    )
+    await ctx.db.commit()
+    return {"created": len(created), "matched": len(pairs)}
+
+
+async def _undo_batch(ctx: Ctx, user: User, tree: FamilyTree, ch: FamilyChange) -> dict[str, Any]:
+    """Undo an import or a merge: the people it added go to the trash (restorable), the
+    people it changed go back to how they were."""
+    b = dict(ch.before or {})
+    if b.get("undone"):
+        raise BadRequest("That was already undone")
+    now = utcnow()
+    for pid in b.get("created") or []:
+        p = await ctx.db.get(FamilyPerson, pid)
+        if p and p.tree_id == tree.id and p.deleted_at is None:
+            p.deleted_at, p.deleted_by = now, user.id
+    for pid, data in (b.get("changed") or {}).items():
+        p = await ctx.db.get(FamilyPerson, int(pid))
+        if p and p.tree_id == tree.id:
+            p.data, p.updated_at = _valid(dict(data)), now
+    ch.before = {**b, "undone": True}
+    await _log(ctx, tree, user, "revert", f"Undid: {ch.summary}"[:200])
+    await ctx.db.commit()
+    return {"ok": True}
