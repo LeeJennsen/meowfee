@@ -23,8 +23,10 @@ services:
     environment:
       MEOWFEE_DOMAIN: ${MEOWFEE_DOMAIN:-localhost}
       CADDY_TLS: ${CADDY_TLS:-internal}
+      MEOWFEE_SITE_DOMAIN: ${MEOWFEE_SITE_DOMAIN:-http://site.localhost}   # the website in site/ (optional)
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv/site:ro
       - caddy_data:/data
       - caddy_config:/config
     deploy:

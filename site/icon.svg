@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Meowfee">
+  <!-- Meowfee mark: a cat-eared mug, steam rising into one small red heart.
+       Muji palette: light oak, off-white porcelain, charcoal line. Full-bleed background;
+       artwork stays inside the maskable safe zone (radius 205 around the centre). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e6d6bc"/>
+      <stop offset="1" stop-color="#d3bc9a"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g stroke="#3a3632" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- steam + heart -->
+    <path d="M256 190c-18-16 16-30-2-48" fill="none" stroke-width="9"/>
+    <path d="M256 116c-8-11-26-6-24 8 1 11 13 18 24 27 11-9 23-16 24-27 2-14-16-19-24-8z" fill="#7f0019" stroke="none"/>
+    <!-- saucer -->
+    <ellipse cx="256" cy="396" rx="142" ry="24" fill="#fbf8f2"/>
+    <!-- handle -->
+    <path d="M350 262c44-4 56 56 4 68" fill="none" stroke-width="28"/>
+    <path d="M350 262c44-4 56 56 4 68" fill="none" stroke="#fffdf9" stroke-width="10"/>
+    <!-- ears -->
+    <path d="M158 244 L172 170 L222 226 Z" fill="#fffdf9"/>
+    <path d="M354 244 L340 170 L290 226 Z" fill="#fffdf9"/>
+    <path d="M174 222 L180 192 L202 217 Z" fill="#b8946b" stroke="none"/>
+    <path d="M338 222 L332 192 L310 217 Z" fill="#b8946b" stroke="none"/>
+    <!-- mug -->
+    <path d="M150 232 h212 v92 c0 40-30 64-72 64 h-68 c-42 0-72-24-72-64 z" fill="#fffdf9"/>
+    <ellipse cx="256" cy="232" rx="106" ry="20" fill="#8a6a4a"/>
+    <path d="M200 230c18-8 42-9 60-5" fill="none" stroke="#d8c3a5" stroke-width="6" opacity=".9"/>
+    <!-- face -->
+    <path d="M200 304q13 12 26 0M286 304q13 12 26 0" fill="none" stroke-width="8"/>
+    <path d="M244 328q12 12 24 0" fill="none" stroke-width="7"/>
+    <path d="M251 318h10l-5 6z" fill="#7f0019" stroke="#7f0019" stroke-width="3"/>
+    <path d="M166 312l-22-4M166 326l-22 5M346 312l22-4M346 326l22 5" fill="none" stroke="#b8946b" stroke-width="6"/>
+  </g>
+</svg>

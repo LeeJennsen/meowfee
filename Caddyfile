@@ -32,3 +32,20 @@
 www.meowfee.com {
 	redir https://meowfee.com{uri} permanent
 }
+
+# The public website (site/), optional. Set MEOWFEE_SITE_DOMAIN in .env, e.g.
+#   MEOWFEE_SITE_DOMAIN=meowfee.com   (and MEOWFEE_DOMAIN=app.meowfee.com; www is redirected above)
+# Unset, it answers only http://site.localhost, so nothing extra is public.
+{$MEOWFEE_SITE_DOMAIN} {
+	encode zstd gzip
+	# the app moved to its own domain: its addresses here go there
+	@app path /api/* /ws /media/* /static/* /manifest.webmanifest /.well-known/assetlinks.json /hooks/*
+	redir @app https://{$MEOWFEE_DOMAIN}{uri} 308
+	root * /srv/site
+	file_server
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Cache-Control "no-cache"
+		-Server
+	}
+}
