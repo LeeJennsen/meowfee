@@ -20,16 +20,26 @@ def test_remote_shutter_needs_consent_each_time(pair):
     # no consent: refused
     assert b.post("/api/devices/shutter/fire", json={"owner": ida}, headers=H).status_code == 403
     # nothing asked: nothing to allow
-    assert a.post("/api/devices/shutter/consent", json={"controller": idb, "allow": True}, headers=H).status_code == 400
+    assert (
+        a.post("/api/devices/shutter/consent", json={"controller": idb, "allow": True}, headers=H).status_code
+        == 400
+    )
     assert b.post("/api/devices/shutter/ask", json={"owner": ida}, headers=H).json() == {"asked": True}
-    assert a.post("/api/devices/shutter/consent", json={"controller": idb, "allow": True}, headers=H).json()["armed"]
+    assert a.post("/api/devices/shutter/consent", json={"controller": idb, "allow": True}, headers=H).json()[
+        "armed"
+    ]
     assert b.post("/api/devices/shutter/fire", json={"owner": ida}, headers=H).json() == {"fired": True}
     # used up: the next photo needs a new yes
     assert b.post("/api/devices/shutter/fire", json={"owner": ida}, headers=H).status_code == 403
     # declined: still no
     devices._asks.clear()
     b.post("/api/devices/shutter/ask", json={"owner": ida}, headers=H)
-    assert a.post("/api/devices/shutter/consent", json={"controller": idb, "allow": False}, headers=H).json()["armed"] is False
+    assert (
+        a.post("/api/devices/shutter/consent", json={"controller": idb, "allow": False}, headers=H).json()[
+            "armed"
+        ]
+        is False
+    )
     assert b.post("/api/devices/shutter/fire", json={"owner": ida}, headers=H).status_code == 403
 
 
@@ -41,7 +51,14 @@ def test_strangers_cant_ask(pair):
 
 
 @pytest.mark.parametrize(
-    "url", ["http://example.com", "javascript:alert(1)", "data:text/html,x", "https://example.com:8443/", "file:///etc/passwd"]
+    "url",
+    [
+        "http://example.com",
+        "javascript:alert(1)",
+        "data:text/html,x",
+        "https://example.com:8443/",
+        "file:///etc/passwd",
+    ],
 )
 def test_icon_only_for_https_sites(url):
     c = user("icons")
@@ -62,7 +79,11 @@ def test_icon_found_from_page(monkeypatch):
     def fake(url, **kw):
         seen.append(url)
         if url.endswith("/"):
-            return url, "text/html", b'<link rel="icon" href="/i.svg"><link rel="apple-touch-icon" href="/t.png">'
+            return (
+                url,
+                "text/html",
+                b'<link rel="icon" href="/i.svg"><link rel="apple-touch-icon" href="/t.png">',
+            )
         if url.endswith("/t.png"):
             return url, "image/png", png
         raise preview.PreviewError("nope")
@@ -80,10 +101,30 @@ def test_app_links_validated(pair):
     c, _ = pair
     ok = {"name": "WhatsApp", "url": "whatsapp://send?text=hi"}
     assert c.post("/api/items/applink", json=ok, headers=H).status_code == 200
-    for url in ("javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,hi", "http://bank.example", "not a link"):
+    for url in (
+        "javascript:alert(1)",
+        "JavaScript:alert(1)",
+        "data:text/html,hi",
+        "http://bank.example",
+        "not a link",
+    ):
         r = c.post("/api/items/applink", json={"name": "x", "url": url}, headers=H)
         assert r.status_code in (400, 422), url
-    for url in ("https://www.maybank2u.com.my", "tel:+60123456789", "mailto:a@b.co", "intent://scan#Intent;scheme=zxing;end"):
+    for url in (
+        "https://www.maybank2u.com.my",
+        "tel:+60123456789",
+        "mailto:a@b.co",
+        "intent://scan#Intent;scheme=zxing;end",
+    ):
         assert c.post("/api/items/applink", json={"name": "x", "url": url}, headers=H).status_code == 200, url
-    assert c.post("/api/items/applink", json={"name": "x", "url": "https://a.b", "icon": "data:image/svg+xml;base64,AA"}, headers=H).status_code in (400, 422)
-    assert c.post("/api/items/appsection", json={"name": "Banking", "color": "#112233", "emoji": "🏦"}, headers=H).status_code == 200
+    assert c.post(
+        "/api/items/applink",
+        json={"name": "x", "url": "https://a.b", "icon": "data:image/svg+xml;base64,AA"},
+        headers=H,
+    ).status_code in (400, 422)
+    assert (
+        c.post(
+            "/api/items/appsection", json={"name": "Banking", "color": "#112233", "emoji": "🏦"}, headers=H
+        ).status_code
+        == 200
+    )

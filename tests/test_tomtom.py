@@ -46,7 +46,9 @@ def fresh():
 
 def test_url_has_traffic_and_avoids_on_fixed_host():
     u = tomtom.route_url(KEY, "driving", [(3.1, 101.6), (3.2, 101.7)], ("toll", "ferry"))
-    assert u.startswith("https://api.tomtom.com/routing/1/calculateRoute/3.100000,101.600000:3.200000,101.700000/json?")
+    assert u.startswith(
+        "https://api.tomtom.com/routing/1/calculateRoute/3.100000,101.600000:3.200000,101.700000/json?"
+    )
     assert "traffic=true" in u and "travelMode=car" in u and "maxAlternatives=2" in u
     assert "avoid=tollRoads" in u and "avoid=ferries" in u and "sectionType=speedLimit" in u
     via = tomtom.route_url(KEY, "foot", [(3.1, 101.6), (3.15, 101.65), (3.2, 101.7)])
