@@ -184,7 +184,7 @@ async function memorySolo(view) {
 }
 
 // ── draw together (on your own, with your partner, or with a friend) ───────
-function drawTogether(view) {
+function drawTogether(view, params = []) {
   const canvas = h("canvas.draw-pad", { width: 900, height: 900 });
   const ctx = canvas.getContext("2d");
   ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -251,7 +251,6 @@ function drawTogether(view) {
     }),
   ];
   // opened from a friend's invite: draw with them
-  const params = (location.hash.split("/").slice(3));
   if (params[0] === "f" && params[1]) {
     friend = { gid: params[1], peer: null };
     const off = bus.on("ws:game", (m) => { if (m.gid === params[1] && m.peer && !friend.peer) { friend.peer = m.peer; setWho(); off(); } });

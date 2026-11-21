@@ -302,7 +302,8 @@ export function runMatch(view, def, params = []) {
       draw();
     } else if (msg.type === "sync") {
       m.connected = true; m.waiting = false;
-      adopt(msg.env, msg.from);
+      // theirs is newer: take it; ours is: send it back so both phones hold the same match
+      if (!adopt(msg.env, msg.from) && valid(msg.env)) net({ type: "sync", env: m.env });
       draw();
     } else if (msg.type === "move") {
       m.connected = true; m.waiting = false;
