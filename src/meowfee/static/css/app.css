@@ -2726,3 +2726,7 @@ body.reading { overflow: hidden; }
 .ft-theme { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 14px; background: var(--raised); color: inherit; font: inherit; cursor: pointer; }
 .ft-theme.on { border-color: var(--me); box-shadow: 0 0 0 2px var(--me-tint, transparent); }
 .ft-swatches { display: inline-flex; gap: 4px; }
+/* a search box beside a filter (Memos and other tools): never squeezed into an empty little box */
+.row:has(> .tool-search) { flex-wrap: wrap; }
+.row > .tool-search { flex: 1 1 12rem; min-width: min(100%, 10rem); margin: 0; }
+.row > .tool-search ~ select { flex: 0 1 auto; max-width: 100%; }
