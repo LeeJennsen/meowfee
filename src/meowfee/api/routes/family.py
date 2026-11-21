@@ -7,7 +7,7 @@ from fastapi.responses import Response
 
 from meowfee.api.deps import CtxDep, UserDep
 from meowfee.core.errors import TooLarge
-from meowfee.services import family, family_docx
+from meowfee.services import family
 
 router = APIRouter(prefix="/api/family", tags=["family"])
 JSON = Body(...)
@@ -130,11 +130,9 @@ async def linked_friends(tree_id: int, user: UserDep, ctx: CtxDep):
     return await family.linked_friends(ctx, user, tree_id)
 
 
-@router.post("/trees/{tree_id}/import")
-async def preview_import(tree_id: int, request: Request, user: UserDep, ctx: CtxDep):
-    """Upload a .docx (the raw file as the body): who's in it, nothing saved yet."""
-    limit = family_docx.MAX_DOCX_BYTES
-    too_big = TooLarge(f"Word files can be up to {limit // (1024 * 1024)} MB")
+async def _body(request: Request) -> bytes:
+    limit = family.MAX_IMPORT_BYTES
+    too_big = TooLarge(f"Files can be up to {limit // (1024 * 1024)} MB")
     if int(request.headers.get("content-length") or 0) > limit:
         raise too_big
     chunks, size = [], 0
@@ -143,10 +141,40 @@ async def preview_import(tree_id: int, request: Request, user: UserDep, ctx: Ctx
         if size > limit:
             raise too_big
         chunks.append(chunk)
-    return await family.preview_import(ctx, user, tree_id, b"".join(chunks))
+    return b"".join(chunks)
+
+
+@router.post("/import")
+async def preview_new(request: Request, user: UserDep, ctx: CtxDep):
+    """Upload a family file (Word, GEDCOM or JSON; the raw file as the body) for a new tree:
+    who's in it, nothing saved yet."""
+    return await family.preview_import(ctx, user, None, await _body(request))
+
+
+@router.post("/import/confirm")
+async def confirm_new(user: UserDep, ctx: CtxDep, body: dict[str, Any] = JSON):
+    """A new tree (`name`) with the previewed people."""
+    return await family.confirm_import(ctx, user, None, body)
+
+
+@router.post("/trees/{tree_id}/import")
+async def preview_import(tree_id: int, request: Request, user: UserDep, ctx: CtxDep):
+    """Upload a family file (the raw file as the body): who's in it, nothing saved yet."""
+    return await family.preview_import(ctx, user, tree_id, await _body(request))
 
 
 @router.post("/trees/{tree_id}/import/confirm")
 async def confirm_import(tree_id: int, user: UserDep, ctx: CtxDep, body: dict[str, Any] = JSON):
     """Add the previewed people (optionally leaving some out) to the tree."""
     return await family.confirm_import(ctx, user, tree_id, body)
+
+
+@router.get("/trees/{tree_id}/merge/{src_id}")
+async def merge_preview(tree_id: int, src_id: int, user: UserDep, ctx: CtxDep):
+    """Who'd match whom if tree `src_id` were merged into this one."""
+    return await family.merge_preview(ctx, user, tree_id, src_id)
+
+
+@router.post("/trees/{tree_id}/merge")
+async def merge(tree_id: int, user: UserDep, ctx: CtxDep, body: dict[str, Any] = JSON):
+    return await family.merge(ctx, user, tree_id, body)
