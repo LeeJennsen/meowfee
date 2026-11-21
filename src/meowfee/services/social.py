@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import and_, delete, false, func, or_, select, update
+from sqlalchemy import String, and_, cast, delete, false, func, or_, select, update
 
 from meowfee.core.errors import BadRequest, Forbidden, Gone, NotFound, TooLarge, TooMany, Unsupported
 from meowfee.core.time import epoch, utcnow
@@ -68,6 +68,9 @@ EDIT_MINUTES = 15
 MAX_GROUP = 50
 MAX_FILES = 10
 PAGE = 20
+FEED_KINDS = ("post", "reel")  # a reel: one short vertical video, also in the feed
+TOPIC = re.compile(r"(?<![\w#])#([a-z0-9_]{2,30})", re.I)
+MAX_TOPICS = 5
 MENTION = re.compile(r"(?<![\w@])@([a-z0-9_.]{3,32})", re.I)
 VIDEO = ("video/mp4", "video/webm", "video/quicktime")
 AUDIO = ("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/aac", "audio/wav")
@@ -319,7 +322,7 @@ async def _counts(ctx: Ctx, uid: int) -> dict[str, int]:
         "posts": await n(
             select(func.count())
             .select_from(SocialPost)
-            .where(SocialPost.user_id == uid, SocialPost.kind == "post", SocialPost.deleted.is_(False))
+            .where(SocialPost.user_id == uid, SocialPost.kind.in_(FEED_KINDS), SocialPost.deleted.is_(False))
         ),
         "followers": await n(
             select(func.count())
@@ -1039,6 +1042,7 @@ async def _posts_out(ctx: Ctx, v: Viewer, posts: list[SocialPost]) -> list[dict[
             return None
         return {
             "id": p.id, "kind": p.kind, "text": p.text, "visibility": p.visibility, "author": person_out(*a),
+            "topics": [t[1:] for t in (p.media or {}).get("topics", [])],
             "files": [{**f, "url": media_url(f["id"])} for f in (p.media or {}).get("files", [])],
             "likes": p.like_count, "comments": p.comment_count, "reposts": p.repost_count,
             "liked": p.id in liked, "reposted": p.id in reposted, "mine": p.user_id == v.id,
@@ -1057,11 +1061,32 @@ async def _posts_out(ctx: Ctx, v: Viewer, posts: list[SocialPost]) -> list[dict[
     return out
 
 
+def clean_topic(t: Any) -> str | None:
+    t = str(t or "").strip().lstrip("#").lower()
+    return t if re.fullmatch(r"[a-z0-9_]{2,30}", t) else None
+
+
+def clean_topics(given: Any, text: str = "") -> list[str]:
+    """Up to 5 topics ("#tag"): the ones picked, then #hashtags in the text. Bad ones are refused."""
+    out: list[str] = []
+    for t in list(given or [])[:MAX_TOPICS]:
+        c = clean_topic(t)
+        if c is None:
+            raise BadRequest("Topics are 2-30 letters, numbers or _")
+        if f"#{c}" not in out:
+            out.append(f"#{c}")
+    for m in TOPIC.finditer(text or ""):
+        c = f"#{m.group(1).lower()}"
+        if c not in out and len(out) < MAX_TOPICS:
+            out.append(c)
+    return out
+
+
 async def create_post(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, Any]:
     v = await viewer(ctx, user)
     kind = body.get("kind") or "post"
-    if kind not in ("post", "story"):
-        raise BadRequest("post or story")
+    if kind not in ("post", "story", "reel"):
+        raise BadRequest("post, story or reel")
     await _limit(ctx, f"{kind}:{v.id}", 60 if kind == "post" else 40, 3600, f"{kind}s")
     text = str(body.get("text") or "").strip()[: 3000 if kind == "post" else 300]
     files = body.get("files") or []
@@ -1088,6 +1113,9 @@ async def create_post(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, A
             raise BadRequest("A repost can't add photos")
     if kind == "story" and len(files) != 1:
         raise BadRequest("A story is one photo or video")
+    if kind == "reel" and len(files) != 1:
+        raise BadRequest("A reel is one video")
+    topics = clean_topics(body.get("topics"), text) if kind != "story" else []
     if not text and not files and not original:
         raise BadRequest("Write something or add a photo")
     post = SocialPost(
@@ -1097,7 +1125,10 @@ async def create_post(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, A
         post.expires_at = utcnow() + timedelta(hours=STORY_HOURS)
     ctx.db.add(post)
     await ctx.db.flush()
-    post.media = {"files": await _attach(ctx, user, files, kind, post.id)}
+    attached = await _attach(ctx, user, files, "post" if kind == "reel" else kind, post.id)
+    if kind == "reel" and attached[0]["type"] not in VIDEO:
+        raise BadRequest("A reel is one video (MP4, WebM or MOV)")
+    post.media = {"files": attached, **({"topics": topics} if topics else {})}
     if original:
         original.repost_count = (original.repost_count or 0) + 1
     await ctx.db.commit()
@@ -1192,13 +1223,19 @@ async def feed(ctx: Ctx, user: User, before: int | None = None) -> dict[str, Any
     v = await viewer(ctx, user)
     who = {v.id, *v.friends, *v.following} - v.blocked
     q = select(SocialPost).where(
-        SocialPost.kind == "post", SocialPost.deleted.is_(False), SocialPost.user_id.in_(who)
+        SocialPost.kind.in_(FEED_KINDS), SocialPost.deleted.is_(False), SocialPost.user_id.in_(who)
     )
     return await _page(ctx, v, q, before)
 
 
 async def explore(
-    ctx: Ctx, user: User, before: int | None = None, q: str = "", sort: str = "new"
+    ctx: Ctx,
+    user: User,
+    before: int | None = None,
+    q: str = "",
+    sort: str = "new",
+    topic: str = "",
+    kind: str = "",
 ) -> dict[str, Any]:
     """Public posts from public accounts; a search for words or #hashtags; or what's popular this week."""
     v = await viewer(ctx, user)
@@ -1207,7 +1244,7 @@ async def explore(
         .join(SocialProfile, SocialProfile.user_id == SocialPost.user_id)
         .join(User, User.id == SocialPost.user_id)
         .where(
-            SocialPost.kind == "post",
+            SocialPost.kind.in_(FEED_KINDS),
             SocialPost.deleted.is_(False),
             SocialPost.visibility == "public",
             SocialProfile.private.is_(False),
@@ -1215,6 +1252,18 @@ async def explore(
             SocialPost.user_id.not_in(v.blocked or {-1}),
         )
     )
+    if kind in FEED_KINDS:
+        stmt = stmt.where(SocialPost.kind == kind)
+    if topic:
+        t = clean_topic(topic)
+        if t is None:
+            raise BadRequest("Unknown topic")
+        stmt = stmt.where(
+            or_(
+                func.lower(SocialPost.text).contains(f"#{t}"),
+                cast(SocialPost.media, String).contains(f'"#{t}"'),
+            )
+        )
     words = " ".join((q or "").split())[:60]
     if words:
         await _limit(ctx, f"search:{user.id}", 60, 60, "searches")
@@ -1237,13 +1286,49 @@ async def explore(
     return await _page(ctx, v, stmt, before)
 
 
+async def reels(ctx: Ctx, user: User, before: int | None = None) -> dict[str, Any]:
+    """Short videos: from friends and who you follow, and public ones, newest first."""
+    v = await viewer(ctx, user)
+    who = {v.id, *v.friends, *v.following} - v.blocked
+    q = select(SocialPost).where(
+        SocialPost.kind == "reel",
+        SocialPost.deleted.is_(False),
+        SocialPost.user_id.not_in(v.blocked or {-1}),
+        or_(SocialPost.user_id.in_(who), SocialPost.visibility == "public"),
+    )
+    return await _page(ctx, v, q, before, n=10)
+
+
+async def topics(ctx: Ctx, user: User) -> list[dict[str, Any]]:
+    """Popular topics in public posts of the last 30 days (for the topic picker and Explore)."""
+    await viewer(ctx, user)
+    since = utcnow() - timedelta(days=30)
+    rows = await ctx.db.execute(
+        select(SocialPost.text, SocialPost.media)
+        .where(
+            SocialPost.kind.in_(FEED_KINDS),
+            SocialPost.deleted.is_(False),
+            SocialPost.visibility == "public",
+            SocialPost.created_at >= since,
+        )
+        .order_by(SocialPost.id.desc())
+        .limit(500)
+    )
+    counts: dict[str, int] = {}
+    for text, media in rows:
+        for t in clean_topics((media or {}).get("topics"), text or ""):
+            counts[t[1:]] = counts.get(t[1:], 0) + 1
+    top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:24]
+    return [{"topic": t, "count": n} for t, n in top]
+
+
 async def user_posts(ctx: Ctx, user: User, other: int, before: int | None = None) -> dict[str, Any]:
     v = await viewer(ctx, user)
     _, p = await _member(ctx, v, other)
     if other != v.id and p.private and other not in v.friends and other not in v.following:
         return {"posts": [], "next": None, "private": True}
     q = select(SocialPost).where(
-        SocialPost.kind == "post", SocialPost.deleted.is_(False), SocialPost.user_id == other
+        SocialPost.kind.in_(FEED_KINDS), SocialPost.deleted.is_(False), SocialPost.user_id == other
     )
     return await _page(ctx, v, q, before)
 
@@ -1342,7 +1427,7 @@ async def add_comment(
 ) -> dict[str, Any]:
     v = await viewer(ctx, user)
     post = await _visible_post(ctx, v, post_id)
-    if post.kind != "post":
+    if post.kind not in FEED_KINDS:
         raise BadRequest("Reply to a story in a message instead")
     await _limit(ctx, f"comment:{v.id}", 120, 3600, "comments")
     text = (text or "").strip()[:1000]

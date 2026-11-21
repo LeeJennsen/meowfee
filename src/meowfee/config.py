@@ -125,6 +125,14 @@ class Settings(BaseSettings):
     github_token: str = Field(
         default="", description="GitHub token with Issues read/write on github_repo. Keep it in .env."
     )
+    mapbox_token: str = Field(
+        default="",
+        description="Mapbox public token (pk.*): the map uses Mapbox GL with it, Leaflet without. Sent to the app",
+    )
+    tomtom_key: str = Field(
+        default="",
+        description="TomTom API key for routes with live traffic. Server only, never sent to the app",
+    )
     community: bool = Field(
         default=False,
         description="The community (posts, stories, follows, explore). Off: friends and friend chats still work",

@@ -52,6 +52,7 @@ class PostIn(BaseModel):
     files: Annotated[list[FileRef], Field(max_length=10)] = []
     visibility: Annotated[str, Field(max_length=10)] = "public"
     repost_of: int | None = None
+    topics: Annotated[list[Annotated[str, Field(max_length=31)]], Field(max_length=5)] = []
 
 
 class PostEdit(BaseModel):
@@ -229,8 +230,26 @@ async def feed(user: UserDep, ctx: CtxDep, before: int | None = None):
 
 
 @router.get(f"{P}/explore", dependencies=ON)
-async def explore(user: UserDep, ctx: CtxDep, before: int | None = None, q: str = "", sort: str = "new"):
-    return await s.explore(ctx, user, before, q, sort)
+async def explore(
+    user: UserDep,
+    ctx: CtxDep,
+    before: int | None = None,
+    q: str = "",
+    sort: str = "new",
+    topic: str = "",
+    kind: str = "",
+):
+    return await s.explore(ctx, user, before, q, sort, topic, kind)
+
+
+@router.get(f"{P}/reels", dependencies=ON)
+async def reels(user: UserDep, ctx: CtxDep, before: int | None = None):
+    return await s.reels(ctx, user, before)
+
+
+@router.get(f"{P}/topics", dependencies=ON)
+async def topics(user: UserDep, ctx: CtxDep):
+    return await s.topics(ctx, user)
 
 
 @router.post(f"{P}/posts", dependencies=ON)

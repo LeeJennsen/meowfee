@@ -24,6 +24,7 @@ import { NUDGES, STATUSES, MOODS, DAILY_QUESTIONS, DATE_IDEAS } from "../data.js
 import { startsOn } from "../life/calendar.js";
 import { nextCountdownDate } from "../life/countdowns.js";
 import { miniMap, updateMiniMap, distanceKm } from "../map.js";
+import { pinnedApps } from "../life/apps.js";
 import { partnerCycleCard } from "../life/period.js";
 import { topTools, todayCalories, monthSpend } from "../life.js";
 import { single, us, inviteHidden, hideInvite, forMe } from "./solo.js";
@@ -224,6 +225,7 @@ export async function renderHome(view) {
     fill(view,
       hero.el,
       cafeSub(),
+      pinnedApps(),
       show("partner") ? (store.partner ? partnerCard() : linkCard(draw)) : null,
       store.partner ? cycleSlot() : null,
       show("pet") ? (petBox ||= petCard()) : null,

@@ -23,6 +23,7 @@ from collections import OrderedDict, defaultdict, deque
 from typing import Any
 
 from meowfee.core.errors import BadRequest
+from meowfee.services import tomtom
 
 USER_AGENT = "Meowfee/1.x (self-hosted)"
 NOMINATIM = "https://nominatim.openstreetmap.org/search?"
@@ -34,7 +35,7 @@ OSRM = {
 SEARCH_TTL = 6 * 3600
 ROUTE_TTL = 90
 MIN_GAP = 1.1  # seconds between Nominatim requests, server-wide
-LIMITS = {"search": 20, "route": 30, "along": 8}  # per user per minute
+LIMITS = {"search": 20, "route": 30, "along": 8, "traffic": 20}  # per user per minute
 OVERPASS = "https://overpass-api.de/api/interpreter?"
 ALONG_TTL = 3600
 ALONG_GAP = 4.0  # seconds between Overpass requests, server-wide (fair use)
@@ -388,6 +389,7 @@ async def route(
     tlng: float,
     via: str | None = None,
     avoid: str | None = None,
+    tomtom_key: str = "",
 ) -> dict[str, Any]:
     global _exclude_bad_until
     if profile not in OSRM:
@@ -401,6 +403,14 @@ async def route(
     hit = _route_cache.get(key)
     if hit and time.time() - hit[0] < ROUTE_TTL:
         return hit[1]
+    if tomtom_key:  # live traffic; the free OSRM servers below when TomTom can't answer
+        tt = await tomtom.route(tomtom_key, profile, pts, excl)
+        if tt is not None:
+            tt = dedupe(tt)
+            label_routes(tt)
+            data = {"profile": profile, "routes": tt, "notes": [], "source": "tomtom", "traffic": True}
+            _remember(_route_cache, key, data)
+            return data
     notes: list[str] = []
     raw = None
     if excl and time.time() >= _exclude_bad_until:

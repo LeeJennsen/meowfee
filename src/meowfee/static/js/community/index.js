@@ -4,7 +4,9 @@
 //
 //   #/community               Feed (stories + posts from friends and who you follow)
 //   #/community/explore       Search people and posts, popular and new public posts
-//   #/community/chats         Your chats and message requests
+//   #/community/reels         Short vertical videos
+//   #/community/topic/<tag>   Posts about a topic
+//   (chats and groups live in Chat → Friends; old links go there)
 //   #/community/chat/<id>     A conversation
 //   #/community/alerts        Notifications, friend and follow requests
 //   #/community/me            Your profile
@@ -17,14 +19,14 @@ import { h, bus, store, toast, fail, sheet, confirmBox } from "../core.js";
 import { toolPage, sectionKey, setToolBase, card, list, row, empty, button, stats, stat, segmented, banner, glyph, choose } from "../ui/kit.js";
 import { S, BASE, CHATS, chatHref, sapi, post, del, patchSocial, loadMe, setUnread, refreshUnread, avatar, nameOf, handle, personRow, rich, when, upload, pickFile, personMenu, report } from "./shared.js";
 import { postCard, composer, postPage, storiesRow } from "./posts.js";
-import { chatList, newChat } from "./chat.js";
+import { reelsPage, reelComposer, topicPage, topicsCloud } from "./reels.js";
 
 const TOOL = "community";
 setToolBase(TOOL, BASE);
 // Four tabs fit a phone (plus More): the ones you use most.
 const SECTIONS = [
   { key: "feed", label: "Posts", icon: "home", cat: "together" },   // "Feed" is the pet's word in other languages
-  { key: "chats", label: "Chats", icon: "chat", cat: "together" },
+  { key: "reels", label: "Reels", icon: "video", cat: "together" },
   { key: "alerts", label: "Alerts", icon: "bell", cat: "together" },
   { key: "me", label: "Profile", icon: "user", cat: "together", desc: "Your posts, followers and friends" },
   { key: "explore", label: "Explore & search", tab: "Explore", icon: "search", cat: "together", desc: "Find people, search posts and #tags, see what's popular" },
@@ -32,7 +34,7 @@ const SECTIONS = [
   { key: "settings", label: "Privacy & settings", tab: "Settings", icon: "lock", cat: "together", desc: "Who can find and message you, blocked people" },
   { key: "reports", label: "Reports", icon: "alert", cat: "together", desc: "Reported posts and people (admins)", show: () => !!S.me?.admin },
 ];
-const EXTRA = new Set(["u", "post", "chat"]);   // pages inside the community that aren't tabs
+const EXTRA = new Set(["u", "post", "chat", "topic"]);   // pages inside the community that aren't tabs
 
 export const communityRoutes = {
   community: { title: (p) => (p?.[0] === "u" ? "Profile" : p?.[0] === "post" ? "Post" : "Community"), render: renderCommunity },
@@ -41,7 +43,7 @@ export const communityRoutes = {
 // Unread counts on the Chats and Alerts tabs.
 function paintBadges() {
   const u = S.unread || {};
-  for (const [k, n] of [["chats", (u.chats || 0) + (u.requests || 0)], ["alerts", u.notifications || 0]]) {
+  for (const [k, n] of [["alerts", u.notifications || 0]]) {
     const tab = document.getElementById(`k-tab-${TOOL}-${k}`);
     if (!tab) continue;
     let b = tab.querySelector(".c-tabbadge");
@@ -110,7 +112,9 @@ async function page(state, redraw, setCleanup) {
   else if (sub === "post") body = await postPage(Number(params[1]), redraw);
   else if (key === "feed") { body = await feedPage(redraw); action = { label: "Post", onclick: () => composer({ onPosted: redraw }) }; }
   else if (key === "explore") body = await explorePage(redraw);
-  else if (key === "chats") { body = await chatList(redraw); action = { label: "New chat", onclick: () => newChat() }; }
+  else if (sub === "topic") body = await topicPage(params[1]);
+  else if (key === "reels") { const [b, c] = await reelsPage(redraw); body = b; setCleanup(c); action = { label: "Reel", onclick: () => reelComposer({ onPosted: redraw }) }; }
+  else if (key === "chats") { location.replace(CHATS); return h("div"); }
   else if (key === "alerts") body = await alertsPage(redraw);
   else if (key === "me") body = await profilePage(S.me.username, redraw);
   else if (key === "friends") body = await friendsPage(redraw);
@@ -127,7 +131,7 @@ function joinPage(redraw) {
   const agree = h("input", { type: "checkbox" });
   return h("div.community.c-join",
     card({ title: "Join the Meowfee community", icon: "community" },
-      h("p", "Find friends, chat one-to-one or in groups, share posts and stories, follow people you like."),
+      h("p", "Share posts, pictures, videos, stories and reels, follow topics and people you like. (Chats with friends are in Chat → Friends.)"),
       h("ul.c-points",
         h("li", "Your couple space stays private: nothing from it is ever shown here."),
         h("li", "You choose who can find you, follow you and message you, and you can block anyone."),
@@ -171,6 +175,7 @@ async function explorePage(redraw) {
       const [sugg, top] = await Promise.all([sapi("/suggestions").catch(() => []), sapi(`/explore?sort=${sort}`)]);
       results.replaceChildren(
         sugg.length ? card({ title: "People you may know", icon: "users" }, list(sugg.map((p) => personRow(p, { sub: h("span", handle(p), ` · ${p.mutual} mutual friend${p.mutual > 1 ? "s" : ""}`) })))) : null,
+        await topicsCloud(),
         segmented([["top", "Popular this week"], ["new", "Newest"]], sort, (k) => { sort = k; run(); }, { label: "Posts", small: true }),
         ...(top.posts.length ? top.posts.map((p) => postCard(p)) : [empty({ icon: "sparkle", title: "Nothing public yet", text: "Be the first to post something for everyone." })]));
       return;

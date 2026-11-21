@@ -12,8 +12,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from meowfee.api.deps import CtxDep, UserDep, has_app_header
-from meowfee.core.errors import Forbidden
-from meowfee.services import foods, learn, library, live, navigation, weather
+from meowfee.core.errors import BadRequest, Forbidden
+from meowfee.services import foods, learn, library, live, navigation, tomtom, weather
 from meowfee.services import holidays as hol
 from meowfee.services import news as newsmod
 from meowfee.services import seasons as seasons_svc
@@ -238,6 +238,7 @@ async def nav_search(user: UserDep, q: str = "", lat: float | None = None, lng: 
 @router.get("/api/nav/route")
 async def nav_route(
     user: UserDep,
+    ctx: CtxDep,
     profile: str,
     from_lat: float,
     from_lng: float,
@@ -249,7 +250,32 @@ async def nav_route(
     """Routes with turn-by-turn steps (OSRM, cached briefly). profile: driving, foot or cycling.
     via: up to 5 stops as "lat,lng;lat,lng"; avoid: toll, motorway, ferry (comma separated)."""
     navigation.allow(user.id, "route")
-    return await navigation.route(profile, from_lat, from_lng, to_lat, to_lng, via, avoid)
+    return await navigation.route(
+        profile, from_lat, from_lng, to_lat, to_lng, via, avoid, tomtom_key=ctx.settings.tomtom_key
+    )
+
+
+@router.get("/api/nav/traffic")
+async def nav_traffic(user: UserDep, ctx: CtxDep, lat: float, lng: float):
+    """Live traffic on the road nearest a point (TomTom Traffic Flow). Needs MEOWFEE_TOMTOM_KEY."""
+    navigation.check_point(lat, lng)
+    if not ctx.settings.tomtom_key:
+        return {"unavailable": True}
+    navigation.allow(user.id, "traffic")
+    flow = await tomtom.flow(ctx.settings.tomtom_key, lat, lng)
+    return {"unavailable": True} if flow is None else flow
+
+
+@router.get("/api/nav/incidents")
+async def nav_incidents(user: UserDep, ctx: CtxDep, w: float, s: float, e: float, n: float):
+    """Accidents, jams, closures and road works in a box (TomTom Traffic Incidents)."""
+    if not tomtom.bbox_ok(w, s, e, n):
+        raise BadRequest("Zoom in to see traffic incidents")
+    if not ctx.settings.tomtom_key:
+        return {"unavailable": True}
+    navigation.allow(user.id, "traffic")
+    found = await tomtom.incidents(ctx.settings.tomtom_key, w, s, e, n)
+    return {"unavailable": True} if found is None else {"incidents": found}
 
 
 @router.get("/api/nav/along")
@@ -282,7 +308,7 @@ async def partner_weather(user: UserDep, ctx: CtxDep):
 @router.post("/api/alarms/{item_id}/snooze")
 async def snooze_alarm(item_id: int, request: Request, user: UserDep, ctx: CtxDep, minutes: int = 0):
     """'Snooze' on a ringing alarm notification."""
-    from meowfee.core.errors import Forbidden, NotFound
+    from meowfee.core.errors import NotFound
     from meowfee.core.time import utcnow
     from meowfee.db import Item
 

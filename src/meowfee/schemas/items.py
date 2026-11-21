@@ -6,6 +6,7 @@ unknown extra fields are allowed so the app can grow without a migration.
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -759,6 +760,69 @@ class Calm(_Doc):
     note: Annotated[str, Field(max_length=2_000)] = ""
 
 
+# a link in "My apps": https, or an app deep link (whatsapp://, intent://, tel:, mailto:…);
+# never javascript:, data:, vbscript:, file: or blob:
+_BAD_SCHEMES = ("javascript", "data", "vbscript", "file", "blob", "about", "chrome", "view-source")
+
+
+def check_link(v: str) -> str:
+    v = (v or "").strip()
+    m = re.match(r"^([a-zA-Z][a-zA-Z0-9+.\-]{0,30}):", v)
+    if not m or any(c in v for c in '\x00\r\n\t<>"`') or " " in v:
+        raise ValueError("Enter a full link, like https://… or whatsapp://…")
+    scheme = m.group(1).lower()
+    if scheme in _BAD_SCHEMES:
+        raise ValueError("That kind of link isn't allowed")
+    if scheme == "http":
+        raise ValueError("Use https:// links")
+    if scheme == "https" and not re.match(r"^https://[^/\s]+", v, re.I):
+        raise ValueError("That link has no website")
+    return v
+
+
+class AppLink(_Doc):
+    """A saved link or app in "My apps"."""
+
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+    url: Annotated[str, Field(min_length=3, max_length=2000)]
+    section: int | None = None  # the appsection item it sits in
+    icon: Annotated[str, Field(max_length=90_000)] = ""  # data:image/... from /api/apps/icon
+    emoji: Annotated[str, Field(max_length=16)] = ""
+    notes: Annotated[str, Field(max_length=1000)] = ""
+    pinned: bool = False  # on Home
+    order: Annotated[int, Field(ge=0, le=100_000)] = 0
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        return check_link(v)
+
+    @field_validator("icon")
+    @classmethod
+    def _icon(cls, v: str) -> str:
+        if v and not v.startswith(
+            (
+                "data:image/png;base64,",
+                "data:image/x-icon;base64,",
+                "data:image/jpeg;base64,",
+                "data:image/gif;base64,",
+                "data:image/webp;base64,",
+                "data:image/vnd.microsoft.icon;base64,",
+            )
+        ):
+            raise ValueError("Bad icon")
+        return v
+
+
+class AppSection(_Doc):
+    """A section of "My apps" (Banking, Chat, Work…)."""
+
+    name: Annotated[str, Field(min_length=1, max_length=40)]
+    emoji: Annotated[str, Field(max_length=16)] = ""
+    color: Annotated[str, Field(pattern=r"^(#[0-9a-fA-F]{6})?$")] = ""
+    order: Annotated[int, Field(ge=0, le=100_000)] = 0
+
+
 class CycleShare(_Doc):
     """Legacy: a summary older versions stored for the partner. Now always private;
     the partner's summary is worked out on the server (services/cycle.py)."""
@@ -781,6 +845,7 @@ SCHEMAS: dict[str, type[_Doc]] = {
     "asset": Asset, "watch": Watchlist, "envelope": Envelope, "moneydate": MoneyDate, "gift": Gift,
     "outfit": Outfit, "garment": Garment, "alarm": Alarm, "medicine": Medicine, "dose": Dose, "symptom": Symptom, "sound": Sound, "cycle": CycleDay, "cycle_share": CycleShare, "calm": Calm,
     "recording": Recording, "flashcard": Flashcard, "relative": Relative,
+    "applink": AppLink, "appsection": AppSection,
 }  # fmt: skip
 KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.

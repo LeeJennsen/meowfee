@@ -426,3 +426,34 @@ def test_stories_expire(monkeypatch):
     monkeypatch.setattr(social, "utcnow", lambda: real() + timedelta(hours=25))
     assert b[0].get("/api/social/stories").json() == []
     assert b[0].get(f"/api/social/posts/{st['id']}").status_code == 404
+
+
+# ── reels and topics ──
+MP4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 300
+
+
+def test_reels_need_one_video_and_show_in_reels_feed():
+    a = member("reela")
+    img = upload(a[0])
+    r = a[0].post("/api/social/posts", json={"kind": "reel", "files": [{"id": img["id"]}]}, headers=H)
+    assert r.status_code == 400  # a photo isn't a reel
+    assert a[0].post("/api/social/posts", json={"kind": "reel", "files": []}, headers=H).status_code == 400
+    vid = upload(a[0], "post", WEBM, {**H, "content-type": "video/webm"})
+    reel = post(a[0], "my reel #Cats", kind="reel", files=[{"id": vid["id"]}], topics=["travel"])
+    assert reel["kind"] == "reel" and reel["topics"] == ["travel", "cats"]
+    viewer = member("reelb")
+    assert [p["id"] for p in viewer[0].get("/api/social/reels").json()["posts"]] == [reel["id"]]
+    assert viewer[0].get(reel["files"][0]["url"]).status_code == 200
+
+
+def test_topics_validated_and_topic_pages():
+    a = member("topica")
+    bad = a[0].post("/api/social/posts", json={"text": "x", "topics": ["no spaces!"]}, headers=H)
+    assert bad.status_code == 400
+    p = post(a[0], "hello", topics=["#Food", "food", "kl_eats"])
+    assert p["topics"] == ["food", "kl_eats"]
+    b = member("topicb")
+    got = b[0].get("/api/social/explore?topic=kl_eats").json()["posts"]
+    assert [x["id"] for x in got] == [p["id"]]
+    assert b[0].get("/api/social/explore?topic=bad%20topic").status_code == 400
+    assert any(t["topic"] == "kl_eats" for t in b[0].get("/api/social/topics").json())

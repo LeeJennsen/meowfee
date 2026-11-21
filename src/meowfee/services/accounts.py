@@ -375,7 +375,11 @@ async def me(ctx: Ctx, user: User) -> dict[str, Any]:
         "sharing": sharing_of(user),
         "couple": couple_out(couple) if couple else None,
         "partner": user_out(partner, partner=True) if partner else None,
-        "features": {"community": bool(ctx.settings.community)},
+        "features": {
+            "community": bool(ctx.settings.community),
+            "mapbox_token": ctx.settings.mapbox_token or "",  # public by design (pk.*); the TomTom key isn't
+            "traffic": bool(ctx.settings.tomtom_key),
+        },
     }
 
 
