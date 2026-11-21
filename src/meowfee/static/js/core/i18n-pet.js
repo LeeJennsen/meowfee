@@ -72,9 +72,21 @@ export const TEXT = {
   "Cream": ["奶油色", "Krim"], "Candy stripes": ["糖果条纹", "Jalur gula-gula"], "Polka dots": ["波点", "Bintik polka"], "Blue gingham": ["蓝色格纹", "Gingham biru"], "Little hearts": ["小爱心", "Hati kecil"],
   "Clouds": ["云朵", "Awan"], "Leafy sprigs": ["小树叶", "Ranting daun"], "Sage & panels": ["鼠尾草绿与护墙板", "Hijau sage & panel"], "Starry night": ["星空", "Malam berbintang"],
   "Honey wood": ["蜂蜜色木地板", "Kayu madu"], "Strawberry check": ["草莓格子", "Petak strawberi"], "Lilac carpet": ["淡紫地毯", "Karpet ungu muda"], "Tatami": ["榻榻米", "Tatami"], "Parquet": ["拼花地板", "Parket"], "Marble": ["大理石", "Marmar"],
+  // talking pet (Pet → Talk)
+  "Talk to me": ["跟我说话", "Cakap dengan saya"], "🎤 Talk to me": ["🎤 跟我说话", "🎤 Cakap dengan saya"], "🎤 Listening: on": ["🎤 正在听", "🎤 Sedang mendengar"],
+  "Say it": ["说出来", "Sebut"], "Say something!": ["说点什么吧！", "Cakaplah sesuatu!"], "Listening…": ["正在听……", "Sedang mendengar…"],
+  "Voice pitch": ["音调", "Nada suara"], "voice": ["声音", "suara"], "Deeper": ["更低沉", "Lebih garau"], "Squeakier": ["更尖细", "Lebih nyaring"],
+  "Something to say": ["想说的话", "Sesuatu untuk disebut"], "🎀 Choose your pet": ["🎀 选择你的宠物", "🎀 Pilih haiwan anda"],
+  "This is the default pet. Choose your own animal, look and name, and it will talk here.": ["这是默认宠物。选择你自己的动物、外观和名字，它就会在这里说话。", "Ini haiwan lalai. Pilih haiwan, rupa dan nama anda sendiri, dan ia akan bercakap di sini."],
+  "This browser can't use the microphone": ["此浏览器无法使用麦克风", "Pelayar ini tidak boleh guna mikrofon"], "Allow the microphone so I can hear you": ["请允许使用麦克风，这样我才能听到你", "Benarkan mikrofon supaya saya boleh dengar anda"],
+  "Bone": ["骨头", "Tulang"], "Water": ["水", "Air"], "Ball": ["球", "Bola"], "Lettuce": ["生菜", "Salad"], "Bamboo": ["竹子", "Buluh"], "Berries": ["浆果", "Beri"],
+  "Seeds": ["瓜子", "Biji"], "Wheel": ["跑轮", "Roda"], "Shrimp": ["虾", "Udang"], "Snowball": ["雪球", "Bola salji"], "Yarn": ["毛线球", "Bebola benang"], "Nap": ["小睡", "Tidur sekejap"],
 };
 
 export const PATTERNS = {
+  "Talk to {1}": ["和 {1} 说话", "Cakap dengan {1}"], "{1} is talking…": ["{1} 正在说话……", "{1} sedang bercakap…"],
+  "Make {1} say something…": ["让 {1} 说点什么……", "Suruh {1} cakap sesuatu…"], "Tap {1}, or tap “Talk to me”": ["点点 {1}，或者点“跟我说话”", "Ketik {1}, atau ketik “Cakap dengan saya”"],
+  "Tap {1}'s head, tummy, tail or paws. Drag to stroke. What you say is played back on this phone only, never saved or sent.": ["点 {1} 的头、肚子、尾巴或爪子，拖动可以抚摸。你说的话只在这台手机上播放，不会保存或发送。", "Ketik kepala, perut, ekor atau kaki {1}. Seret untuk mengusap. Apa yang anda cakap hanya dimainkan di telefon ini, tidak pernah disimpan atau dihantar."],
   "{1} is feeling great": ["{1} 心情很好", "{1} rasa sangat gembira"],
   "{1} is doing okay": ["{1} 还不错", "{1} baik-baik saja"],
   "{1} is fast asleep": ["{1} 睡得正香", "{1} sedang lena tidur"],
