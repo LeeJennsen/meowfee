@@ -17,6 +17,8 @@ import { plainIcon } from "../app/icons.js";
 import { sapi, post as socialPost, chatHref, avatar as friendAvatar } from "../community/shared.js";
 import { W, HGT, VGAP, graph, relationsTo, relText, layout, around } from "./familytree.js";
 
+// A branch picked from Everyone, carried to the tree page (each page starts with fresh state).
+let pendingBranch = null;
 const SECTIONS = [{ key: "tree", label: "Tree", icon: "tree", cat: "us" }, { key: "list", label: "Everyone", icon: "users", cat: "us" }];
 const year = (d) => (d ? String(d).slice(0, 4) : "");
 const approxYear = (d, a) => (d ? `${a === "~" ? "c." : a || ""}${year(d)}` : "");
@@ -206,6 +208,7 @@ async function newTree(name) {
 }
 
 export async function family(params, state, draw) {
+  if (pendingBranch != null) { state.focus = state.hl = pendingBranch; state.view = null; pendingBranch = null; }
   const key = sectionKey(params, SECTIONS);
   const trees = await loadTrees();
   const page = (...body) => toolPage({ tool: "family", sections: SECTIONS, current: key, cls: "life-tool family" }, h("div.stack", ...body));
@@ -573,7 +576,11 @@ function personSheet(p, ctx) {
         await savePerson(p.id, { me: true }); toast("Now everyone shows how they're related to you"); close(); ctx.draw();
       } catch (e) { fail(e); }
     }, { icon: "user" });
-    const branchBtn = ctx.state ? button("Show their branch", () => { ctx.state.focus = p.id; ctx.state.hl = p.id; ctx.state.view = null; close(); ctx.draw(); }, { icon: "tree" }) : null;
+    const branchBtn = ctx.state ? button("Show their branch", () => {
+      ctx.state.focus = p.id; ctx.state.hl = p.id; ctx.state.view = null; close();
+      // from Everyone, switch to the tree so the branch is actually shown
+      if (/^#\/life\/family\/(list|everyone)/.test(location.hash)) { pendingBranch = p.id; location.hash = "#/life/family"; } else ctx.draw();
+    }, { icon: "tree" }) : null;
     const status = isDead(p) ? "Deceased" : p.living === "living" || (!p.living && !p.died) ? "" : "Not known if living";
     const about = (p.about || "").split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);
     return h("div.stack.ft-person", h("div.row.wrap", claim, branchBtn, foldBtn),
