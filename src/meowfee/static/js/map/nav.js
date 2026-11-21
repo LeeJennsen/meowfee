@@ -10,7 +10,7 @@
 //   nav.mapClick(latlng) / nav.pickAt(latlng)   map taps (used while "Pick on map" is on)
 //   nav.navigating     true while navigate mode is on
 //   nav.destroy()
-import { h, clear, api, store, toast, fail, sheet, lang, addItem, removeItem, myId } from "../core.js";
+import { h, clear, api, store, bus, toast, fail, sheet, lang, addItem, removeItem, myId } from "../core.js";
 import { card, list, row, segmented, disclosure, kicon, glyph, button } from "../ui/kit.js";
 
 // ── geometry (exported pure helpers) ─────────────────────────────────────────
@@ -120,7 +120,13 @@ function pushRecent(d) {
   try { localStorage.setItem(recentKey(), JSON.stringify(list)); } catch {}
 }
 
-export function createNav({ map, stage, getHere, getPartner, getPlaces, onMode = () => {} }) {
+export const TRAFFIC_COLORS = { slow: "#f59e0b", jam: "#e11d48", closed: "#7f1d1d" };
+/** The speed limit (km/h) where point index `i` of a route lies, or null. */
+export const limitAt = (r, i) => (r?.limits || []).find((l) => i >= l.from && i <= l.to)?.kmh ?? null;
+
+// `lib` is Leaflet (window.L) or the Mapbox GL stand-in from map/gl.js.
+export function createNav({ map, stage, getHere, getPartner, getPlaces, onMode = () => {}, lib = null }) {
+  const L = lib || window.L;
   const st = {
     profile: "driving", points: [], routes: [], sel: 0, loading: false, error: "", picking: false, adding: false,
     avoid: loadAvoid(), when: { mode: "now", time: "" }, notes: [], along: null, places: [],
@@ -296,6 +302,11 @@ export function createNav({ map, stage, getHere, getPartner, getPlaces, onMode =
     if (!r) return;
     L.polyline(r.geometry, { color: "#fff", weight: 11, opacity: 0.95, lineCap: "round", lineJoin: "round", interactive: false }).addTo(lay.routes);
     L.polyline(r.geometry, { color: "#2f6df6", weight: 6, opacity: 1, lineCap: "round", lineJoin: "round", interactive: false }).addTo(lay.routes);
+    // live traffic (TomTom): slow, jammed and closed stretches in orange, red and dark red
+    for (const sg of r.segments || []) {
+      const part = r.geometry.slice(sg.from, sg.to + 1);
+      if (part.length > 1) L.polyline(part, { color: TRAFFIC_COLORS[sg.level] || TRAFFIC_COLORS.slow, weight: 6, opacity: 1, lineCap: "round", interactive: false }).addTo(lay.routes);
+    }
     if (fit) fitRoute(r);
   }
   // leave room for the panel that covers the lower part of the map (or the left on a desktop)
@@ -434,7 +445,8 @@ export function createNav({ map, stage, getHere, getPartner, getPlaces, onMode =
       return row({ lead: kicon(PROFILES.find((x) => x[0] === st.profile)[2]), current: i === st.sel, cls: "nav-route", onclick: () => select(i),
         title: h("span.nav-big", fmtDur(r.duration)), badge: st.profile === "driving" && r.label ? h("span.nav-label", LABELS[r.label]) : null,
         sub: [fmtDist(r.distance), " · ", h("span", `Arrive ${hhmm(sc.end)}`), st.when.mode === "now" ? null : [" · ", h("span", `Leave ${hhmm(sc.start)}`)], via ? [" · ", h("span", `via ${via}`)] : null,
-          deltaOf(r, i) ? [" · ", deltaOf(r, i)] : null],
+          deltaOf(r, i) ? [" · ", deltaOf(r, i)] : null,
+          r.traffic_delay >= 60 ? [" · ", h("span.nav-traffic", `+${fmtDur(r.traffic_delay)} traffic`)] : r.segments ? [" · ", h("span.nav-traffic.ok", "Light traffic")] : null],
         extra: tags.length ? h("span.nav-tags", tags.map(([tone, text, ic]) => h("span.nav-tag" + (tone ? "." + tone : ""), glyph(ic), h("span", text)))) : null });
     }));
   }
@@ -523,7 +535,8 @@ export function createNav({ map, stage, getHere, getPartner, getPlaces, onMode =
     if (!getHere()) { toast("Waiting for your location…"); }
     pushRecent(dest());
     go = { route: r, stepStart: startsOf(r), last: 0, following: true, headingUp: true, heading: 0, spun: 0, offCount: 0, lastReroute: 0, rerouting: false,
-      announced: {}, pos: null, prev: null, wake: null, ui: {}, done: false, arrived: false, skip: 0, curLeg: 0, speed: null };
+      announced: {}, pos: null, prev: null, wake: null, ui: {}, done: false, arrived: false, skip: 0, curLeg: 0, speed: null, limit: null };
+    go.lastTraffic = Date.now();
     show(false); setPicking(false); lay.along.clearLayers();
     stage.classList.add("nav-live");
     buildUI();
@@ -593,6 +606,10 @@ export function createNav({ map, stage, getHere, getPartner, getPlaces, onMode =
     let pr = project(r.geometry, r.cum, pos, go.last - 5, go.last + 250);
     if (pr.dist > 50) { const all = project(r.geometry, r.cum, pos); if (all.dist < pr.dist - 10) pr = all; }
     go.last = pr.i;
+    const lim = limitAt(r, pr.i);
+    if (lim !== go.limit) { go.limit = lim; bus.emit("speedlimit", lim); }
+    u.spd.parentNode.classList.toggle("over", lim != null && go.speed != null && go.speed > lim + 3);
+    if (r.segments && !go.rerouting && Date.now() - go.lastTraffic > 180000) { go.lastTraffic = Date.now(); offRoute(pos, true); }   // fresh traffic every 3 min
     const total = r.cum[r.cum.length - 1], along = pr.along, left = Math.max(0, total - along);
     // the next manoeuvre: the first step starting ahead of us
     const sf = total / (r.distance || total || 1);
@@ -624,9 +641,9 @@ export function createNav({ map, stage, getHere, getPartner, getPlaces, onMode =
     box._key = key; clear(box); box.hidden = !ln.length;
     for (const l of ln) box.append(h("span.nav-lane" + (l.valid ? ".on" : ""), l.icons.map((ic) => glyph(ic))));
   }
-  async function offRoute(pos) {
-    if (go.rerouting || Date.now() - go.lastReroute < 20000) return;
-    go.rerouting = true; go.lastReroute = Date.now(); update();
+  async function offRoute(pos, traffic = false) {
+    if (go.rerouting || (!traffic && Date.now() - go.lastReroute < 20000)) return;
+    go.rerouting = !traffic; if (!traffic) { go.lastReroute = Date.now(); update(); }
     // stops you already passed are not visited again
     const left = st.points.slice(go.skip + go.curLeg);
     const route = await fetchRoutes({ lat: pos.lat, lng: pos.lng }, true, left);
@@ -635,11 +652,14 @@ export function createNav({ map, stage, getHere, getPartner, getPlaces, onMode =
     if (route) {
       go.skip += go.curLeg;
       Object.assign(go, { route, stepStart: startsOf(route), last: 0, offCount: 0, announced: {}, curLeg: 0 });
-      if (voiceOn()) say("Rerouting", "reroute");
+      drawRoutesLive(route);
+      if (voiceOn() && !traffic) say("Rerouting", "reroute");
     }
     update();
   }
 
+  // show the new route (with its traffic) while navigating
+  function drawRoutesLive(route) { st.routes = [route]; st.sel = 0; drawRoutes(false); }
   function drawMe(pos) {
     if (!pos) return;
     const ll = [pos.lat, pos.lng];
@@ -687,6 +707,7 @@ export function createNav({ map, stage, getHere, getPartner, getPlaces, onMode =
   function end() {
     if (!go) return;
     const was = go; go = null; was.done = true;
+    bus.emit("speedlimit", null);
     map.off("dragstart", onDrag);
     document.removeEventListener("visibilitychange", keepAwake);
     try { was.wake?.release(); } catch {}

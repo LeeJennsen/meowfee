@@ -37,6 +37,8 @@ import { family } from "./family.js";
 import { period, periodMode } from "./period.js";
 import { calc } from "./calc.js";
 import { calm } from "./calm.js";
+import { devices } from "./devices.js";
+import { apps } from "./apps.js";
 import { us, single } from "../app/solo.js";
 
 export const TOOLS = [
@@ -72,6 +74,8 @@ export const TOOLS = [
   { key: "countdowns", icon: "⏳", name: "Countdowns", desc: "Days until…", render: countdowns },
   { key: "letters", icon: "💌", name: "Letters", get desc() { return us("“Open when…” notes", "Notes to open later, for future you"); }, render: letters },
   { key: "habits", icon: "🔥", name: "Habits", get desc() { return us("Build streaks together", "Build streaks, one day at a time"); }, render: habits },
+  { key: "apps", icon: "📲", name: "My apps", desc: "Your banking, telco, chat and work apps and favourite sites, in your own sections", render: apps },
+  { key: "devices", icon: "🎧", name: "Devices", desc: "Bluetooth heart-rate & battery, remote camera shutter (keys, voice, partner)", render: devices },
   { key: "wishes", icon: "🎁", name: "Wishlist", get desc() { return us("Gift ideas for each other", "Things you'd love, and gift ideas"); }, render: wishes },
 ];
 
@@ -80,7 +84,7 @@ export const lifeRoutes = {
   ...Object.fromEntries(TOOLS.map((t) => [`life/${t.key}`, { title: () => t.name, back: "#/life", render: (v, p) => withRefresh(v, p, t) }])),
 };
 
-export const KINDS = { story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food", "fincfg"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], plan: ["food", "exercise", "water", "weight", "sleep"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
+export const KINDS = { apps: ["applink", "appsection"], devices: [], story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food", "fincfg"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], plan: ["food", "exercise", "water", "weight", "sleep"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
   water: ["water"], weight: ["weight"], diary: ["diary"], memos: ["memo"], lists: ["list"], photos: ["photo"], moods: ["mood"],
   countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish", "gift"], outfit: ["outfit", "garment"], alarms: ["alarm"], health: ["medicine", "dose", "symptom"], period: ["cycle", "cycle_share"], calm: ["calm"] };
 

@@ -120,7 +120,7 @@ export function rich(text, tag = "div.c-text") {
   for (const m of String(text || "").matchAll(TOKEN)) {
     if (m.index > last) el.append(text.slice(last, m.index));
     const t = m[0];
-    if (t[0] === "#") el.append(communityOn() ? h("a.c-tag", { href: `${BASE}/explore?q=${encodeURIComponent(t)}` }, t) : t);
+    if (t[0] === "#") el.append(communityOn() ? h("a.c-tag", { href: /^#[a-z0-9_]{2,30}$/i.test(t) ? `${BASE}/topic/${encodeURIComponent(t.slice(1).toLowerCase())}` : `${BASE}/explore?q=${encodeURIComponent(t)}` }, t) : t);
     else if (t[0] === "@") el.append(communityOn() ? h("a.c-tag", { href: `${BASE}/u/${encodeURIComponent(t.slice(1).toLowerCase())}` }, t) : h("button.c-tag.linklike", { type: "button", onclick: () => personSheet(t.slice(1).toLowerCase()) }, t));
     else el.append(h("a.c-link", { href: t, target: "_blank", rel: "noopener noreferrer nofollow" }, t.replace(/^https?:\/\//, "").slice(0, 60)));
     last = m.index + t.length;

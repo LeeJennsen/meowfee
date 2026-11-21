@@ -38,6 +38,7 @@ from meowfee.api.routes import (
     rooms,
     social,
     system,
+    tools,
     vision,
     ws,
 )
@@ -68,6 +69,7 @@ FETCH_PATHS = (
     "/api/food/search",
     "/api/weather",
     "/api/nav",
+    "/api/apps/icon",
     "/api/holidays",
     "/api/market",
 )
@@ -75,17 +77,19 @@ FETCH_PATHS = (
 # Tiles come from OpenStreetMap; fonts from Google Fonts; everything else is local.
 CSP = "; ".join([
     "default-src 'self'",
-    "script-src 'self' https://open.spotify.com https://w.soundcloud.com",
+    "script-src 'self' https://open.spotify.com https://w.soundcloud.com https://api.mapbox.com",
     "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com"
     " https://w.soundcloud.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://api.mapbox.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.fr https://server.arcgisonline.com"
     " https://upload.wikimedia.org https://www.gutenberg.org https://archive.org https://*.archive.org"
-    " https://i.ytimg.com https://i.scdn.co https://i1.sndcdn.com",
+    " https://i.ytimg.com https://i.scdn.co https://i1.sndcdn.com https://api.mapbox.com",
     "media-src 'self' blob: https:",
-    "connect-src 'self' ws: wss: https://open.spotify.com https://*.spotify.com",
-    "worker-src 'self'",
+    "connect-src 'self' ws: wss: https://open.spotify.com https://*.spotify.com"
+    " https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com",
+    "worker-src 'self' blob:",  # Mapbox GL runs its workers from blob: URLs
+    "child-src blob:",
     "manifest-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'none'",
@@ -321,6 +325,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         family,
         social,
         system,
+        tools,
         vision,
         ws,
     ):

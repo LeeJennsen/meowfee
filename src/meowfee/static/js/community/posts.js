@@ -4,6 +4,7 @@ import { h, toast, fail, sheet, confirmBox } from "../core.js";
 import { card, list, empty, button, choose, glyph, segmented } from "../ui/kit.js";
 import { backLayer } from "../core/back.js";
 import { S, BASE, sapi, post, del, patchSocial, avatar, nameOf, handle, profileUrl, rich, when, VIS, pickFile, upload, report, blockPerson } from "./shared.js";
+import { topicChips, topicPicker } from "./reels.js";
 
 // ── a post ──
 function media(files) {
@@ -34,7 +35,7 @@ export function postCard(p, { onChange, open = true } = {}) {
     const like = h("button.c-act" + (p.liked ? ".on" : ""), { type: "button", "aria-pressed": String(!!p.liked), "aria-label": p.liked ? "Unlike" : "Like", onclick: toggleLike },
       glyph("heart"), h("span", p.likes ? String(p.likes) : ""));
     el.replaceChildren(head,
-      p.text ? rich(p.text) : null, media(p.files), repost,
+      p.text ? rich(p.text) : null, media(p.files), topicChips(p.topics), repost,
       h("div.c-acts",
         like,
         h("button.c-act", { type: "button", "aria-label": "Comments", onclick: () => (location.hash = `${BASE}/post/${p.id}`) }, glyph("chat"), h("span", p.comments ? String(p.comments) : "")),
@@ -112,7 +113,7 @@ function editPost(p, done) {
 export function composer({ quote = null, onPosted } = {}) {
   sheet(quote ? "Quote post" : "New post", (close) => {
     const text = h("textarea.no-i18n", { rows: 5, maxlength: 3000, placeholder: quote ? "Add your thoughts" : "What's happening?" });
-    const files = [];
+    const files = [], topics = [];
     const thumbs = h("div.c-thumbs");
     let vis = "public", busy = false;
     const drawThumbs = () => thumbs.replaceChildren(...files.map((f, i) => h("div.c-thumb",
@@ -130,7 +131,7 @@ export function composer({ quote = null, onPosted } = {}) {
       if (!text.value.trim() && !files.length && !quote) return toast("Write something or add a photo");
       busy = true; go.disabled = true;
       try {
-        const r = await post("/posts", { text: text.value, files: files.map((f) => ({ id: f.id })), visibility: quote ? "public" : vis, repost_of: quote?.id ?? null });
+        const r = await post("/posts", { text: text.value, files: files.map((f) => ({ id: f.id })), visibility: quote ? "public" : vis, repost_of: quote?.id ?? null, topics: quote ? [] : topics });
         close(); toast("Posted"); onPosted?.(r);
       } catch (e) { fail(e); } finally { busy = false; go.disabled = false; }
     });
@@ -140,6 +141,7 @@ export function composer({ quote = null, onPosted } = {}) {
       quote ? h("div.c-repost", h("div.c-inner", h("b", nameOf(quote.author)), quote.text ? rich(quote.text) : null)) : null,
       quote ? null : thumbs,
       quote ? null : h("div.row", button("Photo or video", add, { icon: "photos" })),
+      quote ? null : topicPicker(topics),
       quote ? h("small.muted", "Quotes are public, like the post you quote.")
         : segmented([["public", "🌐 Everyone"], ["followers", "👥 Followers"], ["friends", "🤝 Friends"]], vis, (k) => { vis = k; }, { label: "Who can see it", small: true }),
       h("small.muted", "Be kind. Posts that break the community rules can be reported and removed."),

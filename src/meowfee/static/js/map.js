@@ -21,6 +21,13 @@ import { avatarHTML } from "./app/layout.js";
 import { single } from "./app/solo.js";
 import { createNav } from "./map/nav.js";
 import { glyph } from "./ui/kit.js";
+import { loadMapbox, createGlMap, GL, GL_STYLES, glStyle } from "./map/gl.js";
+import { speedWidget } from "./map/speed.js";
+import { TRAFFIC_COLORS } from "./map/nav.js";
+
+const divIcon = (o) => (window.L ? window.L.divIcon(o) : o);   // the Mapbox map takes the plain options too
+const SPEED_KEY = "meowfee.speedwidget";
+const speedOn = () => { try { return localStorage.getItem(SPEED_KEY) !== "0"; } catch { return true; } };
 
 export const mapRoutes = { map: { title: () => (single() ? "My places" : "Map"), render: renderMap } };
 
@@ -90,7 +97,7 @@ function pin(user, color, live = null) {
   const label = live
     ? `<div class="map-label"><i class="dot${live.online ? " on" : ""}"></i>${esc(user?.display_name || "")}${b ? ` · ${b.charging ? "⚡" : "🔋"}${pct(b.level)}%` : ""}</div>`
     : `<div class="map-label">You</div>`;
-  return L.divIcon({ className: "map-mark-wrap", iconSize: [140, 78], iconAnchor: [70, 24],
+  return divIcon({ className: "map-mark-wrap", iconSize: [140, 78], iconAnchor: [70, 24],
     html: `<div class="map-mark"><div class="map-pin" style="background:${color}">${avatarHTML(user)}</div>${label}</div>` });
 }
 /** Everything you can know about your partner, for the pin's pop-up. */
@@ -146,7 +153,12 @@ export function updateMiniMap(el) {
 }
 
 async function renderMap(view) {
-  if (!window.L) { view.append(h("p", "The map library didn't load — check your connection.")); return; }
+  // Mapbox GL when the server has a Mapbox token, else Leaflet (also if Mapbox can't load)
+  const token = store.features?.mapbox_token;
+  let gl = false;
+  if (token) { try { await loadMapbox(); gl = true; } catch { toast("Mapbox didn't load, so Meowfee is using the basic map"); } }
+  if (!gl && !window.L) { view.append(h("p", "The map library didn't load — check your connection.")); return; }
+  const L = gl ? GL : window.L;
   try { const lv = await api("/api/live"); store.live.me = { ...store.live.me, ...lv.me }; store.live.partner = lv.partner; } catch {}
   const box = h("div.map-full");
   const stage = h("div.map-stage", box);
@@ -160,20 +172,29 @@ async function renderMap(view) {
       store.partner ? h("button.chip", { onclick: () => focus("both") }, glyph("users"), "Both") : null,
       store.partner ? h("button.chip", { id: "trail-chip", onclick: async (e) => { showTrail = !showTrail; e.currentTarget.classList.toggle("on", showTrail); await drawTrail(); } }, glyph("clock"), "Their day") : null,
       h("button.chip", { onclick: () => addPlace() }, glyph("add"), "Save place"),
-      h("button.chip", { title: "Change the map style", onclick: () => sheet("Map style", (close) => h("ul.list", MAP_STYLES.map(([k, l, d]) =>
-        h("li", { style: { cursor: "pointer" }, onclick: () => { setTiles(map, k); close(); } }, h("div.grow", h("b", l), h("br"), h("small", d)), mapStyle() === k ? h("span", "✓") : null)))) }, glyph("grid"), "Map style")),
+      h("button.chip" + (speedOn() ? ".on" : ""), { title: "Live speed", onclick: (e) => { const on = !speedOn(); try { localStorage.setItem(SPEED_KEY, on ? "1" : "0"); } catch {} e.currentTarget.classList.toggle("on", on); toggleSpeed(on); } }, glyph("navigate"), "Speed"),
+      store.features?.traffic ? h("button.chip", { id: "traffic-chip", onclick: (e) => { showTraffic = !showTraffic; e.currentTarget.classList.toggle("on", showTraffic); drawIncidents(); } }, glyph("alert"), "Traffic") : null,
+      h("button.chip", { title: "Change the map style", onclick: () => sheet("Map style", (close) => h("ul.list", (gl ? GL_STYLES : MAP_STYLES).map(([k, l, d]) =>
+        h("li", { style: { cursor: "pointer" }, onclick: () => { if (gl) map.setStyle(k); else setTiles(map, k); close(); } }, h("div.grow", h("b", l), h("br"), h("small", d)), (gl ? glStyle() : mapStyle()) === k ? h("span", "✓") : null)))) }, glyph("grid"), "Map style")),
     stage, info);
 
-  const map = L.map(box, { zoomControl: true }).setView([20, 0], 2);
+  let showTraffic = false, offSpeed = null;
+  const toggleSpeed = (on) => { offSpeed?.(); offSpeed = on ? speedWidget(stage) : null; };
+  const map = gl ? createGlMap(box, { token }) : L.map(box, { zoomControl: true }).setView([20, 0], 2);
   // Set when you leave the map: anything still waiting (the server, your location, a timer)
   // must not touch a map that's been taken down.
   let gone = false;
-  tiles(map).addTo(map);
-  const layers = { partner: null, partnerAcc: null, me: null, link: null, trail: null, places: L.layerGroup().addTo(map) };
+  if (!gl) tiles(map).addTo(map);
+  else {   // Mapbox's own live location: blue dot, heading cone and accuracy circle
+    const geo = new window.mapboxgl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, showUserHeading: true, showAccuracyCircle: true });
+    map.gl.addControl(geo, "top-right");
+    map.gl.on("load", () => { if (!gone && navigator.geolocation) try { geo.trigger(); } catch {} });
+  }
+  const layers = { partner: null, partnerAcc: null, me: null, link: null, trail: null, places: L.layerGroup().addTo(map), incidents: L.layerGroup().addTo(map) };
   // Your own dot from this device, even if you don't share your location with your partner.
   let here = null;
   const partnerNow = () => (store.partner ? { name: store.partner.display_name, loc: store.live.partner?.location } : null);
-  const nav = createNav({ map, stage, getHere: () => here, getPartner: partnerNow, getPlaces: () => loadItems("place"), onMode: () => drawPins() });
+  const nav = createNav({ map, stage, getHere: () => here, getPartner: partnerNow, getPlaces: () => loadItems("place"), onMode: () => drawPins(), lib: L });
   map.on("click", (e) => nav.mapClick(e.latlng));
   map.on("contextmenu", (e) => nav.pickAt(e.latlng));   // long-press / right-click: directions to here
   const watch = navigator.geolocation?.watchPosition((pos) => {
@@ -191,7 +212,7 @@ async function renderMap(view) {
       layers.partner = L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)", store.live.partner), zIndexOffset: 1000 }).addTo(map)
         .bindPopup(partnerPopup(store.live.partner), { maxWidth: 260 });
     }
-    if (me && !nav.navigating) {   // while navigating, the route arrow is your dot
+    if (me && !nav.navigating && !gl) {   // while navigating, the route arrow is your dot (Mapbox draws its own)
       layers.me = L.layerGroup([
         L.circle([me.lat, me.lng], { radius: Math.min(me.acc || 0, 300), color: "var(--me)", weight: 1, fillOpacity: 0.08, interactive: false }),
         L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).bindPopup(`<b>You</b><br>±${Math.round(me.acc || 0)} m`),
@@ -202,7 +223,7 @@ async function renderMap(view) {
       layers.link = L.layerGroup([
         L.polyline([[me.lat, me.lng], [p.lat, p.lng]], { color: accent(), weight: 3, opacity: 0.7, dashArray: "6 8" }),
         L.marker([(p.lat + me.lat) / 2, (p.lng + me.lng) / 2], { interactive: false,
-          icon: L.divIcon({ className: "", html: `<div class="map-dist">💞 ${kmText(km)}</div>`, iconSize: [90, 26], iconAnchor: [45, 13] }) }),
+          icon: divIcon({ className: "", html: `<div class="map-dist">💞 ${kmText(km)}</div>`, iconSize: [90, 26], iconAnchor: [45, 13] }) }),
       ]).addTo(map);
     }
     drawInfo();
@@ -284,9 +305,27 @@ async function renderMap(view) {
     }, { submit: "Save place" });
   }
 
+  // accidents, jams, closures and road works in view (TomTom), refreshed as you move the map
+  let incTimer = 0;
+  async function drawIncidents() {
+    layers.incidents.clearLayers();
+    if (!showTraffic || gone) return;
+    const b = map.getBounds();
+    let res;
+    try { res = await api(`/api/nav/incidents?w=${b.getWest().toFixed(4)}&s=${b.getSouth().toFixed(4)}&e=${b.getEast().toFixed(4)}&n=${b.getNorth().toFixed(4)}`); }
+    catch (e) { toast(e.message || "Couldn't load traffic"); return; }
+    if (gone || !showTraffic || res.unavailable) return;
+    const ICON = { accident: "💥", jam: "🚗", road_closed: "⛔", road_works: "🚧", lane_closed: "🚧", flooding: "🌊", broken_down: "🛻" };
+    for (const i of res.incidents) {
+      L.marker([i.lat, i.lng], { icon: divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13], html: `<div class="map-inc" style="border-color:${i.magnitude >= 3 ? TRAFFIC_COLORS.jam : TRAFFIC_COLORS.slow}">${ICON[i.kind] || "⚠️"}</div>` }) })
+        .addTo(layers.incidents).bindPopup(`<b>${esc(i.text || i.kind.replace("_", " "))}</b>${i.from ? `<br><small>${esc(i.from)} → ${esc(i.to)}</small>` : ""}${i.delay ? `<br><small>+${Math.round(i.delay / 60)} min</small>` : ""}`);
+    }
+  }
+  map.on("moveend", () => { clearTimeout(incTimer); if (showTraffic) incTimer = setTimeout(drawIncidents, 800); });
+  if (speedOn()) toggleSpeed(true);
   drawPins(); drawPlaces();
   focus(store.live.partner?.location && store.live.me?.location ? "both" : store.live.partner?.location ? "partner" : "me");
   setTimeout(() => !gone && map.invalidateSize(), 200);
   const offs = [bus.on("live", drawPins), bus.on("mylocation", drawPins), bus.on("items", ({ kind }) => kind === "place" && drawPlaces())];
-  return () => { gone = true; nav.destroy(); offs.forEach((o) => o()); if (watch != null) navigator.geolocation.clearWatch(watch); map.remove(); };
+  return () => { gone = true; clearTimeout(incTimer); offSpeed?.(); nav.destroy(); offs.forEach((o) => o()); if (watch != null) navigator.geolocation.clearWatch(watch); map.remove(); };
 }
