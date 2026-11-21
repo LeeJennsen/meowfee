@@ -677,6 +677,19 @@ class Flashcard(_Doc):
     reps: Annotated[int, Field(ge=0, le=100_000)] = 0
 
 
+class RelativeMedia(BaseModel):
+    """A video or voice recording on someone in the family tree."""
+
+    model_config = ConfigDict(extra="ignore")
+    file: Annotated[str, Field(pattern=r"^[0-9a-f]{32}\.(weba|webm|ogg|m4a|mp3|aac|wav|mp4|mov)$")]
+    kind: Literal["voice", "video"]
+    title: Annotated[str, Field(max_length=80)] = ""
+    duration: Annotated[float, Field(ge=0, le=36_000)] | None = None
+    peaks: Annotated[list[Annotated[int, Field(ge=0, le=100)]], Field(max_length=64)] = []
+    at: Annotated[float, Field(ge=0)] | None = None
+    by: int | None = None  # who added it (set by the server)
+
+
 class Relative(_Doc):
     """Someone in your family tree (Life → Family tree), linked to their parents and partners;
     children and siblings follow from those links."""
@@ -691,6 +704,14 @@ class Relative(_Doc):
     parents: Annotated[list[int], Field(max_length=2)] = []
     partners: Annotated[list[int], Field(max_length=6)] = []
     me: bool = False  # this person is you
+    born_approx: Literal["", "<", ">", "~"] = ""  # before / after / about the year in `born`
+    phone: Annotated[str, Field(pattern=r"^(\+?[\d\s\-().]{3,30})?$")] = ""
+    kids_total: Annotated[int, Field(ge=0, le=99)] | None = (
+        None  # how many children they had (some may be missing)
+    )
+    media: Annotated[list[RelativeMedia], Field(max_length=40)] = []  # videos and voice recordings
+    friend: int | None = None  # linked to a friend (their user id), checked on the server
+    friend_by: int | None = None  # whose friend: set by the server, never by the app
 
 
 class CycleDay(_Doc):
