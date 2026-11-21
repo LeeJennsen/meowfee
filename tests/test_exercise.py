@@ -1,10 +1,10 @@
 """Exercise entries: activity-specific fields (strength sets, laps, heart rate) beside old plain ones."""
 
-from .conftest import H, user
+from .conftest import H
 
 
-def test_strength_and_old_entries_side_by_side():
-    a = user("lifter")
+def test_strength_and_old_entries_side_by_side(pair):
+    a, _ = pair
     old = a.post("/api/items/exercise", json={"type": "Weights", "minutes": 45, "kcal": 200}, headers=H)
     assert old.status_code == 200, old.text
     sets = [{"ex": "squat", "reps": 5, "kg": 100, "rest": 120}, {"ex": "plank", "secs": 60, "rpe": 7}]
