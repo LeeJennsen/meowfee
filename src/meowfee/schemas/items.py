@@ -737,6 +737,28 @@ class CycleDay(_Doc):
     ended: bool | None = None  # the period ended early on this day
 
 
+class Calm(_Doc):
+    """The Calm tool (always private): a mood & anxiety check-in, a thought record or worry,
+    or a finished exercise (breathing, grounding, relaxation)."""
+
+    type: Literal["checkin", "thought", "exercise"]
+    day: DateStr
+    mood: Annotated[int, Field(ge=1, le=5)] | None = None  # 1 very low … 5 very good
+    anxiety: Annotated[int, Field(ge=0, le=10)] | None = None
+    sleep: Annotated[int, Field(ge=1, le=5)] | None = None
+    situation: Annotated[str, Field(max_length=2_000)] = ""
+    thought: Annotated[str, Field(max_length=2_000)] = ""
+    feeling: Annotated[str, Field(max_length=200)] = ""
+    before: Annotated[int, Field(ge=0, le=100)] | None = None  # how strong the feeling was, %
+    after: Annotated[int, Field(ge=0, le=100)] | None = None
+    evidence_for: Annotated[str, Field(max_length=2_000)] = ""
+    evidence_against: Annotated[str, Field(max_length=2_000)] = ""
+    balanced: Annotated[str, Field(max_length=2_000)] = ""
+    exercise: Annotated[str, Field(max_length=40)] = ""
+    minutes: Annotated[float, Field(ge=0, le=600)] | None = None
+    note: Annotated[str, Field(max_length=2_000)] = ""
+
+
 class CycleShare(_Doc):
     """Legacy: a summary older versions stored for the partner. Now always private;
     the partner's summary is worked out on the server (services/cycle.py)."""
@@ -757,14 +779,16 @@ SCHEMAS: dict[str, type[_Doc]] = {
     "moment": Moment, "account": Account, "goal": Goal, "recurring": Recurring,
     "salary": Salary, "fincfg": FinanceSettings, "holding": Holding, "itx": InvestTx,
     "asset": Asset, "watch": Watchlist, "envelope": Envelope, "moneydate": MoneyDate, "gift": Gift,
-    "outfit": Outfit, "garment": Garment, "alarm": Alarm, "medicine": Medicine, "dose": Dose, "symptom": Symptom, "sound": Sound, "cycle": CycleDay, "cycle_share": CycleShare,
+    "outfit": Outfit, "garment": Garment, "alarm": Alarm, "medicine": Medicine, "dose": Dose, "symptom": Symptom, "sound": Sound, "cycle": CycleDay, "cycle_share": CycleShare, "calm": Calm,
     "recording": Recording, "flashcard": Flashcard, "relative": Relative,
 }  # fmt: skip
 KINDS = frozenset(SCHEMAS)
 # Kinds only the author may delete, even though both partners can see them.
 # Kinds that are always private to their author, whatever the request says
 # (a gift you're buying from your partner's wishlist must stay a surprise).
-ALWAYS_PRIVATE = frozenset({"gift", "alarm", "sound", "recording", "flashcard", "cycle", "cycle_share"})
+ALWAYS_PRIVATE = frozenset(
+    {"gift", "alarm", "sound", "recording", "flashcard", "cycle", "cycle_share", "calm"}
+)
 AUTHOR_ONLY_DELETE = frozenset({"diary", "photo", "answer", "mood", "letter", "salary"})
 
 

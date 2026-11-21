@@ -24,7 +24,12 @@ export function backLayer(close) {
 addEventListener("popstate", () => {
   if (swallow) { swallow--; return; }
   const top = stack.pop();
-  if (top && !top.done) { top.done = true; try { top.close(); } catch (e) { console.error(e); } }
+  if (top && !top.done) { top.done = true; try { top.close(); } catch (e) { console.error(e); } return; }
+  // Landed on the Back entry of a layer that is long gone (the menu or a sheet you left by
+  // tapping a link in it): it is the same page as the entry under it, so step over it.
+  // Without this, Back from a game you opened from the menu reopened the game before it.
+  const id = history.state?.meowfeeLayer;
+  if (id && !stack.some((e) => e.id === id)) history.back();
 });
 
 // Moving to another page: layers of the old page no longer exist.

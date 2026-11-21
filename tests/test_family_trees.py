@@ -264,3 +264,43 @@ def test_old_relative_items_move_into_a_tree(client, pair):
     # nothing was deleted: the old items are still there, read-only
     old = {i["id"] for i in b.get("/api/items/relative").json()}
     assert set(ids[:3]) <= old
+
+
+def test_a_viewer_sees_everything_but_changes_nothing():
+    a, v = user("ftRa"), user("ftRv")
+    for x in (a, v):
+        x.post("/api/couple", headers=H)
+    t = new_tree(a)
+    voice = up(a, WEBM, "audio/webm", "v.weba")
+    mum = add(
+        a,
+        t,
+        name="Mum",
+        phone="+60 12-345 6789",
+        about="Loves gardening",
+        born="1960-02-03",
+        media=[{"file": voice, "kind": "voice"}],
+    )
+    kid = add(a, t, name="Kid", parents=[mum["id"]])
+    befriend(a, v)
+    share(a, t, v, "view")
+    # every detail of every person, their recordings, the history and the linked friends
+    people = {p["name"]: p for p in v.get(t).json()["people"]}
+    assert people["Mum"]["phone"] == "+60 12-345 6789"
+    assert people["Mum"]["about"] == "Loves gardening"
+    assert people["Mum"]["born"] == "1960-02-03"
+    assert people["Mum"]["media"][0]["file"] == voice
+    assert people["Kid"]["parents"] == [mum["id"]]
+    assert v.get(f"/media/{voice}").status_code == 200
+    for path in ("/history", "/friends", "/members", "/export.json"):
+        assert v.get(f"{t}{path}").status_code == 200, path
+    # but no changes
+    assert v.patch(f"{t}/people/{mum['id']}", json={"about": "x"}, headers=H).status_code == 403
+    assert v.patch(f"{t}/people/{mum['id']}", json={"me": True, "name": "x"}, headers=H).status_code == 403
+    assert v.post(f"{t}/people", json={"name": "New"}, headers=H).status_code == 403
+    assert v.delete(f"{t}/people/{kid['id']}", headers=H).status_code == 403
+    assert v.get(t).json()["people"][0]["about"] == "Loves gardening"
+    # saying which one is you is allowed: it's how they see who's related to them how
+    r = v.patch(f"{t}/people/{kid['id']}", json={"me": True}, headers=H)
+    assert r.status_code == 200 and r.json()["me"] is True
+    assert r.json()["name"] == "Kid"

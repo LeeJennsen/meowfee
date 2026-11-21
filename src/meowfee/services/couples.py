@@ -43,6 +43,7 @@ PERSONAL_KINDS = (
     "sound",
     "cycle",
     "cycle_share",
+    "calm",
 )
 
 

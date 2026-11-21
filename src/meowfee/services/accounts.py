@@ -388,9 +388,6 @@ async def update_me(ctx: Ctx, user: User, body: MePatch, current_token: str = ""
         hidden = ("cycle_consent", "cat_acc", "cat_outfit", "mail_log")
         given = {k: v for k, v in body.profile.items() if k not in hidden}
         prof = {**(user.profile or {}), **given}
-        if prof.get("cycle_share_logs") and prof.get("cycle_share") is not True:
-            # full logs are chosen again each time period sharing is turned on
-            prof["cycle_share_logs"] = False
         user.profile = prof
     if body.sharing is not None:
         sharing = sharing_of(user)

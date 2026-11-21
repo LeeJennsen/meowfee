@@ -103,7 +103,7 @@ def test_tracking_needs_consent_and_records_it(pair):
     assert off["cycle_track"] is False and off["cycle_share"] is False
 
 
-def test_partner_sees_only_what_is_shared(pair):
+def test_sharing_gives_the_partner_everything_read_only(pair):
     a, b = pair
     _track(a)
     _log_history(a)
@@ -113,44 +113,54 @@ def test_partner_sees_only_what_is_shared(pair):
     pp = b.get("/api/me").json()["partner"]["profile"]
     assert not [k for k in pp if k.startswith("cycle_")]
 
-    # phase & next period only (the default)
+    # one switch: the whole calendar and every log, but never intimacy
     a.patch("/api/me", json={"profile": {"cycle_share": True}}, headers=H)
     assert b.get("/api/me").json()["partner"]["profile"] == {**pp, "cycle_shared": True}
     s = b.get("/api/cycle/partner").json()["share"]
-    assert s["next_period"] and s["phase"] and s["cycle_day"] >= 1
     today = s["today"]
-    a.post(
-        "/api/items/cycle",
-        json={"day": today, "moods": ["😢 Sad"], "symptoms": ["Cramps"], "sex": "protected", "notes": "x"},
-        headers=H,
-    )
+    day = {"day": today, "moods": ["😢 Sad"], "symptoms": ["Cramps"], "sex": "protected", "notes": "x"}
+    day |= {"temp": 36.6, "test": "positive", "discharge": "creamy", "pill": True}
+    a.post("/api/items/cycle", json=day, headers=H)
     s = b.get("/api/cycle/partner", params={"day": today}).json()["share"]
-    for k in ("fertile_from", "fertile_to", "moods", "symptoms", "sex", "notes", "temp"):
-        assert k not in s, k
-    assert s["phase"] not in ("fertile", "ovulation")
-
-    # opt-in extras
-    a.patch(
-        "/api/me",
-        json={
-            "profile": {"cycle_share_fertile": True, "cycle_share_mood": True, "cycle_share_symptoms": True}
-        },
-        headers=H,
-    )
-    s = b.get("/api/cycle/partner", params={"day": today}).json()["share"]
-    assert s["fertile_from"] and s["moods"] == ["😢 Sad"] and s["symptoms"] == ["Cramps"]
-    assert "sex" not in s and "notes" not in s
-    # the date can't be used to read your partner's history
+    assert s["next_period"] and s["phase"] and s["cycle_day"] >= 1
+    assert s["fertile_from"] and s["fertile_to"] and s["ovulation"]
+    assert s["cycle_len"] == 28 and s["period_len"] == 4 and s["luteal"] == 14
+    assert s["moods"] == ["😢 Sad"] and s["symptoms"] == ["Cramps"]
+    h = s["history"]
+    assert len(h["periods"]) == 3 and h["cycles"] == [28, 28] and h["irregular"] is False
+    row = next(x for x in h["logs"] if x["day"] == today)
+    assert row == {k: v for k, v in day.items() if k != "sex"}
+    assert any(x.get("notes") == "secret" and x.get("temp") == 36.5 for x in h["logs"])
+    assert all("sex" not in x for x in h["logs"])
+    # the date can't be used to move "today" around
     past = date.fromordinal(date.fromisoformat(today).toordinal() - 20).isoformat()
     assert b.get("/api/cycle/partner", params={"day": past}).json()["share"]["today"] == today
-    # nothing about yourself here, and the raw logs stay private
+    # nothing about yourself here
     assert a.get("/api/cycle/partner").json()["share"] is None
+
+    # read-only: the raw items stay the tracker's, the partner can't read, change or delete them
+    mine = a.get("/api/items/cycle").json()
     assert b.get("/api/items/cycle").json() == []
+    assert b.patch(f"/api/items/cycle/{mine[0]['id']}", json={"flow": "heavy"}, headers=H).status_code == 404
+    assert b.delete(f"/api/items/cycle/{mine[0]['id']}", headers=H).status_code == 404
+    assert a.get("/api/items/cycle").json() == mine
 
     # tracking off: nothing shared any more
     a.post("/api/cycle/tracking", json={"on": False}, headers=H)
     assert b.get("/api/cycle/partner").json()["share"] is None
     assert "cycle_shared" not in b.get("/api/me").json()["partner"]["profile"]
+
+
+def test_anyone_already_sharing_now_shares_everything(pair):
+    """The old per-field switches are ignored: sharing with them all off still shares it all."""
+    a, b = pair
+    _track(a)
+    _log_history(a)
+    old = {"cycle_share_fertile": False, "cycle_share_mood": False, "cycle_share_logs": False}
+    a.patch("/api/me", json={"profile": {"cycle_share": True, **old}}, headers=H)
+    s = b.get("/api/cycle/partner").json()["share"]
+    assert s["history"]["logs"] and s["fertile_from"]
+    assert any("temp" in x for x in s["history"]["logs"])
 
 
 def test_both_partners_can_track_and_share(pair):
@@ -208,86 +218,20 @@ def test_partner_reminder(client, pair):
     assert b.get("/api/me").json()["user"]["profile"]["cycle_notified"]["kinds"] == ["partner-period"]
 
 
-def test_full_logs_are_opt_in_and_never_include_intimacy(pair):
-    a, b = pair
-    _track(a)
-    _log_history(a)
-    a.patch("/api/me", json={"profile": {"cycle_share": True}}, headers=H)
-    assert "history" not in b.get("/api/cycle/partner").json()["share"]
-    a.patch("/api/me", json={"profile": {"cycle_share_logs": True}}, headers=H)
-    s = b.get("/api/cycle/partner").json()["share"]
-    h = s["history"]
-    assert len(h["periods"]) == 3 and h["cycles"] == [28, 28] and h["irregular"] is False
-    assert h["logs"] and all("sex" not in x for x in h["logs"])
-    assert any(x.get("notes") == "secret" for x in h["logs"])
-    assert all("temp" not in x for x in h["logs"])  # temperature needs the fertile window shared too
-    assert b.get("/api/items/cycle").json() == []  # raw items stay private
-    # irregular cycles are flagged
-    for x in _days(["2026-12-20", "2027-02-10"], 3):
-        a.post("/api/items/cycle", json=x, headers=H)
-    h = cycle.history(
-        _days(["2026-01-01", "2026-01-29", "2026-02-26", "2026-04-10"]),
-        cycle.predict(_days(["2026-01-01", "2026-01-29", "2026-02-26", "2026-04-10"]), {}, date(2026, 4, 11)),
-        date(2026, 4, 11),
-    )
-    assert h["irregular"] is True
+def test_irregular_cycles_are_flagged():
+    days = _days(["2026-01-01", "2026-01-29", "2026-02-26", "2026-04-10"])
+    today = date(2026, 4, 11)
+    h = cycle.history(days, cycle.predict(days, {}, today), today)
+    assert h["irregular"] is True and h["cycles"] == [28, 28, 43]
 
 
-def test_turning_sharing_off_also_turns_full_logs_off(pair):
-    a, b = pair
-    _track(a)
-    _log_history(a)
-    a.patch("/api/me", json={"profile": {"cycle_share": True, "cycle_share_logs": True}}, headers=H)
-    assert "history" in b.get("/api/cycle/partner").json()["share"]
-    # the logs switch only works together with sharing itself, and is reset with it
-    a.patch("/api/me", json={"profile": {"cycle_share": False, "cycle_share_logs": True}}, headers=H)
-    assert b.get("/api/cycle/partner").json()["share"] is None
-    assert a.get("/api/me").json()["user"]["profile"]["cycle_share_logs"] is False
-    # sharing back on does not quietly bring the full logs back
-    a.patch("/api/me", json={"profile": {"cycle_share": True}}, headers=H)
-    assert "history" not in b.get("/api/cycle/partner").json()["share"]
-    # nor does switching tracking off and on again
-    a.patch("/api/me", json={"profile": {"cycle_share_logs": True}}, headers=H)
-    assert a.post("/api/cycle/tracking", json={"on": False}, headers=H).status_code == 200
-    assert a.get("/api/me").json()["user"]["profile"]["cycle_share_logs"] is False
-
-
-def _row(b, day):
-    logs = b.get("/api/cycle/partner").json()["share"]["history"]["logs"]
-    return next(x for x in logs if x["day"] == day), logs
-
-
-def test_full_logs_respect_the_other_switches(pair):
-    a, b = pair
-    _track(a)
-    _log_history(a)
-    day = {"day": "2026-11-10", "moods": ["😢 Sad"], "symptoms": ["Cramps"]}
-    day |= {"test": "positive", "temp": 36.6, "discharge": "creamy"}
-    a.post("/api/items/cycle", json=day, headers=H)
-    a.patch("/api/me", json={"profile": {"cycle_share": True, "cycle_share_logs": True}}, headers=H)
-    row, logs = _row(b, "2026-11-10")
-    assert row["discharge"] == "creamy"
-    for k in ("moods", "symptoms", "temp", "test", "sex"):
-        assert all(k not in x for x in logs), k
-    a.patch("/api/me", json={"profile": {"cycle_share_mood": True}}, headers=H)
-    row, _ = _row(b, "2026-11-10")
-    assert row["moods"] == ["😢 Sad"]
-    assert "symptoms" not in row and "temp" not in row and "test" not in row
-    both = {"cycle_share_symptoms": True, "cycle_share_fertile": True}
-    a.patch("/api/me", json={"profile": both}, headers=H)
-    row, _ = _row(b, "2026-11-10")
-    assert row["symptoms"] == ["Cramps"] and row["temp"] == 36.6 and row["test"] == "positive"
-    assert "sex" not in row
-
-
-def test_history_gates_fields_by_switch():
+def test_history_has_every_field_but_intimacy():
     days = _days(["2026-01-01", "2026-01-29"])
-    days[0].update(moods=["🙂"], symptoms=["Cramps"], temp=36.4, test="negative", notes="n")
+    days[0].update(moods=["🙂"], symptoms=["Cramps"], temp=36.4, test="negative", notes="n", sex="protected")
     today = date(2026, 2, 5)
-    pred = cycle.predict(days, {}, today)
-    logs = cycle.history(days, pred, today)["logs"]
-    assert logs[0] == {"day": "2026-01-01", "flow": "medium", "notes": "n"}
-    on = {"cycle_share_fertile": True, "cycle_share_mood": True, "cycle_share_symptoms": True}
-    row = cycle.history(days, pred, today, on)["logs"][0]
-    assert row["moods"] == ["🙂"] and row["symptoms"] == ["Cramps"]
-    assert row["temp"] == 36.4 and row["test"] == "negative"
+    row = cycle.history(days, cycle.predict(days, {}, today), today)["logs"][0]
+    assert row == {"day": "2026-01-01", "flow": "medium", "moods": ["🙂"], "symptoms": ["Cramps"]} | {
+        "temp": 36.4,
+        "test": "negative",
+        "notes": "n",
+    }

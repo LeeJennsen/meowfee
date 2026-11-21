@@ -35,6 +35,7 @@ import { initFabLayer } from "./fablayer.js";
 import { watchAlarms } from "../life/alarms.js";
 import { initMediaDock } from "./mediadock.js";
 import { single } from "./solo.js";
+import { upTarget } from "./nav.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 // Every place, with its name for who's here: on your own, Chat is your private
@@ -75,6 +76,12 @@ function forTwo(view, key) {
     h("div.tool-grid", GAMES.filter((x) => x.solo).map((x) => h("div.tool-tile", h("a", { href: `#/play/${x.key}` }, h("span.ti", toolIcon(x.key, x.icon)), h("b", x.name), h("small.sum", x.desc)))))));
 }
 export let cleanup = null, started = false, current = null;
+// The page before this one (for ‹, see app/nav.js).
+let shownHash = null, cameFrom = null;
+function goUp() {
+  const to = upTarget(routes, location.hash, cameFrom);
+  if (to) location.replace(to); else history.back();
+}
 
 export function startApp() {
   connect();
@@ -200,7 +207,7 @@ export function shell() {
     h("div.drawer-bg", { onclick: closeDrawer }),
     h("header.topbar",
       h("button.icon-btn.menu-btn", { onclick: toggleSidebar, "aria-label": "Menu", title: "Menu" }, "☰"),
-      h("button.back.hidden", { onclick: () => history.back() }, "‹"), h("div.title", "Meowfee"),
+      h("button.back.hidden", { onclick: goUp }, "‹"), h("div.title", "Meowfee"),
       h("div.top-actions",
         store.partner ? locationBtn() : null,
         h("button.icon-btn", { onclick: openSearch, title: "Search", "aria-label": "Search everything" }, icon("search")),
@@ -262,6 +269,7 @@ export function route({ keepScroll = false } = {}) {
   const y = keepScroll ? scrollY : 0;
   // The old "Watch & listen" page became Rooms: old links and bookmarks land there.
   if (/^#\/play\/watch(\/|$)/.test(location.hash)) { location.replace("#/rooms"); return; }
+  if (location.hash !== shownHash) { cameFrom = shownHash; shownHash = location.hash; }
   const parts = (location.hash.slice(2) || "home").split("/");
   let key = parts[0], params = parts.slice(1);
   if (parts.length > 1 && routes[`${parts[0]}/${parts[1]}`]) { key = `${parts[0]}/${parts[1]}`; params = parts.slice(2); }

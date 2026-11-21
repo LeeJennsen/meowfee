@@ -96,6 +96,9 @@ export const TEXT = {
   "Pregnancy chance": ["怀孕几率", "Peluang hamil"],
   "Period expected today": ["预计今天来月经", "Haid dijangka hari ini"],
   "Today:": ["今天：", "Hari ini:"],
+  // sharing: one switch, everything, read-only
+  "You can let your partner see your calendar and logs, read-only, and stop anytime.": ["你可以让另一半查看你的日历和记录（只读），并随时停止。", "Anda boleh benarkan pasangan melihat kalendar dan log anda (baca sahaja), dan berhenti bila-bila masa."],
+  "Tap a day to see what they logged.": ["点击某一天查看对方的记录。", "Ketik satu hari untuk melihat apa yang dilog."],
 };
 
 export const PATTERNS = {
@@ -119,4 +122,10 @@ export const PATTERNS = {
   "💞 Sharing a summary with {1}": ["💞 正在与 {1} 分享摘要", "💞 Berkongsi ringkasan dengan {1}"],
   "Regular (varies {1} days)": ["规律（相差 {1} 天）", "Teratur (berbeza {1} hari)"],
   "Irregular (varies {1} days)": ["不规律（相差 {1} 天）", "Tidak teratur (berbeza {1} hari)"],
+  "{1} can see your whole period calendar and every log, read-only: periods, predictions, fertile days, flow, symptoms, moods, temperature, tests, the pill and notes. So they can check on you and notice if something's irregular. Only you can change anything.": ["{1} 可以只读查看你完整的经期日历和每一条记录：经期、预测、易孕期、经量、症状、心情、体温、检测、避孕药和备注。这样对方能关心你，也能留意是否不规律。只有你能修改。", "{1} boleh melihat seluruh kalendar haid dan setiap log anda, baca sahaja: haid, ramalan, hari subur, aliran, simptom, mood, suhu, ujian, pil dan nota. Supaya mereka boleh mengambil berat dan perasan jika ada yang tidak teratur. Hanya anda boleh mengubahnya."],
+  "{1} can see your calendar and logs (read-only)": ["{1} 可以查看你的日历和记录（只读）", "{1} boleh melihat kalendar dan log anda (baca sahaja)"],
+  "{1}'s calendar": ["{1} 的日历", "Kalendar {1}"],
+  "{1} didn't log anything this day.": ["{1} 这天没有记录。", "{1} tidak log apa-apa pada hari ini."],
+  "Read-only: only {1} can change their logs.": ["只读：只有 {1} 能修改记录。", "Baca sahaja: hanya {1} boleh mengubah log mereka."],
+  "{1} chose to share this with you. It's read-only: only {2} can change it.": ["{1} 选择与你分享。只读：只有 {2} 能修改。", "{1} memilih untuk berkongsi ini dengan anda. Baca sahaja: hanya {2} boleh mengubahnya."],
 };
