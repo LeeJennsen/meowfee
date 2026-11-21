@@ -227,7 +227,12 @@ async def _partner_id(ctx: Ctx, user: User) -> int | None:
 async def file_for(ctx: Ctx, user: User, name: str) -> tuple[Path, str, str | None]:
     """(path, content type, original name). View-once files open once, for the recipient only."""
     m = await ctx.db.get(Media, name)
-    if not m or m.couple_id != user.couple_id or (m.private and m.user_id != user.id):
+    if m and m.tree_id is not None:  # a file in a family tree: its members only
+        from .family import tree_role
+
+        if not await tree_role(ctx, user, m.tree_id):
+            raise NotFound("Not found")
+    elif not m or m.couple_id != user.couple_id or (m.private and m.user_id != user.id):
         raise NotFound("Not found")
     path = ctx.storage.path(name)
     if not path:

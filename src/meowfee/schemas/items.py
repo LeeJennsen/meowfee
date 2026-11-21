@@ -703,7 +703,8 @@ class Relative(_Doc):
     photo: Annotated[str, Field(pattern=r"^([0-9a-f]{32}\.(jpg|png|webp|gif))?$")] = ""
     parents: Annotated[list[int], Field(max_length=2)] = []
     partners: Annotated[list[int], Field(max_length=6)] = []
-    me: bool = False  # this person is you
+    me: bool = False  # legacy: this person is you (now `me_user`, kept per person by the server)
+    me_user: int | None = None  # the user this person is ("This is me"), set by the server
     born_approx: Literal["", "<", ">", "~"] = ""  # before / after / about the year in `born`
     phone: Annotated[str, Field(pattern=r"^(\+?[\d\s\-().]{3,30})?$")] = ""
     kids_total: Annotated[int, Field(ge=0, le=99)] | None = (

@@ -72,29 +72,3 @@ def test_recordings_and_flashcards_are_private(pair):
     assert c["private"] is True
     assert b.get("/api/items/recording").json() == [] and b.get("/api/items/flashcard").json() == []
     assert len(a.get("/api/items/flashcard").json()) == 1
-
-
-def test_family_tree_relatives(pair):
-    a, b = pair
-    me = a.post(
-        "/api/items/relative",
-        json={"name": "Ana", "me": True, "gender": "f", "born": "1995-03-02"},
-        headers=H,
-    ).json()
-    mum = a.post("/api/items/relative", json={"name": "Mum", "gender": "f", "born": "1968"}, headers=H).json()
-    r = a.patch(f"/api/items/relative/{me['id']}", json={"parents": [mum["id"]]}, headers=H)
-    assert r.status_code == 200, r.text
-    assert a.post("/api/items/relative", json={"name": "X", "born": "65"}, headers=H).status_code in (
-        400,
-        422,
-    )
-    assert a.post("/api/items/relative", json={"name": "X", "parents": [1, 2, 3]}, headers=H).status_code in (
-        400,
-        422,
-    )
-    assert a.post(
-        "/api/items/relative", json={"name": "X", "photo": "../../x.jpg"}, headers=H
-    ).status_code in (400, 422)
-    # shared with the partner, like other plans
-    names = {p["name"] for p in b.get("/api/items/relative").json()}
-    assert names == {"Ana", "Mum"}

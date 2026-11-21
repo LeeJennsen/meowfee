@@ -209,68 +209,103 @@ def test_bad_files_get_a_clear_error():
 
 
 # ── through the API ─────────────────────────────────────────────────────────
-def upload(c, data):
-    return c.post("/api/family/import", content=data, headers={**H, "content-type": DOCX})
+def new_tree(c, name="My family"):
+    r = c.post("/api/family/trees", json={"name": name}, headers=H)
+    assert r.status_code == 200, r.text
+    return f"/api/family/trees/{r.json()['id']}"
 
 
-def relatives(c):
-    return {r["name"]: r for r in c.get("/api/items/relative").json()}
+def upload(c, t, data):
+    return c.post(f"{t}/import", content=data, headers={**H, "content-type": DOCX})
+
+
+def relatives(c, t):
+    return {r["name"]: r for r in c.get(t).json()["people"]}
+
+
+def add(c, t, **data):
+    r = c.post(f"{t}/people", json=data, headers=H)
+    assert r.status_code == 200, r.text
+    return r.json()
 
 
 def test_import_preview_confirm_and_no_duplicates(pair):
     a, b = pair
+    t = new_tree(a)
     # someone already in the tree (same name and birth year) is matched, not added again
-    have = a.post(
-        "/api/items/relative", json={"name": "郭立 Kwok Boon", "born": "1931", "note": "Grandpa"}, headers=H
-    )
-    assert have.status_code == 200, have.text
-    bad = upload(a, b"hello")
+    have = add(a, t, name="郭立 Kwok Boon", born="1931", note="Grandpa")
+    bad = upload(a, t, b"hello")
     assert bad.status_code == 400 and "Word" in bad.json()["detail"]
-    r = upload(a, docx(TREE))
+    r = upload(a, t, docx(TREE))
     assert r.status_code == 200, r.text
     prev = r.json()
     assert len(prev["people"]) == 10 and prev["generations"] == 4
-    assert by_name(prev)["郭立 Kwok Boon"]["exists"] == have.json()["id"]
-    assert relatives(a).keys() == {"郭立 Kwok Boon"}  # a preview saves nothing
+    assert by_name(prev)["郭立 Kwok Boon"]["exists"] == have["id"]
+    assert relatives(a, t).keys() == {"郭立 Kwok Boon"}  # a preview saves nothing
 
     # leave one person out
     people = [{**p, "skip": p["name"] == "郭海 Kwok Hai"} for p in prev["people"]]
-    done = a.post("/api/family/import/confirm", json={"people": people}, headers=H)
+    done = a.post(f"{t}/import/confirm", json={"people": people}, headers=H)
     assert done.status_code == 200, done.text
     assert (done.json()["created"], done.json()["matched"]) == (8, 1)
-    rel = relatives(b)  # the partner sees the imported tree too
+    rel = relatives(b, t)  # the partner sees the imported tree too
     assert len(rel) == 9 and "郭海 Kwok Hai" not in rel
     boon = rel["郭立 Kwok Boon"]
-    assert boon["id"] == have.json()["id"] and boon["note"] == "Grandpa"  # kept, and filled in
+    assert boon["id"] == have["id"] and boon["note"] == "Grandpa"  # kept, and filled in
     assert boon["phone"] == "+60 12-345 6789" and boon["kids_total"] == 2
     assert sorted(boon["parents"]) == sorted([rel["郭大岳"]["id"], rel["苏春花"]["id"]])
     assert rel["Mary Yap"]["id"] in boon["partners"] and boon["id"] in rel["Mary Yap"]["partners"]
     assert rel["郭大岳"]["born_approx"] == "<" and rel["Ko Kiki"]["born_approx"] == ">"
 
     # importing the same file again adds nobody
-    again = upload(a, docx(TREE)).json()
+    again = upload(a, t, docx(TREE)).json()
     assert all(p["exists"] for p in again["people"] if p["name"] != "郭海 Kwok Hai")
-    done = a.post("/api/family/import/confirm", json={"people": again["people"]}, headers=H).json()
+    done = a.post(f"{t}/import/confirm", json={"people": again["people"]}, headers=H).json()
     assert (done["created"], done["matched"]) == (1, 9)
-    assert len(relatives(a)) == 10
+    assert len(relatives(a, t)) == 10
 
     # links to keys that aren't there, or bad fields, are refused or ignored safely
-    r = a.post(
-        "/api/family/import/confirm", json={"people": [{"key": "x", "name": "Z", "born": "soon"}]}, headers=H
-    )
+    r = a.post(f"{t}/import/confirm", json={"people": [{"key": "x", "name": "Z", "born": "soon"}]}, headers=H)
     assert r.status_code == 400
-    r = a.post("/api/family/import/confirm", json={"people": []}, headers=H)
+    r = a.post(f"{t}/import/confirm", json={"people": []}, headers=H)
     assert r.status_code == 400
     # someone outside the couple can't see any of it
-    assert user("famX").get("/api/items/relative").status_code in (200, 409)
+    assert user("famX").get(t).status_code == 404
 
 
 def test_phone_number_is_checked(pair):
     a, _ = pair
-    ok = a.post("/api/items/relative", json={"name": "Aunt Ivy", "phone": "+65 9123 4567"}, headers=H)
-    assert ok.status_code == 200 and ok.json()["phone"] == "+65 9123 4567"
-    bad = a.patch(f"/api/items/relative/{ok.json()['id']}", json={"phone": "call me"}, headers=H)
+    t = new_tree(a)
+    ok = add(a, t, name="Aunt Ivy", phone="+65 9123 4567")
+    assert ok["phone"] == "+65 9123 4567"
+    bad = a.patch(f"{t}/people/{ok['id']}", json={"phone": "call me"}, headers=H)
     assert bad.status_code == 400
+
+
+def test_fields_are_checked_and_shared_with_the_partner(pair):
+    a, b = pair
+    t = new_tree(a)
+    me = add(a, t, name="Ana", me=True, gender="f", born="1995-03-02")
+    assert me["me"] is True
+    mum = add(a, t, name="Mum", gender="f", born="1968")
+    r = a.patch(f"{t}/people/{me['id']}", json={"parents": [mum["id"]]}, headers=H)
+    assert r.status_code == 200 and r.json()["parents"] == [mum["id"]]
+    for bad in ({"name": "X", "born": "65"}, {"name": "X", "photo": "../../x.jpg"}, {"name": ""}):
+        assert a.post(f"{t}/people", json=bad, headers=H).status_code in (400, 422)
+    # links only to people in this tree
+    other = new_tree(a, "Other")
+    stranger = add(a, other, name="Elsewhere")
+    r = a.patch(f"{t}/people/{me['id']}", json={"partners": [stranger["id"]]}, headers=H)
+    assert r.status_code == 200 and r.json()["partners"] == []
+    # the partner sees it and can edit it, but "This is me" stays a's
+    ppl = b.get(t).json()
+    assert ppl["tree"]["role"] == "edit" and {p["name"] for p in ppl["people"]} == {"Ana", "Mum"}
+    assert not any(p["me"] for p in ppl["people"])
+    assert b.patch(f"{t}/people/{mum['id']}", json={"note": "hi"}, headers=H).status_code == 200
+    # the partner can't share it or rename it
+    assert b.patch(t, json={"name": "Mine"}, headers=H).status_code == 403
+    # the old items API is read-only for relatives now
+    assert a.post("/api/items/relative", json={"name": "Old"}, headers=H).status_code == 400
 
 
 def up(c, data, ctype, name):
@@ -283,14 +318,15 @@ def test_videos_and_voice_recordings_on_a_person(pair):
     a, b = pair
     outsider = user("famOut")
     outsider.post("/api/couple", headers=H)
-    p = a.post("/api/items/relative", json={"name": "Uncle Sam"}, headers=H).json()
+    t = new_tree(a)
+    p = add(a, t, name="Uncle Sam")
     voice = up(a, WEBM, "audio/webm", "voice.weba")
     video = up(a, MP4, "video/mp4", "clip.mp4")
     media = [
         {"file": voice, "kind": "voice", "duration": 3.5, "peaks": [10, 50]},
         {"file": video, "kind": "video"},
     ]
-    r = a.patch(f"/api/items/relative/{p['id']}", json={"media": media}, headers=H)
+    r = a.patch(f"{t}/people/{p['id']}", json={"media": media}, headers=H)
     assert r.status_code == 200, r.text
     saved = r.json()["media"]
     assert [m["file"] for m in saved] == [voice, video] and all(m["by"] for m in saved)
@@ -300,33 +336,35 @@ def test_videos_and_voice_recordings_on_a_person(pair):
     # the partner adds a recording of their own; they can't pass off a photo or someone else's file
     theirs = up(b, WEBM, "audio/webm", "b.weba")
     r = b.patch(
-        f"/api/items/relative/{p['id']}",
-        json={"media": [*saved, {"file": theirs, "kind": "voice"}]},
-        headers=H,
+        f"{t}/people/{p['id']}", json={"media": [*saved, {"file": theirs, "kind": "voice"}]}, headers=H
     )
     assert r.status_code == 200, r.text
     pic = up(b, PNG, "image/png", "x.png")
-    r = b.patch(f"/api/items/relative/{p['id']}", json={"media": [{"file": pic, "kind": "video"}]}, headers=H)
+    r = b.patch(f"{t}/people/{p['id']}", json={"media": [{"file": pic, "kind": "video"}]}, headers=H)
     assert r.status_code == 415
     stranger = up(outsider, WEBM, "audio/webm", "s.weba")
-    r = a.patch(
-        f"/api/items/relative/{p['id']}", json={"media": [{"file": stranger, "kind": "voice"}]}, headers=H
-    )
+    r = a.patch(f"{t}/people/{p['id']}", json={"media": [{"file": stranger, "kind": "voice"}]}, headers=H)
     assert r.status_code == 400
-    # taking a file off deletes it
-    r = a.patch(f"/api/items/relative/{p['id']}", json={"media": [saved[0]]}, headers=H)
+    # a file already on one tree can't be put on another
+    t2 = new_tree(a, "Second")
+    q = add(a, t2, name="Q")
+    r = a.patch(f"{t2}/people/{q['id']}", json={"media": [{"file": voice, "kind": "voice"}]}, headers=H)
+    assert r.status_code == 400
+    # taking a file off keeps it until an admin empties the trash (so it can be undone)
+    r = a.patch(f"{t}/people/{p['id']}", json={"media": [saved[0]]}, headers=H)
     assert r.status_code == 200
-    assert a.get(f"/media/{video}").status_code == 404 and a.get(f"/media/{theirs}").status_code == 404
-    # a private person: their files are private too
-    secret = a.post("/api/items/relative", json={"name": "Secret Sue", "private": True}, headers=H).json()
-    s_voice = up(a, WEBM, "audio/webm", "s.weba")
-    a.patch(
-        f"/api/items/relative/{secret['id']}", json={"media": [{"file": s_voice, "kind": "voice"}]}, headers=H
-    )
-    assert a.get(f"/media/{s_voice}").status_code == 200 and b.get(f"/media/{s_voice}").status_code == 404
-    # removing the person removes their files
-    assert a.delete(f"/api/items/relative/{p['id']}", headers=H).status_code == 200
-    assert a.get(f"/media/{voice}").status_code == 404
+    assert a.get(f"/media/{video}").status_code == 200
+    # a tree not shared with the partner: its files aren't either
+    a.patch(t, json={"partner": False}, headers=H)
+    assert b.get(f"/media/{voice}").status_code == 404 and b.get(t).status_code == 404
+    a.patch(t, json={"partner": True}, headers=H)
+    # removing the person puts them in the trash; their files stay
+    assert a.delete(f"{t}/people/{p['id']}", headers=H).status_code == 200
+    assert a.get(f"/media/{voice}").status_code == 200
+    assert b.delete(f"{t}/trash", headers=H).status_code == 403  # editors can't empty it
+    assert a.delete(f"{t}/trash", headers=H).json()["deleted"] == 1
+    for f in (voice, video, theirs):
+        assert a.get(f"/media/{f}").status_code == 404
 
 
 def test_link_a_person_to_a_friend(pair):
@@ -336,33 +374,34 @@ def test_link_a_person_to_a_friend(pair):
     au = a.get("/api/me").json()["user"]
     found = a.get("/api/social/search", params={"q": cu["username"]}).json()
     cid = found[0]["id"]
-    p = a.post("/api/items/relative", json={"name": "Cousin Cat"}, headers=H).json()
+    t = new_tree(a)
+    p = add(a, t, name="Cousin Cat")
     # not friends yet: refused
-    r = a.patch(f"/api/items/relative/{p['id']}", json={"friend": cid}, headers=H)
+    r = a.patch(f"{t}/people/{p['id']}", json={"friend": cid}, headers=H)
     assert r.status_code == 400
     a.post(f"/api/social/friends/{cid}/request", headers=H)
     assert c.post(f"/api/social/friends/{au['id']}/accept", headers=H).json()["friend"] == "friends"
     # the app can't claim whose friend it is
-    r = a.patch(f"/api/items/relative/{p['id']}", json={"friend": cid, "friend_by": 999}, headers=H)
+    r = a.patch(f"{t}/people/{p['id']}", json={"friend": cid, "friend_by": 999}, headers=H)
     assert r.status_code == 200, r.text
     assert (r.json()["friend"], r.json()["friend_by"]) == (cid, au["id"])
     # b (not c's friend) can't link c, but sees the link a made, without a chat button
-    q = b.post("/api/items/relative", json={"name": "Other"}, headers=H).json()
-    assert b.patch(f"/api/items/relative/{q['id']}", json={"friend": cid}, headers=H).status_code == 400
-    fa = a.get("/api/family/friends").json()["friends"]
-    fb = b.get("/api/family/friends").json()["friends"]
+    q = add(b, t, name="Other")
+    assert b.patch(f"{t}/people/{q['id']}", json={"friend": cid}, headers=H).status_code == 400
+    fa = a.get(f"{t}/friends").json()["friends"]
+    fb = b.get(f"{t}/friends").json()["friends"]
     assert fa[str(cid)]["name"] == cu["display_name"] and fa[str(cid)]["chat"] is True
     assert fb[str(cid)]["chat"] is False
     # editing other fields keeps the link; b can't move it to b's own name either
     r = b.patch(
-        f"/api/items/relative/{p['id']}",
+        f"{t}/people/{p['id']}",
         json={"note": "met in 2020", "friend_by": b.get("/api/me").json()["user"]["id"]},
         headers=H,
     )
     assert r.json()["friend_by"] == au["id"]
     # once they're no longer friends the link isn't shown
     a.post(f"/api/social/friends/{cid}/remove", headers=H)
-    assert a.get("/api/family/friends").json()["friends"] == {}
+    assert a.get(f"{t}/friends").json()["friends"] == {}
     # unlinking
-    r = a.patch(f"/api/items/relative/{p['id']}", json={"friend": None}, headers=H)
+    r = a.patch(f"{t}/people/{p['id']}", json={"friend": None}, headers=H)
     assert r.json()["friend"] is None and r.json()["friend_by"] is None

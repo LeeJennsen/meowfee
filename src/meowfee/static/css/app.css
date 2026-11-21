@@ -2675,3 +2675,19 @@ body.reading { overflow: hidden; }
 .ft-genlist > summary::-webkit-details-marker { display: none; }
 .ft-genlist > summary::before { content: "▸ "; color: var(--ink-soft); }
 .ft-genlist[open] > summary::before { content: "▾ "; }
+/* tree switcher, sharing and colours */
+.ft-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ft-switch { flex: 1 1 180px; min-width: 0; max-width: 100%; font-weight: 700; }
+.ft-bar-btns { margin-left: auto; }
+.ft-role { white-space: nowrap; }
+.ft-svg .ft-node[style] .ft-av { fill: var(--ft-c); }
+.ft-svg:not(.ft-c-gender) .ft-node[style] rect { fill: color-mix(in srgb, var(--ft-c) 24%, var(--raised)); stroke: var(--ft-c); stroke-width: 1.6; }
+.ft-svg.ft-t-contrast:not(.ft-c-gender) .ft-node[style] rect { fill: color-mix(in srgb, var(--ft-c) 30%, var(--raised)); stroke-width: 2.4; }
+.ft-svg.ft-t-contrast .ft-ini { fill: #fff; }
+.ft-svg .ft-node.me[style] rect { stroke: var(--me); stroke-width: 3; }
+.ft-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .85rem; color: var(--ink-soft); }
+.ft-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.ft-legend i, .ft-swatches i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 1px solid var(--rule); }
+.ft-theme { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 14px; background: var(--raised); color: inherit; font: inherit; cursor: pointer; }
+.ft-theme.on { border-color: var(--me); box-shadow: 0 0 0 2px var(--me-tint, transparent); }
+.ft-swatches { display: inline-flex; gap: 4px; }

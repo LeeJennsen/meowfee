@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from meowfee.core.errors import Conflict, NotFound, TooMany
 from meowfee.core.security import invite_code
 from meowfee.core.time import utcnow
-from meowfee.db import Couple, Item, Media, Message, User
+from meowfee.db import Couple, FamilyTree, Item, Media, Message, User
 from meowfee.schemas.api import CouplePatch
 
 from . import accounts, live, rooms
@@ -174,6 +174,10 @@ async def join(ctx: Ctx, user: User, code: str) -> dict[str, Any]:
         # bring everything from your solo space along (notes too), then remove the empty space
         await ctx.db.execute(sql_update(Item).where(Item.couple_id == old).values(couple_id=couple.id))
         await ctx.db.execute(sql_update(Media).where(Media.couple_id == old).values(couple_id=couple.id))
+        # family trees shared with your solo space are shared with the two of you now
+        await ctx.db.execute(
+            sql_update(FamilyTree).where(FamilyTree.couple_id == old).values(couple_id=couple.id)
+        )
         await ctx.db.execute(
             sql_update(Message)
             .where(Message.couple_id == old, Message.user_id == user.id)
