@@ -106,8 +106,10 @@ const ACC_SVG = {
   halo: `<g class="acc"><ellipse cx="47" cy="4" rx="8" ry="2.4" fill="none" stroke="#f6cf52" stroke-width="1.8"/></g>`,
   songkok: `<g class="acc"><path d="M38 13l1-6h16l1 6z" fill="#1f1f24"/><path d="M38 12h18" stroke="#c99a35" stroke-width=".8"/></g>`,
 };
+/** An accessory's drawing, in the sprite's coordinates (head at 47,24, r13). */
+export const accSVG = (k) => ACC_SVG[k] || "";
 // Outfits are clipped to the body (cx30 cy39 rx17 ry11); the cape sits behind it.
-function outfitSVG(k, id) {
+export function outfitSVG(k, id) {
   const clip = `clip-path="url(#body-${id})"`, M = "var(--me)", Y = "var(--you)";
   const o = {
     tee: `<rect x="12" y="27" width="40" height="13" fill="${M}" ${clip}/><path d="M38 32q4 2 8 0" stroke="#fff" stroke-width="1.2" fill="none" opacity=".8"/>`,

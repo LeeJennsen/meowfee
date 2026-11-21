@@ -2518,6 +2518,18 @@ body.reading { overflow: hidden; }
 .tc-svg .tc-body, .tc-svg .tc-tail { transform-origin: 150px 340px; }
 .tc-svg .tc-tail { transform-origin: 224px 288px; animation: tc-wag 2.6s ease-in-out infinite; }
 @keyframes tc-wag { 50% { transform: rotate(-12deg); } }
+/* each species fidgets in its own way (the mood classes below still win) */
+.tc-svg.sp-dog .tc-tail { animation-duration: .5s; }
+.tc-svg.sp-fox .tc-tail { animation-duration: 3.4s; }
+.tc-svg .tc-tail.puff { transform-box: fill-box; transform-origin: center; animation: tc-wiggle 1.6s ease-in-out infinite; }
+@keyframes tc-wiggle { 50% { transform: scale(1.1) rotate(10deg); } }
+.tc-svg.sp-bunny .tc-ear-l, .tc-svg.sp-hamster .tc-ear-r { transform-box: fill-box; transform-origin: bottom center; animation: tc-twitch 4.2s ease-in-out infinite; }
+@keyframes tc-twitch { 0%, 86%, 100% { transform: rotate(0); } 90% { transform: rotate(-9deg); } 95% { transform: rotate(5deg); } }
+.tc-svg.sp-penguin { transform-origin: 150px 350px; animation: tc-waddle 2.4s ease-in-out infinite; }
+@keyframes tc-waddle { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+.tc-svg .tc-acc, .tc-svg .tc-outfit { pointer-events: none; }
+.tc-choose { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.tc-choose span { flex: 1 1 200px; }
 .tc-svg .tc-mouth { --open: 0; transform-origin: 150px 160px; transform: scaleY(calc(.08 + var(--open) * 1)) scaleX(calc(.6 + var(--open) * .4)); transition: transform 60ms linear; }
 .tc-svg .tc-eye { transform-box: fill-box; transform-origin: center; transition: transform .08s; }
 .tc-svg .tc-happy { opacity: 0; }
