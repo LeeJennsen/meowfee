@@ -11,6 +11,10 @@
 <meta property="og:description" content="A quiet little app for your days, alone or together.">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <script>
+  // your light/dark choice, applied before anything paints (no flash)
+  try { const t = localStorage.getItem("meowfee.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
+</script>
+<script>
   // Old app links (meowfee.com/#/chat …) open the same place in the app, which moved to app.meowfee.com.
   if (location.hash.startsWith("#/")) location.replace("https://app.meowfee.com/" + location.hash);
 </script>
@@ -25,15 +29,18 @@
     --sans: "Zen Maru Gothic", "M PLUS Rounded 1c", ui-rounded, "Hiragino Maru Gothic ProN", system-ui, sans-serif;
     --serif: "Shippori Mincho", "Hiragino Mincho ProN", Georgia, serif;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --paper: #25211e; --paper-2: #2f2a26; --raised: #38332e; --ink: #efe8dd; --ink-soft: #b7ac9d; --rule: #4a433b;
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --paper: #25211e; --paper-2: #2f2a26; --raised: #38332e; --ink: #efe8dd; --ink-soft: #b7ac9d; --rule: #4a433b;
       --oak: #c4a074; --wood: #c4a074; --wood-deep: #d9b98a; --red: #e58a96; --green: #8fb286; --on-wood: #25211e;
-      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .3); }
-  }
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .3); color-scheme: dark; } }
+  :root[data-theme="dark"] { --paper: #25211e; --paper-2: #2f2a26; --raised: #38332e; --ink: #efe8dd; --ink-soft: #b7ac9d; --rule: #4a433b;
+      --oak: #c4a074; --wood: #c4a074; --wood-deep: #d9b98a; --red: #e58a96; --green: #8fb286; --on-wood: #25211e;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .3); color-scheme: dark; }
+  :root[data-theme="light"] { color-scheme: light; }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); line-height: 1.75; font-size: 17px;
-    -webkit-font-smoothing: antialiased; }
+    -webkit-font-smoothing: antialiased;
+    background-image: radial-gradient(color-mix(in srgb, var(--ink) 4%, transparent) .6px, transparent .7px); background-size: 5px 5px; transition: background-color .3s, color .3s; }
   a { color: inherit; }
   img, svg { display: block; }
   .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
@@ -156,13 +163,49 @@
   footer .wrap { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
   footer nav { gap: 20px; }
 
+  /* theme switch */
+  .theme-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--rule); background: var(--raised); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+  .theme-btn:hover { background: var(--paper-2); }
+  .theme-btn .icon { width: 20px; height: 20px; }
+  .theme-btn .moon { display: none; }
+  :root[data-theme="dark"] .theme-btn .sun { display: none; } :root[data-theme="dark"] .theme-btn .moon { display: block; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme-btn .sun { display: none; } :root:not([data-theme="light"]) .theme-btn .moon { display: block; } }
+
+  /* breathe */
+  .breathe { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .orb-box { display: grid; place-items: center; min-height: 340px; }
+  .orb { width: 140px; height: 140px; border-radius: 50%; display: grid; place-items: center; text-align: center; font-weight: 700; color: var(--ink);
+    background: radial-gradient(circle at 40% 35%, var(--raised), color-mix(in srgb, var(--oak) 55%, var(--paper)));
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--oak) 18%, transparent), 0 0 0 30px color-mix(in srgb, var(--oak) 9%, transparent), var(--shadow);
+    transition: transform 4s ease-in-out; }
+  .orb.in { transform: scale(1.55); } .orb.hold { transform: scale(1.55); } .orb.out { transform: scale(1); transition-duration: 6s; }
+  .orb small { display: block; font-weight: 400; color: var(--ink-soft); font-size: .78rem; }
+
+  /* screens gallery */
+  .gallery { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 1fr); gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 6px 4px 18px; margin-top: 36px; scrollbar-width: thin; }
+  .shot { scroll-snap-align: start; background: var(--raised); border: 1px solid var(--rule); border-radius: 26px; padding: 18px; box-shadow: var(--shadow); }
+  .shot h3 { margin: 12px 0 2px; } .shot p { color: var(--ink-soft); font-size: .92rem; margin: 0; }
+  .mini { height: 170px; border-radius: 18px; background: var(--paper); border: 1px solid var(--rule); display: grid; place-items: center; overflow: hidden; }
+  .mini svg { width: 100%; height: 100%; }
+
+  /* phone bar */
+  .mbar { display: none; }
+  @media (max-width: 700px) {
+    .mbar { display: flex; position: fixed; z-index: 30; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 8px 8px 16px; border-radius: 999px; background: color-mix(in srgb, var(--raised) 92%, transparent); backdrop-filter: blur(10px); border: 1px solid var(--rule); box-shadow: var(--shadow);
+      transform: translateY(140%); transition: transform .3s ease; }
+    .mbar.show { transform: none; }
+    .mbar .btn { min-height: 42px; padding: 0 18px; }
+    footer { padding-bottom: 96px; }
+  }
+
   /* gentle reveal */
   .reveal { opacity: 0; transform: translateY(14px); transition: opacity .7s ease, transform .7s ease; }
   .reveal.in { opacity: 1; transform: none; }
   @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .float { animation: none; } html { scroll-behavior: auto; } }
 
   @media (max-width: 900px) {
-    .hero, .privacy { grid-template-columns: 1fr; }
+    .hero, .privacy, .breathe { grid-template-columns: 1fr; }
     .hero { padding-top: 44px; gap: 30px; }
     .stage { min-height: 470px; }
     .grid { grid-template-columns: 1fr 1fr; }
@@ -209,6 +252,10 @@
     <a class="brand" href="/"><img src="/icon.svg" alt="">Meowfee</a>
     <nav aria-label="Main">
       <a href="#inside">Inside</a><a href="#together">Together</a><a href="#privacy">Privacy</a><a href="#faq">Questions</a>
+      <button class="theme-btn" type="button" id="theme" aria-label="Switch light or dark mode" title="Light / dark">
+        <svg class="icon sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+        <svg class="icon moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      </button>
       <a class="btn primary" href="https://app.meowfee.com">Open app</a>
     </nav>
   </div>
@@ -299,7 +346,7 @@
         <div class="feat"><svg class="icon"><use href="#i-pin"/></svg><h3>Map</h3><p>Your places, directions with stops, and location you choose to share.</p></div>
       </div>
       <div class="numbers reveal">
-        <div><b>22</b><span>games</span></div>
+        <div><b data-count="22">22</b><span>games</span></div>
         <div><b>3</b><span>languages: English, 中文, Melayu</span></div>
         <div><b>1</b><span>app for your whole day</span></div>
         <div><b>0</b><span>ads, ever</span></div>
@@ -319,6 +366,34 @@
         <div class="moment"><span class="t">6</span><small>Evening</small><h3>Wind down</h3><p>A walk, a few breaths with Calm, the pet fed.</p></div>
         <div class="moment"><span class="t">10</span><small>Night</small><h3>Together</h3><p>A film in your room, a game of congkak, then sleep.</p></div>
       </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="center narrow reveal">
+        <span class="eyebrow">A closer look</span>
+        <h2>Little screens, made with care</h2>
+        <p class="soft">Swipe through a few corners of the app.</p>
+      </div>
+      <div class="gallery reveal" tabindex="0" aria-label="App screens">
+        <div class="shot"><div class="mini"><svg viewBox="0 0 240 170"><g fill="var(--raised)" stroke="var(--rule)"><rect x="90" y="16" width="60" height="26" rx="8"/><rect x="24" y="72" width="60" height="26" rx="8"/><rect x="156" y="72" width="60" height="26" rx="8"/><rect x="8" y="128" width="52" height="26" rx="8"/><rect x="66" y="128" width="52" height="26" rx="8"/><rect x="150" y="128" width="52" height="26" rx="8"/></g><g stroke="var(--wood)" fill="none" stroke-width="1.6"><path d="M120 42v15M54 57h132M54 57v15M186 57v15M54 98v15M34 113h58M34 113v15M92 113v15M176 98v30"/></g><path d="M84 85h72" stroke="var(--red)" stroke-width="2" stroke-dasharray="3 4"/></svg></div><h3>Family tree</h3><p>Branches you can fold, search and share.</p></div>
+        <div class="shot"><div class="mini"><svg viewBox="0 0 240 170"><rect x="14" y="40" width="212" height="90" rx="45" fill="var(--oak)" opacity=".75"/><g fill="var(--wood-deep)" opacity=".55"><circle cx="52" cy="70" r="9"/><circle cx="52" cy="100" r="9"/><circle cx="75" cy="70" r="9"/><circle cx="75" cy="100" r="9"/><circle cx="98" cy="70" r="9"/><circle cx="98" cy="100" r="9"/><circle cx="121" cy="70" r="9"/><circle cx="121" cy="100" r="9"/><circle cx="144" cy="70" r="9"/><circle cx="144" cy="100" r="9"/><circle cx="167" cy="70" r="9"/><circle cx="167" cy="100" r="9"/><circle cx="190" cy="70" r="9"/><circle cx="190" cy="100" r="9"/></g><rect x="20" y="58" width="22" height="54" rx="11" fill="var(--wood-deep)" opacity=".55"/><rect x="198" y="58" width="22" height="54" rx="11" fill="var(--wood-deep)" opacity=".55"/></svg></div><h3>Congkak</h3><p>One of 22 games, with bots from easy to hard.</p></div>
+        <div class="shot"><div class="mini"><svg viewBox="0 0 240 170"><rect x="20" y="16" width="200" height="104" rx="12" fill="var(--ink)" opacity=".85"/><path d="m110 52 26 16-26 16z" fill="var(--paper)"/><g fill="var(--oak)"><circle cx="70" cy="146" r="12"/><circle cx="100" cy="146" r="12"/><circle cx="130" cy="146" r="12"/></g><rect x="152" y="136" width="56" height="20" rx="10" fill="var(--red)" opacity=".8"/></svg></div><h3>Rooms</h3><p>Watch together and talk, in sync.</p></div>
+        <div class="shot"><div class="mini"><svg viewBox="0 0 240 170"><rect x="0" y="120" width="240" height="50" fill="var(--paper-2)"/><path d="M96 92 100 64l14 12h12l14-12 4 28c4 6 5 11 5 16 0 16-14 24-30 24s-30-8-30-24c0-5 1-10 5-16z" fill="var(--oak)" stroke="var(--wood)" stroke-width="2"/><circle cx="111" cy="102" r="3" fill="var(--ink)"/><circle cx="129" cy="102" r="3" fill="var(--ink)"/><path d="M117 110h6l-3 3z" fill="var(--red)"/><ellipse cx="180" cy="136" rx="18" ry="6" fill="var(--wood)" opacity=".5"/><circle cx="60" cy="128" r="10" fill="none" stroke="var(--red)" stroke-width="2"/></svg></div><h3>Your pet</h3><p>Eight animals to care for and dress up.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap breathe">
+      <div class="reveal">
+        <span class="eyebrow">Calm</span>
+        <h2>Take one slow breath with us</h2>
+        <p class="soft">When things feel like too much, Meowfee's Calm tool guides your breathing, walks you through grounding, and keeps helplines close.</p>
+        <button class="btn ghost" type="button" id="breathe-go">Try a breath</button>
+      </div>
+      <div class="orb-box reveal" aria-live="polite"><div class="orb" id="orb"><span>Ready<small>tap “Try a breath”</small></span></div></div>
     </div>
   </section>
 
@@ -368,6 +443,8 @@
   </section>
 </main>
 
+<div class="mbar" id="mbar"><span><b>Meowfee</b></span><a class="btn primary" href="https://app.meowfee.com">Open app</a></div>
+
 <footer>
   <div class="wrap">
     <span>© <span id="y">2026</span> Meowfee · made with care in Malaysia</span>
@@ -380,6 +457,37 @@
   // fade sections in as they come into view
   const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 }) : null;
   document.querySelectorAll(".reveal").forEach((el) => (io ? io.observe(el) : el.classList.add("in")));
+
+  // light / dark
+  document.getElementById("theme").addEventListener("click", () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("meowfee.site.theme", root.dataset.theme); } catch {}
+  });
+
+  // one guided breath: in 4 s, hold 4 s, out 6 s
+  const orb = document.getElementById("orb"), go = document.getElementById("breathe-go");
+  const say = (t, s) => { orb.firstElementChild.innerHTML = `${t}<small>${s}</small>`; };
+  go.addEventListener("click", () => {
+    go.disabled = true; orb.className = "orb in"; say("Breathe in", "4 seconds");
+    setTimeout(() => { orb.className = "orb hold"; say("Hold", "4 seconds"); }, 4000);
+    setTimeout(() => { orb.className = "orb out"; say("Breathe out", "6 seconds"); }, 8000);
+    setTimeout(() => { orb.className = "orb"; say("Well done", "again any time"); go.disabled = false; go.textContent = "Another breath"; }, 14000);
+  });
+
+  // numbers count up once
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelectorAll("[data-count]").forEach((el) => {
+    if (reduce || !io) return;
+    const end = Number(el.dataset.count); el.textContent = "0";
+    new IntersectionObserver((es, o) => { if (!es[0].isIntersecting) return; o.disconnect(); const t0 = performance.now();
+      const step = (t) => { const k = Math.min(1, (t - t0) / 900); el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }).observe(el);
+  });
+
+  // phone bar appears after the first screen
+  const bar = document.getElementById("mbar");
+  addEventListener("scroll", () => bar.classList.toggle("show", scrollY > innerHeight * 0.8), { passive: true });
 </script>
 </body>
 </html>
