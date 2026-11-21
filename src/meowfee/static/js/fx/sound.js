@@ -188,11 +188,11 @@ export const PET_VOICES = {
     hiss: () => { const t = at0(); if (t != null) hiss(t, 0.35, 0.06); }, munch: CAT.munch,
   },
 };
-/** The talking cat's own sounds (Pet → Talk): played whatever the effects setting,
- * because there you tapped the cat to hear it. */
-export function catSound(kind) {
+/** The talking pet's own sounds (Pet → Talk), in its species' voice: played whatever
+ * the effects setting, because there you tapped the pet to hear it. */
+export function catSound(kind, species = "cat") {
   if (document.visibilityState !== "visible") return;
-  try { CAT[kind]?.(); } catch {}
+  try { ((PET_VOICES[species] || CAT)[kind] || CAT[kind])?.(); } catch {}
 }
 /** A pet's voice: petVoice("dog", "meow") barks. */
 export function petVoice(species, kind) {

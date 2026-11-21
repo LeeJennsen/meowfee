@@ -1,60 +1,158 @@
-// pet/talk — Talking Meowfee: your cat listens and repeats whatever you say in a squeaky
-// cat voice, and reacts when you poke its head, tickle its tummy, pull its tail, stroke
-// it, feed it or throw it a ball of yarn. Type something and it says that too.
-// The cat is drawn here (its fur follows your pet's coat). Nothing you say leaves the
-// phone: the microphone is only used to play it back.
-import { h, toast, store } from "../core.js";
+// pet/talk — Talking Meowfee: your pet listens and repeats whatever you say in its own
+// voice (a squeaky cat, a gruff bear, a woofy dog…), and reacts when you poke its head,
+// tickle its tummy, pull its tail, stroke it, feed it or throw it a toy. Type something
+// and it says that too. It is the pet you chose (Pet → Style): same animal, coat,
+// accessory, outfit and name, and it changes as soon as you change your pet.
+// Nothing you say leaves the phone: the microphone is only used to play it back.
+import { h, toast, store, bus } from "../core.js";
 import { looksOf } from "./state.js";
-import { coatOf } from "../fx/pets.js";
+import { coatOf, accSVG, outfitSVG } from "../fx/pets.js";
 import { catSound } from "../fx/sound.js";
 
 const PREF = "meowfee.talk";
-const prefs = () => { try { return { pitch: 1.65, listen: true, ...(JSON.parse(localStorage.getItem(PREF)) || {}) }; } catch { return { pitch: 1.65, listen: true }; } };
+const prefs = () => { try { return { listen: true, pitches: {}, ...(JSON.parse(localStorage.getItem(PREF)) || {}) }; } catch { return { listen: true, pitches: {} }; } };
 const savePrefs = (p) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch {} };
 
-function catSVG(c) {
-  const fur = c.fur || "#fff", line = c.line || "#d9a7b8", ear = c.ear || "#ffb3c8", eye = c.eye || "#4a2a35", patch = c.patch || fur;
-  return `<svg viewBox="0 0 300 360" class="tc-svg" aria-hidden="true">
-  <g class="tc-tail"><path d="M222 288c46-6 62-50 48-86-6-16-24-14-22 2 4 30-6 56-36 62" fill="${fur}" stroke="${line}" stroke-width="5" stroke-linecap="round"/></g>
-  <g class="tc-body"><ellipse cx="150" cy="268" rx="88" ry="78" fill="${fur}" stroke="${line}" stroke-width="5"/>
-    <ellipse class="tc-belly" cx="150" cy="282" rx="52" ry="50" fill="#fff" opacity=".75"/>
-    <ellipse class="tc-paw tc-paw-l" cx="112" cy="338" rx="26" ry="16" fill="${fur}" stroke="${line}" stroke-width="5"/>
-    <ellipse class="tc-paw tc-paw-r" cx="188" cy="338" rx="26" ry="16" fill="${fur}" stroke="${line}" stroke-width="5"/></g>
+// ── each species' voice and manners ──────────────────────────────────────────
+// rate: playback speed (pitch) of your recorded voice; hp / lp / peak: filters that
+// give it the animal's character; speech: speed of the typed voice; word: its "meow".
+const KIND = {
+  cat: { rate: 1.65, peak: [2600, 4], speech: 1.05, word: "Meow", hi: ["Mew?", "Purr…"], food: ["🐟", "Fish", "Nom nom nom"], drink: ["🥛", "Milk", "Slurp!"], toy: ["🧶", "Yarn"] },
+  dog: { rate: 1.25, peak: [900, 6], lp: 3600, speech: 1.05, word: "Woof", hi: ["Woof?", "Pat me more!"], food: ["🦴", "Bone", "Chomp chomp!"], drink: ["💧", "Water", "Lap lap lap"], toy: ["🎾", "Ball"] },
+  bear: { rate: 0.82, peak: [380, 6], lp: 2000, speech: 0.85, word: "Rawr", hi: ["Grr?", "Hmmm…"], food: ["🍯", "Honey", "Mmm, honey!"], drink: ["🐟", "Fish", "Nom nom nom"], toy: ["⚽", "Ball"] },
+  bunny: { rate: 1.9, hp: 300, speech: 1.15, word: "Squeak", hi: ["Eep?", "Boop!"], food: ["🥕", "Carrot", "Crunch crunch!"], drink: ["🥬", "Lettuce", "Munch munch"], toy: ["🎾", "Ball"] },
+  panda: { rate: 1.05, peak: [700, 5], lp: 3000, speech: 0.95, word: "Mweh", hi: ["Mweh?", "More bamboo?"], food: ["🎋", "Bamboo", "Crunch crunch!"], drink: ["🍎", "Apple", "Nom nom nom"], toy: ["⚽", "Ball"] },
+  fox: { rate: 1.5, peak: [1800, 6], speech: 1.1, word: "Yip", hi: ["Yip?", "What does the fox say?"], food: ["🍗", "Chicken", "Nom nom nom"], drink: ["🫐", "Berries", "Yum!"], toy: ["🧶", "Yarn"] },
+  hamster: { rate: 2.15, hp: 500, speech: 1.3, word: "Squeak", hi: ["Squeak?", "My cheeks are full!"], food: ["🌻", "Seeds", "Nom nom nom"], drink: ["🥕", "Carrot", "Crunch crunch!"], toy: ["🎡", "Wheel"] },
+  penguin: { rate: 1.3, peak: [1100, 8], lp: 3200, speech: 1.0, word: "Honk", hi: ["Honk?", "Brrr…"], food: ["🐟", "Fish", "Gulp!"], drink: ["🦐", "Shrimp", "Nom nom nom"], toy: ["❄️", "Snowball"] },
+};
+const kindOf = (sp) => KIND[sp] || KIND.cat;
+
+// ── the pet, facing you ────────────────────────────────────────────────────
+// A front view of the same pet the room shows: its coat's colours and markings, its
+// species' ears, nose and tail, and the very same accessory and outfit drawings (fx/pets),
+// scaled onto the big head and body. Class names drive the moods and the moving mouth.
+let uid = 0;
+function petFace(looks) {
+  const sp = looks.species, c = coatOf(sp, looks.coat) || {}, id = `tc${++uid}`;
+  const fur = c.fur || "#fff", line = c.line || "#d9a7b8", inner = c.ear || "#ffb3c8";
+  const eye = !c.eye || c.eye === "#ffffff" ? "#2b2b2b" : c.eye;
+  const leg = c.leg || c.points || fur, earFill = c.points || fur;
+  const S = `stroke="${line}" stroke-width="5"`, J = `${S} stroke-linejoin="round"`;
+  const round = ["bear", "panda", "hamster", "bunny"].includes(sp) && !(sp === "panda" && c.stripes);
+  const swish = (w) => `<path d="M222 288c46-6 62-50 48-86" fill="none" stroke="${line}" stroke-width="${w + 9}" stroke-linecap="round"/><path d="M222 288c46-6 62-50 48-86" fill="none" stroke="${fur}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const tail = {
+    cat: `<path d="M222 288c46-6 62-50 48-86-6-16-24-14-22 2 4 30-6 56-36 62" fill="${c.points || fur}" ${S} stroke-linecap="round"/>`,
+    dog: `<path d="M220 296c36-4 52-32 44-62-4-13-19-12-18 1 2 24-8 40-30 44" fill="${fur}" ${S} stroke-linecap="round"/>`,
+    fox: `<path d="M212 304c56 8 86-36 70-92-5-17-25-20-32-4 12 30 2 64-42 72z" fill="${fur}" ${J}/><path d="M250 214c6-14 22-16 30-4 3 12-1 24-8 30-8-6-18-14-22-26z" fill="${c.tip || "#fff"}"/>`,
+    bear: `<circle cx="232" cy="306" r="18" fill="${fur}" ${S}/>`,
+    panda: c.stripes ? swish(24) + `<path d="M222 288c46-6 62-50 48-86" fill="none" stroke="${c.patch || line}" stroke-width="24" stroke-dasharray="14 14"/>` : `<circle cx="232" cy="306" r="18" fill="${c.leg || fur}" ${S}/>`,
+    bunny: `<circle cx="236" cy="300" r="26" fill="#fff" ${S}/>`,
+    hamster: `<circle cx="236" cy="320" r="12" fill="${fur}" ${S}/>`,
+    penguin: `<path d="M212 330l40 14-34 8z" fill="${fur}" ${J}/>`,
+  };
+  const ears = {
+    cat: `<path class="tc-ear tc-ear-l" d="M70 92 62 18l62 40z" fill="${earFill}" ${J}/><path d="M78 76 74 38l32 22z" fill="${inner}"/>
+      <path class="tc-ear tc-ear-r" d="M230 92l8-74-62 40z" fill="${earFill}" ${J}/><path d="M222 76l4-38-32 22z" fill="${inner}"/>`,
+    fox: `<path class="tc-ear tc-ear-l" d="M66 100 56 0l70 52z" fill="${fur}" ${J}/><path d="M74 80 66 24l38 28z" fill="${inner}"/>
+      <path class="tc-ear tc-ear-r" d="M234 100l10-100-70 52z" fill="${fur}" ${J}/><path d="M226 80l8-56-38 28z" fill="${inner}"/>`,
+    bear: `<g class="tc-ear tc-ear-l"><circle cx="70" cy="52" r="34" fill="${fur}" ${S}/><circle cx="70" cy="52" r="17" fill="${inner}"/></g>
+      <g class="tc-ear tc-ear-r"><circle cx="230" cy="52" r="34" fill="${fur}" ${S}/><circle cx="230" cy="52" r="17" fill="${inner}"/></g>`,
+    panda: `<circle class="tc-ear tc-ear-l" cx="70" cy="52" r="34" fill="${inner}" ${S}/><circle class="tc-ear tc-ear-r" cx="230" cy="52" r="34" fill="${inner}" ${S}/>`,
+    hamster: `<g class="tc-ear tc-ear-l"><circle cx="76" cy="54" r="26" fill="${fur}" ${S}/><circle cx="76" cy="54" r="13" fill="#ffb3c8"/></g>
+      <g class="tc-ear tc-ear-r"><circle cx="224" cy="54" r="26" fill="${fur}" ${S}/><circle cx="224" cy="54" r="13" fill="#ffb3c8"/></g>`,
+    bunny: `<g class="tc-ear tc-ear-l"><ellipse cx="106" cy="4" rx="25" ry="62" fill="${earFill}" ${S} transform="rotate(-10 106 4)"/><ellipse cx="106" cy="10" rx="11" ry="46" fill="#ffb3c8" transform="rotate(-10 106 10)"/></g>
+      <g class="tc-ear tc-ear-r"><ellipse cx="194" cy="4" rx="25" ry="62" fill="${earFill}" ${S} transform="rotate(10 194 4)"/><ellipse cx="194" cy="10" rx="11" ry="46" fill="#ffb3c8" transform="rotate(10 194 10)"/></g>`,
+    dog: "", penguin: "",
+  };
+  // floppy dog ears hang over the sides of the head
+  const dogEars = sp === "dog" ? `<ellipse class="tc-ear tc-ear-l" cx="58" cy="112" rx="28" ry="60" fill="${inner}" ${S} transform="rotate(16 58 112)"/><ellipse class="tc-ear tc-ear-r" cx="242" cy="112" rx="28" ry="60" fill="${inner}" ${S} transform="rotate(-16 242 112)"/>` : "";
+  // markings
+  const headStripes = c.stripes ? `<g stroke="${c.patch}" stroke-width="9" stroke-linecap="round" opacity=".85"><path d="M128 40v26M150 36v30M172 40v26"/><path d="M52 112h22M226 112h22"/></g>` : "";
+  const bodyStripes = c.stripes ? `<g stroke="${c.patch}" stroke-width="9" stroke-linecap="round" opacity=".85"><path d="M70 246l22 10M66 276l24 6M230 246l-22 10M234 276l-24 6"/></g>` : "";
+  const spots = c.spots ? `<g fill="${c.patch}"><circle cx="96" cy="58" r="9"/><circle cx="206" cy="66" r="7"/><circle cx="88" cy="240" r="12"/><circle cx="214" cy="256" r="10"/><circle cx="118" cy="314" r="8"/><circle cx="190" cy="214" r="7"/></g>` : "";
+  const patch = c.patch && !c.stripes && !c.spots ? `<path d="M118 44c10 10 22 14 32 14s22-4 32-14" fill="none" stroke="${c.patch}" stroke-width="10" stroke-linecap="round" opacity=".9"/>` : "";
+  const bodyPatch = c.patch && !c.stripes && !c.spots ? `<path d="M76 236c20-16 46-14 58 4-16 18-42 20-58-4z" fill="${c.patch}"/>` : "";
+  const patch2 = c.patch2 ? `<ellipse cx="196" cy="98" rx="40" ry="34" fill="${c.patch2}" opacity=".9"/>` : "";
+  const bodyPatch2 = c.patch2 ? `<circle cx="206" cy="280" r="24" fill="${c.patch2}"/>` : "";
+  const points = c.points && sp === "cat" ? `<ellipse cx="150" cy="148" rx="58" ry="42" fill="${c.points}" opacity=".75"/>` : "";
+  const mask = !c.mask ? "" : sp === "panda"
+    ? `<ellipse cx="106" cy="114" rx="30" ry="36" fill="${c.mask}" transform="rotate(24 106 114)"/><ellipse cx="194" cy="114" rx="30" ry="36" fill="${c.mask}" transform="rotate(-24 194 114)"/>`
+    : `<path d="M78 128q72-70 144 0q-8 60-72 66q-64-6-72-66z" fill="${c.mask}"/>`;
+  const pengFace = sp === "penguin" ? `<path d="M68 122q82-96 164 0q4 70-82 84q-86-14-82-84z" fill="${c.muzzle || "#fff"}"/>` : "";
+  const muzzle = c.muzzle && ["dog", "bear", "fox", "bunny", "cat"].includes(sp) ? `<ellipse cx="150" cy="152" rx="${sp === "fox" ? 38 : 46}" ry="32" fill="${c.muzzle}"/>` : "";
+  const cheeks = !c.cheeks ? "" : sp === "penguin"
+    ? `<ellipse cx="80" cy="132" rx="14" ry="20" fill="${c.cheeks}"/><ellipse cx="220" cy="132" rx="14" ry="20" fill="${c.cheeks}"/>`
+    : `<circle cx="76" cy="152" r="34" fill="${c.cheeks}" ${S}/><circle cx="224" cy="152" r="34" fill="${c.cheeks}" ${S}/>`;
+  const blush = sp === "penguin" || sp === "hamster" ? "" : `<ellipse cx="82" cy="146" rx="16" ry="9" fill="#ff9fb5" opacity=".45"/><ellipse cx="218" cy="146" rx="16" ry="9" fill="#ff9fb5" opacity=".45"/>`;
+  // nose & mouth line
+  const dark = "#2b2326";
+  const smile = (col) => `<path d="M150 150v5M150 155q-12 9-22 2M150 155q12 9 22 2" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round"/>`;
+  const nose = {
+    cat: `<path d="M141 136h18l-9 10z" fill="#f08aa4" stroke="#d96f8c" stroke-width="2" stroke-linejoin="round"/><path d="M150 146v6M150 152q-12 10-22 2M150 152q12 10 22 2" fill="none" stroke="${line}" stroke-width="4" stroke-linecap="round"/>`,
+    dog: `<ellipse cx="150" cy="138" rx="17" ry="12" fill="${dark}"/><ellipse cx="145" cy="134" rx="5" ry="3" fill="#fff" opacity=".5"/>${smile(dark)}`,
+    bear: `<ellipse cx="150" cy="138" rx="16" ry="11" fill="${dark}"/>${smile(dark)}`,
+    panda: `<ellipse cx="150" cy="140" rx="14" ry="10" fill="${dark}"/>${smile(dark)}`,
+    fox: `<ellipse cx="150" cy="140" rx="12" ry="9" fill="${dark}"/>${smile(dark)}`,
+    bunny: `<path d="M143 138h14l-7 8z" fill="#ff8aa3"/>${smile("#8a5a6b")}`,
+    hamster: `<path d="M144 138h12l-6 7z" fill="#ff8aa3"/>${smile("#5a3a3a")}`,
+    penguin: "",
+  };
+  const beak = sp === "penguin" ? `<path d="M124 134h52l-26 24z" fill="${c.beak || "#f08a24"}" stroke="${line}" stroke-width="3" stroke-linejoin="round"/>` : "";
+  const whiskers = ["cat", "fox", "bunny", "hamster"].includes(sp)
+    ? `<path d="${sp === "hamster" ? "M84 150 54 146M84 160 54 164M216 150l30-4M216 160l30 4" : "M60 140 18 132M60 152 16 156M240 140l42-8M240 152l44 4"}" stroke="${line}" stroke-width="3" stroke-linecap="round"/>` : "";
+  const outfit = looks.outfit && looks.outfit !== "none" ? looks.outfit : "";
+  const belly = sp === "penguin" || c.belly ? `<ellipse class="tc-belly" cx="150" cy="${sp === "penguin" ? 276 : 282}" rx="${sp === "penguin" ? 66 : 52}" ry="${sp === "penguin" ? 64 : 50}" fill="${c.belly || "#fff"}"/>`
+    : `<ellipse class="tc-belly" cx="150" cy="282" rx="52" ry="50" fill="#fff" opacity=".75"/>`;
+  const feet = sp === "penguin" ? c.beak || "#f08a24" : leg;
+  // the accessory and outfit drawings, scaled from the sprite's head and body onto these
+  const accLayer = looks.acc && looks.acc !== "none" ? `<g class="tc-acc" transform="matrix(8.8 0 0 6.5 -265.8 -44)">${accSVG(looks.acc)}</g>` : "";
+  const outfitLayer = outfit ? `<g class="tc-outfit" transform="matrix(5.2 0 0 7.1 -6 -8.9)"><defs><clipPath id="body-${id}"><ellipse cx="30" cy="39" rx="17" ry="11"/></clipPath></defs>${outfitSVG(outfit, id)}</g>` : "";
+  const cape = outfit === "cape" ? `<path d="M86 196 40 350q110 26 220 0L214 196z" style="fill:var(--me)" opacity=".95"/>` : "";
+  return `<svg viewBox="0 0 300 360" class="tc-svg sp-${sp}" aria-hidden="true">
+  ${cape}
+  <g class="tc-tail${round ? " puff" : ""}">${tail[sp] || tail.cat}</g>
+  <g class="tc-body"><ellipse cx="150" cy="268" rx="88" ry="78" fill="${fur}" ${S}/>${bodyPatch}${bodyStripes}${bodyPatch2}
+    ${belly}${outfitLayer}
+    <ellipse class="tc-paw tc-paw-l" cx="112" cy="338" rx="26" ry="16" fill="${feet}" ${S}/>
+    <ellipse class="tc-paw tc-paw-r" cx="188" cy="338" rx="26" ry="16" fill="${feet}" ${S}/></g>
   <g class="tc-head">
-    <path class="tc-ear tc-ear-l" d="M70 92 62 18l62 40z" fill="${fur}" stroke="${line}" stroke-width="5" stroke-linejoin="round"/>
-    <path d="M78 76 74 38l32 22z" fill="${ear}"/>
-    <path class="tc-ear tc-ear-r" d="M230 92l8-74-62 40z" fill="${fur}" stroke="${line}" stroke-width="5" stroke-linejoin="round"/>
-    <path d="M222 76l4-38-32 22z" fill="${ear}"/>
-    <ellipse cx="150" cy="118" rx="100" ry="84" fill="${fur}" stroke="${line}" stroke-width="5"/>
-    <path d="M118 44c10 10 22 14 32 14s22-4 32-14" fill="none" stroke="${patch}" stroke-width="10" stroke-linecap="round" opacity="${patch === fur ? 0 : 0.9}"/>
+    ${ears[sp] ?? ears.cat}
+    <ellipse cx="150" cy="118" rx="${sp === "hamster" ? 108 : 100}" ry="84" fill="${fur}" ${S}/>
+    ${patch}${headStripes}${patch2}${points}${pengFace}${mask}${cheeks}${muzzle}
     <g class="tc-eyes"><g class="tc-eye tc-eye-l"><ellipse cx="108" cy="112" rx="17" ry="21" fill="${eye}"/><circle cx="114" cy="104" r="6" fill="#fff"/></g>
       <g class="tc-eye tc-eye-r"><ellipse cx="192" cy="112" rx="17" ry="21" fill="${eye}"/><circle cx="198" cy="104" r="6" fill="#fff"/></g>
       <path class="tc-happy" d="M90 116q18-20 36 0M174 116q18-20 36 0" fill="none" stroke="${eye}" stroke-width="7" stroke-linecap="round"/></g>
-    <ellipse cx="82" cy="146" rx="16" ry="9" fill="#ff9fb5" opacity=".45"/><ellipse cx="218" cy="146" rx="16" ry="9" fill="#ff9fb5" opacity=".45"/>
-    <path d="M141 136h18l-9 10z" fill="#f08aa4" stroke="#d96f8c" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M150 146v6M150 152q-12 10-22 2M150 152q12 10 22 2" fill="none" stroke="${line}" stroke-width="4" stroke-linecap="round"/>
+    ${blush}
+    ${nose[sp] ?? nose.cat}
     <ellipse class="tc-mouth" cx="150" cy="166" rx="14" ry="12" fill="#7a2c45"/>
-    <path d="M60 140 18 132M60 152 16 156M240 140l42-8M240 152l44 4" stroke="${line}" stroke-width="3" stroke-linecap="round"/>
+    ${beak}${whiskers}${dogEars}${accLayer}
   </g>
   <g class="tc-zz"><text x="226" y="40" font-size="28">z</text><text x="250" y="18" font-size="20">z</text></g>
 </svg>`;
 }
 
 export function renderTalk(view) {
-  const looks = looksOf(store.me);
-  const coat = coatOf(looks.species, looks.coat) || {};
+  let looks = looksOf(store.me), K = kindOf(looks.species);
+  const chosen = () => !!store.me?.profile?.cat_species;
   const P = prefs();
+  if (P.pitch && !P.pitches.cat) { P.pitches.cat = P.pitch; delete P.pitch; savePrefs(P); }   // the old single (cat) pitch
+  const rate = () => P.pitches[looks.species] || K.rate;
   const stage = h("div.tc-stage");
-  stage.innerHTML = catSVG(coat);
-  const cat = stage.firstElementChild;
-  const mouth = cat.querySelector(".tc-mouth");
+  let cat = null, mouth = null;
   const bubble = h("div.tc-bubble.hidden");
   const fx = h("div.tc-fx");
   const status = h("small.tc-status.muted");
   const listenBtn = h("button.btn.tc-listen", { type: "button" });
-  const say = h("input.no-i18n", { maxlength: 160, placeholder: `Make ${looks.name} say something…`, enterkeyhint: "send", "aria-label": "Something to say" });
-  const pitch = h("input", { type: "range", min: 1.15, max: 2.2, step: 0.05, value: P.pitch, "aria-label": "Voice pitch" });
-  pitch.addEventListener("input", () => { P.pitch = Number(pitch.value); savePrefs(P); });
+  const say = h("input.no-i18n", { maxlength: 160, enterkeyhint: "send", "aria-label": "Something to say" });
+  const pitch = h("input", { type: "range", min: 0.7, max: 2.3, step: 0.05, "aria-label": "Voice pitch" });
+  pitch.addEventListener("input", () => { P.pitches[looks.species] = Number(pitch.value); savePrefs(P); });
+  const acts = h("div.tc-acts");
+  const choose = h("div.tc-choose.card", h("span", "This is the default pet. Choose your own animal, look and name, and it will talk here."),
+    h("a.btn.ghost", { href: "#/pet/style" }, "🎀 Choose your pet"));
+  const hint = h("small.muted.center");
+  const sound = (kind) => catSound(kind, looks.species);
+  const idleText = () => (L.on ? "Say something!" : `Tap ${looks.name}, or tap “Talk to me”`);
 
   // ── moods and moves ──
   let moodT = 0;
@@ -62,12 +160,12 @@ export function renderTalk(view) {
     cat.classList.remove("happy", "tilt", "bounce", "puff", "jump", "chew", "sleep", "listening", "shy");
     void cat.getBoundingClientRect();
     cat.classList.add(cls);
-    clearTimeout(moodT); moodT = setTimeout(() => cat.classList.remove(cls), ms);
+    clearTimeout(moodT); moodT = setTimeout(() => cat?.classList.remove(cls), ms);
   };
   const pop = (emoji, x = 50, y = 30) => { const e = h("span.tc-pop", { style: { left: `${x}%`, top: `${y}%` } }, emoji); fx.append(e); setTimeout(() => e.remove(), 1400); };
   const speak = (text, ms = 1800) => { bubble.textContent = text; bubble.classList.remove("hidden"); clearTimeout(bubble.t); bubble.t = setTimeout(() => bubble.classList.add("hidden"), ms); };
   const blink = () => { cat.classList.add("blink"); setTimeout(() => cat.classList.remove("blink"), 160); };
-  const blinker = setInterval(() => { if (!cat.isConnected) return clearInterval(blinker); if (Math.random() < 0.5) blink(); }, 2600);
+  const blinker = setInterval(() => { if (!stage.isConnected) return clearInterval(blinker); if (Math.random() < 0.5) blink(); }, 2600);
 
   const where = (e) => {
     const r = cat.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * 300, y = ((e.clientY - r.top) / r.height) * 360;
@@ -76,35 +174,36 @@ export function renderTalk(view) {
     if (y > 318) return "feet";
     return "belly";
   };
-  // stroking: drag across the cat
+  // stroking: drag across the pet (listeners on the stage, so they survive a new look)
   let stroke = 0, lastX = 0, lastY = 0, down = false, purring = 0;
-  cat.addEventListener("pointerdown", (e) => { down = true; stroke = 0; lastX = e.clientX; lastY = e.clientY; cat.setPointerCapture?.(e.pointerId); });
-  cat.addEventListener("pointermove", (e) => {
+  stage.addEventListener("pointerdown", (e) => { down = true; stroke = 0; lastX = e.clientX; lastY = e.clientY; stage.setPointerCapture?.(e.pointerId); });
+  stage.addEventListener("pointermove", (e) => {
     if (!down) return;
     stroke += Math.hypot(e.clientX - lastX, e.clientY - lastY); lastX = e.clientX; lastY = e.clientY;
-    if (stroke > 160 && Date.now() - purring > 1500) { purring = Date.now(); catSound("purr"); mood("happy", 1600); pop("💗", 35 + Math.random() * 30, 20); }
+    if (stroke > 160 && Date.now() - purring > 1500) { purring = Date.now(); sound("purr"); mood("happy", 1600); pop("💗", 35 + Math.random() * 30, 20); }
   });
-  cat.addEventListener("pointerup", (e) => {
+  stage.addEventListener("pointerup", (e) => {
     down = false;
     if (stroke > 30) return;   // that was a stroke, not a tap
     const part = where(e);
-    if (part === "head") { catSound("mew"); mood("tilt"); blink(); speak(["Mew?", "Hehe!", "Ow!", "Hello!", "Purr…"][Math.floor(Math.random() * 5)]); }
-    else if (part === "belly") { catSound("trill"); mood("bounce"); pop("😹", 50, 55); speak("Hahaha, that tickles!"); }
-    else if (part === "tail") { catSound("hiss"); mood("puff", 900); pop("💢", 75, 45); speak("HEY! Not the tail!"); }
-    else { catSound("mrrow"); mood("jump", 700); speak("Wheee!"); }
+    if (part === "head") { sound("mew"); mood("tilt"); blink(); speak([...K.hi, "Hehe!", "Ow!", "Hello!"][Math.floor(Math.random() * (K.hi.length + 3))]); }
+    else if (part === "belly") { sound("trill"); mood("bounce"); pop(looks.species === "cat" ? "😹" : "😆", 50, 55); speak("Hahaha, that tickles!"); }
+    else if (part === "tail") { sound("hiss"); mood("puff", 900); pop("💢", 75, 45); speak("HEY! Not the tail!"); }
+    else { sound("mrrow"); mood("jump", 700); speak("Wheee!"); }
     navigator.vibrate?.(15);
   });
-  const feed = () => { catSound("munch"); mood("chew", 1800); pop("🐟", 50, 48); speak("Nom nom nom", 1800); };
-  const milk = () => { catSound("munch"); mood("chew", 1600); pop("🥛", 50, 48); speak("Slurp!", 1400); };
-  const yarn = () => { mood("jump", 800); pop("🧶", 20 + Math.random() * 60, 70); catSound("trill"); speak("Gotcha!"); };
-  const nap = () => { cat.classList.toggle("sleep"); if (cat.classList.contains("sleep")) { catSound("purr"); speak("Zzz…", 1500); } };
+  const feed = () => { sound("munch"); mood("chew", 1800); pop(K.food[0], 50, 48); speak(K.food[2], 1800); };
+  const drink = () => { sound("munch"); mood("chew", 1600); pop(K.drink[0], 50, 48); speak(K.drink[2], 1400); };
+  const toy = () => { mood("jump", 800); pop(K.toy[0], 20 + Math.random() * 60, 70); sound("trill"); speak("Gotcha!"); };
+  const nap = () => { cat.classList.toggle("sleep"); if (cat.classList.contains("sleep")) { sound("purr"); speak("Zzz…", 1500); } };
+  const call = () => { sound("meow"); mood("tilt"); speak(`${K.word}!`); };
 
-  // ── say what you typed (speech synthesis, high pitch) ──
+  // ── say what you typed (speech synthesis, in the pet's pitch) ──
   const sayIt = () => {
     const t = say.value.trim(); if (!t) return;
     say.value = ""; speak(t, 3000);
-    if (!("speechSynthesis" in window)) { catSound("meow"); return; }
-    const u = new SpeechSynthesisUtterance(t); u.pitch = Math.min(2, P.pitch * 1.15); u.rate = 1.05;
+    if (!("speechSynthesis" in window)) { sound("meow"); return; }
+    const u = new SpeechSynthesisUtterance(t); u.pitch = Math.max(0.1, Math.min(2, rate() * 1.15)); u.rate = K.speech;
     let on = true; const flap = () => { if (!on) return; mouth.style.setProperty("--open", String(0.35 + Math.random() * 0.75)); setTimeout(flap, 90); };
     u.onstart = () => { cat.classList.add("talking"); flap(); };
     u.onend = u.onerror = () => { on = false; cat.classList.remove("talking"); mouth.style.setProperty("--open", "0"); };
@@ -142,7 +241,7 @@ export function renderTalk(view) {
       }
     };
     L.on = true; paintListen();
-    status.textContent = "Say something!";
+    status.textContent = idleText();
   }
   function stopListening() {
     L.on = false; L.speaking = false;
@@ -150,41 +249,75 @@ export function renderTalk(view) {
     L.stream?.getTracks().forEach((t) => t.stop());
     L.ctx?.close().catch(() => {});
     Object.assign(L, { ctx: null, stream: null, proc: null });
-    cat.classList.remove("listening"); paintListen(); status.textContent = "Tap the cat, or turn on listening";
+    cat?.classList.remove("listening"); paintListen(); status.textContent = idleText();
   }
-  function repeat(chunks, rate) {
+  // Your voice, shifted and filtered to sound like this animal.
+  function voiceChain(ctx) {
+    const nodes = [];
+    if (K.hp) { const f = ctx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = K.hp; nodes.push(f); }
+    if (K.peak) { const f = ctx.createBiquadFilter(); f.type = "peaking"; f.frequency.value = K.peak[0]; f.Q.value = 1.2; f.gain.value = K.peak[1]; nodes.push(f); }
+    if (K.lp) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = K.lp; nodes.push(f); }
+    nodes.reduce((a, b) => (a.connect(b), b));
+    return nodes;
+  }
+  function repeat(chunks, sr) {
     const n = chunks.reduce((s, c) => s + c.length, 0);
-    if (n < rate * 0.35) { status.textContent = "Say something!"; return; }
-    const buf = L.ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
+    if (n < sr * 0.35) { status.textContent = "Say something!"; return; }
+    const buf = L.ctx.createBuffer(1, n, sr), ch = buf.getChannelData(0);
     let o = 0; for (const c of chunks) { ch.set(c, o); o += c.length; }
-    const srcNode = L.ctx.createBufferSource(); srcNode.buffer = buf; srcNode.playbackRate.value = P.pitch;
+    const srcNode = L.ctx.createBufferSource(); srcNode.buffer = buf; srcNode.playbackRate.value = rate();
     const an = L.ctx.createAnalyser(); an.fftSize = 512; const data = new Uint8Array(an.fftSize);
     const gain = L.ctx.createGain(); gain.gain.value = 1.4;
-    srcNode.connect(gain).connect(an).connect(L.ctx.destination);
+    const chain = voiceChain(L.ctx);
+    if (chain.length) { srcNode.connect(chain[0]); chain[chain.length - 1].connect(gain); } else srcNode.connect(gain);
+    gain.connect(an).connect(L.ctx.destination);
     L.playing = true; cat.classList.add("talking"); status.textContent = `${looks.name} is talking…`;
     let raf = 0;
     const move = () => { an.getByteTimeDomainData(data); let m = 0; for (const x of data) m = Math.max(m, Math.abs(x - 128)); mouth.style.setProperty("--open", String(Math.min(1.2, m / 50))); raf = requestAnimationFrame(move); };
     move();
-    srcNode.onended = () => { cancelAnimationFrame(raf); mouth.style.setProperty("--open", "0"); cat.classList.remove("talking"); setTimeout(() => { L.playing = false; if (L.on) status.textContent = "Say something!"; }, 250); };
+    srcNode.onended = () => {
+      cancelAnimationFrame(raf); mouth.style.setProperty("--open", "0"); cat.classList.remove("talking");
+      if (Math.random() < 0.4) sound("mew");   // and a little woof / squeak / meow of its own
+      setTimeout(() => { L.playing = false; if (L.on) status.textContent = "Say something!"; }, 450);
+    };
     srcNode.start();
   }
   const paintListen = () => { listenBtn.textContent = L.on ? "🎤 Listening: on" : "🎤 Talk to me"; listenBtn.classList.toggle("ghost", !L.on); };
   listenBtn.addEventListener("click", () => { if (L.on) { stopListening(); P.listen = false; } else { startListening(); P.listen = true; } savePrefs(P); });
+
+  // ── draw (and redraw whenever you change your pet) ──
+  function paint() {
+    looks = looksOf(store.me); K = kindOf(looks.species);
+    const wasTalking = cat?.classList.contains("talking");
+    stage.innerHTML = petFace(looks);
+    cat = stage.firstElementChild;
+    mouth = cat.querySelector(".tc-mouth");
+    if (wasTalking) cat.classList.add("talking");
+    say.placeholder = `Make ${looks.name} say something…`;
+    pitch.value = String(rate());
+    choose.classList.toggle("hidden", chosen());
+    hint.textContent = `Tap ${looks.name}'s head, tummy, tail or paws. Drag to stroke. What you say is played back on this phone only, never saved or sent.`;
+    acts.replaceChildren(listenBtn,
+      h("button.tc-act", { type: "button", onclick: feed }, K.food[0], h("small", K.food[1])),
+      h("button.tc-act", { type: "button", onclick: drink }, K.drink[0], h("small", K.drink[1])),
+      h("button.tc-act", { type: "button", onclick: toy }, K.toy[0], h("small", K.toy[1])),
+      h("button.tc-act", { type: "button", onclick: call }, "🐾", h("small", K.word)),
+      h("button.tc-act", { type: "button", onclick: nap }, "😴", h("small", "Nap")));
+    if (!L.playing && !L.speaking) status.textContent = idleText();
+    const title = document.querySelector(".topbar .title");
+    if (title && stage.isConnected && location.hash.startsWith("#/pet/talk")) title.textContent = `Talk to ${looks.name}`;
+  }
   paintListen();
-  status.textContent = "Tap the cat, or tap “Talk to me”";
+  paint();
+  const off = bus.on("profile", paint);
 
   view.append(h("div.tc",
+    choose,
     h("div.tc-wrap", stage, fx, bubble),
     status,
-    h("div.tc-acts",
-      listenBtn,
-      h("button.tc-act", { type: "button", onclick: feed }, "🐟", h("small", "Fish")),
-      h("button.tc-act", { type: "button", onclick: milk }, "🥛", h("small", "Milk")),
-      h("button.tc-act", { type: "button", onclick: yarn }, "🧶", h("small", "Yarn")),
-      h("button.tc-act", { type: "button", onclick: () => { catSound("meow"); mood("tilt"); speak("Meow!"); } }, "🐾", h("small", "Meow")),
-      h("button.tc-act", { type: "button", onclick: nap }, "😴", h("small", "Nap"))),
+    acts,
     h("div.tc-say", say, h("button.btn", { type: "button", onclick: sayIt }, "Say it")),
     h("label.tc-pitch", h("span", { title: "Deeper" }, "🐻"), pitch, h("span", { title: "Squeakier" }, "🐭"), h("small.muted", "voice")),
-    h("small.muted.center", "Tap the head, tummy, tail or paws. Drag to stroke. What you say is played back on this phone only, never saved or sent.")));
-  return () => { stopListening(); clearInterval(blinker); try { speechSynthesis.cancel(); } catch {} };
+    hint));
+  return () => { off(); stopListening(); clearInterval(blinker); try { speechSynthesis.cancel(); } catch {} };
 }
