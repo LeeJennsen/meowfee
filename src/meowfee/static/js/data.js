@@ -102,7 +102,8 @@ export const EXERCISES = [
   ["🚶", "Walking", 3.5], ["🏃", "Running", 9.8], ["🚴", "Cycling", 7.5], ["🏊", "Swimming", 7], ["🏋️", "Weights", 5],
   ["🧘", "Yoga", 2.5], ["🤸", "HIIT", 8], ["💃", "Dancing", 5.5], ["🧗", "Climbing", 8], ["🏸", "Badminton", 5.5],
   ["⚽", "Football", 7], ["🏀", "Basketball", 6.5], ["🎾", "Tennis", 7.3], ["🥾", "Hiking", 6], ["🪢", "Skipping", 11],
-  ["🧹", "Housework", 3.3], ["🤾", "Other sport", 6],
+  ["🧹", "Housework", 3.3], ["🚣", "Rowing", 7], ["🥅", "Futsal", 7], ["🥋", "Martial arts", 5.3],
+  ["🤍", "Pilates", 3], ["🙆", "Stretching", 2.3], ["🤾", "Other sport", 6],
 ];
 
 export const DAILY_QUESTIONS = [

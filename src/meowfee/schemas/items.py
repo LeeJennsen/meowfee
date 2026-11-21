@@ -388,6 +388,18 @@ class Food(_Doc):
     fat: Annotated[float, Field(ge=0, le=5_000)] | None = None
 
 
+class ExerciseSet(BaseModel):
+    """One set of a strength workout: an exercise from the library, reps × kg, or a timed hold."""
+
+    model_config = ConfigDict(extra="allow")
+    ex: Annotated[str, Field(min_length=1, max_length=40)]
+    reps: Annotated[int, Field(ge=0, le=1_000)] | None = None
+    kg: Annotated[float, Field(ge=0, le=1_000)] | None = None
+    secs: Annotated[float, Field(ge=0, le=36_000)] | None = None
+    rpe: Annotated[float, Field(ge=1, le=10)] | None = None
+    rest: Annotated[float, Field(ge=0, le=3_600)] | None = None
+
+
 class Exercise(_Doc):
     type: Text200
     minutes: Annotated[float, Field(gt=0, le=1440)]
@@ -397,6 +409,20 @@ class Exercise(_Doc):
     effort: Annotated[int, Field(ge=1, le=10)] | None = None  # how hard it felt
     together: bool = False  # done with your partner
     note: Annotated[str, Field(max_length=2_000)] = ""
+    # Activity-specific fields (older entries have none of these and read as plain duration workouts).
+    cat: Literal["strength", "cardio", "sport", "flex", "other"] | None = None
+    intensity: Literal["light", "moderate", "vigorous"] | None = None
+    met: Annotated[float, Field(ge=0, le=30)] | None = None
+    sets: Annotated[list[ExerciseSet], Field(max_length=200)] = []
+    volume: Annotated[float, Field(ge=0, le=10_000_000)] | None = None  # kg lifted
+    unit: Literal["kg", "lb"] | None = None  # how weights are shown; stored in kg
+    laps: Annotated[int, Field(ge=0, le=10_000)] | None = None
+    pool: Annotated[float, Field(gt=0, le=100)] | None = None  # m
+    climb: Annotated[float, Field(ge=0, le=20_000)] | None = None  # m
+    hr: Annotated[int, Field(ge=20, le=260)] | None = None  # average bpm
+    hr_max: Annotated[int, Field(ge=20, le=260)] | None = None
+    holds: Annotated[int, Field(ge=0, le=1_000)] | None = None
+    hold_secs: Annotated[float, Field(ge=0, le=36_000)] | None = None
 
 
 class Sleep(_Doc):
