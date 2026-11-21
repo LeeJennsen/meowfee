@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import random
+import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -39,8 +40,12 @@ VISIT_H = 3.0  # a visit to your partner's room lasts this long unless you call 
 # ── the catalogue: key -> (category, price). Price 0 = everyone has one. ─────────
 # Art and names are in js/pet/catalog.js; tests check both lists match.
 SHOP = """
-food:      kibble 0, fish 8, milk 6, cookie 5, berry 6, onigiri 10, cake 15, carrot 4, honey 8
+food:      kibble 0, fish 8, milk 6, cookie 5, berry 6, onigiri 10, cake 15, carrot 4, honey 8, seeds 3, apple 4
+food:      bamboo 6, bone 6, cheese 7, shrimp 9, salmon 12, icecream 12, sushi 14, pizza 16
+care:      brush 0, bubble_wand 0, lullaby 0, shampoo 8, bubble_bath 14, vitamins 10, medicine 15, catnip 10
+care:      lotion 10, comb 40, blanket 60, massager 80
 toy:       toy_ball 0, toy_yarn 20, toy_mouse 25, toy_duck 20, toy_tunnel 60, toy_tower 120
+toy:       toy_feather 30, toy_frisbee 35, toy_plush 45, toy_puzzle 70
 bed:       bed_cushion 0, bed_basket 60, bed_house 140, bed_cloud 180
 furniture: bowl 0, table_round 70, armchair 110, dresser 100, bookshelf 120, sofa 160, desk 130, piano 260
 rug:       rug_round 0, rug_stripe 40, rug_heart 60, rug_cloud 70
@@ -51,7 +56,13 @@ window:    win_square 0, win_round 60, win_arch 90, win_wide 120
 wall:      wp_cream 0, wp_stripes 40, wp_dots 40, wp_gingham 50, wp_hearts 50, wp_clouds 60, wp_leaves 60, wp_wainscot 70, wp_stars 80
 floor:     fl_wood 0, fl_checker 40, fl_carpet 50, fl_tatami 60, fl_herring 70, fl_marble 90
 acc:       none 0, bow 0, bell 0, flower 0, scarf 30, party 30, bandana 30, beret 40, glasses 40, songkok 40, shades 50, headphones 60, halo 90, crown 120
+acc:       cap 0, beanie 0, bowtie 0, eyepatch 40, flowercrown 45, cowboy 50, chef 50, devil 50, monocle 55
+acc:       tophat 60, grad 60, witch 70, pearls 80, tiara 90
 outfit:    none 0, tee 0, pajamas 0, sweater 50, hoodie 50, raincoat 60, overalls 60, dress 70, sailor 70, cape 80, baju 80, kimono 90, santa 90, tuxedo 100
+outfit:    jersey 0, apron 0, tutu 50, hawaiian 50, labcoat 60, puffer 60, bee 70, jacket 70, ninja 80, cheongsam 90
+outfit:    wizard 100, gown 110, armor 120, astronaut 130
+species:   cat 0, dog 0, bear 0, bunny 0, panda 0, fox 0, hamster 0, penguin 0, mouse 0, pig 0
+species:   frog 60, tiger 80, raccoon 90, koala 90, owl 100, lion 120, unicorn 200, dragon 250
 """
 
 
@@ -59,22 +70,23 @@ def _shop() -> dict[str, dict[str, int]]:
     out: dict[str, dict[str, int]] = {}
     for line in SHOP.strip().splitlines():
         cat, rest = line.split(":", 1)
-        out[cat] = {k: int(v) for k, v in (x.split() for x in rest.split(","))}
+        out.setdefault(cat, {}).update({k: int(v) for k, v in (x.split() for x in rest.split(","))})
     return out
 
 
 _LISTS = _shop()
-ACC_PRICE, OUTFIT_PRICE = _LISTS.pop("acc"), _LISTS.pop("outfit")
+ACC_PRICE, OUTFIT_PRICE, SPECIES_PRICE = _LISTS.pop("acc"), _LISTS.pop("outfit"), _LISTS.pop("species")
+LOOK_PRICES = {"acc": ACC_PRICE, "outfit": OUTFIT_PRICE, "species": SPECIES_PRICE}
 CATALOG: dict[str, tuple[str, int]] = {k: (c, v) for c, items in _LISTS.items() for k, v in items.items()}
 
 
-# Accessories and outfits (drawn in js/fx/pets.js) have their own price lists:
-# they share key names ("none"), so the inventory keeps them as "acc:crown".
+# Accessories, outfits and animals (drawn in js/fx/pets.js) have their own price lists:
+# they share key names ("none"), so the inventory keeps them as "acc:crown", "species:owl".
 def inv_key(cat: str, key: str) -> str:
-    return f"{cat}:{key}" if cat in ("acc", "outfit") else key
+    return f"{cat}:{key}" if cat in LOOK_PRICES else key
 
 
-SPECIES = {"cat", "dog", "bear", "bunny", "panda", "fox", "hamster", "penguin"}
+SPECIES = set(SPECIES_PRICE)
 PLACEABLE = {"toy", "bed", "furniture", "rug", "plant", "light", "decor", "window"}
 CONSUMABLE = {"food"}
 ONE_EACH = {"wall", "floor"}  # bought once, used as the room's surface
@@ -90,6 +102,55 @@ FOOD: dict[str, dict[str, float]] = {
     "cake": {"hunger": 30, "fun": 20, "love": 10},
     "carrot": {"hunger": 20, "energy": 5},
     "honey": {"hunger": 20, "love": 10, "energy": 5},
+    "seeds": {"hunger": 12, "fun": 4},
+    "apple": {"hunger": 18, "clean": 3},
+    "bamboo": {"hunger": 22, "energy": 6},
+    "bone": {"hunger": 15, "fun": 12},
+    "cheese": {"hunger": 25, "love": 4},
+    "shrimp": {"hunger": 30, "energy": 6},
+    "salmon": {"hunger": 45, "love": 8},
+    "icecream": {"hunger": 15, "fun": 20, "love": 6},
+    "sushi": {"hunger": 40, "fun": 8},
+    "pizza": {"hunger": 50, "fun": 10, "energy": -4},
+}
+# Care things for each need. use: True = used up (one per use), False = kept and reused.
+CARE: dict[str, dict[str, Any]] = {
+    "brush": {"fx": {"clean": 20, "love": 5}, "use": False},
+    "bubble_wand": {"fx": {"fun": 15, "love": 3}, "use": False},
+    "lullaby": {"fx": {"energy": 12, "love": 6}, "use": False},
+    "shampoo": {"fx": {"clean": 70, "love": 3}, "use": True},
+    "bubble_bath": {"fx": {"clean": 100, "fun": 12}, "use": True},
+    "vitamins": {"fx": {"energy": 30, "love": 2}, "use": True},
+    "medicine": {"fx": {"hunger": 10, "fun": 10, "energy": 15, "clean": 10, "love": 10}, "use": True},
+    "catnip": {"fx": {"fun": 35, "energy": -5}, "use": True},
+    "lotion": {"fx": {"love": 25, "clean": 5}, "use": True},
+    "comb": {"fx": {"clean": 30, "love": 8}, "use": False},
+    "blanket": {"fx": {"energy": 20, "love": 8}, "use": False},
+    "massager": {"fx": {"love": 25, "energy": 8}, "use": False},
+}
+# Each toy plays differently.
+TOYS: dict[str, dict[str, float]] = {
+    "toy_ball": {"fun": 25, "energy": -6, "love": 4},
+    "toy_yarn": {"fun": 30, "energy": -6, "love": 4},
+    "toy_mouse": {"fun": 32, "energy": -7, "love": 3},
+    "toy_duck": {"fun": 25, "clean": 6, "love": 3},
+    "toy_tunnel": {"fun": 35, "energy": -8, "love": 3},
+    "toy_tower": {"fun": 30, "energy": -4, "love": 6},
+    "toy_feather": {"fun": 36, "energy": -8, "love": 3},
+    "toy_frisbee": {"fun": 38, "energy": -10, "love": 4},
+    "toy_plush": {"fun": 15, "love": 16},
+    "toy_puzzle": {"fun": 30, "love": 5, "energy": -2},
+}
+# Mini-games, and what a round does for the pet.
+GAMES: dict[str, dict[str, float]] = {
+    "catch": {"fun": 20, "energy": -5},
+    "laser": {"fun": 20, "energy": -5},
+    "ball": {"fun": 20, "energy": -5},
+    "fetch": {"fun": 25, "energy": -8},
+    "brush": {"clean": 25, "love": 6},
+    "hide": {"fun": 20, "love": 4, "energy": -4},
+    "memory": {"fun": 15, "love": 5},
+    "bubbles": {"fun": 18, "energy": -3},
 }
 ACTIONS: dict[str, dict[str, float]] = {
     "play": {"fun": 25, "energy": -6, "love": 4},
@@ -99,8 +160,11 @@ ACTIONS: dict[str, dict[str, float]] = {
 # Self-care the app already tracks, and what looking after yourself earns.
 SELF_CARE = {"water": 10, "habit": 10, "mood": 5, "sleep": 8, "exercise": 10}
 CARE_COINS_PER_DAY = 15  # small coins for caring for the pet itself
-GAME_COINS_PER_DAY = 40
-XP_PER_DAY = 120
+GAME_COINS_PER_DAY = 60
+XP_PER_DAY = 150
+# A thriving pet: every need at THRIVE_AT or more earns a bonus once a day; days in a row add to it.
+THRIVE_AT = 80.0
+THRIVE_COINS, THRIVE_STREAK_COINS, THRIVE_STREAK_MAX, THRIVE_XP = 12, 2, 10, 15
 DAILY_GIFT_COINS = 10
 START_COINS = 60
 STARTER = {"fish": 3, "cookie": 2}
@@ -224,7 +288,7 @@ def owned(pet: Pet, key: str) -> int:
 
 
 def owns_look(pet: Pet, cat: str, key: str) -> bool:
-    price = (ACC_PRICE if cat == "acc" else OUTFIT_PRICE).get(key)
+    price = LOOK_PRICES[cat].get(key)
     return price is not None and (price == 0 or int((pet.inventory or {}).get(inv_key(cat, key), 0)) > 0)
 
 
@@ -349,6 +413,7 @@ async def state(ctx: Ctx, user: User, day: str | None = None) -> dict[str, Any]:
         "log": data.get("log") or [],
         "notify": bool(data.get("notify")),
         "today": _today(ctx, pet),
+        "thrive": thrive_info(ctx, pet, now),
         "guest": guest,
         "day": d,
     }
@@ -361,7 +426,18 @@ def catalog() -> dict[str, Any]:
         "items": {k: {"cat": c, "price": p} for k, (c, p) in CATALOG.items() if c not in ("acc", "outfit")},
         "acc": ACC_PRICE,
         "outfit": OUTFIT_PRICE,
+        "species": SPECIES_PRICE,
         "food": FOOD,
+        "care": CARE,
+        "toys": TOYS,
+        "games": GAMES,
+        "thrive": {
+            "at": THRIVE_AT,
+            "coins": THRIVE_COINS,
+            "streak_coins": THRIVE_STREAK_COINS,
+            "streak_max": THRIVE_STREAK_MAX,
+            "xp": THRIVE_XP,
+        },
         "actions": ACTIONS,
         "selfcare": SELF_CARE,
         "rates": RATES,
@@ -370,6 +446,14 @@ def catalog() -> dict[str, Any]:
         "max_sleep_h": MAX_SLEEP_H,
         "caps": {"care": CARE_COINS_PER_DAY, "game": GAME_COINS_PER_DAY, "xp": XP_PER_DAY},
     }
+
+
+def _use_one(pet: Pet, key: str) -> None:
+    inv = dict(pet.inventory or {})
+    inv[key] = int(inv.get(key, 0)) - 1
+    if inv[key] <= 0:
+        inv.pop(key)
+    pet.inventory = inv
 
 
 # ── caring ──────────────────────────────────────────────────────────────────
@@ -385,16 +469,21 @@ async def act(ctx: Ctx, user: User, action: str, item: str | None = None) -> dic
         if owned(pet, item) < 1:
             raise Conflict("None left: buy more in the shop")
         if CATALOG[item][1] > 0:
-            inv = dict(pet.inventory or {})
-            inv[item] = int(inv.get(item, 0)) - 1
-            if inv[item] <= 0:
-                inv.pop(item)
-            pet.inventory = inv
+            _use_one(pet, item)
         effect, need = FOOD[item], n["hunger"]
+    elif action == "care":
+        if item not in CARE:
+            raise BadRequest("That isn't a care thing")
+        if owned(pet, item) < 1:
+            raise Conflict("Get that in the shop first")
+        if CARE[item]["use"]:
+            _use_one(pet, item)
+        effect = CARE[item]["fx"]
+        need = n[max(effect, key=lambda k: effect[k])]  # the need it's mainly for
     elif action in ACTIONS:
         if action == "play" and item and (CATALOG.get(item, ("", 0))[0] != "toy" or owned(pet, item) < 1):
             raise BadRequest("You don't have that toy")
-        effect = ACTIONS[action]
+        effect = TOYS.get(item or "", ACTIONS["play"]) if action == "play" else ACTIONS[action]
         need = {"play": n["fun"], "bathe": n["clean"], "pet": n["love"]}[action]
     elif action == "sleep":
         pet.asleep_at = now
@@ -419,19 +508,71 @@ async def act(ctx: Ctx, user: User, action: str, item: str | None = None) -> dic
 
 async def game(ctx: Ctx, user: User, name: str, score: int) -> dict[str, Any]:
     """A finished mini-game: a little fun for the pet and a few coins (capped per day)."""
-    if name not in ("catch", "laser", "ball"):
+    if name not in GAMES:
         raise BadRequest("Unknown game")
     pet = await get_pet(ctx, user)
     now = utcnow()
     n = _snapshot(pet, now)
     pet.asleep_at = None
-    pet.needs = {**n, "fun": _clamp(n["fun"] + 20), "energy": _clamp(n["energy"] - 5)}
+    pet.needs = {k: round(_clamp(n[k] + GAMES[name].get(k, 0)), 1) for k in NEEDS}
     coins = max(0, min(int(score), 200)) // 2
     gained = _gain(ctx, pet, xp=4, coins=coins, game=True)
     _touch(pet)
     await ctx.db.commit()
     await _tell(ctx, user, "game")
     return {**(await state(ctx, user)), "gained": gained}
+
+
+# ── a thriving pet ──────────────────────────────────────────────────────────
+def thrive_info(ctx: Ctx, pet: Pet, now: datetime | None = None) -> dict[str, Any]:
+    """Which needs are high, whether today's bonus is ready, and the streak of days."""
+    n = needs_now(pet, now)
+    t = (pet.data or {}).get("thrive") or {}
+    today = _local_today(ctx)
+    last = t.get("last") or ""
+    alive = last in (today.isoformat(), (today - timedelta(days=1)).isoformat())
+    streak = int(t.get("streak") or 0) if alive else 0
+    high = [k for k in NEEDS if n[k] >= THRIVE_AT]
+    done = last == today.isoformat()
+    return {
+        "at": THRIVE_AT,
+        "high": high,
+        "ready": len(high) == len(NEEDS) and not done,
+        "done": done,
+        "streak": streak,
+        "best": int(t.get("best") or 0),
+        "next": THRIVE_COINS
+        + THRIVE_STREAK_COINS * min(THRIVE_STREAK_MAX, streak if not done else streak - 1),
+    }
+
+
+async def thrive(ctx: Ctx, user: User) -> dict[str, Any]:
+    """Collect the daily bonus for a pet with every need high. Once a (server) day; days in a
+    row add a little more, up to a cap. Bond (XP) stays within the daily XP limit."""
+    pet = await get_pet(ctx, user)
+    now = utcnow()
+    info = thrive_info(ctx, pet, now)
+    if info["done"]:
+        raise Conflict("Already collected today: keep it up tomorrow")
+    if not info["ready"]:
+        raise Conflict(f"Get every need to {int(THRIVE_AT)} or more first")
+    streak = info["streak"] + 1
+    coins = THRIVE_COINS + THRIVE_STREAK_COINS * min(THRIVE_STREAK_MAX, streak - 1)
+    data = dict(pet.data or {})
+    data["thrive"] = {
+        "last": _local_today(ctx).isoformat(),
+        "streak": streak,
+        "best": max(streak, int((data.get("thrive") or {}).get("best") or 0)),
+    }
+    pet.data = data
+    pet.coins += coins
+    gained = _gain(ctx, pet, xp=THRIVE_XP)
+    gained["coins"] += coins
+    _log(pet, {"type": "thrive", "streak": streak})
+    _touch(pet)
+    await ctx.db.commit()
+    await _tell(ctx, user, "thrive")
+    return {**(await state(ctx, user)), "gained": gained, "streak": streak}
 
 
 # ── self-care, the daily gift ───────────────────────────────────────────────
@@ -534,8 +675,8 @@ async def daily_gift(ctx: Ctx, user: User, day: str | None) -> dict[str, Any]:
 async def buy(ctx: Ctx, user: User, key: str, qty: int = 1, cat: str | None = None) -> dict[str, Any]:
     qty = max(1, min(int(qty or 1), 20))
     pet = await get_pet(ctx, user)
-    if cat in ("acc", "outfit"):
-        prices = ACC_PRICE if cat == "acc" else OUTFIT_PRICE
+    if cat in LOOK_PRICES:
+        prices = LOOK_PRICES[cat]
         if key not in prices:
             raise NotFound("Not in the shop")
         price, ik, qty = prices[key], inv_key(cat, key), 1
@@ -548,7 +689,7 @@ async def buy(ctx: Ctx, user: User, key: str, qty: int = 1, cat: str | None = No
         ik = key
         if price == 0:
             raise Conflict("Already yours")
-        if c in ONE_EACH:
+        if c in ONE_EACH or (c == "care" and not CARE[key]["use"]):
             if (pet.inventory or {}).get(key):
                 raise Conflict("Already yours")
             qty = 1
@@ -607,15 +748,25 @@ async def save_room(ctx: Ctx, user: User, room: dict[str, Any]) -> dict[str, Any
 
 
 # ── looks ───────────────────────────────────────────────────────────────────
+# A coat made from a photo: x:<pattern>:<fur>:<marking>:<belly>:<eyes>, pattern
+# s solid, t two-tone, b tabby stripes, d spots, x tuxedo (drawn in js/fx/pets.js).
+CUSTOM_COAT = re.compile(r"x:[stbdx](:[0-9a-f]{6}){4}")
+
+
 async def set_looks(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, Any]:
     pet = await get_pet(ctx, user)
     prof = dict(user.profile or {})
     if "species" in body:
         if body["species"] not in SPECIES:
             raise BadRequest("Unknown animal")
+        if not owns_look(pet, "species", body["species"]):
+            raise BadRequest("Get that animal in the shop first")
         prof["cat_species"] = body["species"]
     if "coat" in body:
-        prof["cat_coat"] = str(body["coat"] or "")[:20]
+        coat = str(body["coat"] or "")
+        if coat.startswith("x:") and not CUSTOM_COAT.fullmatch(coat):
+            raise BadRequest("That coat doesn't look right")
+        prof["cat_coat"] = coat[:40] if coat.startswith("x:") else coat[:20]
     if "name" in body:
         prof["cat_name"] = str(body["name"] or "").strip()[:20]
     for field, cat in (("acc", "acc"), ("outfit", "outfit")):

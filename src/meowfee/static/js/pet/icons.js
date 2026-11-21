@@ -20,6 +20,8 @@ const P = {
   gift: '<rect class="f" x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9C10.5 6 7.5 5 7.5 7c0 1.2 2 2 4.5 2zM12 9c1.5-3 4.5-4 4.5-2 0 1.2-2 2-4.5 2z"/>',
   laser: '<circle class="f" cx="17" cy="7" r="2.6"/><path d="M3.5 20.5 14.8 9.2"/><path d="M17 2.5v1.2M21.5 7h-1.2M20.2 3.8l-.9.9"/>',
   bulb: '<path class="f" d="M12 3.5a6 6 0 0 0-3.5 10.9V17h7v-2.6A6 6 0 0 0 12 3.5z"/><path d="M9.5 20h5"/>',
+  care: '<path class="f" d="M8 9h8v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z"/><path d="M10 9V6h4v3M12 4V2.5h3M12 13.4a1.6 1.6 0 0 0-2.6.7c0 1.3 2.6 2.6 2.6 2.6s2.6-1.3 2.6-2.6a1.6 1.6 0 0 0-2.6-.7z"/>',
+  star: '<path class="f" d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   coin: '<circle class="f" cx="12" cy="12" r="8"/><path d="M12 7.5v9M14.5 9.3c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.3 5 4 0 1.1-1.1 1.9-2.5 1.9-1.1 0-2-.4-2.5-1.2"/>',
 };
 function iconStyle() {
@@ -28,7 +30,7 @@ function iconStyle() {
 /** An icon for the pet area: the line drawing, or `emoji` in the emoji icon style. */
 // Emoji for the "Classic emoji" style, so every pet icon has one even when a caller passes none.
 const EMOJI = { talk: "🗣️", feed: "🍚", play: "🧶", bathe: "🫧", cuddle: "💗", sleep: "🌙", wake: "☀️", shop: "🛍️", style: "🎀", visit: "🏡",
-  games: "🎮", room: "🛋️", decorate: "🖌️", gift: "🎁", laser: "🔴", bulb: "💡", coin: "🪙" };
+  games: "🎮", room: "🛋️", decorate: "🖌️", gift: "🎁", laser: "🔴", bulb: "💡", coin: "🪙", care: "🧴", star: "🌟" };
 /** An icon for the pet area in the chosen style: line, soft colour (`tile` slots only:
  *  tabs, menu and big action buttons; small inline icons stay as lines) or classic emoji. */
 export function petIcon(name, emoji = "", { tile = false } = {}) {

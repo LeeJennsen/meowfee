@@ -6,7 +6,8 @@
 // Nothing you say leaves the phone: the microphone is only used to play it back.
 import { h, toast, store, bus } from "../core.js";
 import { looksOf } from "./state.js";
-import { coatOf, accSVG, outfitSVG } from "../fx/pets.js";
+import { coatOf, accSVG, outfitSVG, baseOf, extrasOf } from "../fx/pets.js";
+import { upgrade3D, full3D } from "../fx/pet3d.js";
 import { catSound } from "../fx/sound.js";
 
 const PREF = "meowfee.talk";
@@ -25,6 +26,16 @@ const KIND = {
   fox: { rate: 1.5, peak: [1800, 6], speech: 1.1, word: "Yip", hi: ["Yip?", "What does the fox say?"], food: ["🍗", "Chicken", "Nom nom nom"], drink: ["🫐", "Berries", "Yum!"], toy: ["🧶", "Yarn"] },
   hamster: { rate: 2.15, hp: 500, speech: 1.3, word: "Squeak", hi: ["Squeak?", "My cheeks are full!"], food: ["🌻", "Seeds", "Nom nom nom"], drink: ["🥕", "Carrot", "Crunch crunch!"], toy: ["🎡", "Wheel"] },
   penguin: { rate: 1.3, peak: [1100, 8], lp: 3200, speech: 1.0, word: "Honk", hi: ["Honk?", "Brrr…"], food: ["🐟", "Fish", "Gulp!"], drink: ["🦐", "Shrimp", "Nom nom nom"], toy: ["❄️", "Snowball"] },
+  mouse: { rate: 2.3, hp: 600, speech: 1.35, word: "Squeak", hi: ["Eek?", "Cheese please!"], food: ["🧀", "Cheese", "Nibble nibble"], drink: ["💧", "Water", "Sip sip"], toy: ["🧶", "Yarn"] },
+  pig: { rate: 1.1, peak: [600, 7], lp: 2800, speech: 0.95, word: "Oink", hi: ["Oink?", "*snort*"], food: ["🍎", "Apple", "Crunch munch!"], drink: ["🥬", "Lettuce", "Munch munch"], toy: ["⚽", "Ball"] },
+  frog: { rate: 0.95, peak: [500, 9], lp: 2400, speech: 0.9, word: "Ribbit", hi: ["Ribbit?", "Croak…"], food: ["🪰", "Fly", "Gulp!"], drink: ["💧", "Puddle", "Splish!"], toy: ["🪷", "Lily pad"] },
+  tiger: { rate: 0.9, peak: [450, 6], lp: 2200, speech: 0.9, word: "Rawr", hi: ["Grrr?", "*purrs loudly*"], food: ["🥩", "Steak", "Chomp!"], drink: ["💧", "Water", "Lap lap"], toy: ["🧶", "Yarn"] },
+  raccoon: { rate: 1.55, peak: [1500, 5], speech: 1.15, word: "Chitter", hi: ["Chrr?", "Got snacks?"], food: ["🍇", "Grapes", "Nom nom!"], drink: ["💧", "Water", "*washes paws*"], toy: ["🥫", "Shiny can"] },
+  koala: { rate: 0.85, peak: [350, 6], lp: 1800, speech: 0.8, word: "Grunt", hi: ["Mmm?", "*sleepy yawn*"], food: ["🌿", "Eucalyptus", "Munch…"], drink: ["💧", "Dew", "Sip…"], toy: ["🪵", "Branch"] },
+  owl: { rate: 1.2, peak: [800, 8], lp: 3000, speech: 0.95, word: "Hoot", hi: ["Hoo?", "Whooo's there?"], food: ["🐭", "Snack", "Gulp!"], drink: ["💧", "Water", "Sip"], toy: ["🪶", "Feather"] },
+  lion: { rate: 0.78, peak: [300, 6], lp: 1800, speech: 0.85, word: "Roar", hi: ["Rrr?", "I'm the king!"], food: ["🍖", "Meat", "Chomp chomp!"], drink: ["💧", "Water", "Lap lap"], toy: ["⚽", "Ball"] },
+  unicorn: { rate: 1.45, peak: [2200, 5], speech: 1.1, word: "Neigh", hi: ["Neigh?", "✨ Sparkle!"], food: ["🌈", "Rainbow", "Yum, sparkly!"], drink: ["🥛", "Moon milk", "Slurp!"], toy: ["⭐", "Star"] },
+  dragon: { rate: 0.88, peak: [420, 7], lp: 2100, speech: 0.88, word: "Rawr", hi: ["Rawr?", "*puff of smoke*"], food: ["🌶️", "Chilli", "Fire breath!"], drink: ["🔥", "Lava tea", "Sizzle!"], toy: ["💎", "Gem"] },
 };
 const kindOf = (sp) => KIND[sp] || KIND.cat;
 
@@ -34,7 +45,7 @@ const kindOf = (sp) => KIND[sp] || KIND.cat;
 // scaled onto the big head and body. Class names drive the moods and the moving mouth.
 let uid = 0;
 function petFace(looks) {
-  const sp = looks.species, c = coatOf(sp, looks.coat) || {}, id = `tc${++uid}`;
+  const real = looks.species, sp = baseOf(real), X = extrasOf(real), c = coatOf(real, looks.coat) || {}, id = `tc${++uid}`;
   const fur = c.fur || "#fff", line = c.line || "#d9a7b8", inner = c.ear || "#ffb3c8";
   const eye = !c.eye || c.eye === "#ffffff" ? "#2b2b2b" : c.eye;
   const leg = c.leg || c.points || fur, earFill = c.points || fur;
@@ -65,6 +76,29 @@ function petFace(looks) {
       <g class="tc-ear tc-ear-r"><ellipse cx="194" cy="4" rx="25" ry="62" fill="${earFill}" ${S} transform="rotate(10 194 4)"/><ellipse cx="194" cy="10" rx="11" ry="46" fill="#ffb3c8" transform="rotate(10 194 10)"/></g>`,
     dog: "", penguin: "",
   };
+  // the newer animals' own features, on the skeleton they borrow
+  if (X.has("curl")) tail[sp] = `<path d="M222 300q34-2 30-30q-4-22-22-12q-12 10 4 18" fill="none" stroke="${line}" stroke-width="16" stroke-linecap="round"/><path d="M222 300q34-2 30-30q-4-22-22-12q-12 10 4 18" fill="none" stroke="${fur}" stroke-width="8" stroke-linecap="round"/>`;
+  if (X.has("thintail")) tail[sp] = `<path d="M222 300c50 10 70-40 40-70" fill="none" stroke="${inner}" stroke-width="8" stroke-linecap="round"/>`;
+  if (X.has("tuft")) tail[sp] += `<circle cx="272" cy="204" r="18" fill="${c.mane}"/>`;
+  if (real === "unicorn") tail[sp] = swish(22).replaceAll(`stroke="${fur}"`, `stroke="${c.mane}"`);
+  if (X.has("noears")) ears[sp] = "";
+  if (X.has("bigears")) {
+    const r = real === "koala" ? 54 : 46, x = real === "koala" ? 58 : 70, y = real === "koala" ? 62 : 46;
+    ears[sp] = `<g class="tc-ear tc-ear-l"><circle cx="${x}" cy="${y}" r="${r}" fill="${fur}" ${S}/><circle cx="${x}" cy="${y}" r="${r * 0.55}" fill="${inner}"/></g>
+      <g class="tc-ear tc-ear-r"><circle cx="${300 - x}" cy="${y}" r="${r}" fill="${fur}" ${S}/><circle cx="${300 - x}" cy="${y}" r="${r * 0.55}" fill="${inner}"/></g>`;
+  }
+  let behind = "", front = "";
+  if (X.has("mane")) behind += `<circle cx="150" cy="124" r="128" fill="${c.mane}" ${S}/>`;
+  if (X.has("eyebumps")) behind += `<circle cx="104" cy="54" r="42" fill="${fur}" ${S}/><circle cx="196" cy="54" r="42" fill="${fur}" ${S}/>`;
+  if (X.has("tufts")) behind += `<path d="M72 74 48 6l56 40z" fill="${fur}" ${J}/><path d="M228 74l24-68-56 40z" fill="${fur}" ${J}/>`;
+  if (X.has("forelock")) behind += `<path d="M66 64c-40 50-34 110-6 150 14-30 18-60 12-90 0-24 6-44 20-60z" fill="${c.mane}" ${S}/>`;
+  if (X.has("wings")) behind += `<path d="M78 236C30 150-14 190 2 222c26-6 36 18 36 40 14-14 30-16 44-12z" fill="${c.wing}" ${J}/><path d="M222 236c48-86 92-46 76-14-26-6-36 18-36 40-14-14-30-16-44-12z" fill="${c.wing}" ${J}/>`;
+  if (X.has("snout")) front += `<ellipse cx="150" cy="150" rx="38" ry="27" fill="${c.ear || "#ff9fb5"}" ${S}/><ellipse cx="137" cy="150" rx="6" ry="10" fill="#7a3a4a"/><ellipse cx="163" cy="150" rx="6" ry="10" fill="#7a3a4a"/>`;
+  if (X.has("bignose")) front += `<ellipse cx="150" cy="140" rx="24" ry="28" fill="#2b2326"/><ellipse cx="141" cy="128" rx="7" ry="4" fill="#fff" opacity=".45"/>`;
+  if (X.has("horn")) front += `<path d="M134 42 150 -18l16 60z" fill="${c.horn}" stroke="#c99a35" stroke-width="4" stroke-linejoin="round"/>`;
+  if (X.has("forelock")) front += `<path d="M150 36c-40 2-66 24-70 58 30-6 56-22 70-44z" fill="${c.mane}"/>`;
+  if (X.has("horns")) front += `<path d="M96 50 76-6l46 38z" fill="${c.horn}" ${J}/><path d="M204 50l20-56-46 38z" fill="${c.horn}" ${J}/>`;
+  const bandit = X.has("bandit") ? `<path d="M62 96q88-44 176 0v38q-88-28-176 0z" fill="${c.mask}"/>` : "";
   // floppy dog ears hang over the sides of the head
   const dogEars = sp === "dog" ? `<ellipse class="tc-ear tc-ear-l" cx="58" cy="112" rx="28" ry="60" fill="${inner}" ${S} transform="rotate(16 58 112)"/><ellipse class="tc-ear tc-ear-r" cx="242" cy="112" rx="28" ry="60" fill="${inner}" ${S} transform="rotate(-16 242 112)"/>` : "";
   // markings
@@ -76,10 +110,10 @@ function petFace(looks) {
   const patch2 = c.patch2 ? `<ellipse cx="196" cy="98" rx="40" ry="34" fill="${c.patch2}" opacity=".9"/>` : "";
   const bodyPatch2 = c.patch2 ? `<circle cx="206" cy="280" r="24" fill="${c.patch2}"/>` : "";
   const points = c.points && sp === "cat" ? `<ellipse cx="150" cy="148" rx="58" ry="42" fill="${c.points}" opacity=".75"/>` : "";
-  const mask = !c.mask ? "" : sp === "panda"
+  const mask = bandit || !c.mask ? bandit : sp === "panda"
     ? `<ellipse cx="106" cy="114" rx="30" ry="36" fill="${c.mask}" transform="rotate(24 106 114)"/><ellipse cx="194" cy="114" rx="30" ry="36" fill="${c.mask}" transform="rotate(-24 194 114)"/>`
     : `<path d="M78 128q72-70 144 0q-8 60-72 66q-64-6-72-66z" fill="${c.mask}"/>`;
-  const pengFace = sp === "penguin" ? `<path d="M68 122q82-96 164 0q4 70-82 84q-86-14-82-84z" fill="${c.muzzle || "#fff"}"/>` : "";
+  const pengFace = sp === "penguin" ? `<path d="M68 122q82-96 164 0q4 70-82 84q-86-14-82-84z" fill="${c.muzzle || c.belly || "#fff"}"/>` : "";
   const muzzle = c.muzzle && ["dog", "bear", "fox", "bunny", "cat"].includes(sp) ? `<ellipse cx="150" cy="152" rx="${sp === "fox" ? 38 : 46}" ry="32" fill="${c.muzzle}"/>` : "";
   const cheeks = !c.cheeks ? "" : sp === "penguin"
     ? `<ellipse cx="80" cy="132" rx="14" ry="20" fill="${c.cheeks}"/><ellipse cx="220" cy="132" rx="14" ry="20" fill="${c.cheeks}"/>`
@@ -109,22 +143,22 @@ function petFace(looks) {
   const accLayer = looks.acc && looks.acc !== "none" ? `<g class="tc-acc" transform="matrix(8.8 0 0 6.5 -265.8 -44)">${accSVG(looks.acc)}</g>` : "";
   const outfitLayer = outfit ? `<g class="tc-outfit" transform="matrix(5.2 0 0 7.1 -6 -8.9)"><defs><clipPath id="body-${id}"><ellipse cx="30" cy="39" rx="17" ry="11"/></clipPath></defs>${outfitSVG(outfit, id)}</g>` : "";
   const cape = outfit === "cape" ? `<path d="M86 196 40 350q110 26 220 0L214 196z" style="fill:var(--me)" opacity=".95"/>` : "";
-  return `<svg viewBox="0 0 300 360" class="tc-svg sp-${sp}" aria-hidden="true">
-  ${cape}
+  return `<svg viewBox="0 0 300 360" class="tc-svg sp-${sp} sp-${real}" aria-hidden="true">
+  ${cape}${X.has("wings") ? behind.slice(behind.indexOf('<path d="M78 236')) : ""}
   <g class="tc-tail${round ? " puff" : ""}">${tail[sp] || tail.cat}</g>
   <g class="tc-body"><ellipse cx="150" cy="268" rx="88" ry="78" fill="${fur}" ${S}/>${bodyPatch}${bodyStripes}${bodyPatch2}
     ${belly}${outfitLayer}
     <ellipse class="tc-paw tc-paw-l" cx="112" cy="338" rx="26" ry="16" fill="${feet}" ${S}/>
     <ellipse class="tc-paw tc-paw-r" cx="188" cy="338" rx="26" ry="16" fill="${feet}" ${S}/></g>
   <g class="tc-head">
-    ${ears[sp] ?? ears.cat}
+    ${X.has("wings") ? behind.slice(0, behind.indexOf('<path d="M78 236')) : behind}${ears[sp] ?? ears.cat}
     <ellipse cx="150" cy="118" rx="${sp === "hamster" ? 108 : 100}" ry="84" fill="${fur}" ${S}/>
     ${patch}${headStripes}${patch2}${points}${pengFace}${mask}${cheeks}${muzzle}
     <g class="tc-eyes"><g class="tc-eye tc-eye-l"><ellipse cx="108" cy="112" rx="17" ry="21" fill="${eye}"/><circle cx="114" cy="104" r="6" fill="#fff"/></g>
       <g class="tc-eye tc-eye-r"><ellipse cx="192" cy="112" rx="17" ry="21" fill="${eye}"/><circle cx="198" cy="104" r="6" fill="#fff"/></g>
       <path class="tc-happy" d="M90 116q18-20 36 0M174 116q18-20 36 0" fill="none" stroke="${eye}" stroke-width="7" stroke-linecap="round"/></g>
     ${blush}
-    ${nose[sp] ?? nose.cat}
+    ${X.has("snout") || X.has("bignose") ? "" : nose[sp] ?? nose.cat}${front}
     <ellipse class="tc-mouth" cx="150" cy="166" rx="14" ry="12" fill="#7a2c45"/>
     ${beak}${whiskers}${dogEars}${accLayer}
   </g>
@@ -139,7 +173,8 @@ export function renderTalk(view) {
   if (P.pitch && !P.pitches.cat) { P.pitches.cat = P.pitch; delete P.pitch; savePrefs(P); }   // the old single (cat) pitch
   const rate = () => P.pitches[looks.species] || K.rate;
   const stage = h("div.tc-stage");
-  let cat = null, mouth = null;
+  const host3d = h("div.tc-3d.sit", { "aria-hidden": "true" });
+  let cat = null, mouth = null, p3 = null, moodWatch = null;
   const bubble = h("div.tc-bubble.hidden");
   const fx = h("div.tc-fx");
   const status = h("small.tc-status.muted");
@@ -291,6 +326,17 @@ export function renderTalk(view) {
     const wasTalking = cat?.classList.contains("talking");
     stage.innerHTML = petFace(looks);
     cat = stage.firstElementChild;
+    // At full effects the pet is 3D: the drawing stays (invisible) for the taps and as the fallback.
+    if (full3D()) {
+      if (p3) p3.setLooks(looks); else p3 = upgrade3D(host3d, looks);
+      moodWatch?.disconnect();
+      moodWatch = new MutationObserver(() => {
+        const cl = cat.classList, st = cl.contains("sleep") ? "sleep" : cl.contains("chew") ? "eat" : ["happy", "bounce", "jump", "puff"].some((k) => cl.contains(k)) ? "happy"
+          : cl.contains("talking") ? "dance" : cl.contains("listening") || cl.contains("tilt") ? "groom" : "sit";
+        host3d.className = `tc-3d ${st}`;
+      });
+      moodWatch.observe(cat, { attributes: true, attributeFilter: ["class"] });
+    } else if (p3) { p3.destroy(); p3 = null; }
     mouth = cat.querySelector(".tc-mouth");
     if (wasTalking) cat.classList.add("talking");
     say.placeholder = `Make ${looks.name} say something…`;
@@ -313,11 +359,11 @@ export function renderTalk(view) {
 
   view.append(h("div.tc",
     choose,
-    h("div.tc-wrap", stage, fx, bubble),
+    h("div.tc-wrap", stage, host3d, fx, bubble),
     status,
     acts,
     h("div.tc-say", say, h("button.btn", { type: "button", onclick: sayIt }, "Say it")),
     h("label.tc-pitch", h("span", { title: "Deeper" }, "🐻"), pitch, h("span", { title: "Squeakier" }, "🐭"), h("small.muted", "voice")),
     hint));
-  return () => { off(); stopListening(); clearInterval(blinker); try { speechSynthesis.cancel(); } catch {} };
+  return () => { off(); stopListening(); clearInterval(blinker); moodWatch?.disconnect(); p3?.destroy(); try { speechSynthesis.cancel(); } catch {} };
 }

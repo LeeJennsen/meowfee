@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     gif_key: str | None = Field(
         default=None, description="API key for GIF search (KLIPY or GIPHY); unset = off"
     )
+    anthropic_api_key: str | None = Field(
+        default=None,
+        description="Claude API key for photo analysis (meal calories, pet from a photo); unset = off",
+    )
+    anthropic_model: str = Field(default="claude-opus-5-5", description="Claude model for photo analysis")
     push_contact: str = Field(
         default="mailto:admin@localhost", description="Contact sent to push services (VAPID subject)"
     )

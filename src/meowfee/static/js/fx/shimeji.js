@@ -7,7 +7,8 @@ import { store, bus, sheet, h } from "../core.js";
 import { burstAt } from "./particles.js";
 import { fxGet, fxOn } from "./state.js";
 import { play, petVoice } from "./sound.js";
-import { SPECIES, ACCESSORIES, petSVG, speciesOf, coatOf, firstCoat } from "./pets.js";
+import { SPECIES, ACCESSORIES, petSVG, speciesOf, coatOf, firstCoat, validCoat } from "./pets.js";
+import { upgrade3D, full3D } from "./pet3d.js";
 
 // Looks, accessories and outfits live in fx/pets.js (8 species, shared skeleton).
 export const COATS = SPECIES.cat.coats;
@@ -53,6 +54,8 @@ class Cat {
     this.el.dataset.species = species;
     this.el.innerHTML = petSVG(species, coat, acc, outfit) + `<span class="cat-name">${name.replace(/[<>&]/g, "")}</span>`;
     document.body.append(this.el);
+    // At full effects, the same pet in 3D (the drawing stays underneath as the fallback).
+    this.p3 = full3D() ? upgrade3D(this.el, { species, coat, acc, outfit }) : null;
     const f = floor();
     this.x = entering ? (Math.random() < 0.5 ? -W : innerWidth) : f.left + Math.random() * (f.right - f.left);
     this.y = f.y; this.vx = 0; this.vy = 0; this.dir = 1;
@@ -360,7 +363,7 @@ class Cat {
   }
 
   voice(kind) { petVoice(this.species, kind); }
-  remove() { this.el.remove(); }
+  remove() { this.p3?.destroy(); this.el.remove(); }
 }
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -369,6 +372,9 @@ const SAYS = {
   cat: ["nya~", "mrrp?", "purrr…", "meow!"], dog: ["woof!", "arf arf!", "*wags tail*", "ball?"], bear: ["rawr~", "*big hug*", "honey?", "grr… (friendly)"],
   bunny: ["*hop hop*", "*nose wiggle*", "carrot?", "*binky!*"], panda: ["*munch bamboo*", "*roll*", "hehe", "bamboo?"], fox: ["yip!", "*sly grin*", "what does the fox say?", "ack ack!"],
   hamster: ["squeak!", "*stuffs cheeks*", "seeds?", "*runs on wheel*"], penguin: ["honk!", "*waddle waddle*", "fish?", "*slides*"],
+  mouse: ["squeak!", "cheese?", "*whisker twitch*"], pig: ["oink!", "*snort*", "snacks?", "*rolls in mud*"], frog: ["ribbit!", "*hop*", "flies?", "croak"],
+  tiger: ["rrrawr!", "*pounce*", "*stripes!*"], raccoon: ["*rummage*", "snacks?", "*washes paws*"], koala: ["*yawn*", "leaves?", "*hug*"],
+  owl: ["hoo hoo!", "*head tilt*", "whoo?"], lion: ["ROAR!", "*royal stretch*", "*mane flip*"], unicorn: ["*sparkle*", "neigh~", "✨"], dragon: ["*puff of smoke*", "rawr!", "*flaps*"],
 };
 // ── the two pets ────────────────────────────────────────────────────────────
 let mine = null, theirs = null, raf = 0, last = 0, lastMeet = 0;
@@ -376,7 +382,7 @@ let mine = null, theirs = null, raf = 0, last = 0, lastMeet = 0;
 function catFor(user, fallbackCoat) {
   const prof = user?.profile || {};
   const species = SPECIES[prof.cat_species] ? prof.cat_species : "cat";
-  const coat = prof.cat_coat && speciesOf(species).coats[prof.cat_coat] ? prof.cat_coat : species === "cat" ? fallbackCoat : firstCoat(species);
+  const coat = validCoat(species, prof.cat_coat) ? prof.cat_coat : species === "cat" ? fallbackCoat : firstCoat(species);
   return { species, coat, name: prof.cat_name || coatOf(species, coat).name || "Kitty", acc: prof.cat_acc || "none", outfit: prof.cat_outfit || "none" };
 }
 function defaultCoat(user) {

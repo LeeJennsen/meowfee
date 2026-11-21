@@ -8,14 +8,16 @@
 //   #/pet/games   play with your pet, and every Meowfee game
 import { upgrade3D } from "../fx/pet3d.js";
 import { h, fill, store, bus, toast, sheet, confirmBox } from "../core.js";
-import { petSVG, SPECIES, ACCESSORIES, OUTFITS, speciesOf, coatOf, firstCoat } from "../fx/pets.js";
+import { petSVG, SPECIES, ACCESSORIES, OUTFITS, speciesOf, coatOf, firstCoat, validCoat, CUSTOM_RE } from "../fx/pets.js";
 import { petVoice, play as sfx } from "../fx/sound.js";
 import { confetti } from "../fx/particles.js";
 import { playRoutes } from "../games.js";
 import { single } from "../app/solo.js";
 import { CATS, PLACEABLE, item, itemsIn, itemSVG, foodIcon } from "./catalog.js";
 import { mountRoom } from "./room.js";
-import { catchTreats } from "./games.js";
+import { PET_GAMES } from "./games.js";
+import { photoMaker } from "./photo.js";
+import { safeMedia, removePicture } from "../app/layout.js";
 import { petIcon } from "./icons.js";
 import { renderTalk } from "./talk.js";
 import {
@@ -85,14 +87,24 @@ async function renderRoom(view) {
     const asleep = asleepNow(s);
     const btn = (ic, e, l, fn, cls = "") => h("button.pet-act" + cls, { type: "button", onclick: fn }, petIcon(ic, e, { tile: true }), h("span", l));
     actions.replaceChildren(
-      btn("feed", "🍚", "Feed", feedSheet), btn("play", "🧶", "Play", playSheet), btn("bathe", "🫧", "Bathe", doBathe),
+      btn("feed", "🍚", "Feed", feedSheet), btn("play", "🧶", "Play", playSheet), btn("bathe", "🫧", "Bathe", doBathe), btn("care", "🧴", "Care", careSheet),
       btn("cuddle", "💗", "Cuddle", doCuddle), asleep ? btn("wake", "☀️", "Wake up", () => doSleep(false), ".on") : btn("sleep", "🌙", "Sleep", () => doSleep(true)));
     tools.firstChild.setAttribute("aria-label", asleep ? "Lights on" : "Lights off");
   }
   function drawCare() {
     const today = s.selfcare || [];
     const ready = today.filter((x) => x.done && !x.claimed), earned = today.filter((x) => x.claimed).length;
+    const th = s.thrive, tc = pet.cat?.thrive || {};
+    const thrive = th ? h("div.card.pet-thrive",
+      h("div.row.between", h("div.grow", h("b", "🌟 Thriving bonus"), h("br"),
+        h("small.muted", `Keep every need at ${th.at} or more and collect ${tc.coins ?? 12}+ coins and bond once a day. Days in a row add +${tc.streak_coins ?? 2} each (up to +${(tc.streak_coins ?? 2) * (tc.streak_max ?? 10)}).`)),
+        th.streak ? h("small.pet-sc-coins", `🔥 ${th.streak} day${th.streak === 1 ? "" : "s"}`) : null),
+      h("div.pet-thrive-needs", NEEDS.map(([k, l, e]) => h("span" + (th.high.includes(k) ? ".ok" : ""), { title: th.high.includes(k) ? `${l}: high` : `${l}: below ${th.at}` }, `${e} ${th.high.includes(k) ? "✓" : "…"}`))),
+      h("div.row.between", h("small.muted", th.best ? `Best streak: ${th.best} days` : "Start a streak today"),
+        h("button.btn.small" + (th.ready ? "" : ".ghost"), { type: "button", disabled: !th.ready, onclick: collectThrive },
+          th.done ? "Collected today ✓" : th.ready ? `Collect ${th.next} coins` : `${th.high.length} of ${NEEDS.length} needs high`))) : null;
     fillIn(careBox,
+      thrive,
       s.daily ? h("button.card.pet-gift", { type: "button", onclick: openGift }, petIcon("gift", "🎁"), h("div.grow", h("b", "A little present for today"), h("br"), h("small", "Tap to open: coins and a treat")), h("span.pet-gift-go", "Open")) : null,
       h("h2.section-title", "Look after yourself too"),
       h("div.card.pet-selfcare",
@@ -121,7 +133,7 @@ async function renderRoom(view) {
     const foods = itemsIn("food").filter((f) => ownedCount(f.key, "food") > 0);
     sheet(`Feed ${looks.name}`, (close) => h("div.stack",
       h("div.pet-pick", foods.map((f) => h("button.pet-pick-i", { type: "button", onclick: async () => { close(); const r = act("feed", f.key); room.feed(f.key); s = (await r) || s; refresh(); } },
-        h("span.art", trusted(foodIcon(f.key))), h("b", f.name), h("small", ownedCount(f.key, "food") === Infinity ? "Free" : `× ${ownedCount(f.key, "food")}`)))),
+        h("span.art", trusted(foodIcon(f.key))), h("b", f.name), h("small", ownedCount(f.key, "food") === Infinity ? "Free" : `× ${ownedCount(f.key, "food")}`), h("small.fx", fxText(pet.cat?.food?.[f.key]))))),
       h("a.btn.ghost.block", { href: "#/pet/shop", onclick: close }, "Get more food in the shop")));
   }
   function playSheet() {
@@ -131,13 +143,36 @@ async function renderRoom(view) {
         h("button.pet-pick-i", { type: "button", onclick: async () => { close(); await room.laser(); s = (await petCall("game", { game: "laser", score: 10 })) || s; refresh(); } },
           h("span.art", petIcon("laser", "🔴")), h("b", "Laser pointer"), h("small", "Move your finger in the room")),
         toys.map((t) => h("button.pet-pick-i", { type: "button", onclick: async () => { close(); const r = act("play", t.key); await room.play(t.key); s = (await r) || s; refresh(); } },
-          h("span.art", trusted(itemSVG(t.key))), h("b", t.name), h("small", t.key === "toy_ball" ? "Throw it" : "Play")))),
+          h("span.art", trusted(itemSVG(t.key))), h("b", t.name), h("small", t.key === "toy_ball" ? "Throw it" : "Play"), h("small.fx", fxText(pet.cat?.toys?.[t.key]))))),
       h("p.muted", h("small", `You can also stroke ${looks.name}: drag your finger over them in the room.`)),
-      h("a.btn.ghost.block", { href: "#/pet/games", onclick: close }, "Catch the treats (a mini-game)")));
+      h("a.btn.ghost.block", { href: "#/pet/games", onclick: close }, "Mini-games: fetch, hide and seek, memory…")));
   }
   async function doBathe() { const r = act("bathe"); await room.bathe(); s = (await r) || s; refresh(); }
   async function doCuddle() { room.cuddle(); s = (await act("pet")) || s; refresh(); }
   async function doSleep(on = !asleepNow(s)) { room.sleep(on); s = (await act(on ? "sleep" : "wake")) || s; refresh(); }
+  async function collectThrive() {
+    const r = await petCall("thrive");
+    if (r) { s = r; sfx("success"); confetti(36); toast(`🌟 +${r.gained.coins} coins for a thriving pet${r.streak > 1 ? ` · ${r.streak} days in a row!` : ""}`, { big: true }); room.cuddle(); refresh(); }
+  }
+  function careSheet() {
+    const all = itemsIn("care");
+    sheet(`Look after ${looks.name}`, (close) => h("div.stack",
+      h("p.muted", h("small", "Something for every need. Some are free and kept, some are used up, some are yours to keep once bought.")),
+      NEEDS.filter(([k]) => k !== "hunger").map(([k, l, e]) => [
+        h("div.pet-care-need", `${e} ${l}`),
+        h("div.pet-pick", all.filter((x) => x.need === k).map((x) => {
+          const have = ownedCount(x.key, "care"), fx = pet.cat?.care?.[x.key]?.fx;
+          return h("button.pet-pick-i" + (have ? "" : ".locked"), { type: "button", onclick: async () => {
+            if (!have) { close(); location.hash = "#/pet/shop/care"; return; }
+            close(); room.cuddle(); s = (await act("care", x.key)) || s; refresh();
+          } }, h("span.art", trusted(itemSVG(x.key))), h("b", x.name),
+          h("small", have ? (careUsedUp(x.key) ? `× ${have}` : priceOf(x.key) === 0 ? "Free" : "Yours") : `🔒 ${priceOf(x.key)} coins`), h("small.fx", fxText(fx)));
+        })),
+      ]),
+      h("div.pet-care-need", "🍚 Food"),
+      h("button.btn.ghost.block", { type: "button", onclick: () => { close(); feedSheet(); } }, "Feed (food and treats)"),
+      h("a.btn.ghost.block", { href: "#/pet/shop/care", onclick: close }, "More care things in the shop")));
+  }
   async function claim() {
     const r = await petCall("claim", dayBody());
     if (r) { s = r; toast(`+${r.gained.coins} coins for looking after yourself 💗`, { big: true }); sfx("success"); room.cuddle(); refresh(); }
@@ -217,7 +252,11 @@ async function renderRoom(view) {
 }
 const fillIn = (el, ...kids) => fill(el, ...kids);   // like replaceChildren, but skips empty slots
 function trusted(markup) { const s = h("span.svgwrap"); s.innerHTML = markup; return s; }
-function fixLooks(l) { const sp = SPECIES[l.species] ? l.species : "cat"; const coat = speciesOf(sp).coats[l.coat] ? l.coat : firstCoat(sp); return { ...l, species: sp, coat, name: l.name || coatOf(sp, coat).name }; }
+function fixLooks(l) { const sp = SPECIES[l.species] ? l.species : "cat"; const coat = validCoat(sp, l.coat) ? l.coat : firstCoat(sp); return { ...l, species: sp, coat, name: l.name || coatOf(sp, coat).name }; }
+const NEED_NAME = Object.fromEntries(NEEDS.map(([k, l]) => [k, l]));
+/** "+20 Clean · +5 Love" for an effect like { clean: 20, love: 5 }. */
+const fxText = (fx = {}) => Object.entries(fx).map(([k, v]) => `${v > 0 ? "+" : "−"}${Math.abs(v)} ${NEED_NAME[k] || k}`).join(" · ");
+const careUsedUp = (k) => !!pet.cat?.care?.[k]?.use;
 
 // ── shop ──────────────────────────────────────────────────────────────────────
 async function renderShop(view, params) {
@@ -234,7 +273,9 @@ async function renderShop(view, params) {
     chips.scrollLeft = keep;
     requestAnimationFrame(() => { const on = chips.querySelector(".on"); if (on && (on.offsetLeft < chips.scrollLeft || on.offsetLeft + on.offsetWidth > chips.scrollLeft + chips.clientWidth)) chips.scrollLeft = on.offsetLeft - 12; });
     let list;
-    if (cat === "acc" || cat === "outfit") {
+    if (cat === "species") {
+      list = Object.entries(SPECIES).map(([k, x]) => ({ key: k, name: `${x.icon} ${x.name}`, cat, price: priceOf(k, cat), own: ownedCount(k, cat) }));
+    } else if (cat === "acc" || cat === "outfit") {
       const names = cat === "acc" ? ACCESSORIES : OUTFITS;
       list = Object.entries(names).filter(([k]) => k !== "none").map(([k, name]) => ({ key: k, name, cat, price: priceOf(k, cat), own: ownedCount(k, cat) }));
     } else {
@@ -242,10 +283,11 @@ async function renderShop(view, params) {
     }
     list.sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
     grid.replaceChildren(...list.map((x) => {
-      const art = x.cat === "acc" || x.cat === "outfit"
-        ? trusted(petSVG(looks.species, looks.coat, x.cat === "acc" ? x.key : "none", x.cat === "outfit" ? x.key : "none"))
-        : trusted(itemSVG(x.key, { phase: "day", food: false }));
-      const consumable = x.cat === "food";
+      const art = x.cat === "species" ? trusted(petSVG(x.key, firstCoat(x.key), "none", "none"))
+        : x.cat === "acc" || x.cat === "outfit"
+          ? trusted(petSVG(looks.species, looks.coat, x.cat === "acc" ? x.key : "none", x.cat === "outfit" ? x.key : "none"))
+          : trusted(itemSVG(x.key, { phase: "day", food: false }));
+      const consumable = x.cat === "food" || (x.cat === "care" && careUsedUp(x.key));
       const ownedTxt = x.price === 0 ? (consumable ? "Free, always" : "Yours") : consumable ? (x.own ? `You have ${x.own}` : "") : x.own ? (PLACEABLE.has(x.cat) ? `You have ${x.own}` : "Yours") : "";
       const canBuy = x.price > 0 && (consumable || PLACEABLE.has(x.cat) || !x.own);
       return h("button.pet-shop-i" + (x.cat === "wall" || x.cat === "floor" ? ".wide" : "") + (canBuy ? "" : ".owned"), { type: "button", onclick: () => canBuy && buySheet(x) },
@@ -259,18 +301,32 @@ async function renderShop(view, params) {
       const total = h("b"), go = h("button.btn.block", { type: "button" });
       const upd = () => { total.textContent = String(x.price * qty); go.textContent = s.coins >= x.price * qty ? `Buy for ${x.price * qty} coins` : "Not enough coins yet"; go.disabled = s.coins < x.price * qty; };
       go.addEventListener("click", async () => {
-        const r = await petCall("buy", { item: x.key, qty, cat: x.cat === "acc" || x.cat === "outfit" ? x.cat : null });
+        const r = await petCall("buy", { item: x.key, qty, cat: ["acc", "outfit", "species"].includes(x.cat) ? x.cat : null });
         if (!r) return;
         s = r; close(); sfx("success"); draw();
-        if (x.cat === "acc" || x.cat === "outfit") {
+        if (x.cat === "species") {
+          if (await confirmBox(`Switch your pet to ${speciesOf(x.key).name.toLowerCase()} now?`, { ok: "Switch" })) {
+            const coat = firstCoat(x.key), r2 = await petCall("looks", { species: x.key, coat });
+            if (r2) { s = r2; store.me.profile = { ...store.me.profile, cat_species: x.key, cat_coat: coat }; bus.emit("profile"); draw(); }
+          }
+        } else if (x.cat === "care") toast(`${x.name} is ready: tap Care in the room 🧴`);
+        else if (x.cat === "acc" || x.cat === "outfit") {
           if (await confirmBox(`Put it on ${looks.name} now?`, { ok: "Wear it" })) { s = (await petCall("looks", { [x.cat]: x.key })) || s; draw(); }
         } else if (PLACEABLE.has(x.cat) || x.cat === "wall" || x.cat === "floor") toast("It's yours! Decorate your room to place it 🏡", { action: { label: "Decorate", fn: () => (location.hash = "#/pet") } });
         else toast(`${x.name} is in the pantry 🍙`);
       });
-      const art = h("div.pet-buy-art", x.cat === "acc" || x.cat === "outfit" ? trusted(petSVG(looks.species, looks.coat, x.cat === "acc" ? x.key : looks.acc, x.cat === "outfit" ? x.key : looks.outfit)) : trusted(itemSVG(x.key, { phase: "day" })));
-      const qtyRow = x.cat === "food" ? h("div.chips", [1, 3, 5].map((n) => h("button.chip" + (qty === n ? ".on" : ""), { type: "button", onclick: (e) => { qty = n; e.currentTarget.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("on")); e.currentTarget.classList.add("on"); upd(); } }, `× ${n}`))) : null;
+      // try it on before buying: the preview wears it
+      const art = h("div.pet-buy-art", x.cat === "species" ? trusted(petSVG(x.key, firstCoat(x.key), looks.acc, looks.outfit))
+        : x.cat === "acc" || x.cat === "outfit" ? trusted(petSVG(looks.species, looks.coat, x.cat === "acc" ? x.key : looks.acc, x.cat === "outfit" ? x.key : looks.outfit))
+          : trusted(itemSVG(x.key, { phase: "day" })));
+      if (x.cat === "species" || x.cat === "acc" || x.cat === "outfit") {
+        const l = x.cat === "species" ? { species: x.key, coat: firstCoat(x.key), acc: looks.acc, outfit: looks.outfit } : { ...looks, [x.cat]: x.key };
+        upgrade3D(art, l, { spin: true });
+      }
+      const fx = x.cat === "care" ? pet.cat?.care?.[x.key]?.fx : x.cat === "food" ? pet.cat?.food?.[x.key] : x.cat === "toy" ? pet.cat?.toys?.[x.key] : null;
+      const qtyRow = x.cat === "food" || (x.cat === "care" && careUsedUp(x.key)) ? h("div.chips", [1, 3, 5].map((n) => h("button.chip" + (qty === n ? ".on" : ""), { type: "button", onclick: (e) => { qty = n; e.currentTarget.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("on")); e.currentTarget.classList.add("on"); upd(); } }, `× ${n}`))) : null;
       upd();
-      return h("div.stack", art, x.desc ? h("p.muted.center", x.desc) : null, qtyRow, h("p.center", "You have ", h("b", String(s.coins)), " coins"), go);
+      return h("div.stack", art, x.desc ? h("p.muted.center", x.desc) : null, fx ? h("p.center", h("small", fxText(fx))) : null, qtyRow, h("p.center", "You have ", h("b", String(s.coins)), " coins"), go);
     });
   }
   draw();
@@ -279,6 +335,8 @@ async function renderShop(view, params) {
 }
 
 // ── style ──────────────────────────────────────────────────────────────────────
+// Locked animals, accessories and outfits can be tried on here: the preview wears
+// them, and a bar offers to buy them (the server checks the coins).
 async function renderStyle(view) {
   const offPage = inPage(view);
   let s = await base(view);
@@ -288,27 +346,50 @@ async function renderStyle(view) {
   view.append(h("div.pet-head-slot"), tabs("style"), body);
   const name = h("input", { type: "text", maxlength: 20, placeholder: "Name" });
   name.addEventListener("input", () => (st.name = name.value));
+  const LOOK = { species: "species", acc: "acc", outfit: "outfit" };
+  const locked = () => Object.keys(LOOK).filter((k) => !ownedCount(st[k], k));
+  const label = (k) => (k === "species" ? speciesOf(st.species).name : k === "acc" ? ACCESSORIES[st.acc] : OUTFITS[st.outfit]);
   function draw() {
     view.querySelector(".pet-head-slot").replaceChildren(head(s));
     const preview = h("div.pet-preview"); preview.innerHTML = petSVG(st.species, st.coat, st.acc, st.outfit);
     upgrade3D(preview, { species: st.species, coat: st.coat, acc: st.acc, outfit: st.outfit }, { spin: true });   // drag to turn it round
     name.placeholder = coatOf(st.species, st.coat).name; name.value = st.name;
-    const chips = (opts, get, set) => h("div.chips", opts.map(([k, l, locked]) => h("button.chip" + (get() === k ? ".on" : "") + (locked ? ".locked" : ""), { type: "button", "aria-pressed": String(get() === k), onclick: () => { set(k); draw(); } }, l)));
+    const chips = (opts, get, set) => h("div.chips", opts.map(([k, l, isLocked]) => h("button.chip" + (get() === k ? ".on" : "") + (isLocked ? ".locked" : ""), { type: "button", "aria-pressed": String(get() === k), onclick: () => { set(k); draw(); } }, l)));
     const coatChip = ([k, c]) => { const b = h("button.coat-chip" + (st.coat === k ? ".on" : ""), { type: "button", title: c.name, "aria-label": c.name, onclick: () => { st.coat = k; draw(); } }); b.innerHTML = petSVG(st.species, k, "none", "none") + `<small>${c.name.replace(/[<>&]/g, "")}</small>`; return b; };
-    const lookChips = (cat, names) => chips(Object.entries(names).map(([k, l]) => [k, ownedCount(k, cat) ? l : `🔒 ${l} · ${priceOf(k, cat)}`, !ownedCount(k, cat)]), () => st[cat], (k) => {
-      if (ownedCount(k, cat)) st[cat] = k; else location.hash = `#/pet/shop/${cat}`;
-    });
+    const lookChips = (cat, names) => chips(Object.entries(names).map(([k, l]) => [k, ownedCount(k, cat) ? l : `🔒 ${l} · ${priceOf(k, cat)}`, !ownedCount(k, cat)]), () => st[cat], (k) => { st[cat] = k; });
+    const coats = Object.entries(speciesOf(st.species).coats);
+    const mine = store.me.profile?.cat_coat;
+    if (mine && CUSTOM_RE.test(mine)) coats.unshift([mine, { ...coatOf(st.species, mine), name: "From photo" }]);
+    // try-on: what's locked, and buying it
+    const need = locked();
+    const tryBar = need.length ? h("div.pet-tryon",
+      h("div.grow", h("b", `Trying on: ${need.map(label).join(", ")}`), h("br"), h("small.muted", `You have ${s.coins} coins`)),
+      h("div.row", need.map((k) => {
+        const price = priceOf(st[k], k);
+        return h("button.btn.small" + (s.coins >= price ? "" : ".ghost"), { type: "button", disabled: s.coins < price, onclick: () => buy(k) }, `Buy ${label(k)} · ${price}`);
+      }))) : null;
+    const portrait = safeMedia(store.me.profile?.pet_photo);
     body.replaceChildren(
       preview,
+      tryBar,
+      h("button.btn.ghost.block", { type: "button", onclick: () => photoMaker({ species: ownedCount(st.species, "species") ? st.species : p.species, name: st.name.trim() || coatOf(st.species, st.coat).name,
+        onSaved: (r) => { s = r; const q = looksOf(store.me); Object.assign(st, { species: q.species, coat: q.coat }); draw(); } }) }, "📷 Make my pet from a photo"),
+      portrait ? h("div.row", h("img.pet-portrait", { src: portrait, alt: `${st.name || "Your pet"}'s portrait` }), h("small.muted.grow", "Your pet's portrait (your partner can see it)"),
+        h("button.btn.small.ghost", { type: "button", onclick: async () => { try { await removePicture("pet_photo"); draw(); } catch (e) { toast(e.message || "Couldn't remove it"); } } }, "Remove")) : null,
       h("label.field", h("span", "Name"), name),
-      h("div.field", h("span", "Animal"), chips(Object.entries(SPECIES).map(([k, x]) => [k, `${x.icon} ${x.name}`]), () => st.species, (k) => { st.species = k; st.coat = firstCoat(k); petVoice(k, "meow"); })),
-      h("div.field", h("span", "Look"), h("div.coat-grid", Object.entries(speciesOf(st.species).coats).map(coatChip))),
+      h("div.field", h("span", "Animal"), chips(Object.entries(SPECIES).map(([k, x]) => [k, ownedCount(k, "species") ? `${x.icon} ${x.name}` : `🔒 ${x.icon} ${x.name} · ${priceOf(k, "species")}`, !ownedCount(k, "species")]), () => st.species, (k) => { st.species = k; st.coat = firstCoat(k); petVoice(k, "meow"); })),
+      h("div.field", h("span", "Look"), h("div.coat-grid", coats.map(coatChip))),
       h("div.field", h("span", "Accessory"), lookChips("acc", ACCESSORIES)),
       h("div.field", h("span", "Outfit"), lookChips("outfit", OUTFITS)),
-      h("small.muted", "Accessories and outfits use your theme's colours. 🔒 ones are in the shop. Your partner sees your pet too."),
+      h("small.muted", "Accessories and outfits use your theme's colours. Tap a 🔒 one to try it on first. Your partner sees your pet too."),
       h("div.grid2",
         h("button.btn.ghost", { type: "button", onclick: () => petVoice(st.species, ["meow", "trill", "purr", "mrrow"][Math.floor(Math.random() * 4)]) }, "🔊 Hear it"),
-        h("button.btn", { type: "button", onclick: save }, "Save")));
+        h("button.btn", { type: "button", onclick: save, disabled: need.length > 0, title: need.length ? "Buy what you're trying on first, or pick something else" : null }, need.length ? "🔒 Buy to save" : "Save")));
+  }
+  async function buy(k) {
+    const r = await petCall("buy", { item: st[k], cat: k });
+    if (!r) return;
+    s = r; sfx("success"); toast(`${label(k)} is yours! Tap Save to wear it`); draw();
   }
   async function save() {
     const r = await petCall("looks", { species: st.species, coat: st.coat, acc: st.acc, outfit: st.outfit, name: st.name.trim() });
@@ -320,7 +401,8 @@ async function renderStyle(view) {
     draw();
   }
   draw();
-  return offPage;
+  const off = bus.on("pet", (ns) => { s = ns; });
+  return () => { off(); offPage(); };
 }
 
 // ── visiting your partner's pet ───────────────────────────────────────────────
@@ -383,18 +465,21 @@ async function renderGames(view) {
   const stage = h("div.pet-game");
   const all = h("div");
   view.append(h("div.pet-head-slot", head(s)), tabs("games"), h("h2.section-title", `Play with ${looks.name}`), stage, h("h2.section-title", "All games"), all);
+  const capped = () => (s.today || {}).game >= (pet.cat?.caps?.game ?? 60);
   function intro() {
-    const t = s.today || {};
-    stage.replaceChildren(h("div.card.pet-game-card", sprite(looks, ".happy"),
-      h("div.grow", h("b", "Catch the treats"), h("br"), h("small.muted", "30 seconds, no way to lose. Every treat caught is fun for your pet, and a few coins."),
-        t.game >= (pet.cat?.caps?.game ?? 40) ? h("small.muted", h("br"), "You've had today's coins from games: playing is still fun!") : null),
-      h("button.btn", { type: "button", onclick: run }, "Play")));
+    stage.replaceChildren(
+      capped() ? h("p.muted", h("small", "You've had today's coins from games: playing is still fun for your pet!")) : h("p.muted", h("small", `Every round is fun for ${looks.name} and earns a few coins (up to ${pet.cat?.caps?.game ?? 60} a day).`)),
+      ...PET_GAMES.map(([key, title, desc]) => h("div.card.pet-game-card", sprite(looks, ".happy"),
+        h("div.grow", h("b", title), h("br"), h("small.muted", desc), pet.cat?.games?.[key] ? [h("br"), h("small.fx", fxText(pet.cat.games[key]))] : null),
+        h("button.btn", { type: "button", onclick: () => run(key) }, "Play"))));
   }
-  async function run() {
-    const score = await catchTreats(stage, looks);
-    const r = await petCall("game", { game: "catch", score });
+  async function run(key) {
+    const [, title, , play] = PET_GAMES.find((g) => g[0] === key);
+    const score = await play(stage, looks);
+    const r = await petCall("game", { game: key, score });
     if (r) { s = r; view.querySelector(".pet-head-slot").replaceChildren(head(s)); }
-    stage.replaceChildren(h("div.card.center.pet-game-card", h("div.grow", h("h3", `${score} treats caught!`), h("p", r?.gained?.coins ? `+${r.gained.coins} coins` : `${looks.name} had fun`), h("button.btn", { type: "button", onclick: run }, "Again"), " ", h("button.btn.ghost", { type: "button", onclick: intro }, "Done"))));
+    stage.replaceChildren(h("div.card.center.pet-game-card", h("div.grow", h("h3", `${title}: ${score} points!`), h("p", r?.gained?.coins ? `+${r.gained.coins} coins` : `${looks.name} had fun`),
+      h("button.btn", { type: "button", onclick: () => run(key) }, "Again"), " ", h("button.btn.ghost", { type: "button", onclick: intro }, "Other games"))));
     if (score >= 15) confetti(30);
   }
   intro();
