@@ -153,7 +153,8 @@ def test_southeast_asia_and_worldwide_are_listed():
     by = {x["id"]: x for x in inst.public()}
     for i in ("dana", "ovo", "gopay", "linkaja", "gcash", "maya", "momo", "zalopay", "truemoney", "kbank"):
         assert i in by, i
-    for i in ("gxbank", "aeonbank", "boostbank", "kaf", "tng", "grabpay", "boost", "shopeepay", "bigpay", "mae"):
+    malaysia = ("gxbank", "aeonbank", "boostbank", "kaf", "tng", "grabpay", "boost", "shopeepay", "bigpay")
+    for i in (*malaysia, "mae"):
         assert by[i]["country"] == "MY", i
     for i in ("paypal", "wise", "revolut", "applepay", "googlepay"):
         assert by[i].get("country", "") == "", i
