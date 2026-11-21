@@ -13,7 +13,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from meowfee.api.deps import CtxDep, UserDep, session_token
 from meowfee.db import User
-from meowfee.services import accounts, live, rooms, social
+from meowfee.services import accounts, games, live, rooms, social
 from meowfee.services import push as pushes
 from meowfee.services.context import Ctx
 from meowfee.services.people import partner_of
@@ -171,6 +171,8 @@ async def socket(ws: WebSocket):
                     await rooms.relay(ctx, user, msg)
                 elif t == "rtc" and msg.get("to") is not None:  # a call with a friend
                     await friend_call(ctx, user, msg)
+                elif t == "game" and await games.handle(ctx, user, msg):  # a game with a friend
+                    pass
                 elif t in RELAY and user.couple_id:
                     p = await partner_of(ctx, user)
                     if p:

@@ -266,6 +266,19 @@ class WatchRoomMember(Base):
     seen_at: Mapped[datetime | None] = mapped_column(TS)  # last heartbeat while in the room
 
 
+class GameMatch(Base):
+    """A live game between two friends. The server passes its moves only between these two,
+    and only while they are still friends with no block between them."""
+
+    __tablename__ = "game_matches"
+
+    id: Mapped[str] = mapped_column(String(24), primary_key=True)
+    game: Mapped[str] = mapped_column(String(16))
+    a_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)  # inviter
+    b_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow, index=True)
+
+
 class ActivityDay(Base):
     """Someone used Meowfee on this day (for the admin dashboard: active users, retention).
     One row per person per day; no content, no times beyond the day."""
