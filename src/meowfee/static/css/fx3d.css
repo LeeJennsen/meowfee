@@ -108,3 +108,6 @@
 .pet-preview .pet3d:active { cursor: grabbing; }
 :root[data-glow="neon"] .pet3d { filter: drop-shadow(0 0 6px var(--g1)); }
 :root[data-glow="soft"] .pet3d { filter: drop-shadow(0 2px 6px var(--g2)); }
+/* Talking Meowfee in 3D (effects at full): the drawing stays underneath for taps and as the fallback */
+.tc-3d { position: absolute; left: 50%; bottom: 0; width: min(78vw, 340px); aspect-ratio: 300 / 360; transform: translateX(-50%); pointer-events: none; }
+.tc-wrap:has(.tc-3d[data-has3d]) .tc-svg { opacity: 0; }

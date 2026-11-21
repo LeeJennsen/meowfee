@@ -16,7 +16,7 @@ class _In(BaseModel):
 
 
 class ActIn(_In):
-    action: Literal["feed", "play", "bathe", "pet", "sleep", "wake"]
+    action: Literal["feed", "play", "bathe", "pet", "sleep", "wake", "care"]
     item: str | None = Field(default=None, max_length=30)
 
 
@@ -32,7 +32,7 @@ class DayIn(_In):
 class BuyIn(_In):
     item: str = Field(max_length=30)
     qty: int = Field(default=1, ge=1, le=20)
-    cat: Literal["acc", "outfit"] | None = None
+    cat: Literal["acc", "outfit", "species"] | None = None
 
 
 class RoomIn(_In):
@@ -43,7 +43,7 @@ class RoomIn(_In):
 
 class LooksIn(_In):
     species: str | None = Field(default=None, max_length=20)
-    coat: str | None = Field(default=None, max_length=20)
+    coat: str | None = Field(default=None, max_length=40)
     acc: str | None = Field(default=None, max_length=20)
     outfit: str | None = Field(default=None, max_length=20)
     name: str | None = Field(default=None, max_length=20)
@@ -81,6 +81,12 @@ async def game(body: GameIn, user: UserDep, ctx: CtxDep):
 async def claim(body: DayIn, user: UserDep, ctx: CtxDep):
     """Collect coins for the self-care you logged today (water, habits, mood, sleep, exercise)."""
     return await pets.claim(ctx, user, body.day)
+
+
+@router.post("/thrive")
+async def thrive(user: UserDep, ctx: CtxDep):
+    """The daily bonus for keeping every need high (with a streak for days in a row)."""
+    return await pets.thrive(ctx, user)
 
 
 @router.post("/daily")

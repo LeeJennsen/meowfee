@@ -84,6 +84,29 @@ const FOOD_ART = {
   cake: `<path d="M4 15l15-7v11H4z" fill="#ffe7c7" ${L("#d9a974")}/><path d="M4 15l15-7v3L4 18z" fill="#fff" ${L("#e8c9c9", 1)}/><path d="M4 18h15" ${L("#ffa6bd", 1.4)}/><path d="M15 6c0-2 3-2 3 0s-3 3-3 3-3-1-3-3 3-2 3 0" fill="#ff8aa3"/>`,
   carrot: `<path d="M6 19c2-6 6-10 9-11l2 2c-1 3-5 7-11 9z" fill="#ffa25c" ${L("#d37530")}/><path d="M15 8c0-3 2-4 3-4-0 2-1 3-1 4m-2 0c-2-1-4 0-4 1 2 0 3 0 4-1m2 2c2-1 4 0 4 1-2 0-3 0-4-1" fill="none" ${L("#5a9f6e")}/><path d="M9 15l2 1M11 12l2 1" ${L("#d37530", 1)}/>`,
   honey: `<path d="M6 10h12l-1 9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z" fill="#ffd36b" ${L("#cf9a2c")}/><rect x="5" y="7" width="14" height="3.5" rx="1.5" fill="#f2e1c4" ${L("#c9a77a")}/><path d="M9.5 10.5v2.2a1.1 1.1 0 0 0 2.2 0v-2.2" fill="#ffc94a"/><ellipse cx="12" cy="16" rx="3" ry="2" fill="#fff4d6"/><path d="M11 16h2" ${L("#cf9a2c", 1)}/>`,
+  seeds: `<g fill="#6b5a4a" ${L("#3f342b", 1)}><ellipse cx="9" cy="12" rx="2.2" ry="4" transform="rotate(-20 9 12)"/><ellipse cx="14.5" cy="10" rx="2.2" ry="4" transform="rotate(15 14.5 10)"/><ellipse cx="13" cy="17" rx="2.2" ry="4" transform="rotate(70 13 17)"/></g><path d="M9 9.5v4M14.5 7.5v4" stroke="#f3ead8" stroke-width=".8"/>`,
+  apple: `<path d="M12 7c-3-2-8-1-8 5 0 5 4 9 6 9 1 0 1.5-.5 2-.5s1 .5 2 .5c2 0 6-4 6-9 0-6-5-7-8-5z" fill="#ff7a7a" ${L("#d14f4f")}/><path d="M12 7c0-2 1-3 2-4" fill="none" ${L("#7a4b33")}/><path d="M13 5c2-1 4 0 4 1-2 1-3 0-4-1z" fill="#8fcf9d" ${L("#5a9f6e", 1)}/><ellipse cx="8" cy="11" rx="1.2" ry="2" fill="#fff" opacity=".5"/>`,
+  bamboo: `<rect x="6" y="3" width="4.5" height="18" rx="1.6" fill="#9fd88f" ${L("#5a9f6e")}/><rect x="13" y="5" width="4.5" height="16" rx="1.6" fill="#b9e6a8" ${L("#5a9f6e")}/><path d="M6 9h4.5M6 15h4.5M13 11h4.5M13 16h4.5" ${L("#5a9f6e", 1)}/><path d="M17.5 8c2-1.5 4-1.5 5 0-2 1-4 1-5 0z" fill="#8fcf9d" ${L("#5a9f6e", 1)}/>`,
+  bone: `<path d="M8.5 6.5a2.6 2.6 0 1 0-3 3.2l9 9a2.6 2.6 0 1 0 3.2-3l-9-9.2zM15.5 6.5a2.6 2.6 0 1 1 3 3.2" fill="#fffdfb" ${L("#c9bdb5")}/><path d="M5.5 14.3a2.6 2.6 0 1 0 3.2 3" fill="none" ${L("#c9bdb5")}/>`,
+  cheese: `<path d="M3 17l16-9 2 3v8H3z" fill="#ffd36b" ${L("#cf9a2c")}/><path d="M3 17l16-9 2 3L5 18z" fill="#ffe7a3" ${L("#cf9a2c", 1)}/><g fill="#f2b84a"><circle cx="9" cy="16.5" r="1.2"/><circle cx="15" cy="15" r="1.4"/><circle cx="12" cy="18" r=".9"/></g>`,
+  shrimp: `<path d="M17 6c-6-2-12 2-12 8 0 3 2 5 4 5 1-2 2-3 4-3 4 0 6-3 6-6 0-2-1-3-2-4z" fill="#ffa07a" ${L("#d9694a")}/><path d="M7 19l-3 2 1-4z" fill="#ffa07a" ${L("#d9694a", 1)}/><path d="M10 10q2 2 1 5M13 8q2 2 1 5" fill="none" ${L("#d9694a", 1)}/><circle cx="16" cy="8" r=".8" fill="#3b2b2b"/>`,
+  salmon: `<path d="M3 15l13-8 5 4-13 8z" fill="#ff9a7a" ${L("#d9694a")}/><path d="M6.5 14l8-5M9 16.5l8-5" ${L("#ffd2c2", 1.2)}/><path d="M8 19l13-8v2L8 21z" fill="#fff4e6" ${L("#e6c9a8", 1)}/>`,
+  icecream: `<path d="M8 12l4 10 4-10z" fill="#ecc086" ${L("#c08d4e")}/><path d="M9.5 14l3 3M13 13l1.5 2" ${L("#c08d4e", 1)}/><circle cx="12" cy="9" r="4.6" fill="#ffc9d9" ${L("#e597b0")}/><circle cx="13.5" cy="5.4" r="1.3" fill="#ff6b8a"/>`,
+  sushi: `<rect x="4" y="11" width="16" height="8" rx="3" fill="#fffdfb" ${L("#c9bdb5")}/><path d="M4 12.5q8-6 16 0V14H4z" fill="#ff9a7a" ${L("#d9694a")}/><path d="M8 11l2-2M12 10l2-2M16 11l1.5-1.5" ${L("#ffd2c2", 1)}/><rect x="10.5" y="12" width="3" height="7" fill="#3f5a4b"/>`,
+  pizza: `<path d="M12 21 3 6q9-4 18 0z" fill="#ffd36b" ${L("#cf9a2c")}/><path d="M3 6q9-4 18 0l-1 2.2q-8-3.5-16 0z" fill="#e6a35a" ${L("#c08d4e", 1)}/><g fill="#e34b5b"><circle cx="10" cy="10" r="1.5"/><circle cx="14" cy="11" r="1.4"/><circle cx="12" cy="15" r="1.3"/></g>`,
+  // care things (also 24 × 24)
+  brush: `<rect x="3.5" y="10" width="12" height="6.5" rx="2.2" fill="#f4a7bf" ${L("#e597b0")}/><path d="M15.5 13.2h6" ${L("#b98a62", 2.6)}/><path d="M6 10V6.5M8.5 10V6.5M11 10V6.5M13.5 10V6.5" ${L("#6b4b45", 1)}/>`,
+  bubble_wand: `<path d="M4 21l7.5-7.5" ${L("#c9a77a", 2)}/><circle cx="15" cy="9" r="4.6" fill="none" ${L("#86b3d6", 1.6)}/><circle cx="19.5" cy="3.8" r="1.7" fill="#c9e4f6" ${L("#86b3d6", .8)}/><circle cx="8.5" cy="4.8" r="1.2" fill="#c9e4f6" ${L("#86b3d6", .8)}/>`,
+  lullaby: `<path d="M9 17V6l9-2.2V15" fill="none" ${L("#a996cf", 1.8)}/><ellipse cx="6.8" cy="17" rx="2.6" ry="2" fill="#ddd0f2" ${L("#a996cf")}/><ellipse cx="15.8" cy="15" rx="2.6" ry="2" fill="#ddd0f2" ${L("#a996cf")}/>`,
+  shampoo: `<rect x="7" y="8" width="10" height="13" rx="2.5" fill="#c8ead7" ${L("#86c0a0")}/><rect x="10" y="4.5" width="4" height="3.5" fill="#fffdfb" ${L("#86c0a0")}/><path d="M12 4.5V2.5h3" fill="none" ${L("#86c0a0")}/><circle cx="12" cy="14.5" r="2.4" fill="#fff" opacity=".85"/>`,
+  bubble_bath: `<path d="M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="#c9e4f6" ${L("#86b3d6")}/><g fill="#fff" ${L("#a8cbe6", 1)}><circle cx="7" cy="10" r="2.5"/><circle cx="11" cy="8.6" r="3"/><circle cx="15.5" cy="10" r="2.4"/></g><path d="M7 20l-1 2M17 20l1 2" ${L("#86b3d6")}/>`,
+  vitamins: `<g transform="rotate(-35 12 12)"><rect x="4" y="9" width="16" height="6" rx="3" fill="#ffe7a3" ${L("#d9b45c")}/><path d="M12 9.2v5.6" ${L("#d9b45c")}/><path d="M12 9h5a3 3 0 0 1 0 6h-5z" fill="#ff9fb5" opacity=".9"/></g>`,
+  medicine: `<rect x="4" y="7" width="16" height="13" rx="2.5" fill="#fffdfb" ${L("#e597b0")}/><path d="M9 7V5h6v2" fill="none" ${L("#e597b0")}/><path d="M12 10v7M8.5 13.5h7" ${L("#e34b5b", 2.2)}/>`,
+  catnip: `<path d="M12 21V9" ${L("#5a9f6e")}/><path d="M12 13c-4 0-6-3-6-6 4 0 6 3 6 6zM12 11c3 0 5-3 5-6-3 0-5 3-5 6zM12 17c3 0 6-2 6-5-3 0-6 2-6 5z" fill="#8fcf9d" ${L("#5a9f6e", 1.2)}/>`,
+  lotion: `<rect x="7" y="9" width="10" height="12" rx="2" fill="#ffd3b0" ${L("#e3a77d")}/><rect x="10.5" y="5.5" width="3" height="3.5" fill="#fffdfb" ${L("#e3a77d")}/><path d="M12 5.5V3.5h4" fill="none" ${L("#e3a77d")}/><path d="M12 13.2a2 2 0 0 0-3 1c0 1.4 3 2.8 3 2.8s3-1.4 3-2.8a2 2 0 0 0-3-1z" fill="#ff8aa3"/>`,
+  comb: `<rect x="3" y="7.5" width="18" height="4.5" rx="1.6" fill="#ddd0f2" ${L("#a996cf")}/><path d="M5 12v6M7.5 12v6M10 12v6M12.5 12v6M15 12v6M17.5 12v6M20 12v4" ${L("#a996cf", 1.2)}/>`,
+  blanket: `<path d="M3 7h18v10q-3 3-6 0t-6 0-6 0z" fill="#ffc9d9" ${L("#e597b0")}/><path d="M3 11h18M9 7v8M15 7v8" ${L("#fff", 1.2)}/>`,
+  massager: `<circle cx="9" cy="15" r="5" fill="#c9e4f6" ${L("#86b3d6")}/><path d="M12.5 11.5 20 4" ${L("#86b3d6", 2.6)}/><g fill="#86b3d6"><circle cx="7.5" cy="14" r=".9"/><circle cx="10.5" cy="14" r=".9"/><circle cx="9" cy="17" r=".9"/></g>`,
 };
 const foodIcon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${FOOD_ART[k] || ""}</svg>`;
 
@@ -100,6 +123,29 @@ const ITEMS = {
   cake: { cat: "food", name: "Strawberry cake", desc: "A party on a plate" },
   carrot: { cat: "food", name: "Carrot", desc: "Crunchy and light" },
   honey: { cat: "food", name: "Honey", desc: "Sweet, for cuddly moods" },
+  seeds: { cat: "food", name: "Sunflower seeds", desc: "A tiny crunchy snack" },
+  apple: { cat: "food", name: "Apple", desc: "Crisp and fresh" },
+  bamboo: { cat: "food", name: "Bamboo", desc: "Chewy, with a little energy" },
+  bone: { cat: "food", name: "Chew bone", desc: "Food and a toy in one" },
+  cheese: { cat: "food", name: "Cheese", desc: "A cosy, filling nibble" },
+  shrimp: { cat: "food", name: "Shrimp", desc: "Filling, and a bit of pep" },
+  salmon: { cat: "food", name: "Salmon fillet", desc: "A feast that feels like love" },
+  icecream: { cat: "food", name: "Ice cream", desc: "Pure joy (in small amounts)" },
+  sushi: { cat: "food", name: "Sushi", desc: "Filling and fun" },
+  pizza: { cat: "food", name: "Pizza slice", desc: "Very filling, a bit sleepy after" },
+  // care (not placed; used from Care in the room)
+  brush: { cat: "care", name: "Soft brush", need: "clean", desc: "A gentle brush: a bit cleaner, a bit loved" },
+  bubble_wand: { cat: "care", name: "Bubble wand", need: "fun", desc: "Bubbles to chase" },
+  lullaby: { cat: "care", name: "Lullaby", need: "energy", desc: "Sing them to rest" },
+  shampoo: { cat: "care", name: "Shampoo", need: "clean", desc: "A proper wash (used up)" },
+  bubble_bath: { cat: "care", name: "Bubble bath", need: "clean", desc: "Sparkling clean and happy (used up)" },
+  vitamins: { cat: "care", name: "Vitamins", need: "energy", desc: "A real energy boost (used up)" },
+  medicine: { cat: "care", name: "Get-well kit", need: "love", desc: "A little lift for every need (used up)" },
+  catnip: { cat: "care", name: "Catnip", need: "fun", desc: "Wild fun (used up)" },
+  lotion: { cat: "care", name: "Paw balm", need: "love", desc: "A pampering paw massage (used up)" },
+  comb: { cat: "care", name: "Fine comb", need: "clean", desc: "Better than the brush, and yours to keep" },
+  blanket: { cat: "care", name: "Cosy blanket", need: "energy", desc: "A warm rest, any time" },
+  massager: { cat: "care", name: "Massager", need: "love", desc: "Deep relaxation, any time" },
 
   // toys
   toy_ball: { cat: "toy", name: "Bouncy ball", w: 18, h: 18, zone: "floor", use: "toy",
@@ -112,6 +158,14 @@ const ITEMS = {
     svg: () => `<path d="M3 13c0 5 4 8 10 8s11-3 11-8c-3 1-6 1-8-1 2-2 2-6-1-8-4-2-8 1-7 5 0 2-3 3-5 4z" fill="#ffe27a" ${L("#d6ae3a")}/><path d="M7 9l-5 1 4 2" fill="#ffa25c" ${L("#d37530", 1.2)}/><circle cx="10" cy="7.5" r="1" fill="#4a3a40"/><path d="M13 15q4 3 8 0" fill="none" ${L("#d6ae3a", 1.2)}/>` },
   toy_tunnel: { cat: "toy", name: "Play tunnel", w: 76, h: 38, zone: "floor", use: "toy",
     svg: () => `<path d="M14 4h50a12 16 0 0 1 0 32H14z" fill="#c9e4f6" ${L("#86b3d6")}/><path d="M28 4.5v31M40 4.5v31M52 4.5v31" ${L("#a8cbe6", 1.2)}/><ellipse cx="14" cy="20" rx="11" ry="16" fill="#ffc9d9" ${L("#e597b0")}/><ellipse cx="14" cy="21" rx="7" ry="11.5" fill="#6d5a75"/>` },
+  toy_feather: { cat: "toy", name: "Feather wand", w: 30, h: 30, zone: "floor", use: "toy",
+    svg: () => `<path d="M4 28 20 10" ${L("#b98a62", 1.8)}/><path d="M20 10c2-6 7-8 9-8-1 4-3 9-9 8z" fill="#ffc9d9" ${L("#e597b0", 1.2)}/><path d="M20 10c4-1 7 1 8 3-4 1-7 0-8-3z" fill="#c9e4f6" ${L("#86b3d6", 1.2)}/>` },
+  toy_frisbee: { cat: "toy", name: "Frisbee", w: 30, h: 12, zone: "floor", use: "toy",
+    svg: () => `<ellipse cx="15" cy="7" rx="13.5" ry="4.5" fill="#ffd36b" ${L("#cf9a2c")}/><ellipse cx="15" cy="6.2" rx="8" ry="2.2" fill="none" ${L("#fff", 1.2)}/>` },
+  toy_plush: { cat: "toy", name: "Plush bunny", w: 24, h: 30, zone: "floor", use: "toy",
+    svg: () => `<ellipse cx="9" cy="7" rx="2.6" ry="6.5" fill="#fff4e6" ${L("#e6c9a8")}/><ellipse cx="15" cy="7" rx="2.6" ry="6.5" fill="#fff4e6" ${L("#e6c9a8")}/><ellipse cx="12" cy="22" rx="8" ry="7" fill="#fff4e6" ${L("#e6c9a8")}/><circle cx="12" cy="14.5" r="6" fill="#fff4e6" ${L("#e6c9a8")}/><circle cx="10" cy="14" r=".9" fill="#6b4b45"/><circle cx="14" cy="14" r=".9" fill="#6b4b45"/><path d="M11 16.5h2l-1 1z" fill="#ff8aa3"/>` },
+  toy_puzzle: { cat: "toy", name: "Treat puzzle", w: 40, h: 16, zone: "floor", use: "toy",
+    svg: () => `<rect x="2" y="3" width="36" height="11" rx="4" fill="#c8ead7" ${L("#86c0a0")}/>${[9, 17, 25, 33].map((x, i) => `<circle cx="${x - 2}" cy="8.5" r="2.8" fill="${i % 2 ? "#ffc9d9" : "#ffe7a3"}" ${L("#86c0a0", 1)}/>`).join("")}` },
   toy_tower: { cat: "toy", name: "Cat tree", w: 70, h: 118, zone: "floor", use: "perch",
     svg: () => `<rect x="12" y="104" width="50" height="12" rx="4" fill="#e9c49c" ${L("#b98a62")}/>
       <rect x="20" y="30" width="9" height="76" fill="#f3e0bf" ${L("#c9a77a")}/><path d="M20 38h9M20 46h9M20 54h9M20 62h9M20 70h9M20 78h9M20 86h9M20 94h9" ${L("#d8bf93", 1)}/>
@@ -264,9 +318,9 @@ for (const [k, name] of Object.entries(WALL_NAMES)) ITEMS[k] = { cat: "wall", na
 for (const [k, name] of Object.entries(FLOOR_NAMES)) ITEMS[k] = { cat: "floor", name, svg: FLOORS[k] };
 
 export const CATS = [
-  ["food", "Food", "🍙"], ["toy", "Toys", "🧶"], ["bed", "Beds", "🛏️"], ["furniture", "Furniture", "🛋️"], ["rug", "Rugs", "🟣"],
+  ["food", "Food", "🍙"], ["care", "Care", "🧴"], ["toy", "Toys", "🧶"], ["bed", "Beds", "🛏️"], ["furniture", "Furniture", "🛋️"], ["rug", "Rugs", "🟣"],
   ["plant", "Plants", "🪴"], ["light", "Lights", "💡"], ["decor", "Wall decor", "🖼️"], ["window", "Windows", "🪟"],
-  ["wall", "Wallpaper", "🎨"], ["floor", "Floors", "🟫"], ["acc", "Accessories", "🎀"], ["outfit", "Outfits", "👕"],
+  ["wall", "Wallpaper", "🎨"], ["floor", "Floors", "🟫"], ["species", "Animals", "🐾"], ["acc", "Accessories", "🎀"], ["outfit", "Outfits", "👕"],
 ];
 export const PLACEABLE = new Set(["toy", "bed", "furniture", "rug", "plant", "light", "decor", "window"]);
 export const item = (k) => ITEMS[k];
@@ -277,7 +331,7 @@ export { ITEMS, foodIcon, sky };
 export function itemSVG(k, o = {}) {
   const it = ITEMS[k];
   if (!it) return "";
-  if (it.cat === "food") return foodIcon(k);
+  if (it.cat === "food" || it.cat === "care") return foodIcon(k);
   if (it.cat === "wall") return `<svg viewBox="0 0 400 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${it.svg()}</svg>`;
   if (it.cat === "floor") return `<svg viewBox="0 0 400 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${it.svg()}</svg>`;
   return `<svg viewBox="0 0 ${it.w} ${it.h}" aria-hidden="true" overflow="visible">${it.svg(o)}</svg>`;

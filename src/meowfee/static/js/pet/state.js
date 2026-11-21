@@ -2,7 +2,7 @@
 // The server (services/pets.py) is in charge of coins, what you own and the
 // needs; this file mirrors its drift maths so the meters move live on screen.
 import { api, post, store, bus, dayKey, fail, toast } from "../core.js";
-import { coatOf, speciesOf, SPECIES, firstCoat } from "../fx/pets.js";
+import { coatOf, SPECIES, firstCoat, validCoat } from "../fx/pets.js";
 import { item } from "./catalog.js";
 
 export const NEEDS = [
@@ -54,7 +54,7 @@ export function feeling(s, name = petName()) {
 export function looksOf(user) {
   const p = user?.profile || {};
   const species = SPECIES[p.cat_species] ? p.cat_species : "cat";
-  const coat = p.cat_coat && speciesOf(species).coats[p.cat_coat] ? p.cat_coat : species === "cat" ? "white" : firstCoat(species);
+  const coat = validCoat(species, p.cat_coat) ? p.cat_coat : species === "cat" ? "white" : firstCoat(species);
   return { species, coat, acc: p.cat_acc || "none", outfit: p.cat_outfit || "none", name: p.cat_name || coatOf(species, coat).name };
 }
 export const petName = (user = store.me) => looksOf(user).name;
@@ -73,15 +73,15 @@ export async function loadCatalog() {
 export function priceOf(key, cat) {
   const c = pet.cat;
   if (!c) return null;
-  if (cat === "acc" || cat === "outfit") return c[cat]?.[key] ?? null;
+  if (cat === "acc" || cat === "outfit" || cat === "species") return c[cat]?.[key] ?? null;
   return c.items?.[key]?.price ?? null;
 }
 export function ownedCount(key, cat) {
   const s = pet.s, c = pet.cat;
   if (!s) return 0;
-  if (cat === "acc" || cat === "outfit") return priceOf(key, cat) === 0 || s.inventory?.[`${cat}:${key}`] ? 1 : 0;
+  if (cat === "acc" || cat === "outfit" || cat === "species") return priceOf(key, cat) === 0 || s.inventory?.[`${cat}:${key}`] ? 1 : 0;
   const price = c?.items?.[key]?.price;
-  if (price === 0) return item(key)?.cat === "food" ? Infinity : 1;
+  if (price === 0) return item(key)?.cat === "food" ? Infinity : 1;   // free care things are kept and reused
   return s.inventory?.[key] || 0;
 }
 

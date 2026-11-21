@@ -259,3 +259,49 @@
 .room-mode-stop:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .room-ball { z-index: 800; pointer-events: none; }
 .room-laser { z-index: 850; pointer-events: none; }
+/* more pet games */
+.pg-field { background: linear-gradient(#e9f5ff, #fff4e6 70%, #f6e2c8); }
+.pg-pet { position: absolute; width: 16%; height: 18.6667%; }
+.pg-pet.pg-big { width: 44%; height: 51%; left: 28%; top: 26%; }
+.pg-pet.pg-corner { width: 13%; height: 15%; right: 2%; bottom: 2%; }
+.pg-ball { position: absolute; width: 6%; font-size: clamp(14px, 4vw, 24px); line-height: 1; }
+.pg-knot { position: absolute; width: 6%; font-size: clamp(12px, 3.4vw, 20px); text-align: center; pointer-events: none; filter: saturate(.4); }
+.pg-knot.got, .pg-bubble.got { animation: pop .3s ease-out forwards; }
+.pg-spots { position: absolute; inset: 6%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4%; }
+.pg-spot { position: relative; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--paper) 70%, transparent); font-size: clamp(24px, 8vw, 46px); cursor: pointer; }
+.pg-spot.empty { opacity: .4; }
+.pg-spot.found { background: color-mix(in srgb, var(--me) 22%, var(--paper)); }
+.pg-spot .pg-pet { left: 18%; top: 10%; width: 64%; height: 80%; }
+.pg-spot.wiggle span { display: inline-block; animation: pg-wiggle .5s ease-in-out 2; }
+@keyframes pg-wiggle { 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+.pg-cards { position: absolute; inset: 4% 18% 4% 4%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3%; }
+.pg-card { position: relative; border: 0; border-radius: 12px; background: var(--me); color: #fff; font-size: clamp(16px, 5vw, 26px); cursor: pointer; perspective: 400px; }
+.pg-card .pg-face { position: absolute; inset: 8%; display: none; }
+.pg-card .pg-face svg { width: 100%; height: 100%; }
+.pg-card.up { background: var(--paper); }
+.pg-card.up .pg-face { display: block; }
+.pg-card.up .pg-back { visibility: hidden; }
+.pg-bubble { position: absolute; width: 9%; aspect-ratio: 1; border-radius: 50%; border: 2px solid color-mix(in srgb, #8fd3ff 80%, #fff); background: radial-gradient(circle at 30% 30%, #fff 0 12%, color-mix(in srgb, #8fd3ff 25%, transparent) 40%, transparent 70%); cursor: pointer; padding: 0; }
+[data-fx="off"] .pg-spot.wiggle span { animation: none; outline: 2px dashed var(--me); }
+/* care, thriving, try-on, photo maker */
+.pet-thrive .pet-thrive-needs { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.pet-thrive .pet-thrive-needs span { padding: 2px 8px; border-radius: 999px; background: var(--chip, color-mix(in srgb, var(--ink) 8%, transparent)); font-size: .8rem; }
+.pet-thrive .pet-thrive-needs span.ok { background: color-mix(in srgb, var(--me) 25%, transparent); font-weight: 700; }
+.pet-care-need { margin: 10px 0 4px; font-size: .85rem; color: var(--ink-soft); }
+.pet-pick-i.locked { opacity: .7; }
+.pet-pick-i .fx { font-size: .7rem; color: var(--ink-soft); }
+.pet-tryon { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--me) 12%, var(--paper)); }
+.pet-portrait { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 3px solid var(--paper); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.pp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+.pp-thumb { position: relative; border-radius: 14px; overflow: hidden; line-height: 0; }
+.pp-shot { width: 100%; height: auto; display: block; }
+.pp-box { position: absolute; border: 2px dashed #fff; border-radius: 12px; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.pp-preview { position: relative; aspect-ratio: 64 / 56; }
+.pp-swatches { display: flex; gap: 12px; flex-wrap: wrap; }
+.pp-swatch { display: grid; justify-items: center; gap: 2px; }
+.pp-swatch input { width: 44px; height: 44px; border: 0; padding: 0; background: none; cursor: pointer; }
+.pp-ai { display: grid; gap: 6px; padding: 10px 12px; }
+.snap-items .snap-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); }
+.snap-items .snap-row input[type="number"] { width: 5.5em; }
+.snap-items .snap-row small { grid-column: 1 / -1; }
+.pet-buy-art { position: relative; }

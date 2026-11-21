@@ -10,7 +10,7 @@
 //
 // One shared WebGL renderer draws every pet on screen into its own small canvas,
 // only while it's on screen and the app is visible (30 fps in the lighter mode).
-import { coatOf } from "./pets.js";
+import { coatOf, SPECIES, baseOf, extrasOf } from "./pets.js";
 import { fxGet, fxOn } from "./state.js";
 
 let T = null, loading = null, R = null, gradient = null;
@@ -27,6 +27,9 @@ const supportsGL = (() => {
   };
 })();
 export const can3D = () => fxGet().d3 !== "off" && supportsGL();
+/** Effects at full blast (full motion, full 3D, not a low-powered phone): the pet walking
+ *  on screen and Talking Meowfee are 3D too. Otherwise they stay as drawings. */
+export const full3D = () => { const s = fxGet(); return s.level === "full" && s.d3 === "on" && !s.weak && supportsGL(); };
 
 async function three() {
   if (T) return T;
@@ -68,8 +71,8 @@ function builder(theme) {
 const DOG_POINTY = new Set(["shiba", "husky", "corgi"]);
 
 function buildPet(looks, theme) {
-  const sp = ["cat", "dog", "bear", "bunny", "panda", "fox", "hamster", "penguin"].includes(looks.species) ? looks.species : "cat";
-  const c = coatOf(sp, looks.coat);
+  const real = looks.species in SPECIES ? looks.species : "cat", sp = baseOf(real), X = extrasOf(real);
+  const c = coatOf(real, looks.coat);
   const B = builder(theme);
   const { blob, mesh, geo, toon } = B;
   const line = c.line, fur = c.fur, points = c.points, legC = c.leg || points || fur;
@@ -118,7 +121,8 @@ function buildPet(looks, theme) {
   // ears
   const earInner = c.ear || "#ffb3c8", earOuter = sp === "panda" ? (c.ear || "#2b2b2b") : points || fur;
   const addEar = (sx, make) => { const g = new T.Group(); headG.add(g); make(g, sx); ears.push(g); };
-  if (sp === "cat" || sp === "fox" || (sp === "dog" && DOG_POINTY.has(looks.coat))) {
+  const bigEar = X.has("bigears") ? (real === "koala" ? 1.6 : 1.9) : 1;
+  if (X.has("noears")) { /* a frog: eye bumps instead (below) */ } else if (sp === "cat" || sp === "fox" || (sp === "dog" && DOG_POINTY.has(looks.coat))) {
     const big = sp === "fox" ? 1.35 : 1;
     for (const sx of [-1, 1]) addEar(sx, (g) => {
       g.position.set(sx * 0.27, hr * 0.72, -0.02); g.rotation.set(-0.15, 0, sx * -0.32);
@@ -134,10 +138,21 @@ function buildPet(looks, theme) {
       g.add(mesh(geo.sphere, toon(earInner), [0, 0.3, 0.05], [0.055, 0.28, 0.03]));
     });
   } else if (sp === "bear" || sp === "panda") {
-    for (const sx of [-1, 1]) addEar(sx, (g) => { g.position.set(sx * 0.32, hr * 0.78, 0); blob(g, earOuter, line, [0, 0, 0], [0.14, 0.14, 0.09]); g.add(mesh(geo.sphere, toon(earInner), [0, 0, 0.05], [0.08, 0.08, 0.04])); });
+    for (const sx of [-1, 1]) addEar(sx, (g) => { g.position.set(sx * (0.32 + (bigEar - 1) * 0.12), hr * 0.78, 0); g.scale.setScalar(bigEar); blob(g, earOuter, line, [0, 0, 0], [0.14, 0.14, 0.09]); g.add(mesh(geo.sphere, toon(earInner), [0, 0, 0.05], [0.08, 0.08, 0.04])); });
   } else if (hamster) {
-    for (const sx of [-1, 1]) addEar(sx, (g) => { g.position.set(sx * 0.27, hr * 0.78, 0); blob(g, fur, line, [0, 0, 0], [0.1, 0.1, 0.05]); g.add(mesh(geo.sphere, toon(earInner), [0, 0, 0.03], [0.06, 0.06, 0.03])); });
+    for (const sx of [-1, 1]) addEar(sx, (g) => { g.position.set(sx * (0.27 + (bigEar - 1) * 0.06), hr * 0.78, 0); g.scale.setScalar(bigEar); blob(g, fur, line, [0, 0, 0], [0.1, 0.1, 0.05]); g.add(mesh(geo.sphere, toon(earInner), [0, 0, 0.03], [0.06, 0.06, 0.03])); });
   }
+
+  // the newer animals' own features
+  if (X.has("mane")) blob(headG, c.mane, line, [0, -0.02, -0.1], [hr * 1.38, hr * 1.32, hr * 0.8]);
+  if (X.has("eyebumps")) for (const sx of [-1, 1]) blob(headG, fur, line, [sx * 0.18, hr * 0.72, hr * 0.35], [0.15, 0.14, 0.14]);
+  if (X.has("tufts")) for (const sx of [-1, 1]) blob(headG, fur, line, [sx * 0.26, hr * 0.9, 0], [0.08, 0.2, 0.06], [0, 0, sx * -0.35], "cone");
+  if (X.has("horn")) headG.add(mesh(geo.cone, toon(c.horn || "#f6cf52"), [0, hr * 1.08, hr * 0.38], [0.06, 0.34, 0.06], [0.45, 0, 0]));
+  if (X.has("horns")) for (const sx of [-1, 1]) headG.add(mesh(geo.cone, toon(c.horn || "#fff1d0"), [sx * 0.2, hr * 0.98, 0.04], [0.05, 0.2, 0.05], [-0.3, 0, sx * -0.35]));
+  if (X.has("forelock")) { blob(headG, c.mane, null, [0, hr * 0.45, -hr * 0.6], [0.12, hr * 0.75, 0.26]); blob(headG, c.mane, null, [0.1, hr * 0.78, hr * 0.42], [0.16, 0.08, 0.1], [0, 0, -0.5]); }
+  if (X.has("snout")) headG.add(mesh(geo.cyl, toon(c.ear || "#ff9fb5"), [0, -0.1, hr * 0.94], [0.13, 0.08, 0.1], [Math.PI / 2, 0, 0]));
+  if (X.has("bignose")) headG.add(mesh(geo.sphere, toon("#2b2326"), [0, -0.05, hr * 0.96], [0.09, 0.11, 0.06]));
+  if (X.has("bandit")) blob(headG, c.mask || "#2b2b30", null, [0, 0.05, hr * 0.7], [hr * 0.78, 0.1, hr * 0.32]);
 
   // legs (pivot at the hip, so they swing) or a penguin's feet and flippers
   if (penguin) {
@@ -157,11 +172,21 @@ function buildPet(looks, theme) {
     }
   }
 
+  if (X.has("wings")) for (const sx of [-1, 1]) {
+    const w = new T.Group(); w.position.set(sx * 0.3, bodyY + 0.3, -0.12); torso.add(w);
+    blob(w, c.wing || fur, line, [sx * 0.2, 0.12, -0.05], [0.04, 0.28, 0.36], [0.3, 0, sx * -0.9]); flippers.push(w);
+  }
+  if (X.has("thintail")) {
+    tail = new T.Group(); tail.position.set(0, bodyY, -bodyS[2] * 0.95); torso.add(tail);
+    let parent = tail;
+    for (let i = 0; i < 6; i++) { const seg = new T.Group(); seg.position.set(0, i ? 0.1 : 0, i ? -0.03 : 0); seg.rotation.x = -0.4; parent.add(seg); seg.add(mesh(geo.cyl, toon(c.ear || fur), [0, 0.05, 0], [0.018, 0.1, 0.018])); parent = seg; }
+  }
   // tail
   if (!hamster && !penguin) {
     tail = new T.Group(); tail.position.set(0, bodyY + 0.14, -bodyS[2] * 0.92); torso.add(tail);
-    const tc = points || fur, tip = c.tip;
-    if (sp === "bunny") blob(tail, "#ffffff", line, [0, 0, -0.06], [0.16, 0.16, 0.14]);
+    const tc = real === "unicorn" ? c.mane : points || fur, tip = c.tip || (X.has("tuft") ? c.mane : null);
+    if (X.has("curl")) tail.add(mesh(geo.torus, toon(fur), [0, 0, -0.06], [0.07, 0.07, 0.35], [0, Math.PI / 2, 0]));
+    else if (sp === "bunny") blob(tail, "#ffffff", line, [0, 0, -0.06], [0.16, 0.16, 0.14]);
     else if (sp === "bear" || sp === "panda") blob(tail, sp === "panda" ? "#2b2b2b" : fur, line, [0, -0.04, -0.04], [0.11, 0.11, 0.1]);
     else {
       const bushy = sp === "fox" ? 1.8 : sp === "dog" && looks.coat !== "pug" ? 1.2 : 1;
@@ -170,7 +195,7 @@ function buildPet(looks, theme) {
       for (let i = 0; i < n; i++) {
         const seg = new T.Group(); seg.position.set(0, i ? 0.11 : 0, i ? -0.04 : 0); seg.rotation.x = -0.32; parent.add(seg);
         const r = 0.065 * bushy * (sp === "fox" ? 0.6 + Math.sin((i / (n - 1)) * Math.PI) * 0.9 : 1);
-        blob(seg, i === n - 1 && tip ? tip : tc, line, [0, 0.05, 0], [r, 0.08, r]);
+        blob(seg, i === n - 1 && tip ? tip : X.has("rings") && i % 2 ? c.patch || line : tc, line, [0, 0.05, 0], [r, 0.08, r]);
         parent = seg;
       }
     }
@@ -196,6 +221,20 @@ function buildPet(looks, theme) {
     bandana: () => { headG.add(mesh(geo.sphere, toon(ME), [0, top * 0.7, -0.02], [hr * 1.02, hr * 0.42, hr * 0.98])); headG.add(mesh(geo.sphere, toon(ME), [hr * 0.9, top * 0.5, -0.1], [0.06, 0.05, 0.08])); },
     halo: () => { headG.add(mesh(geo.torus, B.glow(GOLD), [0, top + 0.28, 0], [0.22, 0.22, 0.4], [Math.PI / 2, 0, 0])); },
     songkok: () => { headG.add(mesh(geo.cyl, toon("#1f1f24"), [0, top + 0.02, 0], [0.26, 0.2, 0.26])); headG.add(mesh(geo.torus, toon(GOLD), [0, top - 0.06, 0], [0.265, 0.265, 0.1], [Math.PI / 2, 0, 0])); },
+    cap: () => { headG.add(mesh(new T.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon(ME), [0, top - 0.12, 0], [hr * 0.92, hr * 0.6, hr * 0.92])); headG.add(mesh(geo.cyl, toon(YOU), [0, top - 0.1, hr * 0.7], [0.2, 0.02, 0.18])); },
+    beanie: () => { headG.add(mesh(new T.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon(ME), [0, top - 0.14, 0], [hr * 0.97, hr * 0.75, hr * 0.97])); headG.add(mesh(geo.torus, toon(YOU), [0, top - 0.14, 0], [hr * 0.95, hr * 0.95, 0.6], [Math.PI / 2, 0, 0])); headG.add(mesh(geo.sphere, toon(YOU), [0, top + 0.22, 0], [0.07, 0.07, 0.07])); },
+    bowtie: () => { for (const sx of [-1, 1]) headG.add(mesh(geo.cone, toon(ME), [sx * 0.07, -hr * 0.98, 0.22], [0.06, 0.12, 0.04], [0, 0, sx * Math.PI / 2])); headG.add(mesh(geo.sphere, toon(YOU), [0, -hr * 0.98, 0.24], [0.03, 0.03, 0.03])); },
+    eyepatch: () => { headG.add(mesh(geo.sphere, toon("#1d1d24"), [0.17, 0.05, hr * 0.9], [0.1, 0.09, 0.03])); headG.add(mesh(geo.torus, toon("#1d1d24"), [0, 0.1, 0], [hr * 1.01, hr * 1.01, 0.12], [0.2, 0, 0.45])); },
+    flowercrown: () => { headG.add(mesh(geo.torus, toon("#5a9f6e"), [0, top - 0.08, 0], [hr * 0.7, hr * 0.7, 0.5], [Math.PI / 2, 0, 0])); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; headG.add(mesh(geo.sphere, toon(i % 2 ? YOU : ME), [Math.cos(a) * hr * 0.7, top - 0.06, Math.sin(a) * hr * 0.7], [0.05, 0.05, 0.05])); } },
+    cowboy: () => { headG.add(mesh(geo.cyl, toon("#b8742f"), [0, top, 0], [0.5, 0.02, 0.5])); headG.add(mesh(geo.cyl, toon("#c98a3c"), [0, top + 0.1, 0], [0.22, 0.2, 0.22])); headG.add(mesh(geo.cyl, toon(ME), [0, top + 0.04, 0], [0.225, 0.05, 0.225])); },
+    chef: () => { headG.add(mesh(geo.cyl, toon("#ffffff"), [0, top + 0.06, 0], [0.24, 0.18, 0.24])); headG.add(mesh(geo.sphere, toon("#ffffff"), [0, top + 0.22, 0], [0.3, 0.16, 0.3])); },
+    devil: () => { for (const sx of [-1, 1]) headG.add(mesh(geo.cone, toon("#e34b5b"), [sx * 0.2, top + 0.04, 0.05], [0.05, 0.16, 0.05], [0, 0, sx * -0.4])); },
+    monocle: () => { headG.add(mesh(geo.torus, toon(GOLD), [0.17, 0.05, hr * 0.92], [0.1, 0.1, 0.1])); },
+    tophat: () => { headG.add(mesh(geo.cyl, toon("#1f1f26"), [0, top, 0], [0.36, 0.02, 0.36])); headG.add(mesh(geo.cyl, toon("#1f1f26"), [0, top + 0.19, 0], [0.22, 0.36, 0.22])); headG.add(mesh(geo.cyl, toon(ME), [0, top + 0.07, 0], [0.225, 0.06, 0.225])); },
+    grad: () => { headG.add(mesh(geo.cyl, toon("#1f1f26"), [0, top + 0.02, 0], [0.24, 0.12, 0.24])); headG.add(mesh(new T.BoxGeometry(1, 1, 1), toon("#2b2b33"), [0, top + 0.1, 0], [0.6, 0.03, 0.6], [0, Math.PI / 4, 0])); headG.add(mesh(geo.sphere, toon(GOLD), [0.28, top + 0.02, 0.1], [0.03, 0.05, 0.03])); },
+    witch: () => { headG.add(mesh(geo.cyl, toon("#3b2f55"), [0, top, 0], [0.5, 0.02, 0.5])); headG.add(mesh(geo.cone, toon("#3b2f55"), [0.04, top + 0.28, 0], [0.24, 0.56, 0.24], [0, 0, -0.2])); headG.add(mesh(geo.cyl, toon(ME), [0, top + 0.05, 0], [0.235, 0.06, 0.235])); },
+    pearls: () => { for (let i = 0; i < 12; i++) { const a = Math.PI * (0.15 + i * 0.06); headG.add(mesh(geo.sphere, toon("#fbf7f2"), [-Math.cos(a) * 0.3, -hr * 0.92 - Math.sin(a) * 0.08, 0.1 + Math.sin(a) * 0.18], [0.035, 0.035, 0.035])); } },
+    tiara: () => { headG.add(mesh(geo.torus, toon("#e3e9f2"), [0, top - 0.02, 0.06], [0.22, 0.22, 0.6], [Math.PI / 2 - 0.3, 0, 0])); headG.add(mesh(geo.cone, toon("#e3e9f2"), [0, top + 0.1, 0.2], [0.05, 0.14, 0.03])); headG.add(mesh(geo.sphere, toon(ME), [0, top + 0.08, 0.24], [0.03, 0.03, 0.02])); },
   };
   if (penguin && (looks.acc === "scarf" || looks.acc === "bell")) {
     // No neck: round the top of the body instead (around the head it looks like earmuffs).
@@ -222,6 +261,20 @@ function buildPet(looks, theme) {
     pajamas: () => { shell("#cfe6ff", 0, 0.8); [[0.3, 0.25, 0.25], [-0.25, 0.3, -0.1], [0.1, 0.35, -0.35], [-0.32, 0.1, 0.3]].forEach(([x, y, z]) => torso.add(mesh(geo.sphere, toon(ME), [x, bodyY + y, z], [0.05, 0.05, 0.05]))); },
     tuxedo: () => { shell("#1f1f26", 0, 0.8); torso.add(mesh(geo.sphere, toon("#ffffff"), [0, bodyY + 0.08, bodyS[2] * 0.85], [0.16, 0.24, 0.12])); torso.add(mesh(geo.sphere, toon("#e34b5b"), [0, bodyY + 0.3, bodyS[2] * 0.95], [0.08, 0.04, 0.04])); },
     santa: () => { shell("#d63b3b", 0, 0.85); band("#2b2b2b", -0.04, 0.07); torso.add(mesh(geo.sphere, toon(GOLD), [0, bodyY - 0.04, bodyS[2] * 1.08], [0.07, 0.06, 0.03])); band("#ffffff", -0.3, 0.07); },
+    jersey: () => { shell(ME, 0, 0.75); band("#ffffff", 0.18, 0.05); },
+    apron: () => { torso.add(mesh(geo.sphere, toon("#ffffff"), [0, bodyY - 0.02, bodyS[2] * 0.82], [0.22, 0.3, 0.14])); band(ME, 0.02, 0.03); },
+    tutu: () => { shell(ME, 0, 0.5); torso.add(mesh(geo.torus, toon(YOU), [0, bodyY - 0.06, 0], [bodyS[0] * 1.2, bodyS[2] * 1.2, 1.4], [Math.PI / 2, 0, 0])); },
+    hawaiian: () => { shell("#2fb3a8", 0, 0.75); [[0.3, 0.2, 0.2], [-0.28, 0.25, -0.1], [0.05, 0.3, -0.38], [-0.2, 0.05, 0.36], [0.32, 0.0, -0.3]].forEach(([x, y, z]) => torso.add(mesh(geo.sphere, toon(ME), [x, bodyY + y, z], [0.07, 0.07, 0.07]))); },
+    labcoat: () => { shell("#fbfbfd", 0, 0.88); torso.add(mesh(geo.cone, toon("#c9ccd6"), [0, bodyY + 0.22, bodyS[2] * 0.9], [0.08, 0.16, 0.03], [Math.PI, 0, 0])); },
+    puffer: () => { shell(ME, 0, 0.8); for (const y of [0.18, 0.02, -0.14]) band(ME, y, 0.08); },
+    bee: () => { shell("#f6cf3a", 0, 0.85); for (const y of [0.12, -0.08]) band("#2b2b2b", y, 0.07); for (const sx of [-1, 1]) torso.add(mesh(geo.sphere, B.glow("#e8f4ff"), [sx * 0.2, bodyY + 0.42, -0.12], [0.18, 0.04, 0.12], [0, 0, sx * 0.5])); },
+    jacket: () => { shell("#3a3036", 0, 0.8); band("#5a4e55", 0.26, 0.05); },
+    ninja: () => { shell("#22222a", 0, 0.85); band(ME, -0.02, 0.07); },
+    cheongsam: () => { shell(ME, 0, 0.85); band(YOU, 0.3, 0.04); torso.add(mesh(geo.sphere, toon(GOLD), [0.1, bodyY + 0.22, bodyS[2] * 0.98], [0.03, 0.03, 0.03])); },
+    wizard: () => { shell("#4b3a8f", 0, 0.9); band(GOLD, -0.06, 0.04); [[0.3, 0.2, 0.2], [-0.28, 0.25, -0.1], [0.1, 0.3, -0.36]].forEach(([x, y, z]) => torso.add(mesh(geo.sphere, B.glow(GOLD), [x, bodyY + y, z], [0.04, 0.04, 0.04]))); },
+    gown: () => { shell(ME, 0, 0.55); torso.add(mesh(new T.ConeGeometry(1, 1, 24, 1, true), new T.MeshToonMaterial({ color: safeColor(ME, "#f0679a"), gradientMap: gradient, side: T.DoubleSide }), [0, bodyY - 0.25, 0], [bodyS[0] * 1.4, 0.6, bodyS[2] * 1.4])); band(YOU, 0.12, 0.04); },
+    armor: () => { shell("#b9c2cc", 0, 0.85); for (const y of [0.18, 0.0, -0.18]) band("#8a96a3", y, 0.04); band(ME, 0.3, 0.04); },
+    astronaut: () => { shell("#f4f4f6", 0, 0.9); torso.add(mesh(new T.BoxGeometry(1, 1, 1), toon("#d9dde6"), [0, bodyY + 0.1, bodyS[2] * 0.95], [0.18, 0.14, 0.05])); band(ME, -0.2, 0.05); },
   };
   outfit[looks.outfit]?.();
 

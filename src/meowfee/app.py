@@ -38,6 +38,7 @@ from meowfee.api.routes import (
     rooms,
     social,
     system,
+    vision,
     ws,
 )
 from meowfee.config import Settings, get_settings
@@ -320,6 +321,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         family,
         social,
         system,
+        vision,
         ws,
     ):
         app.include_router(r.router)

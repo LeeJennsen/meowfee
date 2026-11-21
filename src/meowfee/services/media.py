@@ -274,7 +274,7 @@ async def delete_file(ctx: Ctx, name: str | None) -> None:
 
 # Profile pictures: not album items. avatar is seen by both of you; wallpaper
 # (your app background) only by you.
-PICTURES = {"avatar": False, "wallpaper": True}
+PICTURES = {"avatar": False, "wallpaper": True, "pet_photo": False}  # pet_photo: its portrait
 
 
 async def set_picture(ctx: Ctx, user: User, kind: str, content_type: str, body: bytes) -> dict[str, Any]:

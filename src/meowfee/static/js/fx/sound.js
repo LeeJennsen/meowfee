@@ -188,6 +188,20 @@ export const PET_VOICES = {
     hiss: () => { const t = at0(); if (t != null) hiss(t, 0.35, 0.06); }, munch: CAT.munch,
   },
 };
+// The newer animals: their own call (meow) and a close relative's other sounds.
+const like = (base, meow, more = {}) => ({ ...PET_VOICES[base], meow, ...more });
+Object.assign(PET_VOICES, {
+  mouse: like("hamster", V([1500, 1900, 1400], 0.12, { vol: 0.06 })),
+  pig: like("bear", V([260, 340, 220], 0.28, { type: "sawtooth", formants: [[500, 800], [1200, 1700]], vol: 0.09 })),   // oink
+  frog: like("penguin", twice(V([180, 240, 170], 0.14, { type: "square", vol: 0.08 }), 0.16)),   // ribbit
+  tiger: like("bear", V([200, 320, 160], 0.6, { type: "sawtooth", formants: [[400, 700], [900, 1400]], vol: 0.1 })),
+  raccoon: like("fox", twice(V([900, 1200, 1000], 0.08, { vol: 0.06 }), 0.1)),   // chitter
+  koala: like("bear", V([150, 190, 140], 0.5, { type: "sawtooth", vol: 0.08 })),
+  owl: like("penguin", twice(V([420, 440, 400], 0.25, { type: "sine", vol: 0.09 }), 0.35)),   // hoo-hoo
+  lion: like("bear", V([140, 260, 110], 0.8, { type: "sawtooth", formants: [[350, 650], [800, 1300]], vol: 0.11 })),   // roar
+  unicorn: like("cat", V([700, 1100, 900, 600], 0.45, { vol: 0.08 })),   // neigh
+  dragon: like("bear", V([160, 280, 120], 0.7, { type: "sawtooth", formants: [[300, 600], [700, 1200]], vol: 0.1 })),
+});
 /** The talking pet's own sounds (Pet → Talk), in its species' voice: played whatever
  * the effects setting, because there you tapped the pet to hear it. */
 export function catSound(kind, species = "cat") {

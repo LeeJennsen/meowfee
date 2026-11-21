@@ -23,6 +23,7 @@ import { dayNav, itemDay, mine } from "./common.js";
 import { daysBack, streak, bestStreak, avg, lineChart, addDays } from "./kit.js";
 import { toolPage, sectionKey, keep, card, list as klist, row, stats, stat, empty, fab, segmented, disclosure, button, glyph } from "../ui/kit.js";
 import { planDay } from "./suggest.js";
+import { compressImage } from "../chat/media.js";
 
 // Today (the day's meals) · Plan (healthier picks) · Trends (week, streak, 14 days). See ui/kit.js.
 const SECTIONS = [
@@ -102,6 +103,7 @@ export async function food(params, state, draw) {
         state.person === "me" && y.length && !es.length
           ? button("Copy yesterday's", async () => { for (const x of y) await addItem("food", { name: x.name, serving: x.serving, servings: x.servings, meal, day, kcal: x.kcal, protein: x.protein, carbs: x.carbs, fat: x.fat }).catch(fail); toast("Copied from yesterday"); draw(); }, { icon: "repeat" }) : null);
     }),
+    state.person === "me" ? button("Snap your meal", () => snapMeal(mealNow(), day), { icon: "camera", kind: "" }) : null,
     h("p.center", h("small", "Goals use your profile (Settings → Edit). Calories are estimates; Malaysian dishes vary a lot by stall and portion.")),
   ];
   const planPage = () => state.person === "me" ? [
@@ -183,6 +185,82 @@ export function addFood(meal, day) {
       { name: "name", label: "Name", required: true, value: q.value }, { name: "kcal", label: "Calories (kcal)", type: "number", required: true },
       { name: "protein", label: "Protein (g)", type: "number" }, { name: "carbs", label: "Carbs (g)", type: "number" }, { name: "fat", label: "Fat (g)", type: "number" },
     ], async (d) => { await addItem("food", { ...d, serving: "serving", servings: 1, meal, day }); close(); }) }, glyph("edit"), "Custom food"));
+  });
+}
+
+// ── Snap your meal: a photo, Claude's estimate, your edits, then it's logged ────
+// Only when the server has Claude set up. The photo goes to the server, which sends a
+// smaller copy to Claude and keeps nothing; only the entries you add are saved.
+let visionOn = null;
+export function snapMeal(meal, day) {
+  sheet("Snap your meal", (close) => {
+    const body = h("div.stack", h("small.muted", "…"));
+    const take = h("input", { type: "file", accept: "image/*", capture: "environment", hidden: true });
+    const pick = h("input", { type: "file", accept: "image/*", hidden: true });
+    for (const inp of [take, pick]) inp.addEventListener("change", () => { const f = inp.files?.[0]; inp.value = ""; if (f) analyse(f); });
+    const start = () => body.replaceChildren(
+      h("p.muted", h("small", "Take a photo of your plate (from above works best). Claude estimates each food's portion, calories and nutrients, and you can fix anything before it's added. The photo isn't kept.")),
+      h("div.grid2", h("button.btn", { type: "button", onclick: () => take.click() }, "📷 Take a photo"), h("button.btn.ghost", { type: "button", onclick: () => pick.click() }, "🖼️ Choose a photo")));
+    const off = () => body.replaceChildren(empty({ icon: "food", title: "Not set up on this server", text: "Photo calorie estimates need a Claude API key on the server (MEOWFEE_ANTHROPIC_API_KEY). You can still search or add food by hand." }));
+    (visionOn === null ? api("/api/vision").then((r) => (visionOn = !!r.enabled)).catch(() => (visionOn = false)) : Promise.resolve(visionOn))
+      .then((on) => (on ? start() : off()));
+    async function analyse(file) {
+      body.replaceChildren(h("p.center", "🔎 Looking at your meal…"), h("small.muted.center", "This can take a little while."));
+      try {
+        const blob = await compressImage(file, 1280, 0.85);
+        const r = await api("/api/food/photo", { method: "POST", raw: blob, type: "image/jpeg", label: "Meal photo" });
+        if (!r.is_food || !r.items.length) { body.replaceChildren(h("p", "Claude couldn't see any food in that photo."), h("button.btn.ghost.block", { type: "button", onclick: start }, "Try another photo")); return; }
+        review(r);
+      } catch (e) { fail(e); start(); }
+    }
+    function review(r) {
+      const rows = r.items.map((it) => ({ ...it, on: true, x: 1 }));
+      let m = meal;
+      const total = h("b");
+      const upd = () => {
+        const t = rows.filter((x) => x.on).reduce((a, x) => ({ kcal: a.kcal + x.kcal * x.x, p: a.p + x.protein * x.x, c: a.c + x.carbs * x.x, f: a.f + x.fat * x.x }), { kcal: 0, p: 0, c: 0, f: 0 });
+        total.textContent = `${Math.round(t.kcal)} kcal · P ${Math.round(t.p)}g · C ${Math.round(t.c)}g · F ${Math.round(t.f)}g`;
+        go.textContent = `Add ${rows.filter((x) => x.on).length} to ${m}`;
+        go.disabled = !rows.some((x) => x.on);
+      };
+      const go = h("button.btn.block", { type: "button" });
+      const list = h("div.snap-items", rows.map((x) => {
+        const on = h("input", { type: "checkbox", checked: true, "aria-label": `Include ${x.name}` });
+        const nm = h("input", { type: "text", value: x.name, maxlength: 80, "aria-label": "Food" });
+        const kc = h("input", { type: "number", value: Math.round(x.kcal), min: 0, step: 1, "aria-label": "kcal" });
+        const mult = h("input", { type: "number", value: 1, min: 0.25, step: 0.25, "aria-label": "Portions" });
+        on.addEventListener("change", () => { x.on = on.checked; upd(); });
+        nm.addEventListener("input", () => (x.name = nm.value));
+        kc.addEventListener("input", () => {   // a new calorie figure scales the nutrients with it
+          const k = Number(kc.value) || 0, f = x.kcal ? k / x.kcal : 1;
+          for (const n of ["protein", "carbs", "fat", "fibre", "sugar", "sodium_mg"]) x[n] = x[n] * f;
+          x.kcal = k; upd();
+        });
+        mult.addEventListener("input", () => { x.x = Math.max(0, Number(mult.value) || 0); upd(); });
+        return h("div.snap-row", h("label.row", on, nm), h("label.row", mult, h("small", "×")),
+          h("small.muted", h("span", `${x.portion || "1 serving"}${x.grams ? ` (~${Math.round(x.grams)} g)` : ""} · `), kc, h("span", ` kcal · P ${Math.round(x.protein)}g C ${Math.round(x.carbs)}g F ${Math.round(x.fat)}g · fibre ${Math.round(x.fibre)}g · sugar ${Math.round(x.sugar)}g · sodium ${Math.round(x.sodium_mg)} mg`)));
+      }));
+      const meals = h("div.chips", { role: "group", "aria-label": "Meal" }, ["Breakfast", "Lunch", "Dinner", "Snack"].map((k) => h("button.chip" + (k === m ? ".on" : ""), { type: "button", "aria-pressed": String(k === m),
+        onclick: (e) => { m = k; for (const c of e.currentTarget.parentElement.children) { c.classList.toggle("on", c === e.currentTarget); c.setAttribute("aria-pressed", String(c === e.currentTarget)); } upd(); } }, k)));
+      go.addEventListener("click", async () => {
+        go.disabled = true;
+        try {
+          for (const x of rows.filter((y) => y.on && y.x > 0)) {
+            await addItem("food", { name: x.name.trim() || "Food", serving: x.portion || "serving", servings: x.x, meal: m, day,
+              kcal: x.kcal * x.x, protein: x.protein * x.x, carbs: x.carbs * x.x, fat: x.fat * x.x, fibre: x.fibre * x.x, sugar: x.sugar * x.x, sodium: x.sodium_mg * x.x, source: "photo" });
+          }
+          toast(`Added to ${m} 📷`); close();
+        } catch (e) { fail(e); go.disabled = false; }
+      });
+      body.replaceChildren(
+        h("div.row.between", h("small", `Confidence: ${r.confidence}`), total),
+        r.notes ? h("small.muted", r.notes) : null,
+        list, meals,
+        h("small.muted", "Estimates from a photo can be off, especially oil, sauces and hidden portions. Adjust the numbers if you know better."),
+        go, h("button.btn.ghost.block", { type: "button", onclick: start }, "Another photo"));
+      upd();
+    }
+    return h("div", take, pick, body);
   });
 }
 
