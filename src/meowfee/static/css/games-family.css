@@ -35,8 +35,8 @@
 
 /* congkak */
 .ck { max-width: 560px; margin: 0 auto; }
-.ck-board { display: grid; grid-template-columns: 54px 1fr 54px; gap: 6px; align-items: stretch; padding: 10px 8px; border-radius: 40px; background: linear-gradient(160deg, #c8935a, #8a5a2b); box-shadow: 0 8px 0 #6b4320, 0 14px 24px rgba(0, 0, 0, .18); }
-.ck-rows { display: grid; gap: 8px; }
+.ckk-board { display: grid; grid-template-columns: 54px 1fr 54px; max-width: 100%; min-width: 0; gap: 6px; align-items: stretch; padding: 10px 8px; border-radius: 40px; background: linear-gradient(160deg, #c8935a, #8a5a2b); box-shadow: 0 8px 0 #6b4320, 0 14px 24px rgba(0, 0, 0, .18); }
+.ck-rows { display: grid; gap: 8px; min-width: 0; }
 .ck-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .ck-house, .ck-store { position: relative; border: 0; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #5c3a1a, #7a5028 70%); color: #fff; display: grid; place-items: center; padding: 0; aspect-ratio: 1; box-shadow: inset 0 4px 8px rgba(0, 0, 0, .45); cursor: pointer; }
 .ck-store { aspect-ratio: auto; border-radius: 27px; gap: 2px; align-content: center; }

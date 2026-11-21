@@ -14,7 +14,7 @@ import { plainIcon } from "../app/icons.js";
 import { sapi, post as socialPost, chatHref, avatar as friendAvatar } from "../community/shared.js";
 
 const SECTIONS = [{ key: "tree", label: "Tree", icon: "tree", cat: "us" }, { key: "list", label: "Everyone", icon: "users", cat: "us" }];
-const W = 132, HGT = 84, GAP = 26, PGAP = 18, VGAP = 70;
+const W = 150, HGT = 84, GAP = 26, PGAP = 18, VGAP = 70;
 const year = (d) => (d ? String(d).slice(0, 4) : "");
 // "<1910" (before), ">2000" (after), "c.1950" (about): years from old family records
 const bornYear = (p) => (p.born ? `${p.born_approx === "~" ? "c." : p.born_approx || ""}${year(p.born)}` : "");
@@ -126,8 +126,8 @@ function layout(people, focus) {
   return { g, x, y, gen, keys };
 }
 
-function treeSVG(people, focus, rel) {
-  const { g, x, y } = layout(people, focus);
+function treeSVG(people, focus, rel, hl) {
+  const { g, x, y, gen, keys } = layout(people, focus);
   const lines = [], nodes = [];
   // couples
   for (const p of people) for (const q of g.partners.get(p.id)) if (p.id < q && y.get(p.id) === y.get(q)) {
@@ -149,16 +149,30 @@ function treeSVG(people, focus, rel) {
     const px = x.get(p.id), py = y.get(p.id), r = rel.get(p.id);
     const pic = p.photo ? `<clipPath id="c${p.id}"><circle cx="${px + 30}" cy="${py + HGT / 2}" r="20"/></clipPath><image href="/media/${esc(p.photo)}" x="${px + 10}" y="${py + HGT / 2 - 20}" width="40" height="40" preserveAspectRatio="xMidYMid slice" clip-path="url(#c${p.id})"/>`
       : `<circle cx="${px + 30}" cy="${py + HGT / 2}" r="20" class="ft-av ft-${p.gender || "x"}"/><text x="${px + 30}" y="${py + HGT / 2 + 6}" text-anchor="middle" class="ft-ini">${esc((p.name || "?").trim().charAt(0).toUpperCase())}</text>`;
-    nodes.push(`<g class="ft-node${p.me ? " me" : ""}${p.died ? " gone" : ""}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.name)}">
+    nodes.push(`<g class="ft-node${p.me ? " me" : ""}${p.died ? " gone" : ""}${p.id === hl ? " hl" : ""}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.name)}">
       <rect x="${px}" y="${py}" width="${W}" height="${HGT}" rx="16"/>${pic}
-      <text x="${px + 58}" y="${py + 30}" class="ft-name">${esc(p.name.length > 10 ? p.name.slice(0, 9) + "…" : p.name)}</text>
+      <text x="${px + 58}" y="${py + 30}" class="ft-name">${esc(p.name.length > 12 ? p.name.slice(0, 11) + "…" : p.name)}</text>
       <text x="${px + 58}" y="${py + 48}" class="ft-sub">${esc(lifespan(p))}</text>
-      ${r ? `<text x="${px + 58}" y="${py + 65}" class="ft-rel">${esc(r.length > 14 ? r.slice(0, 13) + "…" : r)}</text>` : ""}</g>`);
+      ${r ? `<text x="${px + 58}" y="${py + 65}" class="ft-rel">${esc(r.length > 16 ? r.slice(0, 15) + "…" : r)}</text>` : ""}</g>`);
   }
   const xsAll = people.map((p) => x.get(p.id)), ysAll = people.map((p) => y.get(p.id));
   const box = { x: Math.min(...xsAll) - 30, y: Math.min(...ysAll) - 30, w: Math.max(...xsAll) - Math.min(...xsAll) + W + 60, h: Math.max(...ysAll) - Math.min(...ysAll) + HGT + 60 };
-  return { svg: `<g class="ft-lines">${lines.join("")}</g>${nodes.join("")}`, box, x, y };
+  return { svg: `<g class="ft-lines">${lines.join("")}</g>${nodes.join("")}`, box, x, y, gen, keys };
 }
+
+// A person's close family: parents (and their partners), partners, siblings,
+// children (and their partners) and grandchildren. Big trees read better a branch at a time.
+function branchOf(g, id) {
+  const out = new Set([id]);
+  const add = (xs) => xs.forEach((q) => out.add(q));
+  const ps = g.parents(id);
+  add(ps); ps.forEach((q) => add([...g.partners.get(q)]));
+  add([...g.partners.get(id)]); add(g.siblings(id));
+  for (const k of g.kids.get(id)) { out.add(k); add([...g.partners.get(k)]); add(g.kids.get(k)); }
+  return out;
+}
+const norm = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+const matches = (p, q) => !q || norm([p.name, p.place, p.note].join(" ")).includes(norm(q));
 
 // ── the tool ────────────────────────────────────────────────────────────────
 export async function family(params, state, draw) {
@@ -176,15 +190,24 @@ export async function family(params, state, draw) {
         action: { label: "Start with me", onclick: () => editSheet(null, ctx, { me: true, name: store.me.display_name, gender: { female: "f", male: "m" }[store.me.profile?.gender] || null }) } }),
       h("div.center", button("Import from Word", () => importWord(ctx), { icon: "doc" }))));
   }
-  const body = key === "list" ? listView(ctx) : treeView(ctx, state);
+  ctx.state = state;
+  if (state.focus && !g.by.has(state.focus)) state.focus = null;
+  let body = key === "list" ? listView(ctx, state) : treeView(ctx, state);
+  ctx.relist = () => { const nb = listView(ctx, state); body.replaceWith(nb); body = nb; };   // search filters in place, keeping the keyboard open
   return toolPage({ tool: "family", sections: SECTIONS, current: key, cls: "life-tool family" },
-    h("div.stack", h("div.row.between.wrap", h("small.muted", `${people.length} ${people.length === 1 ? "person" : "people"}${me ? "" : " · tap someone and choose “This is me” to see how everyone's related to you"}`),
-      h("div.row.wrap", button("Import from Word", () => importWord(ctx), { icon: "doc" }), button("Add someone", add, { icon: "add", kind: "" }))), body));
+    h("div.stack",
+      h("div.row.between.wrap", h("small.muted", `${people.length} ${people.length === 1 ? "person" : "people"}${me ? "" : " · tap someone and choose “This is me” to see how everyone's related to you"}`),
+        h("div.row.wrap", button("Import from Word", () => importWord(ctx), { icon: "doc" }), button("Add someone", add, { icon: "add", kind: "" }))),
+      searchBox(ctx, state, key),
+      body));
 }
 
 function treeView(ctx, state) {
-  const { people, me } = ctx;
-  const { svg, box, x, y } = treeSVG(people, me?.id || people[0].id, ctx.rel);
+  const { me } = ctx;
+  const shown = state.focus ? branchOf(ctx.g, state.focus) : null;
+  const people = shown ? ctx.people.filter((p) => shown.has(p.id)) : ctx.people;
+  const centreOn = state.hl && people.some((p) => p.id === state.hl) ? state.hl : state.focus || me?.id || null;
+  const { svg, box, x, y, gen, keys } = treeSVG(people, state.focus || me?.id || people[0].id, ctx.rel, state.hl);
   const wrap = h("div.ft-wrap");
   const el = trustedHTML("div", `<svg class="ft-svg" xmlns="http://www.w3.org/2000/svg"><g class="ft-world">${svg}</g></svg>`).firstElementChild;
   wrap.append(el);
@@ -220,8 +243,19 @@ function treeView(ctx, state) {
   const zoomAt = (cx, cy, f) => { const k = Math.max(0.2, Math.min(2.5, v.k * f)); v.tx = cx - ((cx - v.tx) * k) / v.k; v.ty = cy - ((cy - v.ty) * k) / v.k; v.k = k; apply(); };
   el.addEventListener("wheel", (e) => { e.preventDefault(); const r = el.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
   const zoomBtn = (f) => () => { const r = el.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, f); };
-  requestAnimationFrame(() => (state.view ? apply() : fit(me?.id ?? null)));
-  return h("div.ft",
+  requestAnimationFrame(() => (state.view ? apply() : fit(centreOn ?? null)));
+  // jump to a generation (whole tree): centre that row
+  const toGen = (k) => {
+    const ids = [...gen].filter(([, l]) => l === k).map(([id]) => id);
+    const r = wrap.getBoundingClientRect(); const w = r.width || 360, hh = r.height || 480;
+    const xs = ids.map((id) => x.get(id) + W / 2);
+    v.k = Math.max(0.45, Math.min(1, v.k)); v.tx = w / 2 - ((Math.min(...xs) + Math.max(...xs)) / 2) * v.k; v.ty = hh / 2 - (y.get(ids[0]) + HGT / 2) * v.k; apply();
+  };
+  const head = shown
+    ? h("div.ft-branch", h("span", "Branch of ", h("b.no-i18n", ctx.g.by.get(state.focus)?.name || "")),
+      button("Whole tree", () => { state.focus = null; state.view = null; ctx.draw(); }, { icon: "tree", kind: "" }))
+    : keys.length > 1 ? h("div.chips.ft-gens", keys.map((k, i) => h("button.chip", { type: "button", onclick: () => toGen(k) }, `Generation ${i + 1}`))) : null;
+  return h("div.ft", head,
     wrap,
     h("div.ft-ctl", h("button.icon-btn", { type: "button", "aria-label": "Zoom in", onclick: zoomBtn(1.25) }, "+"), h("button.icon-btn", { type: "button", "aria-label": "Zoom out", onclick: zoomBtn(0.8) }, "−"),
       h("button.icon-btn", { type: "button", "aria-label": "Show everyone", title: "Show everyone", onclick: () => fit(null) }, "⤢"),
@@ -229,10 +263,40 @@ function treeView(ctx, state) {
     h("small.muted", "Drag to move, pinch or scroll to zoom, tap someone to see or add family."));
 }
 
-function listView(ctx) {
-  const { people, rel } = ctx;
-  const sorted = [...people].sort((a, b) => (a.born || "9999").localeCompare(b.born || "9999") || a.name.localeCompare(b.name));
-  return klist(sorted.map((p) => row({ lead: avatarOf(p), title: h("span.no-i18n", p.name), sub: [rel.get(p.id), lifespan(p), p.place].filter(Boolean).join(" · "), chevron: true, onclick: () => personSheet(p, ctx) })));
+function listView(ctx, state) {
+  const { people, rel, me } = ctx;
+  const { gen, keys } = layout(people, me?.id || people[0].id);
+  const shown = people.filter((p) => matches(p, state.q));
+  if (!shown.length) return h("p.muted.center", "No one matches that search.");
+  const byBorn = (a, b) => (a.born || "9999").localeCompare(b.born || "9999") || a.name.localeCompare(b.name);
+  const rowOf = (p) => row({ lead: avatarOf(p), title: h("span.no-i18n", p.name), sub: [rel.get(p.id), lifespan(p), p.place].filter(Boolean).join(" · "), chevron: true, onclick: () => personSheet(p, ctx) });
+  if (state.q) return klist(shown.sort(byBorn).map(rowOf));
+  return h("div.stack", keys.map((k, i) => {
+    const ps = shown.filter((p) => gen.get(p.id) === k).sort(byBorn);
+    return ps.length ? h("details.ft-genlist", { open: i < 2 }, h("summary", h("b", `Generation ${i + 1}`), h("small.muted", ` · ${ps.length}`)), klist(ps.map(rowOf))) : null;
+  }));
+}
+
+// Search by name (Chinese or English), place or notes. In the tree a result opens
+// that person's branch, highlighted; in Everyone it filters the list.
+function searchBox(ctx, state, key) {
+  const input = h("input", { type: "search", placeholder: "Search a name, place or note", value: state.q || "", "aria-label": "Search the family tree", enterkeyhint: "search" });
+  const results = h("div.ft-results");
+  const paint = () => {
+    const q = input.value.trim();
+    if (key === "list") return;
+    if (!q) { results.replaceChildren(); return; }
+    const hits = ctx.people.filter((p) => matches(p, q)).slice(0, 8);
+    results.replaceChildren(...(hits.length ? hits.map((p) => h("button.ft-hit", { type: "button", onclick: () => { state.q = ""; state.focus = p.id; state.hl = p.id; state.view = null; ctx.draw(); } },
+      avatarOf(p), h("span", h("b.no-i18n", p.name), h("small.muted", [ctx.rel.get(p.id), lifespan(p)].filter(Boolean).join(" · "))))) : [h("small.muted", "No one matches.")]));
+  };
+  let t = 0;
+  input.addEventListener("input", () => {
+    state.q = input.value;
+    if (key === "list") { clearTimeout(t); t = setTimeout(() => ctx.relist(), 200); } else paint();
+  });
+  paint();
+  return h("div.ft-search", h("span.ft-search-i", plainIcon("search", "🔍")), input, results);
 }
 
 function avatarOf(p, size = "") {
@@ -250,7 +314,8 @@ function personSheet(p, ctx) {
     close = c;
     const age = ageOf(p);
     const canSibling = g.parents(p.id).length > 0;
-    return h("div.stack.ft-person",
+    const branchBtn = ctx.state ? button("Show their branch", () => { ctx.state.focus = p.id; ctx.state.hl = p.id; ctx.state.view = null; close(); ctx.draw(); }, { icon: "tree" }) : null;
+    return h("div.stack.ft-person", branchBtn,
       h("div.ft-head", avatarOf(p, "xl"), h("div", h("h2.no-i18n", p.name), h("p.muted", [rel.get(p.id), lifespan(p), age != null ? (p.died ? `lived ${age} years` : `${age} years old`) : null].filter(Boolean).join(" · ")),
         p.place ? h("small.muted.no-i18n", `📍 ${p.place}`) : null)),
       p.note ? h("p.no-i18n.ft-note", p.note) : null,

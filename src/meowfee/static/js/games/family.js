@@ -157,7 +157,7 @@ export const congkak = {
     const top = Array.from({ length: K.HOUSES }, (_, k) => hole(K.houseIdx(them, K.HOUSES - 1 - k), them));
     const bottom = Array.from({ length: K.HOUSES }, (_, k) => hole(K.houseIdx(me, k), me));
     return h("div.ck",
-      h("div.ck-board", storeEl(them), h("div.ck-rows", h("div.ck-row", top), h("div.ck-row", bottom)), storeEl(me)),
+      h("div.ckk-board", storeEl(them), h("div.ck-rows", h("div.ck-row", top), h("div.ck-row", bottom)), storeEl(me)),
       h("p.center.muted", h("small", "Seeds travel anticlockwise: along your row to your store, then along theirs.")));
   },
 };

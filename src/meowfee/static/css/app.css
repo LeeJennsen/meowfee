@@ -2576,9 +2576,9 @@ body.reading { overflow: hidden; }
 .ft-wrap { height: min(68vh, 640px); border-radius: 20px; border: 1px solid var(--rule); background: var(--raised) radial-gradient(color-mix(in srgb, var(--me) 12%, transparent) 1px, transparent 1.5px) 0 0 / 22px 22px; overflow: hidden; touch-action: none; }
 .ft-svg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
 .ft-svg:active { cursor: grabbing; }
-.ft-line, .ft-couple { fill: none; stroke: color-mix(in srgb, var(--ink) 35%, transparent); stroke-width: 2.2; }
-.ft-couple { stroke: var(--me); stroke-width: 3; stroke-dasharray: 2 5; stroke-linecap: round; }
-.ft-node rect { fill: var(--paper); stroke: var(--rule); stroke-width: 1.5; filter: drop-shadow(0 3px 6px rgba(40, 20, 10, .08)); }
+.ft-line, .ft-couple { fill: none; stroke: color-mix(in srgb, var(--ink) 22%, transparent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ft-couple { stroke: color-mix(in srgb, var(--me) 70%, transparent); stroke-width: 3; }
+.ft-node rect { fill: var(--raised); stroke: var(--rule); stroke-width: 1.2; filter: drop-shadow(0 2px 5px rgba(40, 20, 10, .06)); }
 .ft-node { cursor: pointer; }
 .ft-node:hover rect, .ft-node:focus rect { stroke: var(--me); }
 .ft-node:focus { outline: none; }
@@ -2652,3 +2652,24 @@ body.reading { overflow: hidden; }
 .call .controls button .i svg { width: 28px; height: 28px; }
 .chat-head .icon-btn .i svg, .composer .icon-btn .i svg { width: 22px; height: 22px; }
 .attach-item span .i, .attach-item span .i svg { width: 26px; height: 26px; color: var(--me-strong); }
+
+/* family tree: search, branch bar, generations, highlight */
+.ft-search { position: relative; display: flex; align-items: center; }
+.ft-search-i { position: absolute; left: 12px; color: var(--ink-soft); pointer-events: none; display: grid; }
+.ft-search-i .i svg { width: 18px; height: 18px; }
+.ft-search input { width: 100%; padding-left: 38px; min-height: 44px; border-radius: 22px; }
+.ft-results { position: absolute; z-index: 6; top: calc(100% + 6px); left: 0; right: 0; display: grid; gap: 2px; padding: 6px; border-radius: 16px;
+  background: var(--raised); border: 1px solid var(--rule); box-shadow: var(--shadow, 0 8px 24px rgba(0, 0, 0, .1)); max-height: 50vh; overflow: auto; }
+.ft-results:empty { display: none; }
+.ft-hit { display: flex; align-items: center; gap: 10px; padding: 8px; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.ft-hit:hover, .ft-hit:focus-visible { background: var(--me-tint, var(--paper-2)); }
+.ft-hit .ft-avatar { width: 36px; height: 36px; border-radius: 50%; flex: none; }
+.ft-hit span { display: flex; flex-direction: column; min-width: 0; }
+.ft-branch { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: 14px; background: var(--me-tint, var(--paper-2)); }
+.ft-gens { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.ft-node.hl rect { stroke: var(--me-strong, var(--me)); stroke-width: 3.5; fill: var(--me-tint, var(--raised)); }
+.ft-genlist { border: 1px solid var(--rule); border-radius: 16px; padding: 4px 10px; background: var(--raised); }
+.ft-genlist > summary { cursor: pointer; padding: 8px 2px; list-style: none; }
+.ft-genlist > summary::-webkit-details-marker { display: none; }
+.ft-genlist > summary::before { content: "▸ "; color: var(--ink-soft); }
+.ft-genlist[open] > summary::before { content: "▾ "; }
