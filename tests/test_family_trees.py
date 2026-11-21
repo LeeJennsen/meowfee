@@ -13,6 +13,8 @@ def uid(c):
 
 
 def befriend(a, b):
+    for c in (a, b):  # a social profile is made on first use
+        assert c.get("/api/social/friends").status_code == 200
     a.post(f"/api/social/friends/{uid(b)}/request", headers=H)
     assert b.post(f"/api/social/friends/{uid(a)}/accept", headers=H).json()["friend"] == "friends"
 
@@ -69,6 +71,8 @@ def test_roles_are_enforced():
 
 def test_only_friends_can_be_invited():
     a, b, c = user("ftA"), user("ftB"), user("ftC")
+    for x in (a, b, c):
+        assert x.get("/api/social/friends").status_code == 200
     t = new_tree(a)
     assert share(a, t, b, "view").status_code == 400  # not friends
     a.post(f"/api/social/friends/{uid(b)}/request", headers=H)
