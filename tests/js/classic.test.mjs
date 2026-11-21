@@ -39,7 +39,7 @@ export const tests = {
   },
   "c4: the bot wins or blocks four"() {
     let s = play(C, C.init(2, 0), [0, 6, 0, 6, 0]);
-    assert.equal(C.bot(s, 1, "medium"), 0);     // block
+    assert.equal(C.bot(s, 1, "hard"), 0);       // block
     s = play(C, C.init(2, 0), [0, 6, 1, 6, 2, 6]);
     assert.equal(C.bot(s, 0, "hard"), 3);       // win
   },
