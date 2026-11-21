@@ -47,7 +47,7 @@ async function stopHeartRate(log, redraw) {
   hr.dev = null;
   if (log && s.length > 5 && mins >= 1) {
     const avg = Math.round(s.reduce((a, b) => a + b, 0) / s.length), max = Math.max(...s);
-    await addItem("exercise", { type: "Heart-rate session", minutes: Math.round(mins), day: dayKey(), note: `Average ${avg} bpm, max ${max} bpm (Bluetooth monitor)` }).catch(fail);
+    await addItem("exercise", { type: "Heart-rate session", cat: "other", hr: avg, hr_max: max, minutes: Math.round(mins), day: dayKey(), note: `Average ${avg} bpm, max ${max} bpm (Bluetooth monitor)` }).catch(fail);
     toast("Logged to Exercise");
   }
   redraw();

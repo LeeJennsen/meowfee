@@ -25,9 +25,14 @@ ACTIVITIES: dict[str, tuple[float, str]] = {
     "HIIT": (8.0, "cardio"), "Dancing": (5.5, "cardio"), "Climbing": (8.0, "strength"),
     "Badminton": (5.5, "cardio"), "Football": (7.0, "cardio"), "Basketball": (6.5, "cardio"),
     "Tennis": (7.3, "cardio"), "Hiking": (6.0, "cardio"), "Skipping": (11.0, "cardio"),
-    "Housework": (3.3, "cardio"), "Other sport": (6.0, "cardio"),
+    "Housework": (3.3, "cardio"), "Other sport": (6.0, "cardio"), "Rowing": (7.0, "cardio"),
+    "Futsal": (7.0, "cardio"), "Martial arts": (5.3, "cardio"), "Pilates": (3.0, "flex"),
+    "Stretching": (2.3, "flex"),
 }  # fmt: skip
-HOME_OK = {"Walking", "Running", "Weights", "Yoga", "HIIT", "Dancing", "Skipping", "Housework"}
+HOME_OK = {
+    "Walking", "Running", "Weights", "Yoga", "HIIT", "Dancing", "Skipping", "Housework",
+    "Pilates", "Stretching",
+}  # fmt: skip
 DEFAULT_LIKES = ["Walking", "Weights", "Cycling"]
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
