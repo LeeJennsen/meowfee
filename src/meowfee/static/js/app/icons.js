@@ -79,6 +79,8 @@ const PATHS = {
   feedback: '<path class="f" d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5h-1A1.5 1.5 0 0 1 3 16V7a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M12 8.5v4M12 15h.01"/>',
   facts: '<path class="f" d="M8.6 14.6A6.3 6.3 0 1 1 15.4 14.6c-.6.5-.9 1.1-.9 1.8v.6h-5v-.6c0-.7-.3-1.3-.9-1.8z"/><path d="M9.5 20.5h5M12 7v3.5M12 13h.01"/>',
   learn: '<path class="f" d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.2c0 1.6 2.5 3.3 5.5 3.3s5.5-1.7 5.5-3.3V11M21.5 9v5.5"/>',
+  calc: '<rect class="f" x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="7.8" y="5.3" width="8.4" height="3.6" rx=".8"/><path d="M8.6 12.5h.01M12 12.5h.01M15.4 12.5h.01M8.6 15.7h.01M12 15.7h.01M8.6 18.8h.01M12 18.8h.01" stroke-width="2.4"/><path d="M15.4 15.4v3.6"/>',
+  calm: '<path class="f" d="M12 20.5c-4.4-2.3-7.5-5.6-7.5-9.4a4.1 4.1 0 0 1 7.5-2.3 4.1 4.1 0 0 1 7.5 2.3c0 3.8-3.1 7.1-7.5 9.4z"/><path d="M7.6 12.6h2.2l1.2-2.2 2 4.2 1.2-2h2.2"/>',
   family: '<circle class="f" cx="12" cy="5.5" r="2.2"/><circle class="f" cx="5.5" cy="18" r="2.2"/><circle class="f" cx="12" cy="18" r="2.2"/><circle class="f" cx="18.5" cy="18" r="2.2"/><path d="M12 7.7v8.1M5.5 15.8v-2.6h13v2.6"/>',
   library: '<rect class="f" x="3.5" y="4" width="4" height="16" rx="1"/><rect class="f" x="8.5" y="6" width="4" height="14" rx="1"/><path d="m14.2 6.6 3.8-1 3 13.6-3.8 1z"/>',
   video: '<rect class="f" x="2.8" y="6.5" width="12.7" height="11" rx="2.4"/><path d="m15.5 10.3 4.6-2.8a.6.6 0 0 1 .9.5v8a.6.6 0 0 1-.9.5l-4.6-2.8z"/>',
@@ -244,7 +246,7 @@ const PATHS = {
 // The emoji each icon stands for in the "Classic emoji" style (when the caller gives none).
 export const ICON_EMOJI = {
   videonote: "⭕", sticker: "🧸", once: "①", poll: "📊", screen: "🖥️",
-  media: "🎬", feedback: "💌", faq: "❓", news: "📰", community: "🌐", friends: "👋", facts: "💡", learn: "🎓", library: "📚", talk: "🐱", family: "🌳", rooms: "📺", announcements: "📣", updates: "📣", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
+  media: "🎬", feedback: "💌", faq: "❓", news: "📰", community: "🌐", friends: "👋", facts: "💡", learn: "🎓", library: "📚", talk: "🐱", family: "🌳", calc: "🧮", calm: "🫶", rooms: "📺", announcements: "📣", updates: "📣", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
   add: "➕", edit: "✏️", delete: "🗑️", share: "📤", lock: "🔒", unlock: "🔓", more: "⋯", pin: "📌", star: "⭐", heart: "💗", check: "✔️", close: "✖️",
   chevron: "›", undo: "↩️", repeat: "🔁", swap: "🔁", income: "📥", expense: "📤", download: "📥", filter: "🔎", info: "ℹ️", alert: "⚠️",
   bulb: "💡", sparkle: "✨", clock: "🕒", user: "🙋", users: "👫", grid: "▦", gear: "⚙️", doc: "📜", cup: "☕", glass: "🥛",
@@ -283,8 +285,8 @@ export const ICON_CATS = {
   us: ["story", "calendar", "countdowns", "photos", "letters", "insights"],
   together: ["budget", "lists", "habits", "wishes", "community"],
   body: ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"],
-  words: ["diary", "memos", "moods"],
-  day: ["weather", "news", "media", "outfit", "alarms"],
+  words: ["diary", "memos", "moods", "calm"],
+  day: ["weather", "news", "media", "outfit", "alarms", "calc"],
   play: ["pet", "ttt", "c4", "draw", "memory", "wyr", "cards", "rps", "word", "chess", "checkers", "reversi", "gomoku", "dots", "congkak", "battleship", "snakes", "ludo", "scramble", "trivia", "sudoku", "g2048", "mines"],
 };
 const CAT_OF = Object.fromEntries(Object.entries(ICON_CATS).flatMap(([c, ks]) => ks.map((k) => [k, c])));

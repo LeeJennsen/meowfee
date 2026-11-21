@@ -147,3 +147,21 @@ def test_generic_account_names_dont_catch_lines():
         "_pats": inst.account_patterns({"inst": "maybank"}),
     }
     assert st.suggest("Reload Maybank FPX", 50, [], [maybank], 1)["to_account"] == 5  # by its bank's name
+
+
+def test_southeast_asia_and_worldwide_are_listed():
+    by = {x["id"]: x for x in inst.public()}
+    for i in ("dana", "ovo", "gopay", "linkaja", "gcash", "maya", "momo", "zalopay", "truemoney", "kbank"):
+        assert i in by, i
+    malaysia = ("gxbank", "aeonbank", "boostbank", "kaf", "tng", "grabpay", "boost", "shopeepay", "bigpay")
+    for i in (*malaysia, "mae"):
+        assert by[i]["country"] == "MY", i
+    for i in ("paypal", "wise", "revolut", "applepay", "googlepay"):
+        assert by[i].get("country", "") == "", i
+    assert len(by) == len(inst.public())  # ids are unique
+    assert inst.find("TRANSFER TO GCASH 0917", "PH")[0]["id"] == "gcash"
+
+
+def test_no_logo_without_an_official_site(pair):
+    a, _ = pair
+    assert a.get("/api/finance/logo/kaf").status_code == 404  # the app shows initials instead

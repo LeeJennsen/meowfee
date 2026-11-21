@@ -35,12 +35,15 @@ import { voice } from "./voice.js";
 import { library } from "./library.js";
 import { family } from "./family.js";
 import { period, periodMode } from "./period.js";
+import { calc } from "./calc.js";
+import { calm } from "./calm.js";
 import { us, single } from "../app/solo.js";
 
 export const TOOLS = [
   { key: "story", icon: "💞", get name() { return us("Our story", "My story"); }, get desc() { return us("Days together, milestones, your timeline", "Milestones and memories on one timeline"); }, render: story },
   { key: "weather", icon: "🌤️", name: "Weather", get desc() { return us("Live forecast for you and your partner", "Live forecast where you are"); }, render: weather },
   { key: "outfit", icon: "👗", name: "Outfit", desc: "What to wear: weather, occasion, your style and wardrobe", render: outfit },
+  { key: "calc", icon: "🧮", name: "Calculator", desc: "Basic & scientific, plus step-by-step maths: equations, percentages, loans, units", render: calc },
   { key: "alarms", icon: "⏰", name: "Clock & alarms", desc: "Alarms, world clock, stopwatch and timers", render: alarms },
   { key: "facts", icon: "💡", name: "Fun facts", desc: "Hundreds of facts by topic, today in history, random discoveries", render: facts },
   { key: "learn", icon: "🎓", name: "Learn", desc: "Free courses by subject, quizzes, flashcards, focus timer", render: learn },
@@ -59,6 +62,7 @@ export const TOOLS = [
   { key: "water", icon: "💧", name: "Water", desc: "Drinks, goal, pace & streak", render: water },
   { key: "weight", icon: "⚖️", name: "Weight", desc: "Body weight & BMI", render: weight },
   { key: "period", icon: "🌸", name: "Period", desc: "Cycle, predictions, fertile window, symptoms and reminders", render: period },
+  { key: "calm", icon: "🫶", name: "Calm", desc: "Panic & anxiety help, breathing, grounding, mood check-ins, thought records, helplines", render: calm },
   { key: "health", icon: "💊", name: "Health", desc: "Medicine reminders, fever & symptoms, self-care guide", render: health },
   { key: "diary", icon: "📔", name: "Diary", get desc() { return us("Private or shared entries", "Your private journal"); }, render: diary },
   { key: "memos", icon: "🗒️", name: "Memos", get desc() { return us("Sticky notes for both", "Quick sticky notes"); }, render: memos },
@@ -78,7 +82,7 @@ export const lifeRoutes = {
 
 export const KINDS = { story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food", "fincfg"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], plan: ["food", "exercise", "water", "weight", "sleep"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
   water: ["water"], weight: ["weight"], diary: ["diary"], memos: ["memo"], lists: ["list"], photos: ["photo"], moods: ["mood"],
-  countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish", "gift"], outfit: ["outfit", "garment"], alarms: ["alarm"], health: ["medicine", "dose", "symptom"], period: ["cycle", "cycle_share"] };
+  countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish", "gift"], outfit: ["outfit", "garment"], alarms: ["alarm"], health: ["medicine", "dose", "symptom"], period: ["cycle", "cycle_share"], calm: ["calm"] };
 
 // Re-render a tool when its data changes (also when the partner changes it).
 export async function withRefresh(view, params, tool) {
@@ -113,16 +117,16 @@ export const TOOL_GROUPS = [
   ["Our life together", ["story", "calendar", "countdowns", "photos", "letters", "family", "insights"]],
   ["Shared plans & money", ["budget", "lists", "habits", "wishes"]],
   ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
-  ["Journal & mood", ["diary", "memos", "moods"]],
-  ["Daily helpers", ["weather", "news", "media", "outfit", "alarms"]],
+  ["Journal & mood", ["diary", "memos", "moods", "calm"]],
+  ["Daily helpers", ["weather", "news", "media", "outfit", "alarms", "calc"]],
   ["Learn & enjoy", ["library", "facts", "learn", "voice"]],
 ];
 const SOLO_GROUPS = [
   ["Plans & money", ["calendar", "countdowns", "lists", "budget", "habits"]],
   ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
-  ["Journal & mood", ["diary", "memos", "moods"]],
+  ["Journal & mood", ["diary", "memos", "moods", "calm"]],
   ["Memories", ["story", "photos", "letters", "family", "wishes", "insights"]],
-  ["Daily helpers", ["weather", "news", "media", "outfit", "alarms"]],
+  ["Daily helpers", ["weather", "news", "media", "outfit", "alarms", "calc"]],
   ["Learn & enjoy", ["library", "facts", "learn", "voice"]],
 ];
 export const toolGroups = () => (single() ? SOLO_GROUPS : TOOL_GROUPS);

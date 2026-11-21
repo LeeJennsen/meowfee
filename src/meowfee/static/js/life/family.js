@@ -571,7 +571,7 @@ function personSheet(p, ctx) {
       if (f.ids.has(p.id)) f.ids.delete(p.id); else f.ids.add(p.id); setFolds(f); close(); ctx.draw();
     }, { icon: "tree" }) : null;
     const canSibling = g.parents(p.id).length > 0;
-    const claim = p.me || !canEdit() ? null : button("This is me", async () => {
+    const claim = p.me ? null : button("This is me", async () => {
       try {
         await savePerson(p.id, { me: true }); toast("Now everyone shows how they're related to you"); close(); ctx.draw();
       } catch (e) { fail(e); }

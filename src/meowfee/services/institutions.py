@@ -33,7 +33,10 @@ UA = {
     "User-Agent": "Mozilla/5.0 (compatible; meowfee-logos/1.0)",
     "Accept": "text/html,image/*;q=0.9,*/*;q=0.5",
 }
-COUNTRY_OF_CURRENCY = {"MYR": "MY", "SGD": "SG", "IDR": "ID"}
+COUNTRY_OF_CURRENCY = {
+    "MYR": "MY", "SGD": "SG", "IDR": "ID", "THB": "TH", "PHP": "PH", "VND": "VN", "BND": "BN",
+    "HKD": "HK", "INR": "IN", "AUD": "AU", "GBP": "GB", "CNY": "CN",
+}  # fmt: skip
 
 
 @cache
@@ -169,7 +172,7 @@ def _logo_sync(site: str, path: Path, key: str) -> tuple[bytes, str] | None:
 async def logo(inst_id: str, cache_dir: Path) -> tuple[bytes, str] | None:
     """The institution's logo (bytes, content type), from the disk cache or its website."""
     x = get(inst_id)
-    if x is None:
+    if x is None or not x.get("site"):  # no official site listed: the app shows initials
         return None
     parts = urllib.parse.urlsplit(x["site"])
     key = re.sub(r"[^a-z0-9]+", "-", parts.netloc + parts.path).strip("-")

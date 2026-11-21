@@ -464,14 +464,18 @@ async def add_person(ctx: Ctx, user: User, tree_id: int, body: dict[str, Any]) -
 
 
 async def update_person(ctx: Ctx, user: User, tree_id: int, pid: int, body: dict[str, Any]) -> dict[str, Any]:
-    tree, _ = await _access(ctx, user, tree_id, "edit")
+    # "This is me" is your own pointer into the tree, not an edit of the person: view-only
+    # members may set it too, so they see how everyone is related to them.
+    only_me = set(body) == {"me"}
+    tree, _ = await _access(ctx, user, tree_id, "view" if only_me else "edit")
     p = await _person(ctx, tree, pid)
     before = dict(p.data or {})
     data = _valid({**before, **await _before_save(ctx, user, tree, p, body)})
     _check_size(ctx, data)
     if data != before:
         p.data, p.updated_at = data, utcnow()
-        await _log(ctx, tree, user, "edit", f"Changed {data.get('name', '')}", p, before)
+        if not only_me:
+            await _log(ctx, tree, user, "edit", f"Changed {data.get('name', '')}", p, before)
     await ctx.db.commit()
     return person_out(p, user)
 

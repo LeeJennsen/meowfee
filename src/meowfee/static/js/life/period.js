@@ -4,11 +4,11 @@
 // • Tracking is a per-person choice ("Track my cycle"), never decided by gender
 //   alone. Female → offered once, male → off, other/unset → asked. Turning it on
 //   asks for consent first (the server records when).
-// • Logs are private to their author. If the tracker turns sharing on, their
-//   partner gets a summary the *server* works out (services/cycle.py): phase and
-//   next period, plus the fertile window / today's mood / today's symptoms only
-//   if each is switched on. With "full logs" also history and day logs (moods, symptoms,
-//   temperature and tests still only with their own switch). Intimacy is never shared.
+// • Logs belong to their author. One switch, "Share with <partner>", gives the partner a
+//   read-only view of everything (services/cycle.py works it out): phase, predictions,
+//   fertile days, and the full calendar with every day log (flow, symptoms, moods,
+//   temperature, tests, notes…) so they can spot irregularities. Only the tracker can
+//   change anything. Intimacy is never shared.
 // • Two people who both track each see "Me" and the other's name as tabs.
 // Predictions come from your own history and aren't contraception.
 import { h, store, api, post, del, patch, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, dayKey, fromKey, dateLabel } from "../core.js";
@@ -136,7 +136,7 @@ function consentCard(onYes, onNo) {
     h("ul.pt-points",
       point("doc", "What's saved", "Only what you log: period days, symptoms, moods and anything else you choose to add."),
       point("lock", "Private by default", "Only you can see your logs. Not your partner, not anyone else."),
-      point("heart", "Sharing is up to you", "You can share a summary with your partner, choose exactly what's in it, and stop anytime."),
+      point("heart", "Sharing is up to you", "You can let your partner see your calendar and logs, read-only, and stop anytime."),
       point("delete", "Yours to delete", "Delete all your cycle data anytime in the tracker's settings. It stays on this Meowfee server and is never used for ads.")),
     h("button.btn.block", { onclick: onYes }, "I agree, start tracking"),
     onNo ? h("button.btn.ghost.block", { onclick: onNo, style: { marginTop: "10px" } }, "Not now") : null);
@@ -217,31 +217,17 @@ function settingsSheet(after) {
   const p = store.me.profile || {};
   const st = { cycle_goal: p.cycle_goal || "track", cycle_len: p.cycle_len || 28, period_len: p.period_len || 5, luteal_len: p.luteal_len || 14,
     cycle_remind_period: p.cycle_remind_period !== false, cycle_remind_fertile: !!p.cycle_remind_fertile, cycle_remind_log: !!p.cycle_remind_log,
-    cycle_intimacy: !!p.cycle_intimacy, cycle_share: !!p.cycle_share,
-    cycle_share_fertile: !!p.cycle_share_fertile, cycle_share_mood: !!p.cycle_share_mood, cycle_share_symptoms: !!p.cycle_share_symptoms, cycle_share_logs: !!p.cycle_share_logs };
+    cycle_intimacy: !!p.cycle_intimacy, cycle_share: !!p.cycle_share };
   const name = store.partner?.display_name;
   sheet("Period settings", (close) => {
     const body = h("div.stack.pt-settings");
     const num = (k, label, min, max) => { const i = h("input", { type: "number", min, max, value: st[k] }); i.addEventListener("input", () => (st[k] = Number(i.value))); return h("label.field", h("span", label), i); };
-    const sw = (k, label, sub, redraw) => { const i = h("input", { type: "checkbox", checked: st[k] }); i.addEventListener("change", () => { st[k] = i.checked; if (k === "cycle_share" && !i.checked) st.cycle_share_logs = false; if (redraw) draw(); }); return h("li", h("div.grow", h("b", label), sub ? [h("br"), h("small.muted", sub)] : null), h("label.switch", i, h("span"))); };
-    // exactly what "full logs" hands over, given the other switches
-    const logsSub = () => {
-      const f = ["flow", "discharge", "pill", "notes"];
-      if (st.cycle_share_mood) f.push("mood");
-      if (st.cycle_share_symptoms) f.push("symptoms");
-      if (st.cycle_share_fertile) f.push("temperature", "ovulation tests");
-      return `${name} can see your period history, cycle lengths and the last 6 months of your daily logs (${f.join(", ")}), to follow irregularities. Mood, symptoms and temperature/tests are only included when shared above.`;
-    };
+    const sw = (k, label, sub, redraw) => { const i = h("input", { type: "checkbox", checked: st[k] }); i.addEventListener("change", () => { st[k] = i.checked; if (redraw) draw(); }); return h("li", h("div.grow", h("b", label), sub ? [h("br"), h("small.muted", sub)] : null), h("label.switch", i, h("span"))); };
     const draw = () => body.replaceChildren(
       name ? h("section.pt-group",
         h("h3", "Sharing"),
         h("ul.list",
-          sw("cycle_share", `Share with ${name}`, "Your phase and when your next period is due", true),
-          st.cycle_share ? [
-            sw("cycle_share_fertile", "Fertile window", "Your estimated fertile days", true),
-            sw("cycle_share_mood", "Today's mood", "The moods you log today", true),
-            sw("cycle_share_symptoms", "Today's symptoms", "The symptoms you log today", true),
-            sw("cycle_share_logs", "Full details and logs", logsSub())] : null),
+          sw("cycle_share", `Share with ${name}`, `${name} can see your whole period calendar and every log, read-only: periods, predictions, fertile days, flow, symptoms, moods, temperature, tests, the pill and notes. So they can check on you and notice if something's irregular. Only you can change anything.`)),
         h("small.muted", "Intimacy is never shared. You can stop sharing anytime.")) : null,
       h("section.pt-group",
         h("h3", "Reminders"),
@@ -292,7 +278,7 @@ export function partnerCycleCard() {
   });
   return card;
 }
-function partnerScreen(s, after) {
+function partnerScreen(s, state, draw) {
   const name = store.partner?.display_name || "Your partner";
   if (!s) {
     return h("section.card.k-card.center.pt-empty", h("div.pt-big", kicon("heart", { cat: "body" })), h("h3", `${name}'s cycle`),
@@ -318,6 +304,7 @@ function partnerScreen(s, after) {
         // fertile window only when shared
         s.fertile_from ? [h("br"), h("small.muted", `Fertile ${short(s.fertile_from)} – ${short(s.fertile_to)}`)] : null)),
     logged.length ? h("section.card", h("small.muted", `Today ${name} logged`), h("p", logged.join(" · "))) : null,
+    s.history ? partnerCalendar(s, state, draw, name) : null,
     s.history ? historyCard(s.history, name) : null,
     h("section.card.pt-support",
       h("h3", "How to support"),
@@ -326,14 +313,20 @@ function partnerScreen(s, after) {
       h("small.muted", "Everyone is different: asking beats guessing.")),
     h("ul.list.card.pt-card-list",
       h("li", h("div.grow", h("b", `Remind me before ${name}'s period`), h("br"), h("small.muted", "A notification about 2 days before")), h("label.switch", remind, h("span")))),
-    h("p.center.muted", h("small", `${name} chose to share this.${s.history ? "" : " Their own logs stay private."}`)),
+    h("p.center.muted", h("small", `${name} chose to share this with you. It's read-only: only ${name} can change it.`)),
   ];
+}
+/** Your partner's calendar, worked out from the logs they share, the same way as your own. */
+function partnerCalendar(s, state, draw, name) {
+  const days = s.history.logs || [];
+  const info = cycleInfo(days, { cycle_len: s.cycle_len, period_len: s.period_len, luteal_len: s.luteal }, s.today);
+  state.pmonth ||= s.today.slice(0, 7);
+  return calendarCard({ info, byDay: new Map(days.map((d) => [d.day, d])), today: s.today, month: state.pmonth, title: `${name}'s calendar`,
+    onMonth: (mk) => { state.pmonth = mk; draw(); }, onDay: (k, d) => partnerDaySheet(k, d, name), hint: "Tap a day to see what they logged." });
 }
 /** The full details a partner chose to share: irregularity hint, periods, cycle lengths and day logs. */
 function historyCard(hs, name) {
-  const line = (d) => [d.flow ? `Flow: ${d.flow}` : null, d.moods?.length ? d.moods.join(" ") : null, d.symptoms?.length ? d.symptoms.join(", ") : null,
-    d.discharge ? `Discharge: ${d.discharge}` : null, d.temp ? `${d.temp} °C` : null, d.test ? `Ovulation test: ${d.test}` : null,
-    d.pill != null ? (d.pill ? "Pill taken" : "Pill missed") : null, d.notes || null, d.ended ? "Period ended" : null].filter(Boolean).join(" · ");
+  const line = (d) => dayLine(d).join(" · ");
   const logs = [...hs.logs].reverse().filter((d) => line(d));   // a day with nothing to show is skipped
   return h("section.card.pt-history",
     h("h3", `${name}'s details`),
@@ -345,9 +338,42 @@ function historyCard(hs, name) {
       logs.length ? h("ul.list", logs.map((d) => h("li", h("div.grow", h("b", short(d.day)), h("br"), h("small", line(d)))))) : h("p.muted", "Nothing logged yet.")));
 }
 
+// ── the calendar (yours to log in; your partner's, read-only) ────────────────
+function calendarCard({ info, byDay, today, month, onMonth, onDay, hint, title = "Calendar" }) {
+  const pred = predicted(info), [y, m] = month.split("-").map(Number);
+  const first = new Date(y, m - 1, 1), offset = (first.getDay() + 6) % 7, n = new Date(y, m, 0).getDate();
+  const logged = new Set(info.periods.flatMap(([a, b]) => { const out = []; for (let k = a; k <= b; k = addDays(k, 1)) out.push(k); return out; }));
+  const cells = [...Array(offset).fill(null), ...Array.from({ length: n }, (_, i) => dayKey(new Date(y, m - 1, i + 1)))];
+  return card({ title, icon: "calendar" },
+    monthSwitch(month, onMonth),
+    h("div.cycle-cal", ["M", "T", "W", "T", "F", "S", "S"].map((d) => h("small.cc-h", d)), cells.map((k) => {
+      if (!k) return h("span");
+      const cls = logged.has(k) ? "period" : pred.get(k) || "";
+      const d = byDay.get(k);
+      return h("button.cc-d" + (cls ? `.${cls}` : "") + (k === today ? ".today" : ""), { onclick: () => onDay(k, d) },
+        String(Number(k.slice(8))), d && (d.symptoms?.length || d.moods?.length || d.temp || d.notes) ? h("i.cc-dot") : null);
+    })),
+    h("div.cycle-legend", h("span.period", "Period"), h("span.pred", "Predicted"), h("span.fertile", "Fertile"), h("span.ovulation", "Ovulation")),
+    h("p", h("small.muted", hint)));
+}
+/** One of your partner's days, to read (they shared it; only they can change it). */
+function dayLine(d) {
+  return [d.flow ? `Flow: ${FLOWS.find((f) => f[0] === d.flow)?.[2] || d.flow}` : null, d.moods?.length ? `Mood: ${d.moods.join(" ")}` : null,
+    d.symptoms?.length ? `Symptoms: ${d.symptoms.join(", ")}` : null, d.discharge ? `Discharge: ${d.discharge}` : null, d.temp ? `Temperature: ${d.temp} °C` : null,
+    d.test ? `Ovulation test: ${d.test}` : null, d.pill != null ? (d.pill ? "Pill taken" : "Pill missed") : null, d.notes ? `Notes: ${d.notes}` : null,
+    d.ended ? "Period ended" : null].filter(Boolean);
+}
+function partnerDaySheet(k, d, name) {
+  sheet(dateLabel(fromKey(k)), () => {
+    const lines = d ? dayLine(d) : [];
+    return h("div.stack", lines.length ? h("ul.list", lines.map((l) => h("li", h("span.grow", l)))) : h("p.muted", `${name} didn't log anything this day.`),
+      h("small.muted", `Read-only: only ${name} can change their logs.`));
+  });
+}
+
 // ── the screen ──────────────────────────────────────────────────────────────
 export async function period(params, state, draw) {
-  keep("period", state, ["who", "month"]);
+  keep("period", state, ["who", "month", "pmonth"]);
   const prof = store.me.profile || {};
   const mine = trackState(prof), theirs = partnerShares();
   const name = store.partner?.display_name;
@@ -360,7 +386,7 @@ export async function period(params, state, draw) {
   const single = (action, ...content) => toolPage({ tool: "period", sections: SINGLE, current: "today", cls: "life-tool pt", action }, ...content);
   const centred = (title, icon, ...kids) => card({ cls: "center pt-empty" }, h("div.pt-big", kicon(icon, { cat: "body" })), h("h3", title), ...kids);
 
-  if (state.who === "partner") return single(null, whoSeg, partnerScreen(await loadPartner(), after), note);
+  if (state.who === "partner") return single(null, whoSeg, partnerScreen(await loadPartner(), state, draw), note);
 
   // not tracking: a short, friendly explanation instead of an empty tracker
   if (mine === "off") {
@@ -390,7 +416,7 @@ export async function period(params, state, draw) {
   const info = cycleInfo(days, prof, today);
   state.month ||= today.slice(0, 7);
   const sharing = !!(prof.cycle_share && name);
-  const banners = banner({ icon: sharing ? "heart" : "lock", text: sharing ? `Sharing a summary with ${name}` : "Private to you", action: { label: "Settings", onclick: () => settingsSheet(after) } });
+  const banners = banner({ icon: sharing ? "heart" : "lock", text: sharing ? `${name} can see your calendar and logs (read-only)` : "Private to you", action: { label: "Settings", onclick: () => settingsSheet(after) } });
   const page = (action, ...content) => toolPage({ tool: "period", sections: SECTIONS, current: key, cls: "life-tool pt", banners, action }, whoSeg, ...content, note);
 
   if (!info.periods.length) {
@@ -406,21 +432,8 @@ export async function period(params, state, draw) {
   }
 
   if (key === "calendar") {
-    const pred = predicted(info), [y, m] = state.month.split("-").map(Number);
-    const first = new Date(y, m - 1, 1), offset = (first.getDay() + 6) % 7, n = new Date(y, m, 0).getDate();
-    const logged = new Set(info.periods.flatMap(([a, b]) => { const out = []; for (let k = a; k <= b; k = addDays(k, 1)) out.push(k); return out; }));
-    const cells = [...Array(offset).fill(null), ...Array.from({ length: n }, (_, i) => dayKey(new Date(y, m - 1, i + 1)))];
-    return page(null, card({ title: "Calendar", icon: "calendar" },
-      monthSwitch(state.month, (mk) => { state.month = mk; draw(); }),
-      h("div.cycle-cal", ["M", "T", "W", "T", "F", "S", "S"].map((d) => h("small.cc-h", d)), cells.map((k) => {
-        if (!k) return h("span");
-        const cls = logged.has(k) ? "period" : pred.get(k) || "";
-        const d = byDay.get(k);
-        return h("button.cc-d" + (cls ? `.${cls}` : "") + (k === today ? ".today" : ""), { onclick: () => (k <= today ? daySheet(k, d, after) : toast("You can log days up to today")) },
-          String(Number(k.slice(8))), d && (d.symptoms?.length || d.moods?.length || d.temp) ? h("i.cc-dot") : null);
-      })),
-      h("div.cycle-legend", h("span.period", "Period"), h("span.pred", "Predicted"), h("span.fertile", "Fertile"), h("span.ovulation", "Ovulation")),
-      h("p", h("small.muted", "Tap a day to log or change it."))));
+    return page(null, calendarCard({ info, byDay, today, month: state.month, onMonth: (mk) => { state.month = mk; draw(); },
+      onDay: (k, d) => (k <= today ? daySheet(k, d, after) : toast("You can log days up to today")), hint: "Tap a day to log or change it." }));
   }
 
   if (key === "stats") {

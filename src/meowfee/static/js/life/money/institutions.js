@@ -5,10 +5,23 @@
 import { h, api, sheet, toast, fail, money, dateLabel, loadItems, bus } from "../../core.js";
 import { fx } from "./shared.js";
 
-const COUNTRY = { MYR: "MY", SGD: "SG", IDR: "ID" };
-const FLAG = { MY: "🇲🇾", SG: "🇸🇬", ID: "🇮🇩" };
+const COUNTRY = { MYR: "MY", SGD: "SG", IDR: "ID", THB: "TH", PHP: "PH", VND: "VN", BND: "BN", HKD: "HK", INR: "IN", AUD: "AU", GBP: "GB", USD: "US", CNY: "CN" };
+export const COUNTRIES = {
+  MY: ["🇲🇾", "Malaysia"], SG: ["🇸🇬", "Singapore"], ID: ["🇮🇩", "Indonesia"], TH: ["🇹🇭", "Thailand"], PH: ["🇵🇭", "Philippines"], VN: ["🇻🇳", "Vietnam"],
+  BN: ["🇧🇳", "Brunei"], HK: ["🇭🇰", "Hong Kong"], IN: ["🇮🇳", "India"], CN: ["🇨🇳", "China"], AU: ["🇦🇺", "Australia"], GB: ["🇬🇧", "United Kingdom"], US: ["🇺🇸", "United States"],
+};
+const ORDER = Object.keys(COUNTRIES);
 let listP = null;
 export const institutions = () => (listP ||= api("/api/finance/institutions").then((r) => r.institutions).catch(() => { listP = null; return []; }));
+
+/** Initials on a colour of its own, for anyone without a logo (nothing is loaded from elsewhere). */
+export function initials(name = "?", cls = "inst-logo") {
+  const words = String(name).replace(/\(.*?\)/g, "").split(/[\s/&+-]+/).filter((w) => /\w/.test(w));
+  const txt = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || "?").slice(0, 2)).toUpperCase();
+  let hue = 0;
+  for (const c of String(name)) hue = (hue * 31 + c.charCodeAt(0)) % 360;
+  return h("span." + cls + ".inst-initials", { style: { background: `hsl(${hue} 55% 46%)` }, "aria-hidden": "true" }, txt);
+}
 
 /** The official logo, falling back to `fallback` (a node) if there's none. */
 export function logo(id, fallback = null, cls = "inst-logo") {
@@ -17,36 +30,57 @@ export function logo(id, fallback = null, cls = "inst-logo") {
   return img;
 }
 
+const norm = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f'’.]/g, "");
+/** Search the list: name, id, type ("e-wallet") or country name; your country first. */
+export function searchInstitutions(all, query, mine = "") {
+  const q = norm(query).trim();
+  const words = q.split(/\s+/).filter(Boolean);
+  const hay = (x) => norm(`${x.name} ${x.id} ${x.type === "ewallet" ? "e-wallet ewallet wallet" : x.type} ${COUNTRIES[x.country]?.[1] || "worldwide global"}`);
+  const rank = (x) => (x.country === mine ? 0 : !x.country ? 1 : 2 + ORDER.indexOf(x.country) / 100);
+  return all.filter((x) => words.every((w) => hay(x).includes(w)))
+    .sort((a, b) => rank(a) - rank(b) || (norm(a.name).startsWith(q) ? 0 : 1) - (norm(b.name).startsWith(q) ? 0 : 1) || a.name.localeCompare(b.name));
+}
+
 /**
- * The "Bank / provider" field: type to search, pick from the list with logos, or keep
- * what you typed for one that isn't listed. get() -> the name; .inst -> the picked id.
- * onPick(inst) lets the form fill in the name and type.
+ * The "Bank / provider" field: type to search, pick from the list (grouped by country, with
+ * logos or initials), or choose "Other" to keep what you typed for one that isn't listed.
+ * get() -> the name; .inst -> the picked id. onPick(inst) lets the form fill in the name and type.
  */
 export function instPicker(a, onPick) {
   let inst = a.inst || null, all = [];
-  const input = h("input", { type: "text", name: "institution", placeholder: "Search: Maybank, Touch 'n Go, GO+, DBS, BCA…", autocomplete: "off", value: a.institution || "" });
+  const input = h("input", { type: "search", name: "institution", placeholder: "Search: Maybank, Touch 'n Go, DANA, GCash, DBS…", autocomplete: "off", value: a.institution || "",
+    role: "combobox", "aria-expanded": "false", "aria-autocomplete": "list" });
   const badge = h("span.inst-badge");
   const list = h("ul.inst-list", { role: "listbox", hidden: true });
-  const showBadge = () => badge.replaceChildren(inst ? logo(inst) : h("span.inst-none", "🏦"));
+  const nameOf = (id) => all.find((x) => x.id === id)?.name || input.value;
+  const showBadge = () => badge.replaceChildren(inst ? logo(inst, initials(nameOf(inst))) : h("span.inst-none", "🏦"));
   const mine = COUNTRY[fx.base] || "";
+  const opt = (x) => h("li", h("button.inst-opt", { type: "button", role: "option", onmousedown: (e) => e.preventDefault(), onclick: () => choose(x) },
+    logo(x.id, initials(x.name)), h("span.grow", x.name, x.parent ? h("small.muted", ` in ${all.find((p) => p.id === x.parent)?.name || ""}`) : null),
+    h("small.muted", x.type === "ewallet" ? "e-wallet" : x.type)));
+  const head = (c) => h("li.inst-group", { role: "presentation" }, h("small", c ? `${COUNTRIES[c]?.[0] || ""} ${COUNTRIES[c]?.[1] || c}` : "🌐 Worldwide"));
   const draw = () => {
-    const q = input.value.trim().toLowerCase().replace(/['’]/g, "");
-    const hits = all.filter((x) => !q || x.name.toLowerCase().replace(/['’]/g, "").includes(q) || x.id.includes(q))
-      .sort((x, y) => (y.country === mine) - (x.country === mine) || (!x.country) - (!y.country))
-      .slice(0, q ? 12 : 40);
-    list.replaceChildren(...hits.map((x) => h("li", h("button.inst-opt", { type: "button", role: "option", onmousedown: (e) => e.preventDefault(), onclick: () => choose(x) },
-      logo(x.id), h("span.grow", x.name, x.parent ? h("small.muted", ` in ${all.find((p) => p.id === x.parent)?.name || ""}`) : null),
-      h("small.muted", `${FLAG[x.country] || "🌐"} ${x.type === "ewallet" ? "e-wallet" : x.type}`)))),
-      q && !hits.some((x) => x.name.toLowerCase() === q) ? h("li", h("small.muted", `Not listed? Keep “${input.value.trim()}” as you typed it.`)) : null);
-    list.hidden = false;
+    const typed = input.value.trim();
+    const hits = searchInstitutions(all, typed, mine);
+    const rows = [];
+    let last;
+    for (const x of hits) { const c = x.country || ""; if (c !== last) { rows.push(head(c)); last = c; } rows.push(opt(x)); }
+    const exact = hits.some((x) => norm(x.name) === norm(typed));
+    list.replaceChildren(
+      ...(typed && !exact ? [h("li", h("button.inst-opt.inst-other", { type: "button", role: "option", onmousedown: (e) => e.preventDefault(), onclick: () => keepTyped() },
+        initials(typed), h("span.grow", `Other: use “${typed}”`), h("small.muted", "not listed")))] : []),
+      ...rows,
+      !hits.length ? h("li", h("small.muted", "Nothing listed by that name: choose Other to keep it as typed.")) : null);
+    list.hidden = false; input.setAttribute("aria-expanded", "true");
   };
-  const choose = (x) => {
-    inst = x.id; input.value = x.name; list.hidden = true; showBadge();
-    onPick?.(x);
-  };
+  const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); };
+  const choose = (x) => { inst = x.id; input.value = x.name; close(); showBadge(); onPick?.(x); };
+  const keepTyped = () => { inst = null; close(); showBadge(); toast(`Kept “${input.value.trim()}”`); };
   input.addEventListener("focus", async () => { all = await institutions(); draw(); });
   input.addEventListener("input", () => { inst = null; showBadge(); draw(); });
-  input.addEventListener("blur", () => setTimeout(() => { list.hidden = true; }, 150));
+  input.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); if (e.key === "Enter") { e.preventDefault(); const first = list.querySelector(".inst-opt:not(.inst-other)"); if (first && input.value.trim()) first.click(); else keepTyped(); } });
+  input.addEventListener("blur", () => setTimeout(close, 150));
+  institutions().then((x) => { all = x; showBadge(); });
   showBadge();
   const node = h("div.inst-pick", h("div.inst-field", badge, input), list);
   node.get = () => input.value.trim();
