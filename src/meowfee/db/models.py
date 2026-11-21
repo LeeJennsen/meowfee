@@ -189,6 +189,8 @@ class Media(Base):
     once: Mapped[bool] = mapped_column(Boolean, default=False)  # view once
     opened_at: Mapped[datetime | None] = mapped_column(TS)
     name: Mapped[str | None] = mapped_column(String(160))  # original file name, for documents
+    # A file on someone in a family tree: then only the tree's members may open it.
+    tree_id: Mapped[int | None] = mapped_column(Integer, index=True)
 
 
 class ScheduledMessage(Base):
@@ -583,4 +585,66 @@ class SocialReport(Base):
     snapshot: Mapped[dict[str, Any]] = mapped_column(default=dict)  # what was reported, as it was
     status: Mapped[str] = mapped_column(String(10), default="open")  # open | removed | dismissed
     handled_by: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class FamilyTree(Base):
+    """A family tree. Its owner and members (with roles) see it; so does the owner's partner
+    (as an editor) while `couple_id` is set."""
+
+    __tablename__ = "family_trees"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    couple_id: Mapped[int | None] = mapped_column(
+        ForeignKey("couples.id", ondelete="SET NULL"), index=True
+    )  # shared with this couple (both can edit)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class FamilyMember(Base):
+    """Someone a tree is shared with: admin (manages members), edit, or view."""
+
+    __tablename__ = "family_members"
+
+    tree_id: Mapped[int] = mapped_column(ForeignKey("family_trees.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    role: Mapped[str] = mapped_column(String(5))  # admin | edit | view
+    added_by: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class FamilyPerson(Base):
+    """Someone in a family tree (a `Relative` document). Removing someone puts them in the
+    trash (`deleted_at`); only an admin emptying the trash deletes them for good."""
+
+    __tablename__ = "family_people"
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    tree_id: Mapped[int] = mapped_column(ForeignKey("family_trees.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer)  # who added them
+    data: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    legacy_item_id: Mapped[int | None] = mapped_column(BigId, index=True)  # the "relative" item it came from
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(TS)
+    deleted_by: Mapped[int | None] = mapped_column(Integer)
+
+
+class FamilyChange(Base):
+    """The history of a tree: who changed what, with the person as they were before."""
+
+    __tablename__ = "family_changes"
+    __table_args__ = (Index("ix_family_changes_tree_id_id", "tree_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    tree_id: Mapped[int] = mapped_column(ForeignKey("family_trees.id", ondelete="CASCADE"))
+    user_id: Mapped[int | None] = mapped_column(Integer)
+    person_id: Mapped[int | None] = mapped_column(BigId)
+    action: Mapped[str] = mapped_column(String(12))
+    summary: Mapped[str] = mapped_column(String(200), default="")
+    before: Mapped[dict[str, Any] | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)

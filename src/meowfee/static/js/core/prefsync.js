@@ -7,7 +7,7 @@ import { api } from "./api.js";
 
 export const SYNCED = ["meowfee.sound", "meowfee.theme", "meowfee.fx", "meowfee.lang", "meowfee.home.hidden", "meowfee.pins", "meowfee.currency",
   "meowfee.mapstyle", "meowfee.side", "meowfee.side.open", "meowfee.money.view", "meowfee.emoji.recent", "meowfee.stickers.recent", "meowfee.media",
-  "meowfee.simple", "meowfee.invite.hidden"];
+  "meowfee.simple", "meowfee.invite.hidden", "meowfee.family.colours"];
 
 let applying = false, timer = 0, ready = false;
 // Keys changed on this device that the account doesn't have yet: the account's older
