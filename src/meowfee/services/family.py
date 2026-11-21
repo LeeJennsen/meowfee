@@ -324,11 +324,8 @@ async def _claim(ctx: Ctx, user: User, tree: FamilyTree, name: str, want: str) -
     if not m or not (m.tree_id == tree.id or (m.tree_id is None and m.user_id == user.id)):
         raise BadRequest("That file isn't one of yours")
     ctype = m.content_type or ""
-    if want == "image/":
-        ok = ctype.startswith("image/")
-    else:
-        ok = ctype.startswith(want) or (want == "audio/" and ctype in ("video/webm", "video/mp4"))
-    if not ok:
+    recording = want == "audio/" and ctype in ("video/webm", "video/mp4")  # a recording saved as webm/mp4
+    if not (ctype.startswith(want) or recording):
         raise Unsupported("Add a photo" if want == "image/" else "Add an audio or video file")
     m.tree_id = tree.id
 
@@ -614,7 +611,7 @@ async def import_json(ctx: Ctx, user: User, raw: dict[str, Any]) -> dict[str, An
     tree = await _new_tree(ctx, user, _name(doc["name"], "Imported family"))
     now = utcnow()
     made: dict[Any, FamilyPerson] = {}
-    for key, d in doc["people"]:
+    for key, _ in doc["people"]:
         p = FamilyPerson(tree_id=tree.id, user_id=user.id, data={}, created_at=now, updated_at=now)
         ctx.db.add(p)
         made[key] = p
