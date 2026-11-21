@@ -1,160 +1,210 @@
-// Play: live 2-player games over the socket, plus solo games with a shared leaderboard.
+// Play: every game in one place. Two-player games run on games/match.js (vs a bot at
+// three levels, on one phone, or live with your partner or any friend); solo games keep a
+// shared leaderboard (games/scores.js). Game logic lives in games/logic/* as pure functions.
 import { h, clear, store, bus, send, toast, fail, sheet, post, loadItems, addItem, burst } from "./core.js";
 import { toolIcon } from "./app/icons.js";
 import { glyph, empty as kEmpty } from "./ui/kit.js";
 import { MEMORY_EMOJI, WOULD_YOU_RATHER, DAILY_QUESTIONS } from "./data.js";
 import { uploadPhoto } from "./chat.js";
 import { currentRoute } from "./app.js";
-import { single, us, forMe } from "./app/solo.js";
+import { us, forMe } from "./app/solo.js";
+import { runMatch, activeMatch, acceptFriendMatch, pickFriend, grid } from "./games/match.js";
+import { scoreBoard, saveScore } from "./games/scores.js";
+import * as MEM from "./games/logic/memory.js";
+
+// Categories, in the order the hub shows them.
+export const CATS = [["board", "Board"], ["word", "Word"], ["puzzle", "Puzzle"], ["party", "Party & quick"]];
+
+// modes: what each game offers — "bot" (vs a bot), "duo" (partner/friend live), "solo" (on your own)
+const match = (load) => (view, params) => load().then((def) => runMatch(view, def, params));
+const classic = (k) => match(() => import("./games/classic.js").then((m) => m[k]));
+const fromBoard = (k) => match(() => import("./games/board.js").then((m) => m[k]));
+const fromFamily = (k) => match(() => import("./games/family.js").then((m) => m[k]));
+const fromQuiz = (k) => match(() => import("./games/quiz.js").then((m) => m[k]));
+const solo = (k) => (view, params) => import("./games/puzzle.js").then((m) => m[k](view, params));
 
 export const GAMES = [
-  { key: "ttt", icon: "⭕", name: "Tic-tac-toe", desc: "Live, against each other", render: tictactoe },
-  { key: "c4", icon: "🟡", name: "Connect Four", desc: "Live, four in a row wins", render: connect4 },
-  { key: "draw", icon: "🎨", name: "Draw together", desc: "One canvas, both of you", render: drawTogether },
-  { key: "memory", solo: true, icon: "🃏", name: "Memory match", get desc() { return us("Beat each other's best", "Find the pairs, beat your best"); }, render: memory },
-  { key: "wyr", solo: true, icon: "🤔", name: "Would you rather", get desc() { return us("See how alike you are", "Quick, fun dilemmas"); }, render: wouldYouRather },
-  { key: "cards", solo: true, icon: "💬", name: "Talk cards", get desc() { return us("Questions for date night", "Questions to think about"); }, render: talkCards },
-  { key: "rps", icon: "✊", name: "Rock paper scissors", desc: "Live: pick in secret, reveal together", render: rockPaperScissors },
-  { key: "word", icon: "🔤", name: "Guess my word", desc: "Live: one sets a word, the other guesses", render: guessMyWord },
+  // ── board ──
+  { key: "ttt", cat: "board", icon: "⭕", name: "Tic-tac-toe", desc: "Three in a row", modes: ["bot", "duo"], render: classic("ttt") },
+  { key: "c4", cat: "board", icon: "🟡", name: "Connect Four", desc: "Drop discs, four in a row", modes: ["bot", "duo"], render: classic("c4") },
+  { key: "chess", cat: "board", icon: "♟️", name: "Chess", desc: "The full game, with a bot to learn on", modes: ["bot", "duo"], render: match(() => import("./games/chess.js").then((m) => m.chess)) },
+  { key: "checkers", cat: "board", icon: "⛀", name: "Checkers", desc: "Jump, capture, crown a king", modes: ["bot", "duo"], render: fromBoard("checkers") },
+  { key: "reversi", cat: "board", icon: "⚫", name: "Reversi", desc: "Flip discs, own the board", modes: ["bot", "duo"], render: fromBoard("reversi") },
+  { key: "gomoku", cat: "board", icon: "⚪", name: "Five in a row", desc: "Gomoku on a big board", modes: ["bot", "duo"], render: fromBoard("gomoku") },
+  { key: "dots", cat: "board", icon: "🔲", name: "Dots and boxes", desc: "Close a box, go again", modes: ["bot", "duo"], render: fromBoard("dots") },
+  { key: "congkak", cat: "board", icon: "🫘", name: "Congkak", desc: "Mancala, the Malaysian way", modes: ["bot", "duo"], render: fromFamily("congkak") },
+  { key: "battleship", cat: "board", icon: "🚢", name: "Sea battle", desc: "Hide your fleet, sink theirs", modes: ["bot", "duo"], render: fromFamily("battleship") },
+  { key: "snakes", cat: "board", icon: "🐍", name: "Snakes and ladders", desc: "Roll, climb, slide", modes: ["bot", "duo"], render: fromFamily("snakes") },
+  { key: "ludo", cat: "board", icon: "🎲", name: "Ludo", desc: "Race your four tokens home (2–4)", modes: ["bot", "duo"], render: fromFamily("ludo") },
+  // ── word ──
+  { key: "word", cat: "word", icon: "🔤", name: "Guess my word", desc: "Hangman: one sets a word", modes: ["bot", "duo"], render: classic("word") },
+  { key: "scramble", cat: "word", icon: "🔀", name: "Word scramble", desc: "Unscramble faster than them", modes: ["bot", "duo"], render: fromQuiz("scramble") },
+  // ── puzzle ──
+  { key: "memory", cat: "puzzle", icon: "🃏", name: "Memory match", get desc() { return us("Find pairs, beat each other's best", "Find the pairs, beat your best"); }, modes: ["solo", "bot", "duo"], render: match(() => Promise.resolve(memoryDef)) },
+  { key: "sudoku", cat: "puzzle", icon: "🔢", name: "Sudoku", desc: "Three levels, with notes", modes: ["solo"], render: solo("sudoku") },
+  { key: "g2048", cat: "puzzle", icon: "🧩", name: "2048", desc: "Slide and merge the tiles", modes: ["solo"], render: solo("g2048") },
+  { key: "mines", cat: "puzzle", icon: "💣", name: "Minesweeper", desc: "Clear the field, flag the mines", modes: ["solo"], render: solo("mines") },
+  // ── party & quick ──
+  { key: "rps", cat: "party", icon: "✊", name: "Rock paper scissors", desc: "Best of five, pick in secret", modes: ["bot", "duo"], render: classic("rps") },
+  { key: "trivia", cat: "party", icon: "❓", name: "Trivia quiz", desc: "Head-to-head questions", modes: ["bot", "duo"], render: fromQuiz("trivia") },
+  { key: "draw", cat: "party", icon: "🎨", name: "Draw together", desc: "One canvas, live", modes: ["solo", "duo"], render: drawTogether },
+  { key: "wyr", cat: "party", icon: "🤔", name: "Would you rather", get desc() { return us("See how alike you are", "Quick, fun dilemmas"); }, modes: ["solo"], render: wouldYouRather },
+  { key: "cards", cat: "party", icon: "💬", name: "Talk cards", get desc() { return us("Questions for date night", "Questions to think about"); }, modes: ["solo"], render: talkCards },
 ];
+// Everything can be played on your own now (bots, puzzles), so nothing is locked for one.
+for (const g of GAMES) g.solo = true;
 
 export const playRoutes = {
   play: { title: () => "Play", render: hub },
   ...Object.fromEntries(GAMES.map((g) => [`play/${g.key}`, { title: () => g.name, back: "#/play", render: g.render }])),
 };
 
-// On your own, the games you can play now come first; the live ones follow,
-// marked "for two" (tap one to see how to invite someone), never greyed out.
+// ── the hub ────────────────────────────────────────────────────────────────
+const HUB_KEY = "meowfee.play.cat";
+const MODE_TAGS = { bot: ["sparkle", "vs bot"], duo: ["users", null], solo: ["user", "solo"] };
 function hub(view) {
-  const card = (g, tag) => h("a.card.game-card", { href: `#/play/${g.key}` },
-    h("div.game-i", toolIcon(g.key, g.icon)), h("b", g.name), h("small", g.desc), tag ? h("span.mpill", tag) : null);
-  if (single()) {
-    view.append(
-      h("h2.section-title", "Play now"),
-      h("div.grid2", GAMES.filter((g) => g.solo).map((g) => card(g))),
-      h("h2.section-title", "For two"),
-      h("p.muted", h("small", "Live games, played with someone on their own phone.")),
-      h("div.grid2", GAMES.filter((g) => !g.solo).map((g) => card(g, [glyph("users"), "For two"]))));
-    return;
-  }
+  let cat = (() => { try { return sessionStorage.getItem(HUB_KEY) || "all"; } catch { return "all"; } })();
+  let q = "";
+  const duoTag = store.partner ? `with ${store.partner.display_name} or a friend` : "with a friend";
+  const card = (g) => h("a.card.game-card", { href: `#/play/${g.key}` },
+    h("div.game-i", toolIcon(g.key, g.icon)), h("b", g.name), h("small", g.desc),
+    h("span.game-modes", g.modes.map((m) => h("span.mpill", { title: m === "duo" ? duoTag : MODE_TAGS[m][1] }, glyph(MODE_TAGS[m][0]), m === "duo" ? (store.partner ? "together" : "friends") : MODE_TAGS[m][1]))));
+  const search = h("input.game-search", { type: "search", placeholder: "Search games", "aria-label": "Search games", autocomplete: "off",
+    oninput: (e) => { q = e.target.value.trim().toLowerCase(); draw(); } });
+  const chips = h("div.chips.game-cats", { role: "tablist" });
+  const list = h("div");
+  const drawChips = () => clear(chips).append([["all", "All"], ...CATS].map(([k, l]) => h("button.chip" + (k === cat ? ".on" : ""), {
+    type: "button", role: "tab", "aria-selected": String(k === cat),
+    onclick: () => { cat = k; try { sessionStorage.setItem(HUB_KEY, k); } catch {} drawChips(); draw(); } }, l)));
+  const draw = () => {
+    clear(list);
+    const hits = GAMES.filter((g) => !q || `${g.name} ${g.desc} ${g.key}`.toLowerCase().includes(q));
+    const cats = q ? CATS : CATS.filter(([k]) => cat === "all" || k === cat);
+    for (const [k, l] of cats) {
+      const gs = hits.filter((g) => g.cat === k);
+      if (!gs.length) continue;
+      list.append(h("h2.section-title", l), h("div.grid2.game-grid", gs.map(card)));
+    }
+    if (!list.children.length) list.append(kEmpty({ icon: "search", title: "No game by that name" }));
+  };
   view.append(
-    h("div.grid2", GAMES.map((g) => card(g))),
-    h("p.center.muted", { style: { marginTop: "16px" } }, h("small", "Live games work when you both have the game open — send an invite and they'll get a tap-to-join.")));
+    h("div.game-top", search),
+    chips, list,
+    h("p.center.muted", { style: { marginTop: "16px" } }, h("small", "Every two-player game has a bot (easy, medium, hard). Live games: invite ", us("your partner or ", ""), "any friend and they get a tap-to-join wherever they are in meowfee.")));
+  drawChips(); draw();
 }
 
-// Invites from the partner, wherever you are in the app.
+// ── invites, wherever you are in the app ───────────────────────────────────
 bus.on("ws:game", (m) => {
   if (m.type !== "invite") return;
   const g = GAMES.find((x) => x.key === m.g);
-  if (!g || currentRoute() === `play/${g.key}`) return;
+  if (!g) return;
+  if (m.gid) {
+    // a friend (the server checked you're friends and stamped who it's from)
+    const who = m.peer?.name || "A friend";
+    navigator.vibrate?.(80);
+    sheet(`${who} wants to play ${g.name}`, (close) => h("div.grid2",
+      h("button.btn.ghost", { type: "button", onclick: () => { send({ t: "game", g: g.key, gid: m.gid, type: "decline" }); close(); } }, "Not now"),
+      h("button.btn", { type: "button", onclick: () => { close(); acceptFriendMatch({ gid: m.gid, g: g.key, peer: m.peer }); location.hash = `#/play/${g.key}/f/${m.gid}`; } }, "Join")));
+    return;
+  }
+  // your partner: skip it if you're already in this game with them
+  if (activeMatch?.g === g.key && activeMatch.mode === "partner") return;
+  if (currentRoute() === `play/${g.key}` && g.key === "draw") return;
   navigator.vibrate?.(80);
   sheet(`${(store.partner?.display_name ?? "your partner")} wants to play ${g.name}`, (close) => h("div.grid2",
-    h("button.btn.ghost", { onclick: close }, "Not now"),
-    h("button.btn", { onclick: () => { close(); location.hash = `#/play/${g.key}`; } }, "Join")));
+    h("button.btn.ghost", { type: "button", onclick: close }, "Not now"),
+    h("button.btn", { type: "button", onclick: () => { close(); location.hash = g.key === "draw" ? "#/play/draw" : `#/play/${g.key}/p`; } }, "Join")));
 });
-const invite = (g) => { send({ t: "game", g, type: "invite" }); toast("Invite sent"); };
 
-// ── shared live-board helper ───────────────────────────────────────────────
-// Both screens hold the same state; whoever changes it sends the whole thing.
-function liveBoard(view, g, fresh, renderBoard) {
-  let state = null;
+// ── memory: solo time trial + a duel (vs bot / partner / friend) ───────────
+const memoryDef = {
+  key: "memory", name: "Memory match", icon: "🃏",
+  rules: ["Turn over two cards. A pair stays yours and you go again.", "No pair: the turn passes (the two cards stay face up until the next flip, so watch closely).", "Most pairs when the board is clear wins.", "On your own: find all 8 pairs in as few moves as you can."],
+  init: (n, first) => MEM.init(n, first, MEMORY_EMOJI), turn: MEM.turn, apply: MEM.apply, result: MEM.result, bot: MEM.bot,
+  botDelay: (s) => (s.open.length === 1 ? 700 : 900),
+  solo: { label: "On my own", sub: us("Beat your best: and each other's", "Find the pairs, beat your best"), render: memorySolo },
+  view(s, ctx) {
+    return h("div",
+      h("p.center.muted", `${ctx.nameOf(0)} ${s.pairs[0]} – ${s.pairs[1]} ${ctx.nameOf(1)} pairs`),
+      grid(4, 16, (i) => {
+        const up = MEM.faceUp(s, i), mine = s.owner[i];
+        return { text: up ? s.cards[i] : "", cls: ["mem", up ? "open" : "", mine !== null ? `done own${mine}` : ""].join(" "),
+          label: up ? s.cards[i] : `card ${i + 1}`, disabled: !ctx.canMove || mine !== null || (s.open.length === 1 && s.open[0] === i), onclick: () => ctx.move(i) };
+      }, "mem-g"));
+  },
+};
+
+async function memorySolo(view) {
+  const top = h("div");
   const status = h("p.center");
-  const boardBox = h("div");
-  const apply = (s, broadcast) => { state = s; if (broadcast) send({ t: "game", g, type: "state", state }); draw(); };
-  const draw = () => { clear(boardBox).append(renderBoard(state, (s) => apply(s, true), status)); };
-  view.append(
-    h("div.row", { style: { justifyContent: "center", marginBottom: "12px" } },
-      h("button.btn.small.ghost", { onclick: () => invite(g) }, glyph("share"), "Invite"),
-      h("button.btn.small", { onclick: () => apply(fresh(state), true) }, "New game")),
-    status, boardBox);
-  apply(fresh(null), false);
-  send({ t: "game", g, type: "hello" });
-  const off = bus.on("ws:game", (m) => {
-    if (m.g !== g) return;
-    if (m.type === "state") apply(m.state, false);
-    else if (m.type === "hello") send({ t: "game", g, type: "state", state }); // they just opened it: share ours
-  });
-  return off;
-}
-
-// ── tic-tac-toe ────────────────────────────────────────────────────────────
-const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
-function tictactoe(view) {
-  return liveBoard(view, "ttt",
-    (prev) => { const x = prev ? (prev.x === store.me.id ? store.partner?.id : store.me.id) : store.me.id; return { board: Array(9).fill(null), x, turn: x, score: prev?.score || {} }; },
-    (s, update, status) => {
-      const mark = (uid) => (uid === s.x ? "❌" : "⭕");
-      const win = LINES.find(([a, b, c]) => s.board[a] && s.board[a] === s.board[b] && s.board[a] === s.board[c]);
-      const full = s.board.every(Boolean);
-      const winner = win ? s.board[win[0]] : null;
-      status.textContent = winner ? (winner === store.me.id ? "You win! 🎉" : `${(store.partner?.display_name ?? "your partner")} wins!`)
-        : full ? "It's a draw 🤝" : s.turn === store.me.id ? `Your turn (${mark(store.me.id)})` : `${(store.partner?.display_name ?? "your partner")}'s turn…`;
-      if (winner === store.me.id && !s.celebrated) { burst("🎉", 10); s.celebrated = true; }
-      return h("div",
-        h("div.ttt", s.board.map((v, i) => h("button" + (win?.includes(i) ? ".win" : ""), {
-          onclick: () => {
-            if (v || winner || s.turn !== store.me.id) return;
-            const board = [...s.board]; board[i] = store.me.id;
-            const w = LINES.find(([a, b, c]) => board[a] && board[a] === board[b] && board[a] === board[c]);
-            const score = { ...s.score }; if (w) score[store.me.id] = (score[store.me.id] || 0) + 1;
-            update({ ...s, board, turn: store.partner?.id, score, celebrated: false });
-          },
-        }, v ? mark(v) : ""))),
-        h("p.center.muted", `You ${s.score[store.me.id] || 0} – ${s.score[store.partner?.id] || 0} ${(store.partner?.display_name ?? "your partner")}`));
-    });
-}
-
-// ── connect four ───────────────────────────────────────────────────────────
-function c4Winner(b) {
-  const at = (r, c) => (r >= 0 && r < 6 && c >= 0 && c < 7 ? b[r * 7 + c] : null);
-  for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) {
-    const v = at(r, c); if (!v) continue;
-    for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
-      const cells = [0, 1, 2, 3].map((k) => [r + dr * k, c + dc * k]);
-      if (cells.every(([rr, cc]) => at(rr, cc) === v)) return { v, cells: cells.map(([rr, cc]) => rr * 7 + cc) };
-    }
-  }
-  return null;
-}
-function connect4(view) {
-  return liveBoard(view, "c4",
-    (prev) => { const first = prev ? (prev.first === store.me.id ? store.partner?.id : store.me.id) : store.me.id; return { board: Array(42).fill(null), first, turn: first, score: prev?.score || {} }; },
-    (s, update, status) => {
-      const w = c4Winner(s.board);
-      const full = s.board.every(Boolean);
-      const color = (uid) => (uid === s.first ? "🟡" : "⚫");
-      status.textContent = w ? (w.v === store.me.id ? "Four in a row — you win! 🎉" : `${(store.partner?.display_name ?? "your partner")} wins!`)
-        : full ? "Board full — draw" : s.turn === store.me.id ? `Your turn ${color(store.me.id)}` : `${(store.partner?.display_name ?? "your partner")}'s turn…`;
-      const drop = (col) => {
-        if (w || s.turn !== store.me.id) return;
-        for (let r = 5; r >= 0; r--) {
-          if (!s.board[r * 7 + col]) {
-            const board = [...s.board]; board[r * 7 + col] = store.me.id;
-            const won = c4Winner(board);
-            const score = { ...s.score }; if (won) { score[store.me.id] = (score[store.me.id] || 0) + 1; burst("🎉", 10); }
-            update({ ...s, board, turn: store.partner?.id, score });
-            return;
+  const board = h("div.memory");
+  const drawTop = async () => clear(top).append(await scoreBoard("memory", { better: "low", field: "moves", label: "best (moves)" }));
+  await drawTop();
+  let timer;
+  const start = () => {
+    clearInterval(timer);
+    const deck = [...MEMORY_EMOJI].sort(() => Math.random() - .5).slice(0, 8);
+    const cards = [...deck, ...deck].sort(() => Math.random() - .5).map((e) => ({ e, open: false, done: false }));
+    let first = null, lock = false, moves = 0, found = 0, t0 = 0;
+    const secs = () => (t0 ? Math.floor((Date.now() - t0) / 1000) : 0);
+    const tick = () => { status.textContent = `Moves ${moves} · ${secs()}s`; };
+    tick();
+    clear(board);
+    cards.forEach((c, i) => {
+      const b = h("button", { type: "button", "aria-label": `card ${i + 1}`, onclick: async () => {
+        if (lock || c.open || c.done) return;
+        if (!t0) { t0 = Date.now(); timer = setInterval(tick, 1000); }   // the clock starts at the first card
+        c.open = true; b.classList.add("open"); b.textContent = c.e;
+        if (first === null) { first = i; return; }
+        moves++; tick();
+        const a = cards[first], ab = board.children[first];
+        if (a.e === c.e) {
+          a.done = c.done = true; ab.classList.add("done"); b.classList.add("done"); first = null; found++;
+          if (found === 8) {
+            clearInterval(timer);
+            const s = secs();
+            burst("🌟", 12);
+            status.textContent = `Done in ${moves} moves, ${s}s!`;
+            const best = await saveScore("memory", { moves, secs: s }, { better: "low", field: "moves", brag: `🃏 New best in Memory match: ${moves} moves (${s}s). Beat that!` });
+            if (best) toast("A new personal best!");
+            drawTop();
           }
+        } else {
+          lock = true;
+          setTimeout(() => { a.open = c.open = false; ab.classList.remove("open"); b.classList.remove("open"); ab.textContent = ""; b.textContent = ""; first = null; lock = false; }, 750);
         }
-      };
-      return h("div",
-        h("div.c4", s.board.map((v, i) => h("button" + (v ? (v === s.first ? ".p1" : ".p2") : "") + (w?.cells.includes(i) ? ".win" : ""), { onclick: () => drop(i % 7), "aria-label": `column ${(i % 7) + 1}` }))),
-        h("p.center.muted", `You ${s.score[store.me.id] || 0} – ${s.score[store.partner?.id] || 0} ${(store.partner?.display_name ?? "your partner")}`));
+      } });
+      board.append(b);
     });
+  };
+  view.append(top, h("div.spacer"), status, board, h("div.spacer"), h("div.center", h("button.btn", { type: "button", onclick: start }, glyph("repeat"), "Shuffle & play")));
+  start();
+  return () => clearInterval(timer);
 }
 
-// ── draw together ──────────────────────────────────────────────────────────
-function drawTogether(view) {
+// ── draw together (on your own, with your partner, or with a friend) ───────
+function drawTogether(view, params = []) {
   const canvas = h("canvas.draw-pad", { width: 900, height: 900 });
   const ctx = canvas.getContext("2d");
   ctx.lineCap = "round"; ctx.lineJoin = "round";
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 900, 900);
+  const wipe = () => { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 900, 900); };
+  wipe();
   let color = "#e8577a", size = 8, drawing = false, pts = [];
+  let friend = null;   // { gid, peer } while drawing with a friend
   const colors = ["#e8577a", "#2b2b2b", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ffffff"];
-  const stroke = (p, c, s) => { ctx.strokeStyle = c; ctx.lineWidth = s; ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (const q of p.slice(1)) ctx.lineTo(q[0], q[1]); if (p.length === 1) ctx.lineTo(p[0][0] + .1, p[0][1]); ctx.stroke(); };
-  const pos = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) * 900) / r.width, ((e.clientY - r.top) * 900) / r.height]; };
+  const stroke = (p, c, s) => {
+    if (!Array.isArray(p) || !p.length) return;
+    ctx.strokeStyle = /^#[0-9a-f]{6}$/i.test(c) ? c : "#2b2b2b"; ctx.lineWidth = Math.max(1, Math.min(40, Number(s) || 8));
+    ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (const q of p.slice(1)) ctx.lineTo(q[0], q[1]); if (p.length === 1) ctx.lineTo(p[0][0] + .1, p[0][1]); ctx.stroke();
+  };
+  const out = (msg) => {
+    if (friend) send({ t: "game", g: "draw", gid: friend.gid, type: "draw", ...msg });
+    else if (store.partner) send({ t: "draw", ...msg });
+  };
+  const pos = (e) => { const r = canvas.getBoundingClientRect(); return [Math.round(((e.clientX - r.left) * 900) / r.width), Math.round(((e.clientY - r.top) * 900) / r.height)]; };
   let lastSent = 0;
-  const flush = () => { if (pts.length) { send({ t: "draw", pts, color, size }); pts = pts.slice(-1); } };
+  const flush = () => { if (pts.length) { out({ pts, color, size }); pts = pts.slice(-1); } };
   canvas.addEventListener("pointerdown", (e) => { drawing = true; canvas.setPointerCapture(e.pointerId); pts = [pos(e)]; stroke(pts, color, size); });
   canvas.addEventListener("pointermove", (e) => {
     if (!drawing) return;
@@ -163,66 +213,51 @@ function drawTogether(view) {
   });
   const end = () => { if (drawing) { drawing = false; flush(); pts = []; } };
   canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
-  const palette = h("div.chips", colors.map((c) => h("button.chip", { style: { background: c, width: "34px", height: "34px", padding: 0, border: "2px solid var(--line)" }, onclick: () => { color = c; } })),
-    h("button.chip", { onclick: () => { size = size === 8 ? 20 : size === 20 ? 3 : 8; toast(`Brush ${size}`); } }, glyph("edit"), "Brush size"));
-  view.append(
-    h("div.row", { style: { justifyContent: "center", marginBottom: "10px" } },
-      h("button.btn.small.ghost", { onclick: () => invite("draw") }, glyph("share"), "Invite"),
-      h("button.btn.small.ghost", { onclick: () => { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 900, 900); send({ t: "draw", clear: true }); } }, glyph("delete"), "Clear"),
-      h("button.btn.small", { onclick: () => canvas.toBlob(async (b) => { try { await uploadPhoto(new File([b], "drawing.jpg", { type: "image/jpeg" }), { caption: "Our drawing 🎨", album: "Drawings", toChat: true }); toast("Saved to photos & chat"); } catch (e) { fail(e); } }, "image/jpeg", .9) }, glyph("download"), "Save")),
-    palette, h("div.spacer"), canvas,
-    h("p.center.muted", h("small", "Whatever you draw shows up on their screen live.")));
-  const off = bus.on("ws:draw", (m) => { if (m.clear) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 900, 900); } else if (m.pts?.length) stroke(m.pts, m.color, m.size); });
-  return off;
-}
-
-// ── memory ─────────────────────────────────────────────────────────────────
-async function memory(view) {
-  const scores = await loadItems("score");
-  const best = (pred) => scores.filter((s) => s.game === "memory" && pred(s)).sort((a, b) => a.moves - b.moves || a.secs - b.secs)[0];
-  const status = h("p.center");
-  const board = h("div.memory");
-  const top = h("div.grid2",
-    h("div.stat", h("b", best((s) => s.user_id === store.me.id)?.moves ?? "—"), h("small", "your best (moves)")),
-    store.partner ? h("div.stat", h("b", best((s) => s.user_id !== store.me.id)?.moves ?? "—"), h("small", `${store.partner.display_name}'s best`))
-      : h("div.stat", h("b", scores.filter((s) => s.game === "memory" && s.user_id === store.me.id).length), h("small", "games finished")));
-  let timer;
-  const start = () => {
-    clearInterval(timer);
-    const deck = [...MEMORY_EMOJI].sort(() => Math.random() - .5).slice(0, 8);
-    const cards = [...deck, ...deck].sort(() => Math.random() - .5).map((e) => ({ e, open: false, done: false }));
-    let first = null, lock = false, moves = 0, found = 0;
-    const t0 = Date.now();
-    const tick = () => { status.textContent = `Moves ${moves} · ${Math.floor((Date.now() - t0) / 1000)}s`; };
-    timer = setInterval(tick, 1000); tick();
-    clear(board);
-    cards.forEach((c, i) => {
-      const b = h("button", { onclick: async () => {
-        if (lock || c.open || c.done) return;
-        c.open = true; b.classList.add("open");
-        if (first === null) { first = i; return; }
-        moves++; tick();
-        const a = cards[first], ab = board.children[first];
-        if (a.e === c.e) {
-          a.done = c.done = true; ab.classList.add("done"); b.classList.add("done"); first = null; found++;
-          if (found === 8) {
-            clearInterval(timer);
-            const secs = Math.floor((Date.now() - t0) / 1000);
-            burst("🌟", 12);
-            status.textContent = `Done in ${moves} moves, ${secs}s!`;
-            try { await addItem("score", { game: "memory", moves, secs }); if (store.partner) post("/api/messages", { kind: "text", body: `🃏 I finished Memory match in ${moves} moves (${secs}s). Beat that!` }).catch(() => {}); } catch (e) { fail(e); }
-          }
-        } else {
-          lock = true;
-          setTimeout(() => { a.open = c.open = false; ab.classList.remove("open"); b.classList.remove("open"); first = null; lock = false; }, 700);
-        }
-      } }, c.e);
-      board.append(b);
-    });
+  const sizeLabel = h("span", "Brush");
+  const palette = h("div.chips", colors.map((c) => h("button.chip.swatch", { type: "button", "aria-label": `colour ${c}`, style: { background: c }, onclick: (e) => { color = c; palette.querySelectorAll(".swatch").forEach((x) => x.classList.toggle("on", x === e.currentTarget)); } })),
+    h("button.chip", { type: "button", onclick: () => { size = size === 8 ? 20 : size === 20 ? 3 : 8; sizeLabel.textContent = `Brush ${size}`; } }, glyph("edit"), sizeLabel));
+  palette.querySelector(".swatch")?.classList.add("on");
+  const who = h("p.center.muted", h("small", ""));
+  const setWho = () => { who.firstChild.textContent = friend ? `Drawing live with ${friend.peer?.name || "your friend"}.` : store.partner ? `Whatever you draw shows up on ${store.partner.display_name}'s screen live.` : "Draw on your own, or invite a friend to draw with you."; };
+  setWho();
+  const inviteFriend = async () => {
+    const f = await pickFriend("Draw with a friend");
+    if (!f) return;
+    friend = { gid: null, peer: f };
+    send({ t: "game", g: "draw", type: "invite", to: f.id });
+    toast(`Invite sent to ${f.name}`); setWho();
   };
-  view.append(top, h("div.spacer"), status, board, h("div.spacer"), h("div.center", h("button.btn", { onclick: start }, "Shuffle & play")));
-  start();
-  return () => clearInterval(timer);
+  view.append(
+    h("div.row", { style: { justifyContent: "center", marginBottom: "10px", flexWrap: "wrap", gap: "8px" } },
+      store.partner ? h("button.btn.small.ghost", { type: "button", onclick: () => { send({ t: "game", g: "draw", type: "invite" }); toast("Invite sent"); } }, glyph("heart"), "Invite") : null,
+      h("button.btn.small.ghost", { type: "button", onclick: inviteFriend }, glyph("friends"), "Friend"),
+      h("button.btn.small.ghost", { type: "button", onclick: () => { wipe(); out({ clear: true }); } }, glyph("delete"), "Clear"),
+      h("button.btn.small", { type: "button", onclick: () => canvas.toBlob(async (b) => { try { await uploadPhoto(new File([b], "drawing.jpg", { type: "image/jpeg" }), { caption: "Our drawing 🎨", album: "Drawings", toChat: !!store.partner }); toast("Saved to photos"); } catch (e) { fail(e); } }, "image/jpeg", .9) }, glyph("download"), "Save")),
+    palette, h("div.spacer"), canvas, who);
+  const onStroke = (m) => { if (m.clear) wipe(); else if (m.pts?.length) stroke(m.pts, m.color, m.size); };
+  const offs = [
+    bus.on("ws:draw", (m) => { if (!friend) onStroke(m); }),
+    bus.on("ws:game", (m) => {
+      if (m.g !== "draw") return;
+      if (m.type === "invited" && friend && !friend.gid && m.to === friend.peer.id) { friend.gid = m.gid; return; }
+      if (m.type === "unavailable" && friend && m.to === friend.peer.id) { toast(`Can't invite ${friend.peer.name} right now`); friend = null; setWho(); return; }
+      if (!m.gid) return;
+      if (friend && m.gid === friend.gid && m.from === friend.peer.id) {
+        if (m.type === "draw") onStroke(m);
+        else if (m.type === "hello") toast(`${friend.peer.name} joined`);
+        else if (m.type === "decline") toast(`${friend.peer.name} can't draw right now`);
+        else if (m.type === "bye") toast(`${friend.peer.name} left`);
+      }
+    }),
+  ];
+  // opened from a friend's invite: draw with them
+  if (params[0] === "f" && params[1]) {
+    friend = { gid: params[1], peer: null };
+    const off = bus.on("ws:game", (m) => { if (m.gid === params[1] && m.peer && !friend.peer) { friend.peer = m.peer; setWho(); off(); } });
+    offs.push(off);
+    send({ t: "game", g: "draw", gid: params[1], type: "hello" });
+  }
+  return () => { if (friend?.gid) send({ t: "game", g: "draw", gid: friend.gid, type: "bye" }); offs.forEach((f) => f()); };
 }
 
 // ── would you rather ───────────────────────────────────────────────────────
@@ -233,7 +268,7 @@ async function wouldYouRather(view) {
     const theirs = new Map(answers.filter((a) => a.user_id !== store.me.id).map((a) => [a.q, a]));
     const both = [...mineA.keys()].filter((q) => theirs.has(q));
     const same = both.filter((q) => mineA.get(q).pick === theirs.get(q).pick).length;
-    let i = WOULD_YOU_RATHER.findIndex((_, k) => !mineA.has(k));
+    const i = WOULD_YOU_RATHER.findIndex((_, k) => !mineA.has(k));
     clear(view).append(
       h("div.grid2", store.partner ? h("div.stat", h("b", both.length ? `${Math.round((100 * same) / both.length)}%` : "—"), h("small", "you agree")) : null, h("div.stat", h("b", `${mineA.size}/${WOULD_YOU_RATHER.length}`), h("small", "answered"))),
       h("div.spacer"),
@@ -241,7 +276,7 @@ async function wouldYouRather(view) {
         const [a, b] = WOULD_YOU_RATHER[i];
         const t = theirs.get(i);
         return h("div.card", h("h2.center", "Would you rather…"),
-          h("div.choice", [a, b].map((opt, k) => h("button", { onclick: async () => {
+          h("div.choice", [a, b].map((opt, k) => h("button", { type: "button", onclick: async () => {
             try { await addItem("answer", { game: "wyr", q: i, pick: k }); if (t) toast(t.pick === k ? `💞 ${(store.partner?.display_name ?? "your partner")} picked the same!` : `😮 ${(store.partner?.display_name ?? "your partner")} picked the other one`); draw(); } catch (e) { fail(e); }
           } }, opt))),
           h("p.center.muted", h("small", t ? `${(store.partner?.display_name ?? "your partner")} already answered this one — pick to see!` : "")));
@@ -271,87 +306,9 @@ function talkCards(view) {
   const decks = store.partner ? { Light: DAILY_QUESTIONS, Deep: DEEP, Fun: FUN } : { Light: forMe(DAILY_QUESTIONS), Fun: forMe(FUN) };
   let deck = "Light", q = "";
   const card = h("div.card.center", { style: { minHeight: "180px", display: "grid", placeItems: "center", fontSize: "1.25rem", fontWeight: 800 } });
-  const next = () => { const d = decks[deck]; q = d[Math.floor(Math.random() * d.length)]; card.textContent = q; };
-  const chips = h("div.chips", Object.keys(decks).map((k) => h("button.chip" + (k === deck ? ".on" : ""), { onclick: (e) => { deck = k; chips.querySelectorAll(".chip").forEach((c) => c.classList.remove("on")); e.target.classList.add("on"); next(); } }, k)));
+  const next = () => { const d = decks[deck]; let n = q; while (d.length > 1 && n === q) n = d[Math.floor(Math.random() * d.length)]; q = n; card.textContent = q; };
+  const chips = h("div.chips", Object.keys(decks).map((k) => h("button.chip" + (k === deck ? ".on" : ""), { type: "button", onclick: (e) => { deck = k; chips.querySelectorAll(".chip").forEach((c) => c.classList.remove("on")); e.currentTarget.classList.add("on"); next(); } }, k)));
   view.append(chips, h("div.spacer"), card,
-    h("div.grid2", h("button.btn.ghost", { onclick: () => post("/api/messages", { kind: "text", body: `💬 ${q}` }).then(() => toast(us("Sent to chat", "Saved to your notes"))).catch(fail) }, us("Ask in chat", "Save to notes")), h("button.btn", { onclick: next }, "Next card")));
+    h("div.grid2", h("button.btn.ghost", { type: "button", onclick: () => post("/api/messages", { kind: "text", body: `💬 ${q}` }).then(() => toast(us("Sent to chat", "Saved to your notes"))).catch(fail) }, us("Ask in chat", "Save to notes")), h("button.btn", { type: "button", onclick: next }, "Next card")));
   next();
-}
-
-
-// ── rock paper scissors (live) ─────────────────────────────────────────────
-// Both pick in secret; the picks show only when both are in.
-const RPS = { rock: ["✊", "scissors"], paper: ["✋", "rock"], scissors: ["✌️", "paper"] };
-function rockPaperScissors(view) {
-  return liveBoard(view, "rps",
-    (prev) => ({ picks: {}, score: prev?.score || {}, round: (prev?.round || 0) + 1 }),
-    (s, update, status) => {
-      const me = store.me.id, them = store.partner?.id, p = (store.partner?.display_name ?? "your partner");
-      const mine = s.picks[me], theirs = s.picks[them], both = mine && theirs;
-      const result = both ? (mine === theirs ? "draw" : RPS[mine][1] === theirs ? "win" : "lose") : null;
-      status.textContent = both ? { win: "You win this round! 🎉", lose: `${p} wins this round`, draw: "Same pick: a draw 🤝" }[result]
-        : mine ? `Waiting for ${p} to pick…` : theirs ? `${p} has picked: your move` : `Round ${s.round}: pick one`;
-      if (result === "win" && !s.celebrated) { burst("🎉", 8); s.celebrated = true; }
-      const pick = (k) => {
-        if (mine || both) return;
-        const picks = { ...s.picks, [me]: k }, score = { ...s.score };
-        if (theirs && k !== theirs) { const w = RPS[k][1] === theirs ? me : them; score[w] = (score[w] || 0) + 1; }
-        update({ ...s, picks, score, celebrated: false });
-      };
-      return h("div.rps",
-        h("div.rps-reveal", h("div", h("small", "You"), h("b", mine ? RPS[mine][0] : "❔")), h("span", "vs"),
-          h("div", h("small", p), h("b", both ? RPS[theirs][0] : theirs ? "✅" : "…"))),
-        both ? h("div.center", h("button.btn", { onclick: () => update({ picks: {}, score: s.score, round: s.round + 1 }) }, "Next round"))
-          : h("div.rps-picks", Object.entries(RPS).map(([k, [e]]) => h("button" + (mine === k ? ".on" : ""), { onclick: () => pick(k), disabled: !!mine, "aria-label": k }, e))),
-        h("p.center.muted", `You ${s.score[me] || 0} – ${s.score[them] || 0} ${p}`));
-    });
-}
-
-// ── guess my word (live, hangman-style) ────────────────────────────────────
-// One of you sets a secret word (+ a hint); the other guesses letters before the
-// hearts run out. Roles swap every round.
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-const HEARTS = 7;
-function guessMyWord(view) {
-  return liveBoard(view, "word",
-    (prev) => ({ setter: prev ? (prev.setter === store.me.id ? store.partner?.id : store.me.id) : store.me.id, word: "", hint: "", guessed: [], score: prev?.score || {} }),
-    (s, update, status) => {
-      const me = store.me.id, them = store.partner?.id, p = (store.partner?.display_name ?? "your partner");
-      const setting = s.setter === me;
-      if (!s.word) {
-        status.textContent = setting ? "Choose a secret word for them to guess" : `${p} is choosing a word…`;
-        if (!setting) return h("p.center.muted", "⏳");
-        const w = h("input", { type: "text", placeholder: "Secret word (letters only)", maxlength: 24, autocomplete: "off", autocapitalize: "characters" });
-        const hint = h("input", { type: "text", placeholder: "A hint (optional)", maxlength: 60 });
-        return h("form.stack", { onsubmit: (e) => {
-          e.preventDefault();
-          const word = w.value.toUpperCase().replace(/[^A-Z ]/g, "").trim();
-          if (word.replace(/ /g, "").length < 2) { toast("Use at least 2 letters"); return; }
-          update({ ...s, word, hint: hint.value.trim(), guessed: [] });
-        } }, w, hint, h("button.btn.block", { type: "submit" }, "Start the round"));
-      }
-      const wrong = s.guessed.filter((l) => !s.word.includes(l)).length;
-      const solved = [...s.word].every((c) => c === " " || s.guessed.includes(c));
-      const lost = wrong >= HEARTS, over = solved || lost;
-      const guesser = setting ? them : me;
-      status.textContent = solved ? (setting ? `${p} got it!` : "You got it! 🎉") : lost ? (setting ? `${p} ran out of hearts: you win this round` : "Out of hearts") : setting ? `${p} is guessing…` : "Guess a letter";
-      if (solved && !setting && !s.celebrated) { burst("🎉", 10); s.celebrated = true; }
-      const guess = (l) => {
-        if (setting || over || s.guessed.includes(l)) return;
-        const guessed = [...s.guessed, l], score = { ...s.score };
-        const nowSolved = [...s.word].every((c) => c === " " || guessed.includes(c));
-        const nowLost = guessed.filter((x) => !s.word.includes(x)).length >= HEARTS;
-        if (nowSolved) score[guesser] = (score[guesser] || 0) + 1;
-        if (nowLost) score[s.setter] = (score[s.setter] || 0) + 1;
-        update({ ...s, guessed, score, celebrated: false });
-      };
-      return h("div.word-game",
-        s.hint ? h("p.center", h("small", `Hint: ${s.hint}`)) : null,
-        h("div.word-slots", [...s.word].map((c) => h("span" + (c === " " ? ".gap" : ""), c === " " ? "" : (s.guessed.includes(c) || over || setting ? c : "")))),
-        h("p.center", "❤️".repeat(HEARTS - Math.min(wrong, HEARTS)) + "🤍".repeat(Math.min(wrong, HEARTS))),
-        over ? null : h("div.word-keys", LETTERS.map((l) => h("button" + (s.guessed.includes(l) ? (s.word.includes(l) ? ".hit" : ".miss") : ""),
-          { onclick: () => guess(l), disabled: setting || s.guessed.includes(l) }, l))),
-        over ? h("div.center", h("button.btn", { onclick: () => update({ setter: s.setter === me ? them : me, word: "", hint: "", guessed: [], score: s.score }) }, "Next round: swap roles")) : null,
-        h("p.center.muted", `You ${s.score[me] || 0} – ${s.score[them] || 0} ${p}`));
-    });
 }

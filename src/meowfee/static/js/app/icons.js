@@ -107,6 +107,20 @@ const PATHS = {
   cards: '<rect class="f" x="5" y="3.5" width="14" height="17" rx="2.2"/><path d="M9.8 9.6a2.2 2.2 0 1 1 3.1 2c-.6.3-.9.8-.9 1.4v.5"/><path d="M12 16.6h.01" stroke-width="2.6"/>',
   rps: '<circle class="f" cx="6.5" cy="6.8" r="2.6"/><circle class="f" cx="6.5" cy="17.2" r="2.6"/><path d="M8.7 8.3 20 16.5M8.7 15.7 20 7.5"/>',
   word: '<path d="M3.5 18.5 7.6 6.5l4.1 12M5 14.5h5.2"/><path d="M14.8 9.2a2.6 2.6 0 1 1 3.7 2.4c-.7.3-1 .9-1 1.5v.7"/><path d="M17.5 17.8h.01" stroke-width="2.6"/>',
+  chess: '<circle class="f" cx="12" cy="6.3" r="2.5"/><path class="f" d="M9.6 10.2h4.8l1.4 6.8H8.2z"/><path d="M8.6 10.2h6.8M6.5 20.5h11M7.4 17h9.2v3.5H7.4z"/>',
+  checkers: '<ellipse class="f" cx="12" cy="8.5" rx="7.5" ry="3"/><path d="M4.5 8.5v3c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-3M4.5 11.5v3.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-3.5"/>',
+  reversi: '<circle class="f" cx="8.6" cy="12" r="5.6"/><circle cx="15.4" cy="12" r="5.6"/>',
+  gomoku: '<path d="M3.5 4.5h17M3.5 19.5h17"/><circle class="f" cx="4.6" cy="12" r="1.7"/><circle class="f" cx="8.3" cy="12" r="1.7"/><circle class="f" cx="12" cy="12" r="1.7"/><circle class="f" cx="15.7" cy="12" r="1.7"/><circle class="f" cx="19.4" cy="12" r="1.7"/>',
+  dots: '<path class="f" d="M5 5h7v7H5z"/><path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01" stroke-width="2.8"/>',
+  congkak: '<path class="f" d="M2.5 10h19l-1.8 5.6a2.2 2.2 0 0 1-2.1 1.5H6.4a2.2 2.2 0 0 1-2.1-1.5z"/><circle cx="8" cy="13.4" r="1.1"/><circle cx="12" cy="13.4" r="1.1"/><circle cx="16" cy="13.4" r="1.1"/><path d="M9 6.8h.01M12 5.8h.01M15 6.8h.01" stroke-width="2.6"/>',
+  battleship: '<path class="f" d="M3 13h18l-2.6 5H5.6z"/><path d="M7 13V9.8h8.5V13M11 9.8V5.5l4 1.8-4 1.6M2.5 21c1.6 0 1.6-.9 3.2-.9s1.6.9 3.2.9 1.6-.9 3.2-.9 1.6.9 3.2.9 1.6-.9 3.2-.9 1.6.9 3.2.9"/>',
+  snakes: '<path d="M16.8 5.2c-2.3-1.4-6.3-.9-6.5 1.8-.2 2.9 6.4 3.1 6.1 6.9-.3 3.6-6.8 3.9-9.9 1.6"/><path d="M6.5 15.5 4.2 17l2.6 1"/><circle class="f" cx="18" cy="6.2" r="1.9"/>',
+  ludo: '<path class="f" d="M9 3.5h6V9h5.5v6H15v5.5H9V15H3.5V9H9z"/><path d="M12 3.5V9M12 15v5.5M3.5 12H9M15 12h5.5"/><circle cx="12" cy="12" r="1.4"/>',
+  scramble: '<rect class="f" x="3" y="3.5" width="8" height="8" rx="1.8"/><rect class="f" x="13" y="12.5" width="8" height="8" rx="1.8"/><path d="M14 4.5h3.5a2 2 0 0 1 2 2V9M10 19.5H6.5a2 2 0 0 1-2-2V15M17.5 7.5l2 2 2-2M6.5 16.5l-2-2-2 2"/>',
+  trivia: '<path class="f" d="M5 16a7 7 0 0 1 14 0z"/><path d="M3.5 16h17v3.5h-17zM12 8.8V6.5M8.6 5.3 7.6 3.8M15.4 5.3l1-1.5"/>',
+  sudoku: '<rect class="f" x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/><path d="M6.4 6.4h.01M17.6 12h.01M12 17.6h.01" stroke-width="2.6"/>',
+  g2048: '<rect class="f" x="3.5" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.8"/><rect class="f" x="13" y="13" width="7.5" height="7.5" rx="1.8"/><path d="M15.5 7.2h2.5M5.9 16.7h2.6"/>',
+  mines: '<circle class="f" cx="10.5" cy="13.5" r="6.5"/><path d="M15.2 8.8 17.6 6.4M18.8 3.6v1.6M21.2 6h-1.6M20.6 4.2l-1.1 1.1M8 11a2.8 2.8 0 0 1 2.5-1.5"/>',
 
   // ── chat bar ──
   attach: '<path d="m19.5 11.5-7.2 7.2a4.5 4.5 0 0 1-6.4-6.4l7.6-7.6a3 3 0 0 1 4.2 4.2l-7.5 7.5a1.5 1.5 0 0 1-2.1-2.1l6.9-6.9"/>',
@@ -242,6 +256,9 @@ export const ICON_EMOJI = {
   fuel: "⛽", toilets: "🚻", parking: "🅿️", ev: "🔌", ferry: "⛴️", road: "🛣️", "arrow-up": "⬆️", "arrow-down": "⬇️", stop: "📍",
   attach: "📎", camera: "📷", phone: "📞", leave: "🚪", video: "🎥", moods: "😊",
   sun: "☀️", thermo: "🌡️", flag: "🎌", slideshow: "▶️", "chevron-up": "ˆ",
+  ttt: "⭕", c4: "🟡", draw: "🎨", memory: "🃏", wyr: "🤔", cards: "💬", rps: "✊", word: "🔤",
+  chess: "♟️", checkers: "⛀", reversi: "⚫", gomoku: "⚪", dots: "🔲", congkak: "🫘", battleship: "🚢", snakes: "🐍", ludo: "🎲",
+  scramble: "🔀", trivia: "❓", sudoku: "🔢", g2048: "🧩", mines: "💣",
 };
 
 export const ICON_NAMES = Object.keys(PATHS);
@@ -268,7 +285,7 @@ export const ICON_CATS = {
   body: ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"],
   words: ["diary", "memos", "moods"],
   day: ["weather", "news", "media", "outfit", "alarms"],
-  play: ["pet", "ttt", "c4", "draw", "memory", "wyr", "cards", "rps", "word"],
+  play: ["pet", "ttt", "c4", "draw", "memory", "wyr", "cards", "rps", "word", "chess", "checkers", "reversi", "gomoku", "dots", "congkak", "battleship", "snakes", "ludo", "scramble", "trivia", "sudoku", "g2048", "mines"],
 };
 const CAT_OF = Object.fromEntries(Object.entries(ICON_CATS).flatMap(([c, ks]) => ks.map((k) => [k, c])));
 export const ICON_STYLES = ["line", "soft", "emoji"];
