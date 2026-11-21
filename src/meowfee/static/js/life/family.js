@@ -3,16 +3,25 @@
 // a list. Each person shows how they're related to you (mother, cousin, sister-in-law…).
 // Stored as "relative" items, linked by their parents and partners; children and
 // siblings follow from those links. Shared with your partner, like your other plans.
-import { h, store, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, removeItem, trustedHTML, esc } from "../core.js";
+// Each person can have a phone number, videos and voice recordings, and a link to one of
+// your friends; a whole tree can be imported from a Word file (read on the server).
+import { h, store, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, removeItem, trustedHTML, esc, api, post } from "../core.js";
 import { toolPage, sectionKey, empty, button, list as klist, row } from "../ui/kit.js";
 import { uploadChatFile, compressImage } from "../chat/media.js";
+import { startRecording, voicePlayer } from "../chat/voice.js";
+import { clock } from "../chat/format.js";
+import { plainIcon } from "../app/icons.js";
+import { sapi, post as socialPost, chatHref, avatar as friendAvatar } from "../community/shared.js";
 
 const SECTIONS = [{ key: "tree", label: "Tree", icon: "tree", cat: "us" }, { key: "list", label: "Everyone", icon: "users", cat: "us" }];
 const W = 132, HGT = 84, GAP = 26, PGAP = 18, VGAP = 70;
 const year = (d) => (d ? String(d).slice(0, 4) : "");
-const lifespan = (p) => (p.born || p.died ? `${year(p.born) || "?"}${p.died ? `–${year(p.died)}` : ""}` : "");
+// "<1910" (before), ">2000" (after), "c.1950" (about): years from old family records
+const bornYear = (p) => (p.born ? `${p.born_approx === "~" ? "c." : p.born_approx || ""}${year(p.born)}` : "");
+const lifespan = (p) => (p.born || p.died ? `${bornYear(p) || "?"}${p.died ? `–${year(p.died)}` : ""}` : "");
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 function ageOf(p) {
-  if (!p.born) return null;
+  if (!p.born || p.born_approx === "<" || p.born_approx === ">") return null;
   const end = p.died ? new Date(p.died.length === 4 ? `${p.died}-07-01` : p.died) : new Date();
   const b = new Date(p.born.length === 4 ? `${p.born}-07-01` : p.born);
   const a = Math.floor((end - b) / 31557600000);
@@ -163,13 +172,14 @@ export async function family(params, state, draw) {
   const add = () => editSheet(null, ctx, {});
   if (!people.length) {
     return toolPage({ tool: "family", sections: SECTIONS, current: key, cls: "life-tool family" },
-      empty({ icon: "tree", title: "Start your family tree", text: "Begin with yourself, then add your parents, partner, children and siblings. Add photos, birthdays and places.",
-        action: { label: "Start with me", onclick: () => editSheet(null, ctx, { me: true, name: store.me.display_name, gender: { female: "f", male: "m" }[store.me.profile?.gender] || null }) } }));
+      h("div.stack", empty({ icon: "tree", title: "Start your family tree", text: "Begin with yourself, then add your parents, partner, children and siblings. Add photos, birthdays and places.",
+        action: { label: "Start with me", onclick: () => editSheet(null, ctx, { me: true, name: store.me.display_name, gender: { female: "f", male: "m" }[store.me.profile?.gender] || null }) } }),
+      h("div.center", button("Import from Word", () => importWord(ctx), { icon: "doc" }))));
   }
   const body = key === "list" ? listView(ctx) : treeView(ctx, state);
   return toolPage({ tool: "family", sections: SECTIONS, current: key, cls: "life-tool family" },
     h("div.stack", h("div.row.between.wrap", h("small.muted", `${people.length} ${people.length === 1 ? "person" : "people"}${me ? "" : " · tap someone and choose “This is me” to see how everyone's related to you"}`),
-      button("Add someone", add, { icon: "add", kind: "" })), body));
+      h("div.row.wrap", button("Import from Word", () => importWord(ctx), { icon: "doc" }), button("Add someone", add, { icon: "add", kind: "" }))), body));
 }
 
 function treeView(ctx, state) {
@@ -244,7 +254,10 @@ function personSheet(p, ctx) {
       h("div.ft-head", avatarOf(p, "xl"), h("div", h("h2.no-i18n", p.name), h("p.muted", [rel.get(p.id), lifespan(p), age != null ? (p.died ? `lived ${age} years` : `${age} years old`) : null].filter(Boolean).join(" · ")),
         p.place ? h("small.muted.no-i18n", `📍 ${p.place}`) : null)),
       p.note ? h("p.no-i18n.ft-note", p.note) : null,
+      phoneRow(p),
       link(g.parents(p.id), "Parents"), link([...g.partners.get(p.id)], "Partners"), link(g.siblings(p.id), "Siblings"), link(g.kids.get(p.id), "Children"),
+      p.kids_total && g.kids.get(p.id).length < p.kids_total ? h("small.muted", `${g.kids.get(p.id).length} of ${p.kids_total} children are in the tree so far`) : null,
+      extrasOf(p, () => close()),
       h("b", "Add"),
       h("div.chips",
         g.parents(p.id).length < 2 ? h("button.chip", { type: "button", onclick: () => { close(); editSheet(null, ctx, { childOf: p }); } }, "+ Parent") : null,
@@ -266,13 +279,14 @@ function personSheet(p, ctx) {
 function editSheet(p, ctx, how) {
   const title = p ? `Edit ${p.name}` : how.me ? "You" : how.childOf ? `${how.childOf.name}'s parent` : how.partnerOf ? `${how.partnerOf.name}'s partner` : how.parentOf ? `${how.parentOf.name}'s child` : how.siblingOf ? `${how.siblingOf.name}'s sibling` : "Add someone";
   sheet(title, (close) => {
-    const st = { name: p?.name || how.name || "", gender: p?.gender ?? how.gender ?? null, born: p?.born || "", died: p?.died || "", place: p?.place || "", note: p?.note || "", photo: p?.photo || "", me: p?.me ?? !!how.me };
+    const st = { name: p?.name || how.name || "", gender: p?.gender ?? how.gender ?? null, born: p?.born ? `${p.born_approx || ""}${p.born}` : "", died: p?.died || "", place: p?.place || "", phone: p?.phone || "", note: p?.note || "", photo: p?.photo || "", me: p?.me ?? !!how.me };
     const name = h("input.no-i18n", { value: st.name, maxlength: 80, placeholder: "Name" });
     const gbox = h("div.chips");
     const paintG = () => gbox.replaceChildren(...[["f", "Female"], ["m", "Male"], ["x", "Other"]].map(([k, l]) => h("button.chip" + (st.gender === k ? ".on" : ""), { type: "button", onclick: () => { st.gender = st.gender === k ? null : k; paintG(); } }, l)));
     paintG();
-    const dateIn = (k, ph) => { const i = h("input", { value: st[k], placeholder: ph, maxlength: 10, inputmode: "numeric", "aria-label": ph }); i.addEventListener("input", () => { st[k] = i.value.trim(); }); return i; };
+    const dateIn = (k, ph) => { const i = h("input", { value: st[k], placeholder: ph, maxlength: k === "born" ? 18 : 10, inputmode: k === "born" ? "text" : "numeric", "aria-label": ph }); i.addEventListener("input", () => { st[k] = i.value.trim(); }); return i; };
     const place = h("input.no-i18n", { value: st.place, maxlength: 80, placeholder: "Place (born in, lives in)" });
+    const phone = h("input.no-i18n", { value: st.phone, maxlength: 30, type: "tel", inputmode: "tel", autocomplete: "off", placeholder: "Phone (optional), e.g. +60 12 345 6789", "aria-label": "Phone" });
     const note = h("textarea.no-i18n", { rows: 3, maxlength: 1000, placeholder: "Notes: stories, job, what they're like" }); note.value = st.note;
     const me = h("input", { type: "checkbox", checked: st.me });
     const photoPrev = h("span.ft-photo-prev", st.photo ? h("img", { src: `/media/${st.photo}`, alt: "" }) : "📷");
@@ -282,10 +296,16 @@ function editSheet(p, ctx, how) {
       try { toast("Uploading…", { ms: 1200 }); const small = await compressImage(f, 600).catch(() => f); const up = await uploadChatFile(small, "photo.jpg"); st.photo = up.file; photoPrev.replaceChildren(h("img", { src: `/media/${up.file}`, alt: "" })); } catch (e) { fail(e); }
     });
     const save = async () => {
-      st.name = name.value.trim(); st.place = place.value.trim(); st.note = note.value.trim(); st.me = me.checked;
+      st.name = name.value.trim(); st.place = place.value.trim(); st.note = note.value.trim(); st.me = me.checked; st.phone = phone.value.trim();
       if (!st.name) return toast("Add a name");
-      const bad = [st.born, st.died].find((d) => d && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(d));
-      if (bad) return toast("Dates as a year (1965) or a date (1965-04-21)");
+      // "<1910", "before 1910", "c. 1950", "~1950": roughly, as old records often are
+      const bm = st.born.match(/^(<|>|~|c\.?|ca\.?|about|before|after)?\s*(\d{4}(-\d{2}(-\d{2})?)?)$/i);
+      if (st.born && !bm) return toast("Born: a year (1965), a date (1965-04-21) or roughly (<1910, c. 1950)");
+      if (st.died && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(st.died)) return toast("Dates as a year (1965) or a date (1965-04-21)");
+      if (st.phone && !/^\+?[\d\s\-().]{3,30}$/.test(st.phone)) return toast("Phone: digits, spaces and + only");
+      const pre = (bm?.[1] || "").toLowerCase();
+      st.born_approx = pre === "<" || pre === "before" ? "<" : pre === ">" || pre === "after" ? ">" : pre ? "~" : "";
+      st.born = bm ? bm[2] : "";
       try {
         if (st.me) for (const q of ctx.people) if (q.me && q.id !== p?.id && q.user_id === store.me.id) await saveItem("relative", q.id, { me: false });
         if (p) { await saveItem("relative", p.id, st); close(); ctx.draw(); return; }
@@ -307,8 +327,170 @@ function editSheet(p, ctx, how) {
     setTimeout(() => name.focus(), 60);
     return h("div.stack",
       h("div.ft-edit-top", h("button.ft-photo", { type: "button", onclick: () => fileIn.click(), "aria-label": "Photo" }, photoPrev), h("div.grow.stack", name, gbox)),
-      h("div.grid2", h("label.field", h("span", "Born"), dateIn("born", "1965 or 1965-04-21")), h("label.field", h("span", "Died"), dateIn("died", "leave empty if alive"))),
-      place, note, h("label.row", me, h("span", "This is me")), fileIn,
+      h("div.grid2", h("label.field", h("span", "Born"), dateIn("born", "1965, 1965-04-21 or <1910")), h("label.field", h("span", "Died"), dateIn("died", "leave empty if alive"))),
+      place, phone, note, h("label.row", me, h("span", "This is me")), fileIn,
       h("button.btn.block", { type: "button", onclick: save }, p ? "Save" : "Add"));
+  });
+}
+
+// ── phone, friend, videos and voice recordings on a person ─────────────────
+function phoneRow(p) {
+  if (!p.phone) return null;
+  const digits = p.phone.replace(/[^\d+]/g, ""), wa = digits.replace(/^\+/, "");
+  return h("div.row.wrap.ft-phone",
+    h("a.btn.small.ghost.no-i18n", { href: `tel:${digits}`, "aria-label": `Call ${p.phone}` }, plainIcon("phone"), " ", p.phone),
+    wa.length >= 7 ? h("a.btn.small.ghost", { href: `https://wa.me/${wa}`, target: "_blank", rel: "noopener noreferrer" }, plainIcon("chat"), " WhatsApp") : null);
+}
+
+function extrasOf(p, closeSheet) {
+  const box = h("div.stack.ft-extras");
+  const save = async (patch) => {
+    try { const item = await saveItem("relative", p.id, patch); Object.assign(p, item); paint(); return true; } catch (e) { fail(e); return false; }
+  };
+  const friendBox = h("div.ft-friend-box");
+  const mediaList = h("div.stack.ft-media-list");
+  const paint = () => { paintFriend(p, friendBox, save, closeSheet); paintMedia(p, mediaList, save); };
+  const fileIn = h("input.hidden", { type: "file", accept: "audio/*,video/*" });
+  fileIn.addEventListener("change", async () => {
+    const f = fileIn.files[0]; fileIn.value = ""; if (!f) return;
+    const video = (f.type || "").startsWith("video/") || /\.(mp4|mov|webm)$/i.test(f.name);
+    if (!video && !(f.type || "").startsWith("audio/") && !/\.(mp3|m4a|aac|wav|ogg|weba|opus)$/i.test(f.name)) return toast("Choose an audio or video file");
+    try {
+      toast("Uploading…", { ms: 1500 });
+      const up = await uploadChatFile(f, f.name, null, { private: !!p.private });
+      const title = f.name.replace(/\.[^.]+$/, "").slice(0, 80);
+      if (await save({ media: [...(p.media || []), { file: up.file, kind: video ? "video" : "voice", title }] })) toast(video ? "Video added" : "Recording added");
+    } catch (e) { fail(e); }
+  });
+  const record = () => recordSheet(async ({ blob, duration, peaks }) => {
+    if (!blob.size) return toast("Nothing was recorded");
+    try {
+      const ext = { "audio/ogg": "ogg", "audio/mp4": "m4a" }[blob.type] || "weba";
+      const up = await uploadChatFile(blob, `voice.${ext}`, null, { private: !!p.private });
+      if (await save({ media: [...(p.media || []), { file: up.file, kind: "voice", duration: Math.round(duration * 10) / 10, peaks }] })) toast("Recording added");
+    } catch (e) { fail(e); }
+  });
+  paint();
+  return h("div.stack", friendBox,
+    h("b", "Videos and voice"), mediaList,
+    h("div.row.wrap", button("Record", record, { icon: "mic" }), button("Add a video or audio file", () => fileIn.click(), { icon: "video" }), fileIn));
+}
+
+function paintMedia(p, box, save) {
+  const media = p.media || [];
+  if (!media.length) { box.replaceChildren(h("small.muted", "Keep their voice and stories: record a voice note, or add videos and audio files.")); return; }
+  box.replaceChildren(...media.map((m) => {
+    const src = `/media/${m.file}`;
+    const player = m.kind === "video"
+      ? h("video.ft-video", { src, controls: true, preload: "metadata", playsinline: true })
+      : voicePlayer({ meta: { peaks: m.peaks || [], duration: m.duration || 0 } }, { getSrc: () => src, mine: true });
+    const del = h("button.icon-btn", { type: "button", "aria-label": m.kind === "video" ? "Delete video" : "Delete recording", title: "Delete", onclick: async () => {
+      if (!(await confirmBox(m.kind === "video" ? "Delete this video?" : "Delete this recording?", { danger: true, ok: "Delete" }))) return;
+      await save({ media: (p.media || []).filter((x) => x.file !== m.file) });
+    } }, plainIcon("delete"));
+    return h("div.ft-media", h("div.row.between", h("small.muted.no-i18n", m.title || (m.kind === "video" ? "Video" : "Voice recording")), del), player);
+  }));
+}
+
+async function paintFriend(p, box, save, closeSheet) {
+  const link = button("Link to a friend", () => pickFriend((f) => save({ friend: f.id })), { icon: "link" });
+  if (!p.friend) { box.replaceChildren(link); return; }
+  box.replaceChildren(h("small.muted", "Linked to a friend…"));
+  let info = null;
+  try { info = (await api("/api/family/friends")).friends[String(p.friend)] || null; } catch {}
+  const unlink = button("Unlink", async () => { if (await confirmBox("Unlink this friend from them?", { ok: "Unlink" })) save({ friend: null }); }, { icon: "close" });
+  if (!info) { box.replaceChildren(h("div.row.between.wrap", h("small.muted", "Linked to someone who isn't on the friends list any more."), unlink)); return; }
+  const message = info.chat ? button("Message", async () => {
+    try { const c = await socialPost(`/chats/dm/${info.id}`); closeSheet(); location.hash = chatHref(c.id); } catch (e) { fail(e); }
+  }, { icon: "chat", kind: "" }) : null;
+  box.replaceChildren(h("div.ft-friend", friendAvatar(info), h("div.grow", h("b.no-i18n", info.name), h("small.muted.no-i18n", ` @${info.username}`)), h("div.row", message, unlink)));
+}
+
+function pickFriend(onPick) {
+  sheet("Link to a friend", (close) => {
+    const body = h("div.stack", h("small.muted", "Loading your friends…"));
+    sapi("/friends").then((fr) => {
+      if (!fr.friends.length) {
+        body.replaceChildren(h("p.muted", "No friends yet. Add them in Friends; once they accept, you can link them here."),
+          button("Go to Friends", () => { close(); location.hash = "#/friends/add"; }, { icon: "users", kind: "" }));
+        return;
+      }
+      body.replaceChildren(h("small.muted", "Pick who this is. Only your accepted friends are listed."),
+        klist(fr.friends.map((f) => row({ lead: friendAvatar(f), title: h("span.no-i18n", f.name), sub: h("span.no-i18n", `@${f.username}`), onclick: () => { close(); onPick(f); } }))));
+    }).catch((e) => body.replaceChildren(h("p.muted", e.message)));
+    return body;
+  });
+}
+
+function recordSheet(onDone) {
+  let rec = null, closed = false, saved = false;
+  sheet("Record a voice note", (close) => {
+    const time = h("b.ft-rec-time", "0:00");
+    const bars = h("div.wave.ft-rec-wave");
+    const stop = h("button.btn.block", { type: "button", disabled: true, onclick: async () => {
+      if (!rec) return;
+      saved = true; stop.disabled = true;
+      const r = await rec.stop(); close(); onDone(r);
+    } }, plainIcon("stop"), " Stop and save");
+    startRecording((t, levels) => { time.textContent = clock(t); bars.replaceChildren(...levels.slice(-40).map((l) => h("i.on", { style: { height: `${Math.max(8, l)}%` } }))); })
+      .then((r) => { if (closed) r.cancel(); else { rec = r; stop.disabled = false; } })
+      .catch((e) => { close(); fail(e); });
+    return h("div.stack.center.ft-rec", h("p.muted", "Recording… speak close to the microphone."), time, bars, stop,
+      h("button.btn.line.block", { type: "button", onclick: () => close() }, "Cancel"));
+  }, { onClose: () => { closed = true; if (!saved) rec?.cancel(); } });
+}
+
+// ── import from Word ────────────────────────────────────────────────────────
+function importWord(ctx) {
+  const input = h("input", { type: "file", accept: `.docx,${DOCX}` });
+  input.addEventListener("change", async () => {
+    const f = input.files[0]; if (!f) return;
+    if (!/\.docx$/i.test(f.name) && f.type !== DOCX) return toast("Choose a Word file (.docx)");
+    try { previewSheet(await api("/api/family/import", { method: "POST", raw: f, type: DOCX, label: "Reading your family tree" }), ctx); } catch (e) { fail(e); }
+  });
+  input.click();
+}
+
+function previewSheet(prev, ctx) {
+  const by = new Map(prev.people.map((p) => [p.key, p]));
+  const skip = new Set();
+  const gens = [...new Set(prev.people.map((p) => p.gen))].sort((a, b) => a - b);
+  const nameOf = (k) => by.get(k)?.name || "";
+  sheet("Import from Word", (close) => {
+    const go = h("button.btn.block", { type: "button" });
+    const paintGo = () => {
+      const n = prev.people.filter((p) => !p.exists && !skip.has(p.key)).length;
+      go.textContent = n ? `Add ${n} ${n === 1 ? "person" : "people"} to the tree` : "Add the links to the tree";
+      go.disabled = prev.people.every((p) => skip.has(p.key));
+    };
+    go.addEventListener("click", async () => {
+      go.disabled = true;
+      try {
+        const r = await post("/api/family/import/confirm", { people: prev.people.map((p) => ({ ...p, skip: skip.has(p.key) })) });
+        close();
+        toast(r.created ? `Added ${r.created} ${r.created === 1 ? "person" : "people"}${r.matched ? ` (${r.matched} already there)` : ""}` : "Everyone was already in your tree; links updated");
+        await loadItems("relative", true); ctx.draw();
+      } catch (e) { fail(e); paintGo(); }
+    });
+    const personRow = (p) => {
+      const cb = h("input", { type: "checkbox", checked: true, "aria-label": `Include ${p.name}` });
+      cb.addEventListener("change", () => { if (cb.checked) skip.delete(p.key); else skip.add(p.key); paintGo(); });
+      const sub = [
+        bornYear(p) ? `born ${bornYear(p)}` : null, p.died ? `died ${year(p.died)}` : null,
+        p.spouse_of ? `spouse of ${nameOf(p.spouse_of)}` : p.parents.length ? `child of ${p.parents.map(nameOf).join(" & ")}` : null,
+        p.phone ? `☎ ${p.phone}` : null, p.place || null,
+      ].filter(Boolean).join(" · ");
+      return h("label.ft-imp-row", cb, h("span.grow", h("b.no-i18n", p.name), p.exists ? h("span.chip.small.ft-imp-have", "Already in your tree") : null, sub ? h("small.muted.no-i18n", sub) : null));
+    };
+    paintGo();
+    return h("div.stack.ft-import",
+      h("p", prev.title ? h("b.no-i18n", prev.title) : null, prev.title ? h("br") : null,
+        `${prev.people.length} ${prev.people.length === 1 ? "person" : "people"} in ${prev.generations} ${prev.generations === 1 ? "generation" : "generations"}. Untick anyone you don't want to add. People already in your tree (same name and birth year) aren't added twice.`),
+      prev.incomplete.length ? h("div.card.ft-imp-note", h("b", "Incomplete in the file"),
+        h("ul", prev.incomplete.map((i) => h("li", h("span.no-i18n", i.name), `: ${i.listed} of ${i.total} children listed`))),
+        h("small.muted", "Add the others later with “+ Child”.")) : null,
+      prev.warnings.length ? h("details", h("summary", `${prev.warnings.length} line${prev.warnings.length === 1 ? "" : "s"} not read`), h("ul.no-i18n", prev.warnings.map((w) => h("li", w)))) : null,
+      gens.map((g) => h("div.ft-imp-gen", h("b.muted", g === 0 ? "Eldest generation" : `Generation ${g + 1}`), prev.people.filter((p) => p.gen === g).map(personRow))),
+      go);
   });
 }

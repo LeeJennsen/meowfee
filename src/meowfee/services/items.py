@@ -17,6 +17,7 @@ from meowfee.schemas.items import (
     validate_item,
 )
 
+from . import family
 from .context import Ctx
 from .people import notify_couple, notify_partner, require_couple
 from .serialize import item_out
@@ -129,6 +130,8 @@ async def create(ctx: Ctx, user: User, kind: str, body: dict[str, Any]) -> dict[
         raise Forbidden("Turn on cycle tracking first")
     if kind in FILE_KINDS:
         await _own_file(ctx, user, body.get("file"), cid)
+    if kind == "relative":
+        body = await family.before_save(ctx, user, None, body)
     created = body.get("created_at")
     now = utcnow()
     item = Item(
@@ -142,6 +145,8 @@ async def create(ctx: Ctx, user: User, kind: str, body: dict[str, Any]) -> dict[
     )
     ctx.db.add(item)
     await _sync_file_privacy(ctx, item)
+    if item.kind == "relative":
+        await family.after_save(ctx, item, None)
     await ctx.db.commit()
     await _broadcast(ctx, user, item, "create")
     return item_out(item)
@@ -156,12 +161,17 @@ async def update(ctx: Ctx, user: User, item_id: int, body: dict[str, Any]) -> di
         raise Forbidden("Only the author can change this")
     if item.kind in FILE_KINDS and "file" in body and body.get("file") != (item.data or {}).get("file"):
         await _own_file(ctx, user, body.get("file"), item.couple_id)
+    before = dict(item.data or {})
+    if item.kind == "relative":
+        body = await family.before_save(ctx, user, item, body)
     item.data = _check(ctx, item.kind, {**(item.data or {}), **body})
     if "private" in body and item.user_id == user.id and item.kind not in ALWAYS_PRIVATE:
         item.private = bool(body["private"])
     if item.kind in ALWAYS_PRIVATE:
         item.private = True
     await _sync_file_privacy(ctx, item)
+    if item.kind == "relative":
+        await family.after_save(ctx, item, before)
     item.updated_at = utcnow()
     await ctx.db.commit()
     await _broadcast(ctx, user, item, "update")
@@ -181,6 +191,8 @@ async def remove(ctx: Ctx, user: User, item_id: int) -> None:
         m = await ctx.db.get(Media, str(name)) if name else None
         if m and m.user_id == item.user_id and m.couple_id == item.couple_id:
             await media.delete_file(ctx, name)
+    if item.kind == "relative":  # its videos and voice recordings go with it
+        await family.before_remove(ctx, item)
     await ctx.db.delete(item)
     await ctx.db.commit()
     payload = {"t": "items", "kind": item.kind, "by": user.id, "action": "delete", "id": item_id}
