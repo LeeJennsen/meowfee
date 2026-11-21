@@ -42,7 +42,7 @@ def test_dashboard_counts_and_is_admin_only(client, monkeypatch):
 def test_announcements(client, monkeypatch):
     a, b = user("upA"), user("upB")
     make_admin(client, a, monkeypatch)
-    seeded = b.get("/api/announcements").json()["items"]
+    assert b.get("/api/announcements").json()["items"]  # the seeded news
     assert b.post("/api/announcements", json={"title": "Hi"}, headers=H).status_code == 403
     r = a.post(
         "/api/announcements",
@@ -52,7 +52,7 @@ def test_announcements(client, monkeypatch):
     assert r.status_code == 200, r.text
     aid = r.json()["id"]
     items = b.get("/api/announcements").json()["items"]
-    assert len(items) == len(seeded) + 1 and any(x["title"] == "New: rooms" for x in items)
+    assert any(x["title"] == "New: rooms" for x in items)  # the list shows the newest 30
     assert a.patch(f"/api/announcements/{aid}", json={"pinned": True}, headers=H).json()["pinned"] is True
     assert b.get("/api/announcements").json()["items"][0]["id"] == aid  # pinned first
     assert a.post("/api/announcements", json={"title": "x", "kind": "spam"}, headers=H).status_code == 422
