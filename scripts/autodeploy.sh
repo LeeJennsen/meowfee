@@ -47,17 +47,19 @@ main() {
     return 0
   fi
 
-  # CI must have passed: every check run on the commit completed with success/skipped/neutral.
+  # CI must have passed: every check on the commit completed with success/skipped/neutral.
+  # A check that was re-run counts by its latest attempt (an earlier failed try doesn't).
   repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
   local checks total pending failed
-  checks=$(gh api "repos/$repo/commits/$target/check-runs?per_page=100")
+  checks=$(gh api "repos/$repo/commits/$target/check-runs?per_page=100" \
+    | jq '{check_runs: (.check_runs | group_by(.name) | map(max_by(.id)))}')
   total=$(jq '.check_runs | length' <<<"$checks")
   pending=$(jq '[.check_runs[] | select(.status != "completed")] | length' <<<"$checks")
   failed=$(jq '[.check_runs[] | select(.status == "completed" and (.conclusion | IN("success","skipped","neutral") | not))] | length' <<<"$checks")
   local short=${target:0:7}
   if (( failed > 0 )); then
-    echo "$short: CI failed; not deploying"
-    echo "$target" >"$failed_file"
+    # not remembered as failed: if the checks are re-run and pass, this commit still deploys
+    echo "$short: CI failed; not deploying (re-run the checks, or push a fix)"
     return 0
   fi
   if (( total == 0 || pending > 0 )); then

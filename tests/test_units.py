@@ -59,7 +59,12 @@ def test_distance():
     assert 110_000 < distance_m(0, 0, 1, 0) < 112_000
 
 
-def test_rate_limiters():
+def test_rate_limiters(monkeypatch):
+    # a fixed clock: five hits never straddle two windows (that made this test flaky)
+    import meowfee.core.ratelimit as rl
+
+    monkeypatch.setattr(rl.time, "time", lambda: 1_800_000_030.0)
+
     async def go(limiter):
         results = [await limiter.hit("k", 3, 60) for _ in range(5)]
         assert results == [True, True, True, False, False]
