@@ -598,3 +598,20 @@ def test_topics_validated_and_topic_pages():
     assert [x["id"] for x in got] == [p["id"]]
     assert b[0].get("/api/social/explore?topic=bad%20topic").status_code == 400
     assert any(t["topic"] == "kl_eats" for t in b[0].get("/api/social/topics").json())
+
+
+def test_partner_dm_is_the_partner_chat_and_likers_show_reactions():
+    a, b = member("spda"), member("spdb")
+    code = a[0].post("/api/couple", headers=H).json()["couple"]["invite_code"]
+    assert b[0].post("/api/couple/join", json={"code": code}, headers=H).status_code == 200
+    befriend(a, b)
+    r = a[0].post(f"/api/social/chats/dm/{b[1]}", headers=H).json()
+    assert r["partner"] is True and r["href"] == "#/chat/partner"
+    assert all(
+        len(ch.get("members", [])) != 2 or b[1] not in {m["id"] for m in ch["members"]}
+        for ch in a[0].get("/api/social/chats").json()["chats"]
+    )
+    p = post(a[0], "hi")
+    b[0].post(f"/api/social/posts/{p['id']}/react", json={"emoji": "🔥"}, headers=H)
+    likers = a[0].get(f"/api/social/posts/{p['id']}/likes").json()
+    assert [(x["id"], x["emoji"]) for x in likers] == [(b[1], "🔥")]

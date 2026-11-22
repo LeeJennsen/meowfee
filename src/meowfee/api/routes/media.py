@@ -2,6 +2,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
 from meowfee.api.deps import CtxDep, UserDep, has_app_header, session_token
+from meowfee.core import uploads
 from meowfee.core.errors import Forbidden, NotFound, TooLarge
 from meowfee.services import accounts, media
 
@@ -13,17 +14,12 @@ async def upload(
     request: Request, user: UserDep, ctx: CtxDep,
     caption: str = "", album: str = "", to_chat: int = 0, private: int = 0,
 ):  # fmt: skip
-    limit = ctx.settings.max_upload_mb * 1024 * 1024
-    if int(request.headers.get("content-length") or 0) > limit:
-        raise TooLarge(f"File is larger than {ctx.settings.max_upload_mb} MB")
-    chunks, size = [], 0
-    async for chunk in request.stream():  # stop reading as soon as it's too big
-        size += len(chunk)
-        if size > limit:
-            raise TooLarge(f"File is larger than {ctx.settings.max_upload_mb} MB")
-        chunks.append(chunk)
+    ct = request.headers.get("content-type", "")
+    body = await uploads.read_body(
+        request, uploads.limit_mb(ctx.settings, ct)
+    )  # stops as soon as it's too big
     return await media.upload_photo(
-        ctx, user, request.headers.get("content-type", ""), b"".join(chunks),
+        ctx, user, ct, body,
         caption=caption, album=album, to_chat=bool(to_chat), private=bool(private),
     )  # fmt: skip
 

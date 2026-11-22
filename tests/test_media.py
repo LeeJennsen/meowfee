@@ -413,3 +413,40 @@ def test_names_and_targets():
     assert mt.clean_name("") == "file" and len(mt.clean_name("a" * 500)) == 100
     assert mt.possible_targets("audio") == mt.TARGETS["audio"]
     assert "mp3" in mt.possible_targets("video") and "mp4" not in mt.possible_targets("audio")
+
+
+def compress(c, data, level, name="pic.png"):
+    return c.post("/api/media/compress", files={"file": (name, data)}, data={"level": level}, headers=H)
+
+
+def test_compress_photos_and_other_files(settings, jobs):
+    c = user("squeeze")
+    big = png_bytes((2600, 1800), "RGB")
+    r = compress(c, big, "high", "holiday.png")
+    assert r.status_code == 200, r.text
+    j = wait(c, r.json()["job"]["id"])
+    assert j["status"] == "done", j["error"]
+    assert j["name"] == "holiday.jpg" and j["size"] < len(big)
+    assert "MB →" in j["note"] and "% smaller" in j["note"]
+    clear = compress(c, png_bytes((300, 200), "RGBA"), "medium")  # transparent: WebP keeps it
+    assert wait(c, clear.json()["job"]["id"])["name"].endswith(".webp")
+    doc = compress(c, b"hello world, " * 4000, "low", "notes.txt")  # anything else is zipped
+    jd = wait(c, doc.json()["job"]["id"])
+    assert jd["status"] == "done", jd["error"]
+    assert jd["name"] == "notes.zip" and jd["size"] < 52000
+    assert compress(c, big, "extreme").status_code == 400
+
+
+def test_too_big_uploads_say_both_sizes(client):
+    c = user("bigfile")
+    c.post("/api/couple", headers=H)  # Photos live in a couple space
+    s = client.app.state.settings
+    old, old_photo = s.max_video_mb, s.max_upload_mb
+    s.max_video_mb = s.max_upload_mb = 1
+    try:
+        mp4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * (2 * 1024 * 1024)
+        r = c.post("/api/photos", content=mp4, headers={**H, "content-type": "video/mp4"})
+        assert r.status_code == 413 and r.json()["detail"] == "Video (2.0 MB) exceeds 1 MB limit"
+    finally:
+        s.max_video_mb, s.max_upload_mb = old, old_photo
+    assert c.get("/api/me").json()["features"]["limits"]["video_mb"] == old

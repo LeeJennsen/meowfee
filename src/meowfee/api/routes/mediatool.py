@@ -253,6 +253,48 @@ async def start_convert(request: Request, user: UserDep, ctx: CtxDep):
     return {"job": jobs.out(job)}
 
 
+@router.post("/api/media/compress")
+async def start_compress(request: Request, user: UserDep, ctx: CtxDep):
+    """Multipart form: `file` and `level` (low | medium | high). The result's note says how
+    much smaller it got ("12.4 MB → 3.1 MB, 75% smaller")."""
+    _enabled(ctx)
+    jobs = await _claim(request, ctx, user)
+    limit = jobs.max_bytes
+    declared = int(request.headers.get("content-length") or 0)
+    if declared > limit + 1024 * 1024:
+        raise TooLarge(
+            f"File ({declared / 1048576:.1f} MB) exceeds {ctx.settings.media_max_mb} MB limit", field="file"
+        )
+    job = jobs.new_job(user.id, "compress", "file", "")
+    src = job.dir / "input"
+    try:
+        filename, fields = await _read_upload(request, src, limit, ("level",))
+        level = fields.get("level", "medium").strip().lower()
+        if level not in mt.COMPRESS_LEVELS:
+            raise BadRequest("Pick low, medium or high", field="level")
+        orig = Path(filename.replace("\\", "/")).name
+        job.label = mt.clean_name(orig, "file")[:80]
+    except BaseException:
+        jobs.delete(user.id, job.id)
+        raise
+    job.to = level
+    stem = Path(mt.clean_name(orig, "file")).stem or "file"
+    ext = Path(orig).suffix
+    before = src.stat().st_size
+
+    def work(guard: mt.Guard):
+        path, _kind = mt.compress(src, level, job.dir / "out", stem=stem, src_ext=ext, guard=guard)
+        after = path.stat().st_size
+        saved = round((1 - after / before) * 100) if before else 0
+        job.note = f"{before / 1048576:.1f} MB → {after / 1048576:.1f} MB, " + (
+            f"{saved}% smaller" if saved > 0 else "already as small as it gets"
+        )
+        return path, path.name
+
+    jobs.start(job, work)
+    return {"job": {**jobs.out(job), "before": before}}
+
+
 def _unlock_error(e: mt.MediaError) -> AppError:
     """A friendly HTTP error for something that went wrong while looking at / unlocking a file."""
     if isinstance(e, mt.UnsupportedFormatError):

@@ -7,6 +7,7 @@ import { h, api, bus, store, toast, fail, confirmBox, addItem, dayKey } from "..
 import { card, button, segmented, banner } from "../ui/kit.js";
 import { uploadPhoto } from "../chat/media.js";
 import { toolPath } from "../app/sections.js";
+import { recType, clock } from "../ui/camera.js";
 
 const hasBT = () => !!navigator.bluetooth;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -147,8 +148,6 @@ async function capture() {
 }
 
 // ── video ──
-const recType = () => ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || "";
-const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 function startRecording() {
   if (!window.MediaRecorder) return toast("This browser can't record video");
   const type = recType(), chunks = [];

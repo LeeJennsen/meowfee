@@ -2,7 +2,7 @@
 // a conversation with friends that works like the partner chat (see conversation()).
 import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey, timeOf, backLayer } from "../core.js";
 import { card, list, row, empty, button, choose, glyph, banner } from "../ui/kit.js";
-import { BASE, CHATS, chatHref, openPerson, sapi, post, del, avatar, nameOf as personName, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
+import { BASE, CHATS, chatHref, dmHref, openPerson, sapi, post, del, avatar, nameOf as personName, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
 import { voicePlayer } from "../chat/voice.js";
 import { clock, fileSize, fileIcon, rich, plain, emojiCount, callLine } from "../chat/format.js";
 import { startCall } from "../chat/calls.js";
@@ -58,7 +58,7 @@ export async function newChat() {
       let people = friends.filter((f) => !t || f.name.toLowerCase().includes(t) || f.username.includes(t));
       if (t.length >= 2) { try { const more = await sapi(`/search?q=${encodeURIComponent(t)}`); people = [...people, ...more.filter((m) => !people.some((p) => p.id === m.id))]; } catch {} }
       box.replaceChildren(people.length ? list(people.map((p) => row({ lead: avatar(p), title: personName(p), sub: h("span.no-i18n", `@${p.username}${friends.some((f) => f.id === p.id) ? " · friend" : ""}`), chevron: true,
-        onclick: async () => { try { const c = await post(`/chats/dm/${p.id}`); close(); location.hash = chatHref(c.id); } catch (e) { fail(e); } } })))
+        onclick: async () => { try { const c = await post(`/chats/dm/${p.id}`); close(); location.hash = dmHref(c); } catch (e) { fail(e); } } })))
         : h("p.muted", t ? "No one found" : "Add friends first, or search for someone."));
     };
     let tm = 0;

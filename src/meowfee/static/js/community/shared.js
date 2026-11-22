@@ -6,11 +6,14 @@
 // the no-i18n class, so the app's translation never rewrites it.
 import { h, api, bus, store, toast, fail, ago, sheet, confirmBox } from "../core.js";
 import { row, choose } from "../ui/kit.js";
+import { checkSize } from "../core/limits.js";
 
 export const BASE = "#/community";
 // Friend chats live in Chat (next to your partner), whether or not the community is on.
 export const CHATS = "#/chat";
 export const chatHref = (id) => `#/chat/f/${id}`;
+/** Where a 1-on-1 chat opens: your partner's is the partner chat; anyone else's, their friend chat. */
+export const dmHref = (c) => (c?.partner ? c.href || "#/chat/partner" : chatHref(c.id));
 export const S = { me: null, joined: null, community: false, unread: { notifications: 0, chats: 0, requests: 0, friends: 0 } };
 /** The community is switched on for this server and you've joined it. */
 export const communityOn = () => !!(store.features?.community && S.joined);
@@ -89,7 +92,7 @@ export async function personSheet(username, after) {
   const p = r.person, rel = r.relation || {};
   sheet(null, (close) => {
     const act = async (action, msg) => { try { await post(`/friends/${p.id}/${action}`); if (msg) toast(msg); close(); after?.(); } catch (e) { fail(e); } };
-    const message = async () => { try { const c = await post(`/chats/dm/${p.id}`); close(); location.hash = chatHref(c.id); } catch (e) { fail(e); } };
+    const message = async () => { try { const c = await post(`/chats/dm/${p.id}`); close(); location.hash = dmHref(c); } catch (e) { fail(e); } };
     const friendBtn = r.me ? null
       : rel.friend === "friends" ? h("button.btn.ghost.block", { onclick: async () => { if (await confirmBox(`Remove ${p.name} as a friend?`)) act("remove", "Removed"); } }, "Unfriend")
       : rel.friend === "sent" ? h("button.btn.ghost.block", { onclick: () => act("cancel", "Request cancelled") }, "Cancel friend request")
@@ -135,7 +138,6 @@ export const FLAIRS = { daily_life: "Daily Life", finance: "Finance", wellbeing:
 export const REACTIONS = ["❤️", "👏", "😂", "🔥", "🫂"];
 
 // ── files ──
-const MAX_MB = 25;
 /** Pick a file from the phone (photos, or photos and videos, or audio). */
 export function pickFile(accept = "image/*", capture = "") {
   return new Promise((resolve) => {
@@ -156,8 +158,10 @@ async function prepare(file) {
 // keep: send the file as it is (a chat photo that was already sized, e.g. in HD)
 export async function upload(file, kind, { keep = false } = {}) {
   if (!file) return null;
-  if (file.size > MAX_MB * 1024 * 1024) throw new Error(`The file is larger than ${MAX_MB} MB`);
+  const k = kind === "chat" ? "file" : "photo";
+  if (!file.type?.startsWith("image/")) checkSize(file, k);   // videos and files: as they are
   const blob = keep ? file : await prepare(file);
+  checkSize({ size: blob.size, type: blob.type || file.type }, k);   // photos: once shrunk
   const name = file.name ? `&name=${encodeURIComponent(file.name.slice(0, 200))}` : "";   // lets the server tell Office files apart
   return sapi(`/upload?kind=${kind}${name}`, { method: "POST", raw: blob, type: blob.type || file.type || "application/octet-stream", label: file.name || "File" });
 }

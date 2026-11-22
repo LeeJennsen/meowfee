@@ -210,8 +210,8 @@ html.c-noscroll, html.c-noscroll body { overflow: hidden; }
 .c-story.new .c-ring { background: conic-gradient(var(--me), var(--you), var(--me)); }
 .c-ring .avatar { width: 56px; height: 56px; border: 3px solid var(--paper); box-shadow: none; }
 .c-plus { position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%; background: var(--me); color: var(--on-me, #fff); border: 2px solid var(--paper); display: grid; place-items: center; font-weight: 800; }
-.c-story-preview { border-radius: 14px; overflow: hidden; background: #000; max-height: 50vh; display: grid; place-items: center; }
-.c-story-preview img, .c-story-preview video { max-width: 100%; max-height: 50vh; }
+.c-story-preview { border-radius: 14px; overflow: hidden; background: #000; max-height: 40vh; display: grid; place-items: center; }
+.c-story-preview img, .c-story-preview video { max-width: 100%; max-height: 40vh; }
 .c-sview { position: fixed; inset: 0; z-index: 95; background: #000; color: #fff; display: flex; flex-direction: column; animation: fade .2s; }
 .c-sbars { display: flex; gap: 4px; padding: calc(env(safe-area-inset-top) + 10px) 10px 0; }
 .c-sbars i { flex: 1; height: 3px; border-radius: 2px; background: rgb(255 255 255 / .35); overflow: hidden; }
@@ -375,3 +375,12 @@ button.c-tag.linklike { background: none; border: 0; padding: 0; font: inherit; 
 .c-mcall { font-style: italic; opacity: .85; }
 .c-mcall.missed { color: var(--danger, #d33); }
 .c-cin .cam.hidden { display: none; }
+
+/* who liked: the count opens the list */
+button.c-rsum { border: 0; background: none; padding: 2px 4px; margin-left: -4px; border-radius: 8px; color: inherit; font: inherit; cursor: pointer; }
+@media (hover: hover) { button.c-rsum:hover { background: var(--paper-2); color: var(--ink); } }
+.c-likers li { gap: 10px; align-items: center; }
+.c-likemoji { font-size: 1.25rem; }
+.c-slike { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgb(255 255 255 / .14); font-size: 1.3rem; cursor: pointer; }
+.c-slike.on { background: rgb(255 255 255 / .28); }
+.c-sfoot .row > .row { flex: 1; min-width: 0; }

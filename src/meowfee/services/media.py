@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from meowfee.core import uploads
 from meowfee.core.errors import BadRequest, Gone, NotFound, TooLarge, Unsupported
 from meowfee.core.time import utcnow
 from meowfee.db import Item, Media, User
@@ -137,8 +138,7 @@ async def upload_chat_file(
         raise Unsupported(
             "That file type can't be sent. Try PDF, Office documents, ZIP, text, audio, video or images."
         )
-    if len(body) > ctx.settings.max_file_mb * 1024 * 1024:
-        raise TooLarge(f"Files can be up to {ctx.settings.max_file_mb} MB")
+    uploads.check_size(len(body), uploads.limit_mb(ctx.settings, content_type, "file"), content_type)
     if not body or not _matches(content_type, body[:1024]):
         raise Unsupported("The file's contents don't match its type")
     ext = CHAT_TYPES[content_type][0]
@@ -178,8 +178,7 @@ async def upload_photo(
     ext = PHOTO_VIDEO.get(content_type) or TYPES.get(content_type)
     if not ext:
         raise Unsupported("Send a photo (JPEG, PNG, WebP, GIF) or a video (MP4, WebM, MOV)")
-    if len(body) > ctx.settings.max_upload_mb * 1024 * 1024:
-        raise TooLarge(f"{'Video' if video else 'Photo'} is larger than {ctx.settings.max_upload_mb} MB")
+    uploads.check_size(len(body), uploads.limit_mb(ctx.settings, content_type), content_type)
     if not _matches(content_type, body[:12]):
         raise Unsupported("That file isn't a video" if video else "That file isn't an image")
     name = f"{uuid.uuid4().hex}.{ext}"

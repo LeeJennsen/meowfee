@@ -58,7 +58,7 @@ export const TOOLS = [
   { key: "library", icon: "📚", name: "Books, music & films", desc: "Free books, audiobooks, films, music and radio", render: library },
   { key: "voice", icon: "🎙️", name: "Voice memos", desc: "Record anything: ideas, songs, reminders. Only you hear them", render: voice },
   { key: "news", icon: "📰", name: "News", desc: "Latest headlines: your country or the world", render: news },
-  { key: "media", icon: "🎬", name: "Media converter", desc: "Download audio or video from a link, convert files", render: media },
+  { key: "media", icon: "🎬", name: "Media Converter", desc: "Download audio or video from a link, convert or compress files", render: media },
   { key: "insights", icon: "📊", name: "Insights", get desc() { return us("The two of you in numbers", "Your life in numbers"); }, render: insights },
   { key: "calendar", icon: "📅", name: "Calendar", get desc() { return us("Plans, reminders, free time together", "Plans and reminders"); }, render: calendar },
   { key: "budget", icon: "💰", name: "Finance", desc: "Spending, pay & tax, investments, goals, calculators", render: budget },
@@ -163,7 +163,8 @@ export const SECTION_GROUPS = {
     ["Notes & memories", ["notes", "memories", "family"]],
   ],
   play: [["Discover", ["news", "library", "learn", "facts", "calc"]]],
-  // News is also a Today card (on by default); the media converter is for admins only.
+  // News is also a Today card (on by default). My apps, Devices and the Media Converter are
+  // also in your profile menu.
   today: [["Daily helpers", ["weather", "outfit", "apps", "devices", "media"]]],
 };
 export const TOOL_GROUPS = [
@@ -175,7 +176,7 @@ export const TOOL_GROUPS = [
 const SOLO_GROUPS = TOOL_GROUPS;
 export const toolGroups = () => (single() ? SOLO_GROUPS : TOOL_GROUPS);
 // The Period tool shows when you track a cycle or your partner shares theirs (see periodMode()).
-const shown = (t) => (t.key !== "period" || periodMode() !== "none") && (t.key !== "media" || store.account?.role === "admin");
+const shown = (t) => t.key !== "period" || periodMode() !== "none";
 export const toolsIn = (keys) => keys.map((k) => TOOLS.find((t) => t.key === k)).filter(Boolean).filter(shown);
 
 // Pinned tools live on this device, so each of you can pin your own.

@@ -48,6 +48,7 @@ export function openProfileMenu() {
         row("#/feedback", placeIcon("feedback"), "Feedback"),
         row(toolHref(tool("apps")), toolIcon("apps", "📲"), "My apps"),
         row(toolHref(tool("devices")), toolIcon("devices", "🎧"), "Devices"),
+        row(toolHref(tool("media")), toolIcon("media", "🎬"), "Media Converter"),
         row("#/tools", placeIcon("tools"), "All tools"),
         row("#/settings", icon("settings"), "Settings")));
     setTimeout(paintUpdates, 0);

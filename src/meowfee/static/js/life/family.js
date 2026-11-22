@@ -749,7 +749,7 @@ async function paintFriend(p, box, save, closeSheet) {
   const unlink = !canEdit() ? null : button("Unlink", async () => { if (await confirmBox("Unlink this friend from them?", { ok: "Unlink" })) save({ friend: null }); }, { icon: "close" });
   if (!info) { box.replaceChildren(h("div.row.between.wrap", h("small.muted", "Linked to someone who isn't on the friends list any more."), unlink || "")); return; }
   const message = info.chat ? button("Message", async () => {
-    try { const c = await socialPost(`/chats/dm/${info.id}`); closeSheet(); location.hash = chatHref(c.id); } catch (e) { fail(e); }
+    try { const c = await socialPost(`/chats/dm/${info.id}`); closeSheet(); location.hash = c.partner ? c.href || "#/chat/partner" : chatHref(c.id); } catch (e) { fail(e); }
   }, { icon: "chat", kind: "" }) : null;
   box.replaceChildren(h("div.ft-friend", friendAvatar(info), h("div.grow", h("b.no-i18n", info.name), h("small.muted.no-i18n", ` @${info.username}`)), h("div.row", message, unlink)));
 }

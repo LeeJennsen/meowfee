@@ -4,7 +4,8 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
 from meowfee.api.deps import CtxDep, UserDep
-from meowfee.core.errors import BadRequest, TooLarge
+from meowfee.core import uploads
+from meowfee.core.errors import BadRequest
 from meowfee.schemas.api import (
     ChatSettingsIn,
     GifSaveIn,
@@ -31,20 +32,14 @@ async def update_settings(body: ChatSettingsIn, user: UserDep, ctx: CtxDep):
 @router.post("/files")
 async def upload(request: Request, user: UserDep, ctx: CtxDep, private: int = 0):
     """Upload an attachment (raw body). Then send a message that refers to it."""
-    limit = ctx.settings.max_file_mb * 1024 * 1024
-    if int(request.headers.get("content-length") or 0) > limit:
-        raise TooLarge(f"Files can be up to {ctx.settings.max_file_mb} MB")
-    chunks, size = [], 0
-    async for chunk in request.stream():
-        size += len(chunk)
-        if size > limit:
-            raise TooLarge(f"Files can be up to {ctx.settings.max_file_mb} MB")
-        chunks.append(chunk)
+    body = await uploads.read_body(
+        request, uploads.limit_mb(ctx.settings, request.headers.get("content-type", ""), "file")
+    )
     from urllib.parse import unquote
 
     name = unquote(request.headers.get("x-file-name", ""))[:200]
     return await media.upload_chat_file(
-        ctx, user, request.headers.get("content-type", ""), b"".join(chunks), name, private=bool(private)
+        ctx, user, request.headers.get("content-type", ""), body, name, private=bool(private)
     )
 
 

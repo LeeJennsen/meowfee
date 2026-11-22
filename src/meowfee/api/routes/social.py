@@ -8,7 +8,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from meowfee.api.deps import CtxDep, UserDep, session_token
-from meowfee.core.errors import Conflict, NotFound, TooLarge
+from meowfee.core import uploads
+from meowfee.core.errors import Conflict, NotFound
 from meowfee.services import accounts
 from meowfee.services import social as s
 
@@ -159,17 +160,11 @@ async def summary(user: UserDep, ctx: CtxDep):
 # ── files ──
 @router.post(f"{P}/upload")
 async def upload(request: Request, user: UserDep, ctx: CtxDep, kind: str = "post", name: str = ""):
-    limit = ctx.settings.max_upload_mb * 1024 * 1024
-    if int(request.headers.get("content-length") or 0) > limit:
-        raise TooLarge(f"The file is larger than {ctx.settings.max_upload_mb} MB")
-    chunks, size = [], 0
-    async for chunk in request.stream():
-        size += len(chunk)
-        if size > limit:
-            raise TooLarge(f"The file is larger than {ctx.settings.max_upload_mb} MB")
-        chunks.append(chunk)
     ct = request.headers.get("content-type", "")
-    return await s.upload(ctx, user, kind, ct, b"".join(chunks), name[:200])
+    body = await uploads.read_body(
+        request, uploads.limit_mb(ctx.settings, ct, "file" if kind == "chat" else "photo")
+    )
+    return await s.upload(ctx, user, kind, ct, body, name[:200])
 
 
 @router.get("/social/media/{name}")

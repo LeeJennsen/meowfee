@@ -120,3 +120,12 @@ def test_country_without_an_edition_says_so(monkeypatch):
     assert r["about"] == "Albania script" and "q=Albania+script" in seen[0]  # only a name goes in the query
     r = asyncio.run(news.news("FR", "en"))
     assert r["about"] is None and r["lang"] == "fr"
+
+
+def test_newest_first():
+    rss = """<?xml version="1.0"?><rss><channel>
+<item><title>Old - A</title><link>https://news.google.com/rss/articles/1</link><pubDate>Mon, 16 Nov 2026 07:00:00 GMT</pubDate></item>
+<item><title>Undated - B</title><link>https://news.google.com/rss/articles/2</link></item>
+<item><title>New - C</title><link>https://news.google.com/rss/articles/3</link><pubDate>Fri, 20 Nov 2026 07:00:00 GMT</pubDate></item>
+</channel></rss>"""
+    assert [x["title"] for x in news.parse_rss(rss)] == ["New", "Old", "Undated"]

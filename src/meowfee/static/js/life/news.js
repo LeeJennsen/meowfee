@@ -31,9 +31,12 @@ const feed = ({ region, topic = "", q = "" }) =>
 const langName = (code) => { try { return new Intl.DisplayNames([lang() || "en"], { type: "language" }).of(code); } catch { return code; } };
 
 // Home summary: the top headline for the remembered region.
+// Newest first, whatever order a feed came in (stories without a date go last).
+const newestFirst = (items) => [...items].sort((a, b) => String(b.published || "").localeCompare(String(a.published || "")));
+
 export async function newsSummary() {
   const r = await feed({ region: saved().region || home() });
-  return r.items?.[0]?.title || "";
+  return newestFirst(r.items || [])[0]?.title || "";
 }
 
 const when = (iso) => { const t = Date.parse(iso); return t ? ago(t / 1000) : ""; };
@@ -54,7 +57,7 @@ export async function news(params, state, draw) {
     : [r.stale ? banner({ icon: "info", text: "Couldn't reach the news just now: showing the last stories we got." }) : null,
       r.about && r.items.length ? h("small.muted", `Google News has no ${r.about} edition, so these are stories about ${r.about} from around the world.`) : null,
       r.lang && r.lang !== newsLang() && r.items.length ? h("small.muted", `These stories are in ${langName(r.lang)}: it's the language this edition is published in.`) : null,
-      r.items.length ? list(r.items.map(story)) : empty({ icon: "news", title: "Nothing to show", text: none }),
+      r.items.length ? list(newestFirst(r.items).map(story)) : empty({ icon: "news", title: "Nothing to show", text: none }),
       r.fetched ? h("small.muted.center", { style: "display:block;margin-top:8px" }, `Updated ${ago(r.fetched)} · Google News`) : null];
 
   const picker = h("label", { style: "display:flex;gap:8px;align-items:center" }, h("span.muted", "Edition"),

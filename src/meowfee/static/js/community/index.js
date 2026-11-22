@@ -13,7 +13,7 @@
 //   #/community/post/<id>     A post and its comments
 import { h, bus, store, toast, fail, sheet, confirmBox } from "../core.js";
 import { toolPage, sectionKey, setToolBase, card, list, row, empty, button, stats, stat, segmented, banner, glyph, choose } from "../ui/kit.js";
-import { S, BASE, CHATS, chatHref, sapi, post, del, patchSocial, loadMe, setUnread, refreshUnread, avatar, nameOf, handle, personRow, rich, when, upload, pickFile, personMenu, report } from "./shared.js";
+import { S, BASE, CHATS, chatHref, dmHref, sapi, post, del, patchSocial, loadMe, setUnread, refreshUnread, avatar, nameOf, handle, personRow, rich, when, upload, pickFile, personMenu, report } from "./shared.js";
 import { postCard, composer, postPage, theater } from "./posts.js";
 import { hubPage } from "./feed.js";
 import { highlightsRow } from "./stories.js";
@@ -176,7 +176,7 @@ async function profilePage(username, redraw) {
       rel.following === "accepted" ? button("Following", act(`/follow/${p.id}/unfollow`), { icon: "check" })
         : rel.following === "pending" ? button("Requested", act(`/follow/${p.id}/unfollow`), { icon: "clock" })
         : button(rel.follows_you === "accepted" ? "Follow back" : "Follow", act(`/follow/${p.id}/follow`), { icon: "add" }),
-      button("Message", async () => { try { const ch = await post(`/chats/dm/${p.id}`); location.hash = chatHref(ch.id); } catch (e) { fail(e); } }, { icon: "chat" }),
+      button("Message", async () => { try { const ch = await post(`/chats/dm/${p.id}`); location.hash = dmHref(ch); } catch (e) { fail(e); } }, { icon: "chat" }),
       h("button.icon-btn", { type: "button", "aria-label": "More", onclick: () => personMenu(p, rel, redraw) }, glyph("more")),
     ];
   const list_ = (which, title) => async () => {

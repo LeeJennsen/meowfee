@@ -9,7 +9,7 @@
 import { h, bus, store, toast, fail, patch, sheet } from "../core.js";
 import { pickImage, uploadPicture } from "../app/layout.js";
 import { card, list, button, glyph, segmented, empty } from "../ui/kit.js";
-import { S, sapi, post, loadMe, setUnread, refreshUnread, personRow, personSheet, handle, avatar, chatHref } from "../community/shared.js";
+import { S, sapi, post, loadMe, setUnread, refreshUnread, personRow, personSheet, handle, avatar, chatHref, dmHref } from "../community/shared.js";
 import { conversation, newGroup } from "../community/chat.js";
 import { pinChat } from "./pane.js";
 
@@ -54,7 +54,7 @@ async function friendsScreen(view, params = []) {
   return () => off();
 }
 
-const message = (p) => async (e) => { e?.stopPropagation(); try { const c = await post(`/chats/dm/${p.id}`); location.hash = chatHref(c.id); } catch (err) { fail(err); } };
+const message = (p) => async (e) => { e?.stopPropagation(); try { const c = await post(`/chats/dm/${p.id}`); location.hash = dmHref(c); } catch (err) { fail(err); } };
 const answer = (path, msg, redraw) => async () => { try { await post(path); if (msg) toast(msg); redraw(); refreshUnread(); } catch (e) { fail(e); } };
 
 function friendsTab(fr, redraw) {

@@ -1,4 +1,5 @@
 // chat/media — images, uploads with progress, and the full-screen viewer.
+import { checkSize, sizeError } from "../core/limits.js";
 import { h, api, backLayer } from "../core.js";
 
 export async function compressImage(file, max = 1600, quality = 0.85) {
@@ -15,6 +16,7 @@ export async function compressImage(file, max = 1600, quality = 0.85) {
 // Album photos (Photos tool). Chat attachments use uploadChatFile.
 export async function uploadPhoto(file, { caption = "", album = "", toChat = false, priv = false } = {}) {
   const blob = file.type?.startsWith("video/") ? file : await compressImage(file);   // videos go as they are
+  checkSize({ size: blob.size, type: blob.type || file.type });
   const qs = new URLSearchParams({ caption, album, to_chat: toChat ? 1 : 0, private: priv ? 1 : 0 });
   return api(`/api/photos?${qs}`, { method: "POST", raw: blob, type: blob.type || "image/jpeg", label: file.name || "Photo" });
 }
@@ -32,6 +34,8 @@ function typeFor(blob, name) {
 }
 // Upload any chat attachment; reports progress 0–1. Resolves {file, mime, size, name}.
 export function uploadChatFile(blob, name = "", onProgress, { private: priv = false } = {}) {
+  const tooBig = sizeError({ size: blob.size, type: typeFor(blob, name) }, "file");
+  if (tooBig) return Promise.reject(new Error(tooBig));
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", priv ? "/api/chat/files?private=1" : "/api/chat/files");

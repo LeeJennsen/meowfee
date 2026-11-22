@@ -10,6 +10,7 @@ import { formKit, busy } from "../core/forms.js";
 const SECTIONS = [
   { key: "download", label: "Download", icon: "download", cat: "day" },
   { key: "convert", label: "Convert", icon: "repeat", cat: "day" },
+  { key: "compress", label: "Compress", icon: "download", cat: "day" },
   { key: "unlock", label: "Unlock", icon: "unlock", cat: "day" },
   { key: "files", label: "My files", icon: "doc", cat: "day" },
 ];
@@ -62,7 +63,7 @@ function upload(file, format, onProgress, { url = "/api/media/convert", field = 
 
 // One job as a row: title, status line, progress bar while it runs, and Download / Delete.
 function jobRow(j, { onDelete }) {
-  const title = j.status === "done" ? j.name : j.kind === "download" ? `${j.mode === "audio" ? "Audio" : "Video"} from ${j.label}` : j.kind === "unlock" ? `Unlocking ${j.label}` : `${j.label} to ${j.format.toUpperCase()}`;
+  const title = j.status === "done" ? j.name : j.kind === "download" ? `${j.mode === "audio" ? "Audio" : "Video"} from ${j.label}` : j.kind === "unlock" ? `Unlocking ${j.label}` : j.kind === "compress" ? `Compressing ${j.label} (${j.format})` : `${j.label} to ${j.format.toUpperCase()}`;
   let sub;
   if (j.status === "queued") sub = j.position > 1 ? `Waiting in line (${j.position} ahead)` : "Waiting for its turn";
   else if (j.status === "running") sub = j.progress ? `Working, ${Math.round(j.progress)}%` : "Starting";
@@ -201,6 +202,61 @@ export async function media(params, state, draw) {
       h("label.f-field", h("span.f-label", "Convert to"), fmt),
       up, h("div", { style: "margin-top:12px" }, go));
     body = [card({ title: "Convert a file" }, form), cur.box];
+  } else if (key === "compress") {
+    // ── compress: a preset, before/after sizes and how much smaller it got ──
+    const f = formKit();
+    const cur = current();
+    const LEVELS = [["low", "Low"], ["medium", "Medium"], ["high", "High"]];
+    const HELP = { low: "Barely smaller; looks and sounds the same.", medium: "A good balance of size and quality.", high: "As small as possible; lower quality (videos get a smaller picture)." };
+    let file = null, level = saved().level || "medium";
+    const hint = `Videos, audio and photos are re-encoded; other files are zipped. Up to ${L.max_mb} MB.`;
+    const pick = h("input", { type: "file", id: "media-squeeze-file", "aria-label": "Choose a file" });
+    const fileNote = h("p.muted", { style: "margin:6px 0" }, hint);
+    const levelHelp = h("small.muted", HELP[level]);
+    const up = h("div", { hidden: true });
+    const go = h("button.btn", { type: "submit", disabled: true }, "Compress");
+    const result = h("div");
+    pick.addEventListener("change", () => {
+      file = pick.files[0] || null;
+      f.clearBanner();
+      go.disabled = !file;
+      fileNote.textContent = !file ? hint : `${file.name} · ${mb(file.size)}${file.size > L.max_mb * 1048576 ? ` · File (${(file.size / 1048576).toFixed(1)} MB) exceeds ${L.max_mb} MB limit` : ""}`;
+    });
+    // When it's done: before → after, the % saved, and Download.
+    const before = { size: 0, id: null };
+    sinks.add((jobs) => {
+      const j = jobs.find((x) => x.id === before.id);
+      if (!j || j.status !== "done") return result.replaceChildren();
+      const pct = before.size ? Math.round((1 - j.size / before.size) * 100) : 0;
+      result.replaceChildren(card({ title: "Compressed", cls: "media-squeeze" },
+        h("div.squeeze-stats", h("div", h("small.muted", "Before"), h("b", mb(before.size))), h("span.squeeze-arrow", "→"),
+          h("div", h("small.muted", "After"), h("b", mb(j.size))), h("div.squeeze-pct" + (pct > 0 ? ".good" : ""), h("b", pct > 0 ? `−${pct}%` : "0%"), h("small.muted", pct > 0 ? "smaller" : "already small"))),
+        h("a.btn.block", { href: `/api/media/jobs/${j.id}/file`, download: j.name || "" }, `Download ${j.name}`)));
+    });
+    const form = h("form", { novalidate: true, onsubmit: async (e) => {
+      e.preventDefault();
+      f.clearBanner();
+      if (!file) return f.showBanner("Choose a file first.");
+      if (file.size > L.max_mb * 1048576) return f.showBanner(`File (${(file.size / 1048576).toFixed(1)} MB) exceeds ${L.max_mb} MB limit`);
+      busy(go, true, "Uploading");
+      up.hidden = false;
+      const bar = h("i", { style: "width:4%" });
+      up.replaceChildren(h("p.muted", { style: "margin:0 0 6px" }, "Uploading…"), h("div.progress", bar));
+      try {
+        remember({ level });
+        const size = file.size;
+        const r = await upload(file, level, (p) => { bar.style.width = Math.max(4, p) + "%"; }, { url: "/api/media/compress", field: "level" });
+        up.hidden = true;
+        before.size = size; before.id = r.job.id;
+        pick.value = ""; file = null; fileNote.textContent = hint;
+        cur.set(r.job);
+      } catch (err) { up.hidden = true; f.fail(err); } finally { busy(go, false); go.disabled = !file; }
+    } }, f.banner,
+      h("label.f-field", h("span.f-label", "File"), pick), fileNote,
+      h("span.f-label", "Compression"),
+      segmented(LEVELS, level, (k) => { level = k; levelHelp.textContent = HELP[k]; }, { label: "Compression" }), levelHelp,
+      up, h("div", { style: "margin-top:12px" }, go));
+    body = [card({ title: "Compress a file" }, form), cur.box, result];
   } else if (key === "unlock") {
     const f = formKit();
     const cur = current();

@@ -568,6 +568,108 @@ def convert(
     return _image_convert(src, dst, to, guard), src_kind
 
 
+# ── compress ──
+# Low: barely smaller, looks the same. Medium: a good balance. High: as small as it gets.
+COMPRESS_LEVELS = ("low", "medium", "high")
+_VIDEO_SQUEEZE = {
+    "low": {"crf": 26, "audio_bitrate": "128k", "max_w": 1920},
+    "medium": {"crf": 30, "audio_bitrate": "96k", "max_w": 1280},
+    "high": {"crf": 34, "audio_bitrate": "64k", "max_w": 854},
+}
+_AUDIO_SQUEEZE = {"low": "160k", "medium": "112k", "high": "64k"}
+_IMAGE_SQUEEZE = {"low": (85, 3000), "medium": (70, 2000), "high": (50, 1280)}  # (quality, longest side)
+
+
+def compress(
+    src: str | Path, level: str, out_dir: str | Path, *, stem: str = "file", src_ext: str = "", guard: Guard
+) -> tuple[Path, str]:
+    """Make a file smaller: videos re-encoded (H.264 MP4, smaller picture at higher levels),
+    audio as MP3 at a lower bitrate, photos as JPEG (WebP when they're transparent) at a
+    lower quality and size, anything else zipped. Returns (result, the source's kind)."""
+    src = Path(src)
+    if level not in COMPRESS_LEVELS:
+        raise UnsupportedFormatError("Pick low, medium or high")
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    stem = clean_name(stem)
+    kind, data = "other", None
+    if _is_image(src):  # photos don't need ffmpeg to be told apart
+        kind = "image"
+    elif have_ffmpeg():
+        try:
+            kind, data = detect_kind(src)
+        except MediaError:
+            kind, data = "other", None
+    if kind == "video":
+        q = _VIDEO_SQUEEZE[level]
+        w = q["max_w"]
+        override = {
+            "crf": q["crf"], "preset": "medium", "audio_bitrate": q["audio_bitrate"],
+            # never larger than max_w wide, even sizes for H.264, never upscaled
+            "vf": f"scale='min({w},iw)':-2",
+        }  # fmt: skip
+        return _ffmpeg_convert(src, out / f"{stem}.mp4", "video", guard, data, override), kind
+    if kind == "audio":
+        return _ffmpeg_convert(
+            src, out / f"{stem}.mp3", "audio", guard, data, {"audio_bitrate": _AUDIO_SQUEEZE[level]}
+        ), kind
+    if kind == "image":
+        return _image_squeeze(src, out, stem, level, guard), kind
+    return _zip_squeeze(src, out, stem, src_ext, guard), kind
+
+
+def _is_image(src: Path) -> bool:
+    try:
+        from PIL import Image
+    except ImportError:
+        return False
+    try:
+        with Image.open(src) as im:
+            im.verify()
+        return True
+    except Exception:  # not an image Pillow can read
+        return False
+
+
+def _image_squeeze(src: Path, out: Path, stem: str, level: str, guard: Guard) -> Path:
+    try:
+        from PIL import Image, ImageOps, UnidentifiedImageError
+    except ImportError as e:
+        raise MissingDependencyError("Pillow isn't installed on this server") from e
+    quality, longest = _IMAGE_SQUEEZE[level]
+    try:
+        with Image.open(src) as im:
+            if im.size[0] * im.size[1] > MAX_IMAGE_PIXELS:
+                raise LimitError("That image is too large to compress")
+            im = ImageOps.exif_transpose(im)  # keep it the right way up once the EXIF is gone
+            im.thumbnail((longest, longest))
+            alpha = im.mode in ("RGBA", "LA", "PA") or (im.mode == "P" and "transparency" in im.info)
+            if alpha:
+                dst = out / f"{stem}.webp"
+                im.convert("RGBA").save(dst, "WEBP", quality=quality, method=6)
+            else:
+                dst = out / f"{stem}.jpg"
+                im.convert("RGB").save(dst, "JPEG", quality=quality, optimize=True, progressive=True)
+    except UnidentifiedImageError as e:
+        raise ConversionError("That isn't a readable image") from e
+    except (OSError, Image.DecompressionBombError, ValueError) as e:
+        raise ConversionError("Couldn't compress that image") from e
+    guard.progress(99.0)
+    return dst
+
+
+def _zip_squeeze(src: Path, out: Path, stem: str, src_ext: str, guard: Guard) -> Path:
+    """Any other file (documents, PDFs…): packed into a .zip at the strongest setting."""
+    import zipfile
+
+    ext = (src_ext or "").lstrip(".")[:10]
+    dst = out / f"{stem}.zip"
+    with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        z.write(src, f"{stem}.{ext}" if ext else stem)
+    guard.progress(99.0)
+    return dst
+
+
 def _duration(data: dict) -> float:
     try:
         return float((data.get("format") or {}).get("duration") or 0)
@@ -575,7 +677,9 @@ def _duration(data: dict) -> float:
         return 0.0
 
 
-def _ffmpeg_convert(src: Path, dst: Path, dst_kind: str, guard: Guard, data: dict | None) -> Path:
+def _ffmpeg_convert(
+    src: Path, dst: Path, dst_kind: str, guard: Guard, data: dict | None, override: dict | None = None
+) -> Path:
     _need_ffmpeg()
     try:
         import ffmpeg
@@ -603,6 +707,10 @@ def _ffmpeg_convert(src: Path, dst: Path, dst_kind: str, guard: Guard, data: dic
         args = dict(VIDEO_CODECS[ext])
         if not has_audio:
             args.pop("acodec", None)
+    if override:  # compression: stronger settings (and a smaller picture) than a plain convert
+        args.update(override)
+        if not has_audio:
+            args.pop("audio_bitrate", None)
     args["threads"] = 2
     args["fs"] = guard.max_bytes  # ffmpeg stops writing at this size
     cmd = (

@@ -80,7 +80,18 @@ function reactionSummary(p) {
   const list = Object.entries(p.reactions || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const total = list.reduce((a, [, n]) => a + n, 0);
   if (!total) return null;
-  return h("span.c-rsum", { "aria-label": `${total} reaction${total === 1 ? "" : "s"}` }, h("span.c-remo", { "aria-hidden": "true" }, list.slice(0, 3).map(([e]) => e).join("")), h("span", count(total)));
+  return h("button.c-rsum", { type: "button", "aria-label": `${total} reaction${total === 1 ? "" : "s"}: see who`, onclick: () => likersSheet(p.id) },
+    h("span.c-remo", { "aria-hidden": "true" }, list.slice(0, 3).map(([e]) => e).join("")), h("span", count(total)));
+}
+
+/** Who liked (reacted to) a post or story: picture, name and their reaction, newest first. */
+export async function likersSheet(id, title = "Liked by") {
+  let people;
+  try { people = await sapi(`/posts/${id}/likes`); } catch (e) { return fail(e); }
+  sheet(`${title} (${people.length})`, (close) => (people.length
+    ? h("ul.list.c-likers", people.map((x) => h("li", { style: { cursor: "pointer" }, onclick: () => { close(); location.hash = profileUrl(x); } },
+      avatar(x), h("div.grow", h("b.no-i18n", x.name), h("br"), h("small.muted.no-i18n", `@${x.username}`)), h("span.c-likemoji", { "aria-label": REACTION_NAMES[x.emoji] || "Like" }, x.emoji))))
+    : h("p.muted", "No likes yet")));
 }
 function pickReaction(anchor, current, onPick) {
   document.querySelector(".c-rpick")?.remove();

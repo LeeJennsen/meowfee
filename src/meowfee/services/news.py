@@ -184,9 +184,9 @@ def parse_rss(text: str) -> list[dict[str, Any]]:
         except (TypeError, ValueError):
             pass
         out.append({"title": title, "source": source, "url": url, "published": pub, "summary": summary})
-        if len(out) >= MAX_ITEMS:
-            break
-    return out
+    # newest first (Google orders by relevance); undated stories go last
+    out.sort(key=lambda x: x["published"] or "", reverse=True)
+    return out[:MAX_ITEMS]
 
 
 def _fetch(url: str) -> str:

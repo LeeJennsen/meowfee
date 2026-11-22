@@ -27,7 +27,8 @@ from typing import Any
 
 from sqlalchemy import String, and_, cast, delete, false, func, or_, select, update
 
-from meowfee.core.errors import BadRequest, Forbidden, Gone, NotFound, TooLarge, TooMany, Unsupported
+from meowfee.core import uploads
+from meowfee.core.errors import BadRequest, Forbidden, Gone, NotFound, TooMany, Unsupported
 from meowfee.core.time import epoch, utcnow
 from meowfee.db import (
     Media,
@@ -63,6 +64,7 @@ from .messages import (
     _in_library,
     _poll,
 )
+from .people import partner_of
 
 VISIBILITY = ("public", "followers", "friends")
 AUDIENCE = ("public", "followers")  # who a new post is for: everyone, or only your followers
@@ -946,9 +948,9 @@ async def upload(
             + (", voice notes and documents" if kind == "chat" else "")
             + " only"
         )
-    limit = ctx.settings.max_upload_mb * 1024 * 1024
-    if len(body) > limit:
-        raise TooLarge(f"The file is larger than {ctx.settings.max_upload_mb} MB")
+    uploads.check_size(
+        len(body), uploads.limit_mb(ctx.settings, ct, "file" if kind == "chat" else "photo"), ct
+    )
     if not body or not mediamod._matches(ct, body[:1024]):
         raise Unsupported("That file isn't what it says it is")
     ext = mediamod.CHAT_TYPES[ct][0]
@@ -1684,15 +1686,18 @@ async def like(ctx: Ctx, user: User, target: str, target_id: int, on: bool) -> d
 async def likers(ctx: Ctx, user: User, post_id: int) -> list[dict[str, Any]]:
     v = await viewer(ctx, user)
     await _visible_post(ctx, v, post_id)
-    ids = set(
-        await ctx.db.scalars(
-            select(SocialLike.user_id)
+    rows = (
+        await ctx.db.execute(
+            select(SocialLike.user_id, SocialLike.emoji)
             .where(SocialLike.target == "post", SocialLike.target_id == post_id)
+            .order_by(SocialLike.created_at.desc())
             .limit(500)
         )
-    )
-    people = await _members(ctx, ids - v.blocked)
-    return [person_out(u, p) for u, p in people.values()]
+    ).all()
+    emoji = dict(rows)
+    people = await _members(ctx, set(emoji) - v.blocked)
+    # newest first, each with the reaction they left
+    return [{**person_out(*people[uid]), "emoji": emoji[uid] or "❤️"} for uid, _ in rows if uid in people]
 
 
 # ── comments ────────────────────────────────────────────────────────────────
@@ -2059,10 +2064,20 @@ async def chats(ctx: Ctx, user: User) -> dict[str, Any]:
         )
     ).all()
     out: dict[str, list[dict[str, Any]]] = {"chats": [], "requests": []}
+    partner = await partner_of(ctx, user)
+    seen_pairs: set[int] = set()  # one 1-on-1 chat per person
     for chat, mem in rows:
         item = await _chat_out(ctx, v, chat, mem)
         if item is None or (item["blocked"] and mem.state == "request"):
             continue
+        if chat.kind == "dm":
+            other = next((m["id"] for m in item.get("members", []) if m.get("id") != v.id), None)
+            if other is not None and partner is not None and other == partner.id:
+                continue  # your partner's chat is the partner chat, pinned at the top
+            if other is not None:
+                if other in seen_pairs:
+                    continue
+                seen_pairs.add(other)
         if mem.state == "request" and item["last"] is None:
             continue  # a request with nothing in it yet
         out["requests" if mem.state == "request" else "chats"].append(item)
@@ -2075,13 +2090,20 @@ async def open_dm(ctx: Ctx, user: User, other: int) -> dict[str, Any]:
     v = await viewer(ctx, user)
     if other == v.id:
         raise BadRequest("That's you")
+    # Your partner is also a friend: one chat with them, the partner chat (never a second one).
+    partner = await partner_of(ctx, user)
+    if partner is not None and partner.id == other:
+        return {"partner": True, "id": None, "href": "#/chat/partner"}
     _, p = await _member(ctx, v, other)
     if other in v.blocked:
         raise Forbidden("You can't message this person")
     mine = select(SocialChatMember.chat_id).where(SocialChatMember.user_id == v.id)
     theirs = select(SocialChatMember.chat_id).where(SocialChatMember.user_id == other)
-    chat = await ctx.db.scalar(
-        select(SocialChat).where(SocialChat.kind == "dm", SocialChat.id.in_(mine), SocialChat.id.in_(theirs))
+    chat = await ctx.db.scalar(  # the oldest, if two were ever made
+        select(SocialChat)
+        .where(SocialChat.kind == "dm", SocialChat.id.in_(mine), SocialChat.id.in_(theirs))
+        .order_by(SocialChat.id)
+        .limit(1)
     )
     if chat is None:
         await _limit(ctx, f"newchat:{v.id}", 60, 86400, "new chats")

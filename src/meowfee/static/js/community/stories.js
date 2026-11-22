@@ -1,8 +1,10 @@
 // community/stories — today's stories (rings at the top of the hub, a full-screen viewer,
 // adding one with who can see it) and highlights: stories you keep on your profile after
 // their 24 hours, picked from your story archive.
-import { h, toast, fail, sheet, confirmBox } from "../core.js";
-import { list, button, segmented, glyph } from "../ui/kit.js";
+import { h, api, toast, fail, sheet, confirmBox } from "../core.js";
+import { list, button, segmented, glyph, choose } from "../ui/kit.js";
+import { cameraCapture } from "../ui/camera.js";
+import { likersSheet } from "./posts.js";
 import { backLayer } from "../core/back.js";
 import { S, sapi, post, del, patchSocial, avatar, nameOf, profileUrl, when, pickFile, upload } from "./shared.js";
 
@@ -20,9 +22,15 @@ export async function storiesRow(redraw) {
     ...groups.map(ring));
 }
 
-export async function newStory(redraw) {
-  const f = await pickFile("image/*,video/mp4,video/webm,video/quicktime");
-  if (!f) return;
+/** Add to your story: take a photo or video with the camera, or pick a file. */
+export function newStory(redraw) {
+  choose("Add to your story", [
+    { icon: "camera", label: "Camera", sub: "Take a photo or record a video now", onclick: async () => { const f = await cameraCapture({ video: true, maxSeconds: 60 }); if (f) storySheet(f, redraw); } },
+    { icon: "photos", label: "Upload", sub: "A photo or video from your device", onclick: async () => { const f = await pickFile("image/*,video/mp4,video/webm,video/quicktime"); if (f) storySheet(f, redraw); } },
+  ]);
+}
+
+export async function storySheet(f, redraw) {
   let up;
   try { up = await upload(f, "story"); } catch (e) { return fail(e); }
   sheet("Your story", (close) => {
@@ -33,9 +41,10 @@ export async function newStory(redraw) {
       caption,
       segmented([["followers", "👥 Followers"], ["public", "🌐 Everyone"]], vis, (k) => { vis = k; }, { label: "Who can see it", small: true }),
       h("small.muted", "Stories disappear after 24 hours (keep them on your profile with Highlights). You'll see who watched."),
-      h("button.btn.block", { type: "button", onclick: async () => {
-        try { await post("/posts", { kind: "story", text: caption.value, files: [{ id: up.id }], visibility: vis }); close(); toast("Added to your story"); redraw?.(); } catch (e) { fail(e); }
-      } }, "Share to story"));
+      h("button.btn.block.c-storygo", { type: "button", onclick: async (e) => {
+        const b = e.currentTarget; b.disabled = true;
+        try { await post("/posts", { kind: "story", text: caption.value, files: [{ id: up.id }], visibility: vis }); close(); toast("Added to your story"); redraw?.(); } catch (err) { fail(err); } finally { b.disabled = false; }
+      } }, glyph("add"), h("span", "Share to story")));
   });
 }
 
@@ -72,8 +81,8 @@ export function viewStories(groups, gi = 0, onClose, { highlight = null } = {}) 
       ? h("div.row", button("Edit highlight", () => { close(); highlightEditor(highlight, onClose); }, { icon: "edit" }))
       : highlight ? null
       : st.mine
-      ? h("div.row", button("Seen by", () => viewers(st), { icon: "users" }), button("Delete", async () => { if (await confirmBox("Delete this story?", { ok: "Delete", danger: true })) { await del(`/posts/${st.id}`).catch(fail); gr.stories.splice(s, 1); if (!gr.stories.length) { groups.splice(g, 1); if (!groups.length) return close(); g = Math.min(g, groups.length - 1); s = 0; } else s = Math.min(s, gr.stories.length - 1); show(); } }, { icon: "delete" }))
-      : replyBox(gr.person, st));
+      ? h("div.row", button("Seen by", () => viewers(st), { icon: "users" }), button(`Liked by${st.likes ? ` · ${st.likes}` : ""}`, () => { pause(true); likersSheet(st.id); }, { icon: "heart" }), button("Delete", async () => { if (await confirmBox("Delete this story?", { ok: "Delete", danger: true })) { await del(`/posts/${st.id}`).catch(fail); gr.stories.splice(s, 1); if (!gr.stories.length) { groups.splice(g, 1); if (!groups.length) return close(); g = Math.min(g, groups.length - 1); s = 0; } else s = Math.min(s, gr.stories.length - 1); show(); } }, { icon: "delete" }))
+      : h("div.row", likeBtn(st), replyBox(gr.person, st)));
   }
   const animate = (fill, ms) => { if (!fill) return; fill.style.transition = "none"; fill.style.width = "0%"; void fill.offsetWidth; fill.style.transition = `width ${ms}ms linear`; fill.style.width = "100%"; };
   const pause = (on) => {
@@ -82,11 +91,26 @@ export function viewStories(groups, gi = 0, onClose, { highlight = null } = {}) 
     if (on) { clearTimeout(timer); left -= performance.now() - started; if (fill) { fill.style.width = getComputedStyle(fill).width; fill.style.transition = "none"; } v?.pause(); }
     else { if (fill) { fill.style.transition = `width ${left}ms linear`; fill.style.width = "100%"; } v?.play().catch(() => {}); run(left); }
   };
+  // a ❤️ on someone's story (tap again to take it back)
+  function likeBtn(st) {
+    const b = h("button.c-slike" + (st.reaction ? ".on" : ""), { type: "button", "aria-pressed": String(!!st.reaction), "aria-label": st.reaction ? "Unlike story" : "Like story" }, st.reaction ? "❤️" : "🤍");
+    b.onclick = async () => {
+      const on = !st.reaction;
+      st.reaction = on ? "❤️" : null; b.textContent = on ? "❤️" : "🤍"; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+      try { await post(`/posts/${st.id}/react`, { emoji: on ? "❤️" : null }); } catch (e) { st.reaction = on ? null : "❤️"; b.textContent = on ? "🤍" : "❤️"; b.classList.toggle("on", !on); fail(e); }
+    };
+    return b;
+  }
   function replyBox(person, st) {
     const inp = h("input.no-i18n", { placeholder: `Reply to ${person.name}…`, maxlength: 500, onfocus: () => pause(true), onblur: () => pause(false) });
     const send = async () => {
       const t = inp.value.trim(); if (!t) return;
-      try { const c = await post(`/chats/dm/${person.id}`); await post(`/chats/${c.id}/messages`, { body: `Replied to your story: ${t}` }); inp.value = ""; toast("Sent"); } catch (e) { fail(e); }
+      try {
+        const c = await post(`/chats/dm/${person.id}`), body = `Replied to your story: ${t}`;
+        if (c.partner) await api("/api/messages", { method: "POST", body: { kind: "text", body } });   // your partner: the partner chat
+        else await post(`/chats/${c.id}/messages`, { body });
+        inp.value = ""; toast("Sent");
+      } catch (e) { fail(e); }
     };
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
     return h("div.row", inp, h("button.btn.small", { type: "button", onclick: send }, "Send"));

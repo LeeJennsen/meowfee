@@ -10,7 +10,7 @@ from typing import Any
 
 from sqlalchemy import delete, select
 
-from meowfee.core import security
+from meowfee.core import security, uploads
 from meowfee.core.errors import BadRequest, Conflict, Forbidden, NotFound, TooMany, Unauthorized
 from meowfee.core.time import epoch, utcnow
 from meowfee.db import AuthEvent, Item, LocationPoint, Media, Message, Session, User
@@ -379,6 +379,7 @@ async def me(ctx: Ctx, user: User) -> dict[str, Any]:
             "community": bool(ctx.settings.community),
             "mapbox_token": ctx.settings.mapbox_token or "",  # public by design (pk.*); the TomTom key isn't
             "traffic": bool(ctx.settings.tomtom_key),
+            "limits": uploads.limits(ctx.settings),  # upload sizes in MB, the same the server checks
         },
     }
 
