@@ -248,7 +248,7 @@ const PATHS = {
 // The emoji each icon stands for in the "Classic emoji" style (when the caller gives none).
 export const ICON_EMOJI = {
   videonote: "⭕", sticker: "🧸", once: "①", poll: "📊", screen: "🖥️",
-  apps: "📲", devices: "⌚", media: "🎬", feedback: "💌", faq: "❓", news: "📰", community: "🌐", friends: "👋", facts: "💡", learn: "🎓", library: "📚", talk: "🐱", family: "🌳", calc: "🧮", calm: "🫶", rooms: "📺", announcements: "📣", updates: "📣", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
+  apps: "📲", devices: "⌚", finance: "💰", media: "🎬", feedback: "💌", faq: "❓", news: "📰", community: "🌐", friends: "👋", facts: "💡", learn: "🎓", library: "📚", talk: "🐱", family: "🌳", calc: "🧮", calm: "🫶", rooms: "📺", announcements: "📣", updates: "📣", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
   add: "➕", edit: "✏️", delete: "🗑️", share: "📤", lock: "🔒", unlock: "🔓", more: "⋯", pin: "📌", star: "⭐", heart: "💗", check: "✔️", close: "✖️",
   chevron: "›", undo: "↩️", repeat: "🔁", swap: "🔁", income: "📥", expense: "📤", download: "📥", filter: "🔎", info: "ℹ️", alert: "⚠️",
   bulb: "💡", sparkle: "✨", clock: "🕒", user: "🙋", users: "👫", grid: "▦", gear: "⚙️", doc: "📜", cup: "☕", glass: "🥛",
@@ -265,6 +265,7 @@ export const ICON_EMOJI = {
   scramble: "🔀", trivia: "❓", sudoku: "🔢", g2048: "🧩", mines: "💣",
 };
 
+PATHS.finance = PATHS.budget;   // Finance in the menu uses the tool's drawing
 export const ICON_NAMES = Object.keys(PATHS);
 export const hasIcon = (name) => Object.hasOwn(PATHS, name);
 

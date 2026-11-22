@@ -277,7 +277,7 @@ async def send_weekly(ctx: Ctx, now_local=None) -> int:
                 user,
                 "📋 Your weekly money check-in",
                 summary(d),
-                url="/#/life/budget/overview",
+                url="/#/finance/overview",
                 tag="checkin",
             )
             sent += 1

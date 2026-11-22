@@ -254,7 +254,7 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
     if notify:
         verb = "Received" if doc["type"] == "income" else "Moved" if doc["type"] == "transfer" else "Spent"
         await push.notify_self(ctx, user, f"{verb} {money}", f"{desc[:60]}{f' · {doc['cat']}' if doc.get('cat') else ''}{where}",
-                               url="/#/life/budget/tx", tag=f"capture-{item.id}")  # fmt: skip
+                               url="/#/finance/tx", tag=f"capture-{item.id}")  # fmt: skip
     return {"added": True, "id": item.id, "type": doc["type"], "amount": abs(amount), "currency": cur, "title": doc["title"],
             "cat": doc.get("cat"), "account": acc_id or None, "account_name": acc["name"] if acc else None, "why": why,
             "date": doc["date"]}  # fmt: skip
@@ -351,7 +351,7 @@ async def email_hook(ctx: Ctx, secret: str, to: str, raw: bytes) -> dict[str, An
             user,
             "Email forwarding",
             f"{note} (from {sender[:60]})",
-            url="/#/life/budget/accounts",
+            url="/#/finance/accounts",
             tag="capture-confirm",
         )
         return {"added": False, "confirm": True}

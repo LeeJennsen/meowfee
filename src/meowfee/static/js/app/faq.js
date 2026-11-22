@@ -72,9 +72,9 @@ export const FAQ = [
     ["I'm having a panic attack right now.", "Open Life → Calm and tap the big panic button. Breathe in for 4, hold for 4, out for 6, following the circle. If you're in danger, call your local emergency number (999 in Malaysia), or Befrienders KL on 03-7627 2929. Calm isn't a replacement for professional help.", "#/life/calm"],
   ]],
   ["Finance", "💰", [
-    ["Where do I track my finances?", "Life → Finance: spending, budgets, accounts, goals, pay and tax, investments and calculators. Amounts stay on Meowfee's server.", "#/life/budget"],
+    ["Where do I track my finances?", "Finance (in the menu): spending, budgets, accounts, goals, pay and tax, investments and calculators. Amounts stay on Meowfee's server.", "#/finance"],
     ["Which banks and e-wallets are there?", "Hundreds, grouped by country: Malaysia, Indonesia, Singapore, Thailand, the Philippines, Vietnam and more, plus PayPal, Wise and Revolut. Search by name (like GXBank, Touch 'n Go, DANA, BPR Dana Nusantara or GCash). Not there? Choose Other and type its name."],
-    ["Where do I track subscriptions?", "Life → Finance → Bills & subscriptions. Add each subscription (Netflix, Spotify, iCloud, phone plans, insurance…) with its price and how often it repeats. You see what's due next and your monthly total, and Fees & taxes points out forgotten subscriptions and free trials that roll into paid ones.", "#/life/budget/bills"],
+    ["Where do I track subscriptions?", "Finance → Bills & subscriptions. Add each subscription (Netflix, Spotify, iCloud, phone plans, insurance…) with its price and how often it repeats. You see what's due next and your monthly total, and Fees & charges points out forgotten subscriptions and free trials that roll into paid ones.", "#/finance/bills"],
     ["Can payments be added automatically?", "Yes. Finance can read bank and e-wallet alerts you forward or that arrive on your phone, and add them as entries. Chats are never read."],
     ["Can I scan receipts or import statements?", "Yes. Scan a receipt or import a bank statement; you review the entries before they're saved. The files themselves aren't kept."],
   ]],

@@ -40,7 +40,7 @@ import { upTarget } from "./nav.js";
 // ── router ─────────────────────────────────────────────────────────────────
 // Every place, with its name for who's here: on your own, Chat is your private
 // notes and the Map is your places.
-export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["friends", "👋", "Friends"], ["rooms", "📺", "Rooms"], ["community", "🌐", "Community"], ["pet", "🐾", "Pet"], ["map", "📍", "Map"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
+export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["friends", "👋", "Friends"], ["rooms", "📺", "Rooms"], ["community", "🌐", "Community"], ["pet", "🐾", "Pet"], ["map", "📍", "Map"], ["finance", "💰", "Finance"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
 const navLabel = (k, l) => (single() ? { map: "My places" }[k] || l : l);
 // The dock holds the main places only (at most 5 tabs); everything else is in the menu.
 // Your pet is a main place, in the middle of the dock. Play lives in the pet's area
@@ -270,6 +270,8 @@ export function route({ keepScroll = false } = {}) {
   // The old "Watch & listen" page became Rooms: old links and bookmarks land there.
   if (/^#\/play\/watch(\/|$)/.test(location.hash)) { location.replace("#/rooms"); return; }
   if (location.hash !== shownHash) { cameFrom = shownHash; shownHash = location.hash; }
+  // Finance moved out of Life: old links (bookmarks, emails, notifications) land on the new address
+  if (location.hash.startsWith("#/life/budget")) history.replaceState(history.state, "", location.hash.replace("#/life/budget", "#/finance"));
   const parts = (location.hash.slice(2) || "home").split("/");
   let key = parts[0], params = parts.slice(1);
   if (parts.length > 1 && routes[`${parts[0]}/${parts[1]}`]) { key = `${parts[0]}/${parts[1]}`; params = parts.slice(2); }

@@ -79,8 +79,12 @@ export const TOOLS = [
   { key: "wishes", icon: "🎁", name: "Wishlist", get desc() { return us("Gift ideas for each other", "Things you'd love, and gift ideas"); }, render: wishes },
 ];
 
+// Finance is its own section (#/finance/<section>), not a Life tool; it reuses the tool's page.
+// Old #/life/budget links are redirected by the router.
+export const toolHref = (t) => (t.key === "budget" ? "#/finance" : `#/life/${t.key}`);
 export const lifeRoutes = {
   life: { title: () => "Life", render: hub },
+  finance: { title: () => "Finance", render: (v, p) => withRefresh(v, p, TOOLS.find((t) => t.key === "budget")) },
   ...Object.fromEntries(TOOLS.map((t) => [`life/${t.key}`, { title: () => t.name, back: "#/life", render: (v, p) => withRefresh(v, p, t) }])),
 };
 
@@ -119,14 +123,14 @@ export async function withRefresh(view, params, tool) {
 // same tools sit under plain names (plans, memories).
 export const TOOL_GROUPS = [
   ["Our life together", ["story", "calendar", "countdowns", "photos", "letters", "family", "insights"]],
-  ["Shared plans & money", ["budget", "lists", "habits", "wishes"]],
+  ["Shared plans", ["lists", "habits", "wishes"]],
   ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Journal & mood", ["diary", "memos", "moods", "calm"]],
   ["Daily helpers", ["apps", "devices", "weather", "news", "media", "outfit", "alarms", "calc"]],
   ["Learn & enjoy", ["library", "facts", "learn", "voice"]],
 ];
 const SOLO_GROUPS = [
-  ["Plans & money", ["calendar", "countdowns", "lists", "budget", "habits"]],
+  ["Plans", ["calendar", "countdowns", "lists", "habits"]],
   ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Journal & mood", ["diary", "memos", "moods", "calm"]],
   ["Memories", ["story", "photos", "letters", "family", "wishes", "insights"]],
@@ -140,9 +144,15 @@ export const toolsIn = (keys) => keys.map((k) => TOOLS.find((t) => t.key === k))
 
 // Pinned tools live on this device, so each of you can pin your own.
 const PIN_KEY = "meowfee.pins";
+// One-time: Finance left Life (it has its own section now), so drop it from Life pins.
+try {
+  const v = JSON.parse(localStorage.getItem(PIN_KEY));
+  if (Array.isArray(v) && v.includes("budget")) localStorage.setItem(PIN_KEY, JSON.stringify(v.filter((k) => k !== "budget")));
+} catch {}
 export function pins() {
-  try { const v = JSON.parse(localStorage.getItem(PIN_KEY)); if (Array.isArray(v)) return v; } catch {}
-  return single() ? ["calendar", "lists", "budget"] : ["story", "calendar", "budget"];
+  // Finance has its own section now, so it's never a Life pin (pins also sync from other devices)
+  try { const v = JSON.parse(localStorage.getItem(PIN_KEY)); if (Array.isArray(v)) return v.filter((k) => k !== "budget"); } catch {}
+  return single() ? ["calendar", "lists", "habits"] : ["story", "calendar", "lists"];
 }
 // How often each tool is opened on this device, so simple mode can show the
 // ones you actually use first.
@@ -231,7 +241,7 @@ export function hub(view, _params, { filter = "", all = false } = {}) {
     SUMMARIES[t.key]?.().then((txt) => { if (txt) { line.textContent = txt; line.classList.add("live"); } }).catch(() => {});
     const on = pinned.includes(t.key);
     return h("div.tool-tile",
-      h("a", { href: `#/life/${t.key}` }, h("span.ti", toolIcon(t.key, t.icon)), h("b", t.name), line),
+      h("a", { href: toolHref(t) }, h("span.ti", toolIcon(t.key, t.icon)), h("b", t.name), line),
       h("button.pin" + (on ? ".on" : ""), {
         "aria-label": on ? `Unpin ${t.name}` : `Pin ${t.name}`, "aria-pressed": String(on), title: on ? "Unpin" : "Pin to the top",
         onclick: () => { togglePin(t.key); again(); },

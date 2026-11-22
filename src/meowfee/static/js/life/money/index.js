@@ -1,11 +1,11 @@
 // life/money — the Money tool, on the standard tool page (ui/kit.js):
 // four tabs (Overview · Transactions · Budget · Accounts) and More, a grouped
 // list of every other section, one tap away. Each section has its own URL
-// (#/life/budget/<key>), so Back and links from Home and search keep working.
+// (#/finance/<key>), so Back and links from Home and search keep working.
 import { h, api, post, loadItems, bus, store, dayKey, saveItem } from "../../core.js";
 import { mine } from "../common.js";
 import { loadMoney, mySalary, payroll, monthKey, monthLabel, missingRates, view, loadFx, loadQuotes, livePrice, canEdit, cfgOf } from "./shared.js";
-import { toolPage, sectionKey, go as kitGo, keep, banner, segmented, fab } from "../../ui/kit.js";
+import { toolPage, sectionKey, setToolBase, go as kitGo, keep, banner, segmented, fab } from "../../ui/kit.js";
 import { live } from "./live.js";
 import { cashflow } from "./forecast.js";
 import { envelopes } from "./envelopes.js";
@@ -27,7 +27,7 @@ import { debts } from "./debts.js";
 import { settingsSheet } from "./forms.js";
 
 // Every section of Money. The first four are the tabs; the rest are listed under
-// More in these groups. Keys are the URLs (#/life/budget/<key>): keep them stable.
+// More in these groups. Keys are the URLs (#/finance/<key>): keep them stable.
 const G_DAY = "Everyday", G_PLAN = "Plan ahead", G_GROW = "Grow", G_TOOLS = "Tools";
 let settingsOpen = null;   // set per render: the Settings "section" is a sheet
 export const SECTIONS = [
@@ -47,10 +47,11 @@ export const SECTIONS = [
   { key: "reports", label: "Reports", icon: "report", group: G_GROW, desc: "Trends, year to date, export", render: reports },
   { key: "garden", label: "Garden", icon: "sprout", group: G_GROW, get desc() { return store.partner ? "Grow it together: streaks & badges" : "Grow it: streaks & badges"; }, render: garden },
   { key: "calc", label: "Calculators", icon: "calculator", group: G_TOOLS, desc: "Loans, compound interest, FIRE…", render: calculators },
-  { key: "fees", label: "Fees & taxes", icon: "fees", group: G_TOOLS, desc: "Every charge, hidden ones too", render: fees },
+  { key: "fees", label: "Fees & charges", icon: "fees", group: G_TOOLS, desc: "Bank, card, platform & service fees, hidden ones too", render: fees },
   { key: "settings", label: "Settings", icon: "gear", group: G_TOOLS, desc: "Currencies, categories, fields", open: () => settingsOpen?.() },
 ];
 const TOOL = "budget";
+setToolBase(TOOL, "#/finance");   // its own section: #/finance/<key>
 
 let recurringRan = 0, recurringBusy = null;
 // Is anything automatic due by this phone's date? Then it must be posted (or

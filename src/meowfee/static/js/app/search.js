@@ -1,7 +1,7 @@
 // app/search — one box that finds anything: tools, plans, notes, messages.
 import { h, api, sheet, ago, tsDay, dateLabel, nameOf } from "../core.js";
 import { toolIcon } from "./icons.js";
-import { TOOLS } from "../life.js";
+import { TOOLS, toolHref } from "../life.js";
 import { metaOf, titleOf } from "./kinds.js";
 
 // Wrap the matched part in <mark>, built as nodes so nothing is parsed as HTML.
@@ -42,7 +42,7 @@ const hint = () => h("div.search-hint", h("span", "🔎"), h("p", "Find anything
 function toolGroup(tools, q, go) {
   if (!tools.length) return null;
   return h("section", h("h3", "Tools"), h("ul.list", tools.map((t) =>
-    h("li.hit", { onclick: () => go(`#/life/${t.key}`) }, h("span.hit-i", toolIcon(t.key, t.icon)), h("div.grow", h("b", highlight(t.name, q)), h("br"), h("small", t.desc))))));
+    h("li.hit", { onclick: () => go(toolHref(t)) }, h("span.hit-i", toolIcon(t.key, t.icon)), h("div.grow", h("b", highlight(t.name, q)), h("br"), h("small", t.desc))))));
 }
 
 function render(r, tools, q, go) {

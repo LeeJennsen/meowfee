@@ -38,7 +38,7 @@ const T = [
   // menu & places
   ["Home", "首页", "Utama"], ["Chat", "聊天", "Sembang"], ["Map", "地图", "Peta"], ["Life", "生活", "Kehidupan"], ["Play", "游戏", "Main"],
   ["Settings", "设置", "Tetapan"], ["Search", "搜索", "Cari"], ["What's new", "最新动态", "Terkini"], ["Menu", "菜单", "Menu"],
-  ["Collapse menu", "收起菜单", "Kecilkan menu"], ["Finance", "财务", "Kewangan"], ["Bills & subscriptions", "账单和订阅", "Bil & langganan"], ["Bills & subs", "账单订阅", "Bil & langganan"], ["Us", "我们", "Kita"], ["Together", "一起", "Bersama"], ["Body", "身体", "Badan"],
+  ["Collapse menu", "收起菜单", "Kecilkan menu"], ["Finance", "财务", "Kewangan"], ["Fees & charges", "费用与收费", "Yuran & caj"], ["Bills & subscriptions", "账单和订阅", "Bil & langganan"], ["Bills & subs", "账单订阅", "Bil & langganan"], ["Us", "我们", "Kita"], ["Together", "一起", "Bersama"], ["Body", "身体", "Badan"],
   ["Words & feelings", "文字与心情", "Kata & perasaan"],
   // life tools
   ["Our story", "我们的故事", "Kisah kita"], ["Insights", "数据洞察", "Wawasan"], ["Calendar", "日历", "Kalendar"], ["Money", "理财", "Kewangan"],

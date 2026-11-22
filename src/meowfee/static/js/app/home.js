@@ -26,7 +26,7 @@ import { nextCountdownDate } from "../life/countdowns.js";
 import { miniMap, updateMiniMap, distanceKm } from "../map.js";
 import { pinnedApps } from "../life/apps.js";
 import { partnerCycleCard } from "../life/period.js";
-import { topTools, todayCalories, monthSpend } from "../life.js";
+import { topTools, todayCalories, monthSpend, toolHref } from "../life.js";
 import { single, us, inviteHidden, hideInvite, forMe } from "./solo.js";
 import { rerender } from "./router.js";
 import { avatarFill } from "./layout.js";
@@ -272,7 +272,7 @@ export async function renderHome(view) {
 
       // Shortcuts to your own tools only (the full list is one tap away in Life).
       show("tools") ? [h("div.row.between", h("h2.section-title", "Your tools"), h("a.btn.small.ghost", { href: "#/life" }, "All tools")),
-        h("div.tiles", topTools(6).map((t) => h("a.tile", { href: `#/life/${t.key}` }, h("span.i", toolIcon(t.key, t.icon)), t.name)))] : null,
+        h("div.tiles", topTools(6).map((t) => h("a.tile", { href: toolHref(t) }, h("span.i", toolIcon(t.key, t.icon)), t.name)))] : null,
 
       show("idea") ? h("p.idea", "An idea for your next date", h("b", DATE_IDEAS[Math.floor(Math.random() * DATE_IDEAS.length)])) : null,
     );
@@ -301,7 +301,7 @@ export async function todayCard() {
         h("a", { href: "#/life/food" }, h("b", Math.round(cal.eaten)), h("small", "kcal eaten")),
         h("a", { href: "#/life/exercise" }, h("b", exMin), h("small", "min active")),
         h("a", { href: "#/life/sleep" }, h("b", lastSleep ? `${(lastSleep.hours || 0).toFixed(1)}h` : "—"), h("small", "last sleep")),
-        h("a", { href: "#/life/budget" }, h("b", { style: { fontSize: "1rem" } }, money(spend)), h("small", "spent"))))];
+        h("a", { href: "#/finance" }, h("b", { style: { fontSize: "1rem" } }, money(spend)), h("small", "spent"))))];
   } catch { return null; }
 }
 

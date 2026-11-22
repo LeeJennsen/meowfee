@@ -92,7 +92,7 @@ async def check(ctx: Ctx, fetch=None) -> int:
                     user,
                     "📈 Price alert" if a["op"] == "above" else "📉 Price alert",
                     body,
-                    url="/#/life/budget/live",
+                    url="/#/finance/live",
                     tag=f"alert-{a['symbol']}",
                 )
     return fired
