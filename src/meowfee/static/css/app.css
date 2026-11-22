@@ -1789,6 +1789,8 @@ details.suggest .chips { padding-top: 6px; }
 .seg > button { flex: 1; border: 0; background: none; padding: 9px 10px; border-radius: 999px; font: inherit; font-weight: 700; color: var(--ink-soft); cursor: pointer; }
 .seg > button.on { background: var(--card, #fff); color: var(--ink); box-shadow: 0 1px 4px rgb(0 0 0 / .08); }
 .auth-method { justify-content: center; }
+/* Edge/IE draw their own eye (and clear ×) inside password boxes, on top of our Show/Hide button: hide them */
+input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear, input::-ms-reveal, input::-ms-clear { display: none; width: 0; height: 0; }
 .pw-wrap { position: relative; }
 .pw-wrap input { width: 100%; padding-right: 64px; }
 .pw-show { position: absolute; right: 6px; top: 0; bottom: 0; margin: auto 0; height: 36px; padding: 0 8px; display: flex; align-items: center; font-size: .85rem; touch-action: manipulation; }
