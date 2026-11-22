@@ -41,6 +41,7 @@ import { devices } from "./devices.js";
 import { apps } from "./apps.js";
 import { us, single } from "../app/solo.js";
 import { toolPath, sectionOf } from "../app/sections.js";
+import { logPage, logHistory } from "./daylog.js";
 
 export const TOOLS = [
   { key: "story", icon: "💞", get name() { return us("Our story", "My story"); }, get desc() { return us("Days together, milestones, your timeline", "Milestones and memories on one timeline"); }, render: story },
@@ -87,7 +88,8 @@ export const toolHref = (t) => toolPath(t.key);
 const SECTION_TITLES = { wellbeing: "Wellbeing", plans: "Plans & Memories", play: "Play", today: "Today" };
 export const lifeRoutes = {
   tools: { title: () => "All tools", render: hub },
-  wellbeing: { title: () => "Wellbeing", render: (v) => hub(v, null, { section: "wellbeing" }) },
+  wellbeing: { title: () => "Wellbeing", render: (v) => hub(v, null, { section: "wellbeing", top: logHistory() }) },
+  "wellbeing/log": { title: () => "Daily Log", back: "#/wellbeing", render: logPage },
   plans: { title: () => "Plans & Memories", render: (v) => hub(v, null, { section: "plans" }) },
   finance: { title: () => "Finance", render: (v, p) => withRefresh(v, p, TOOLS.find((t) => t.key === "budget")) },
   ...Object.fromEntries(TOOLS.filter((t) => t.key !== "budget").map((t) => {
@@ -233,10 +235,10 @@ const SUMMARIES = {
   },
 };
 
-export function hub(view, _params, { filter = "", all = false, section = null } = {}) {
+export function hub(view, _params, { filter = "", all = false, section = null, top = null } = {}) {
   const q = filter.trim().toLowerCase();
   const match = (t) => !q || `${t.name} ${t.desc}`.toLowerCase().includes(q);
-  const again = (opts = {}) => { clear(view); hub(view, null, { filter: search.value, all: openAll, section, ...opts }); };
+  const again = (opts = {}) => { clear(view); hub(view, null, { filter: search.value, all: openAll, section, top, ...opts }); };
   const search = h("input.tool-search", { type: "search", placeholder: "Find a tool", value: filter, "aria-label": "Find a tool" });
   search.addEventListener("input", () => {
     again();
@@ -265,6 +267,7 @@ export function hub(view, _params, { filter = "", all = false, section = null } 
   const grouped = groups.map(([title, ts]) => h("section", h("h2.section-title", title), h("div.tool-grid.compact", ts.map(tile))));
   const pinnedTools = toolsIn(pinned).filter(match).filter((t) => !section || sectionOf(t.key) === section);
   view.append(...[
+    top,
     bar,
     pinnedTools.length ? h("section", h("h2.section-title", "Pinned"), h("div.tool-grid", pinnedTools.map(tile))) : null,
     ...grouped,
