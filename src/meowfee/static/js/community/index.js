@@ -1,40 +1,33 @@
-// community — find people, friends and followers, a feed with stories, explore,
-// chats and groups, notifications, profiles, privacy settings and (for admins)
-// reports. A space of its own: nothing from the couple space appears here.
+// community — the public hub (Together › Community): one feed for every post, with
+// search, trending tags, topic flairs and the media theater; notifications, profiles,
+// settings and (for admins) reports. Everything here is public. Friends and their
+// chats live in Together, not here. Nothing from the couple space appears here.
 //
-//   #/community               Feed (stories + posts from friends and who you follow)
-//   #/community/explore       Search people and posts, popular and new public posts
-//   #/community/reels         Short vertical videos
-//   #/community/topic/<tag>   Posts about a topic
-//   (chats and groups live in Chat → Friends; old links go there)
-//   #/community/chat/<id>     A conversation
-//   #/community/alerts        Notifications, friend and follow requests
+//   #/community               The hub (#/community/feed?tab=trending|latest|saved&flair=…&q=… for a filtered link)
+//   #/community/alerts        Notifications and follow requests
 //   #/community/me            Your profile
-//   #/community/friends       Friends, requests, suggestions
-//   #/community/settings      Privacy, blocked people, leaving
+//   #/community/settings      Who can find and message you, blocked people, leaving
+//   (old links: explore, topic/<tag> and reels open the hub; friends opens Together)
 //   #/community/reports       Reports (admins)
 //   #/community/u/<username>  Someone's profile
 //   #/community/post/<id>     A post and its comments
 import { h, bus, store, toast, fail, sheet, confirmBox } from "../core.js";
 import { toolPage, sectionKey, setToolBase, card, list, row, empty, button, stats, stat, segmented, banner, glyph, choose } from "../ui/kit.js";
 import { S, BASE, CHATS, chatHref, sapi, post, del, patchSocial, loadMe, setUnread, refreshUnread, avatar, nameOf, handle, personRow, rich, when, upload, pickFile, personMenu, report } from "./shared.js";
-import { postCard, composer, postPage, storiesRow } from "./posts.js";
-import { reelsPage, reelComposer, topicPage, topicsCloud } from "./reels.js";
+import { postCard, composer, postPage, theater } from "./posts.js";
+import { hubPage } from "./feed.js";
 
 const TOOL = "community";
 setToolBase(TOOL, BASE);
 // Four tabs fit a phone (plus More): the ones you use most.
 const SECTIONS = [
   { key: "feed", label: "Posts", icon: "home", cat: "together" },   // "Feed" is the pet's word in other languages
-  { key: "reels", label: "Reels", icon: "video", cat: "together" },
   { key: "alerts", label: "Alerts", icon: "bell", cat: "together" },
-  { key: "me", label: "Profile", icon: "user", cat: "together", desc: "Your posts, followers and friends" },
-  { key: "explore", label: "Explore & search", tab: "Explore", icon: "search", cat: "together", desc: "Find people, search posts and #tags, see what's popular" },
-  { key: "friends", label: "Friends", icon: "users", cat: "together", desc: "Friends, requests and people you may know" },
-  { key: "settings", label: "Privacy & settings", tab: "Settings", icon: "lock", cat: "together", desc: "Who can find and message you, blocked people" },
+  { key: "me", label: "Profile", icon: "user", cat: "together", desc: "Your posts and followers" },
+  { key: "settings", label: "Settings", icon: "lock", cat: "together", desc: "Who can find and message you, blocked people" },
   { key: "reports", label: "Reports", icon: "alert", cat: "together", desc: "Reported posts and people (admins)", show: () => !!S.me?.admin },
 ];
-const EXTRA = new Set(["u", "post", "chat", "topic"]);   // pages inside the community that aren't tabs
+const EXTRA = new Set(["u", "post", "chat", "topic", "explore", "reels", "friends"]);   // pages inside the community that aren't tabs
 
 export const communityRoutes = {
   community: { title: (p) => (p?.[0] === "u" ? "Profile" : p?.[0] === "post" ? "Post" : "Community"), render: renderCommunity },
@@ -90,7 +83,7 @@ async function renderCommunity(view, params = []) {
   const off = bus.on("ws:social", (m) => {
     const key = String(params[0] || "feed").split("?")[0];
     if (m.chat && key === "chat") return;
-    if ((m.what === "notif" && key === "alerts") || (m.what === "graph" && ["friends", "u", "me", "alerts"].includes(key)) || (m.chat && key === "chats")) draw();
+    if ((m.what === "notif" && key === "alerts") || (m.what === "graph" && ["u", "me", "alerts"].includes(key))) draw();
   });
   return () => { off(); cleanup?.(); };
 }
@@ -108,16 +101,18 @@ async function page(state, redraw, setCleanup) {
     location.replace(chatHref(Number(params[1])));
     return h("div");
   }
+  // Old pages: search and topics are in the hub; reels are posts now; friends live in Together.
+  if (sub === "explore" || sub === "topic" || sub === "reels") {
+    const q = sub === "topic" ? `#${decodeURIComponent(params[1] || "")}` : new URLSearchParams(location.hash.split("?")[1] || "").get("q") || "";
+    location.replace(q ? `${BASE}/feed?q=${encodeURIComponent(q)}` : BASE);
+    return h("div");
+  }
+  if (sub === "friends" || key === "chats") { location.replace(CHATS); return h("div"); }
   if (sub === "u") body = await profilePage(decodeURIComponent(params[1] || ""), redraw);
-  else if (sub === "post") body = await postPage(Number(params[1]), redraw);
-  else if (key === "feed") { body = await feedPage(redraw); action = { label: "Post", onclick: () => composer({ onPosted: redraw }) }; }
-  else if (key === "explore") body = await explorePage(redraw);
-  else if (sub === "topic") body = await topicPage(params[1]);
-  else if (key === "reels") { const [b, c] = await reelsPage(redraw); body = b; setCleanup(c); action = { label: "Reel", onclick: () => reelComposer({ onPosted: redraw }) }; }
-  else if (key === "chats") { location.replace(CHATS); return h("div"); }
+  else if (sub === "post") body = await postPage(Number(params[1]));
+  else if (key === "feed") { const [b, c] = hubPage(); body = b; setCleanup(c); action = { label: "Post", onclick: () => composer({ onPosted: redraw }) }; }
   else if (key === "alerts") body = await alertsPage(redraw);
   else if (key === "me") body = await profilePage(S.me.username, redraw);
-  else if (key === "friends") body = await friendsPage(redraw);
   else if (key === "settings") body = await settingsPage(redraw);
   else if (key === "reports") body = await reportsPage(redraw);
   const { fab } = await import("../ui/kit.js");
@@ -131,70 +126,17 @@ function joinPage(redraw) {
   const agree = h("input", { type: "checkbox" });
   return h("div.community.c-join",
     card({ title: "Join the Meowfee community", icon: "community" },
-      h("p", "Share posts, pictures, videos, stories and reels, follow topics and people you like. (Chats with friends are in Chat → Friends.)"),
+      h("p", "A public space for everyone on Meowfee: share posts, photos, videos and polls, react and discuss, and find people and topics you like. (Friends and their chats are in Together.)"),
       h("ul.c-points",
         h("li", "Your couple space stays private: nothing from it is ever shown here."),
-        h("li", "You choose who can find you, follow you and message you, and you can block anyone."),
+        h("li", "Everything you post here is public. You choose who can message you, and you can block anyone."),
         h("li", "You can leave any time, and everything you shared here is deleted.")),
       h("label.field", h("span", "About you"), bio),
       h("label.row.c-agree", agree, h("span", "I'll be kind: no harassment, hate, scams, spam, sexual content involving anyone without consent, or anything illegal. Posts that break these rules can be removed and accounts suspended.")),
       button("Join", async () => {
         if (!agree.checked) return toast("Agree to the community rules first");
-        try { await post("/join", { accept: true, bio: bio.value }); toast("Welcome to the community!"); location.hash = `${BASE}/friends`; redraw(); } catch (e) { fail(e); }
+        try { await post("/join", { accept: true, bio: bio.value }); toast("Welcome to the community!"); location.hash = BASE; redraw(); } catch (e) { fail(e); }
       }, { kind: "", small: false, block: true, icon: "check" })));
-}
-
-// ── feed ──
-async function feedPage(redraw) {
-  const [stories, data] = await Promise.all([storiesRow(redraw), sapi("/feed")]);
-  const box = h("div.c-feed");
-  const add = (posts) => posts.forEach((p) => box.append(postCard(p)));
-  add(data.posts);
-  let next = data.next;
-  const moreBtn = h("div.center");
-  const drawMore = () => moreBtn.replaceChildren(next ? button("Show more", async () => { try { const r = await sapi(`/feed?before=${next}`); add(r.posts); next = r.next; drawMore(); } catch (e) { fail(e); } }, { icon: "clock" }) : "");
-  drawMore();
-  return [
-    h("div.row.c-feedtools", button("Search", () => (location.hash = `${BASE}/explore`), { icon: "search" }), button("Friends", () => (location.hash = `${BASE}/friends`), { icon: "users" })),
-    stories,
-    h("button.c-compose-cta", { type: "button", onclick: () => composer({ onPosted: redraw }) }, avatar(S.me), h("span", "What's happening?"), glyph("photos")),
-    data.posts.length ? box : empty({ icon: "community", title: "Your feed is quiet", text: "Posts from your friends and people you follow show up here.", action: { label: "Find people", onclick: () => (location.hash = `${BASE}/explore`) } }),
-    moreBtn,
-  ];
-}
-
-// ── explore ──
-async function explorePage(redraw) {
-  const q0 = new URLSearchParams(location.hash.split("?")[1] || "").get("q") || "";
-  const input = h("input.tool-search", { type: "search", placeholder: "Search people, words or #tags", value: q0, "aria-label": "Search" });
-  const results = h("div");
-  let tab = q0.startsWith("#") ? "posts" : "people", sort = "top";
-  const run = async () => {
-    const q = input.value.trim();
-    if (!q) {
-      const [sugg, top] = await Promise.all([sapi("/suggestions").catch(() => []), sapi(`/explore?sort=${sort}`)]);
-      results.replaceChildren(
-        sugg.length ? card({ title: "People you may know", icon: "users" }, list(sugg.map((p) => personRow(p, { sub: h("span", handle(p), ` · ${p.mutual} mutual friend${p.mutual > 1 ? "s" : ""}`) })))) : null,
-        await topicsCloud(),
-        segmented([["top", "Popular this week"], ["new", "Newest"]], sort, (k) => { sort = k; run(); }, { label: "Posts", small: true }),
-        ...(top.posts.length ? top.posts.map((p) => postCard(p)) : [empty({ icon: "sparkle", title: "Nothing public yet", text: "Be the first to post something for everyone." })]));
-      return;
-    }
-    const tabs = segmented([["people", "People"], ["posts", "Posts"]], tab, (k) => { tab = k; run(); }, { label: "Results", small: true });
-    if (tab === "people") {
-      const people = await sapi(`/search?q=${encodeURIComponent(q)}`);
-      results.replaceChildren(tabs, people.length ? list(people.map((p) => personRow(p, { sub: h("span", handle(p), p.friend ? " · friend" : p.following ? " · following" : "") })))
-        : empty({ icon: "search", title: "No one found", text: "Try their exact username, or another spelling." }));
-    } else {
-      const r = await sapi(`/explore?q=${encodeURIComponent(q)}`);
-      results.replaceChildren(tabs, ...(r.posts.length ? r.posts.map((p) => postCard(p)) : [empty({ icon: "search", title: "No posts found", text: "Only public posts show up in search." })]));
-    }
-  };
-  let tm = 0;
-  input.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => run().catch(fail), 350); });
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(tm); run().catch(fail); } });
-  await run();
-  return [input, results];
 }
 
 // ── alerts ──
@@ -204,21 +146,19 @@ const NOTE = {
   comment: "commented on your post", reply: "replied to your comment", mention: "mentioned you", repost: "reposted your post",
 };
 async function alertsPage(redraw) {
-  const [notes, fr, followReqs] = await Promise.all([sapi("/notifications"), sapi("/friends"), sapi(`/people/${S.me.id}/requests`)]);
+  const [notes, followReqs] = await Promise.all([sapi("/notifications"), sapi(`/people/${S.me.id}/requests`)]);
   if (notes.some((n) => !n.read)) post("/notifications/read").then((r) => setUnread(r.unread)).catch(() => {});
   const answer = (path) => async () => { try { await post(path); redraw(); } catch (e) { fail(e); } };
   return [
-    fr.incoming.length ? card({ title: `Friend requests (${fr.incoming.length})`, icon: "users" }, list(fr.incoming.map((p) => personRow(p, {
-      trailing: h("span.row", button("Accept", answer(`/friends/${p.id}/accept`), { kind: "" }), button("Decline", answer(`/friends/${p.id}/decline`))) })))) : null,
     followReqs.length ? card({ title: `Follow requests (${followReqs.length})`, icon: "user" }, list(followReqs.map((p) => personRow(p, {
       trailing: h("span.row", button("Approve", answer(`/follow/${p.id}/approve`), { kind: "" }), button("Deny", answer(`/follow/${p.id}/deny`))) })))) : null,
-    notes.length ? card({ title: "Notifications", icon: "bell" }, list(notes.map((n) => row({
+    notes.length ? card({ title: "Notifications", icon: "bell" }, list(notes.filter((n) => !n.kind.startsWith("friend_")).map((n) => row({
       lead: avatar(n.actor), cls: n.read ? "" : "c-new",
       title: h("span", nameOf(n.actor), " ", NOTE[n.kind] || "did something"),
       sub: h("span", when(n.at), n.post?.text ? h("span.no-i18n", ` · “${n.post.text}”`) : ""),
       trailing: n.post?.thumb ? h("img.c-nthumb", { src: n.post.thumb, alt: "" }) : null,
       onclick: () => (location.hash = n.target === "post" ? `${BASE}/post/${n.target_id}` : `${BASE}/u/${n.actor.username}`),
-    })))) : (fr.incoming.length || followReqs.length ? null : empty({ icon: "bell", title: "No notifications yet", text: "Likes, comments, follows and requests show up here." })),
+    })))) : (followReqs.length ? null : empty({ icon: "bell", title: "No notifications yet", text: "Likes, comments, follows and requests show up here." })),
   ];
 }
 
@@ -232,10 +172,6 @@ async function profilePage(username, redraw) {
     ? [button("Edit profile", () => editProfile(redraw), { icon: "edit", kind: "" }), button("Share", () => shareProfile(p), { icon: "share" })]
     : rel.blocked ? [button("Unblock", async () => { await del(`/block/${p.id}`).catch(fail); redraw(); }, { icon: "unlock" })]
     : [
-      rel.friend === "friends" ? button("Friends", () => personMenu(p, rel, redraw), { icon: "check" })
-        : rel.friend === "sent" ? button("Requested", act(`/friends/${p.id}/cancel`), { icon: "clock" })
-        : rel.friend === "received" ? button("Accept request", act(`/friends/${p.id}/accept`), { icon: "check", kind: "" })
-        : button("Add friend", act(`/friends/${p.id}/request`), { icon: "add", kind: "" }),
       rel.following === "accepted" ? button("Following", act(`/follow/${p.id}/unfollow`), { icon: "check" })
         : rel.following === "pending" ? button("Requested", act(`/follow/${p.id}/unfollow`), { icon: "clock" })
         : button(rel.follows_you === "accepted" ? "Follow back" : "Follow", act(`/follow/${p.id}/follow`), { icon: "add" }),
@@ -253,13 +189,12 @@ async function profilePage(username, redraw) {
       rel?.follows_you === "accepted" ? h("small.c-pill", "Follows you") : null)),
     p.bio ? rich(p.bio, "p.c-bio") : null,
     stats([stat("Posts", String(c.posts)), stat("Followers", String(c.followers), { onclick: pr.can_see_posts ? list_("followers", "Followers") : undefined }),
-      stat("Following", String(c.following), { onclick: pr.can_see_posts ? list_("following", "Following") : undefined }),
-      stat("Friends", String(c.friends), { onclick: pr.can_see_posts ? list_("friends", "Friends") : undefined })]),
+      stat("Following", String(c.following), { onclick: pr.can_see_posts ? list_("following", "Following") : undefined })]),
     h("div.c-pacts", buttons),
     !pr.me && pr.message_is_request && !rel.blocked ? h("small.muted", "Your message will arrive as a request.") : null);
-  if (!pr.can_see_posts) return [head, empty({ icon: "lock", title: "This account is private", text: "Follow or become friends to see their posts." })];
+  if (!pr.can_see_posts) return [head, empty({ icon: "lock", title: "This account is private", text: "Follow them to see their posts." })];
   const r = await sapi(`/people/${p.id}/posts`);
-  const box = h("div.c-feed", ...r.posts.map((x) => postCard(x)));
+  const box = h("div.c-feed", ...r.posts.map((x) => postCard(x, { onOpenMedia: (pp, i) => theater(r.posts, r.posts.indexOf(pp), i) })));
   let next = r.next;
   const more = h("div.center");
   const drawMore = () => more.replaceChildren(next ? button("Show more", async () => { const rr = await sapi(`/people/${p.id}/posts?before=${next}`); rr.posts.forEach((x) => box.append(postCard(x))); next = rr.next; drawMore(); }, { icon: "clock" }) : "");
@@ -296,22 +231,6 @@ function editProfile(redraw) {
   });
 }
 
-// ── friends ──
-async function friendsPage(redraw) {
-  const [fr, sugg] = await Promise.all([sapi("/friends"), sapi("/suggestions").catch(() => [])]);
-  const answer = (path) => async () => { try { await post(path); redraw(); } catch (e) { fail(e); } };
-  return [
-    h("button.c-compose-cta", { type: "button", onclick: () => (location.hash = `${BASE}/explore`) }, glyph("search"), h("span", "Find people by name or username")),
-    fr.incoming.length ? card({ title: "Requests", icon: "bell" }, list(fr.incoming.map((p) => personRow(p, {
-      trailing: h("span.row", button("Accept", answer(`/friends/${p.id}/accept`), { kind: "" }), button("Decline", answer(`/friends/${p.id}/decline`))) })))) : null,
-    sugg.length ? card({ title: "People you may know", icon: "sparkle" }, list(sugg.map((p) => personRow(p, {
-      sub: h("span", handle(p), ` · ${p.mutual} mutual`), trailing: button("Add", answer(`/friends/${p.id}/request`), { icon: "add" }) })))) : null,
-    card({ title: `Friends (${fr.friends.length})`, icon: "users" }, fr.friends.length ? list(fr.friends.map((p) => personRow(p, {
-      trailing: h("button.icon-btn", { type: "button", "aria-label": `Message ${p.name}`, onclick: async (e) => { e.stopPropagation(); try { const c = await post(`/chats/dm/${p.id}`); location.hash = chatHref(c.id); } catch (err) { fail(err); } } }, glyph("chat")) }))) : h("p.muted", "No friends yet. Search for people you know, or share your username: ", handle(S.me))),
-    fr.outgoing.length ? card({ title: "Sent requests", icon: "clock" }, list(fr.outgoing.map((p) => personRow(p, { trailing: button("Cancel", answer(`/friends/${p.id}/cancel`)) })))) : null,
-  ];
-}
-
 // ── settings ──
 async function settingsPage(redraw) {
   const me = S.me;
@@ -322,8 +241,10 @@ async function settingsPage(redraw) {
     return h("li", h("div.grow", h("b", title), h("br"), h("small.muted", sub)), h("label.switch", i, h("span")));
   };
   return [
+    me.private ? card({ title: "Your account is private", icon: "lock", tone: "warn" },
+      h("p.muted", "Community posts are public now, but yours are still only shown to your followers. Make your account public so everyone can see them."),
+      button("Make my posts public", async () => { try { await patchSocial("/me", { private: false }); await loadMe(true); toast("Your posts are public"); redraw(); } catch (e) { fail(e); } }, { icon: "globe", kind: "" })) : null,
     card({ title: "Privacy", icon: "lock" }, h("ul.list",
-      toggle(me.private, "Private account", "People must ask to follow you, and only followers and friends see your posts.", (v) => ({ private: v })),
       toggle(me.searchable, "Let people find me by name", "Off: only someone who knows your exact username can find you.", (v) => ({ searchable: v }))),
       h("div.theme-group", "Who can message you directly"),
       segmented([["friends", "Friends"], ["everyone", "Everyone"]], me.dm, async (k) => { try { await patchSocial("/me", { dm: k }); await loadMe(true); toast("Saved"); } catch (e) { fail(e); } }, { label: "Who can message you", small: true }),
@@ -331,7 +252,7 @@ async function settingsPage(redraw) {
     card({ title: `Blocked (${blocked.length})`, icon: "lock" }, blocked.length ? list(blocked.map((b) => row({ title: h("span.no-i18n", b.name), sub: h("span.no-i18n", `@${b.username}`),
       trailing: button("Unblock", async () => { await del(`/block/${b.id}`).catch(fail); redraw(); }) }))) : h("p.muted", "No one. Blocking someone hides you from each other here.")),
     card({ title: "Leave the community", icon: "alert", tone: "warn" },
-      h("p.muted", "Deletes your community profile, posts, stories, comments, likes, friends, follows, chats and messages. Your couple space isn't touched."),
+      h("p.muted", "Deletes your community profile, posts, comments, reactions, saved posts and follows. Your couple space isn't touched."),
       button("Leave and delete my community data", async () => {
         if (!(await confirmBox("Leave the community and delete everything you shared here? This can't be undone.", { ok: "Leave and delete", danger: true }))) return;
         try { await post("/leave"); await loadMe(true); setUnread({ notifications: 0, chats: 0, requests: 0 }); toast("You've left the community"); location.hash = BASE; redraw(); } catch (e) { fail(e); }

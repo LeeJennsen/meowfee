@@ -1,64 +1,162 @@
-// community/posts — a post (with its repost, photos/videos, likes, comments and
-// menu), writing one, a post's own page with its comments, and stories.
+// community/posts — the one post engine: text, photo/video carousels, polls, link cards,
+// quote-reposts, emoji reactions, saving, sharing, threaded comments, the composer, a
+// post's own page and the full-screen media theater. Every change shows straight away
+// (optimistic) and is put back if the server says no.
 import { h, toast, fail, sheet, confirmBox } from "../core.js";
-import { card, list, empty, button, choose, glyph, segmented } from "../ui/kit.js";
+import { empty, button, choose, glyph, segmented } from "../ui/kit.js";
 import { backLayer } from "../core/back.js";
-import { S, BASE, sapi, post, del, patchSocial, avatar, nameOf, handle, profileUrl, rich, when, VIS, pickFile, upload, report, blockPerson } from "./shared.js";
-import { topicChips, topicPicker } from "./reels.js";
+import { S, BASE, FLAIRS, REACTIONS, sapi, post, del, patchSocial, avatar, nameOf, handle, profileUrl, rich, when, pickFile, upload, report, blockPerson } from "./shared.js";
 
-// ── a post ──
-function media(files) {
-  if (!files?.length) return null;
-  const grid = h("div.c-media" + (files.length > 1 ? ".many" : ""));
-  files.slice(0, 10).forEach((f, i) => {
-    const url = typeof f.url === "string" && f.url.startsWith("/social/media/") ? f.url : null;
-    if (!url) return;
-    if (f.type?.startsWith("video/")) grid.append(h("video", { src: url, controls: true, playsinline: true, preload: "metadata" }));
-    else grid.append(h("button.c-shot", { type: "button", "aria-label": `Photo ${i + 1} of ${files.length}`, onclick: () => viewImage(url) },
-      h("img", { src: url, alt: "", loading: "lazy", decoding: "async" })));
-  });
-  return grid;
+const mediaUrl = (f) => (typeof f?.url === "string" && f.url.startsWith("/social/media/") ? f.url : null);
+const isVideo = (f) => !!f?.type?.startsWith("video/");
+export const postHref = (id) => `${BASE}/post/${id}`;
+export const feedHref = (q = {}) => { const s = new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString(); return s ? `${BASE}/feed?${s}` : BASE; };
+const count = (n) => (n > 999 ? `${(n / 1000).toFixed(n > 9999 ? 0 : 1)}k` : n ? String(n) : "");
+
+// Videos in the feed play muted while you look at them, and pause when they scroll away.
+const playing = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
+  const v = e.target;
+  if (e.isIntersecting && e.intersectionRatio > 0.6 && !matchMedia("(prefers-reduced-motion: reduce)").matches) v.play().catch(() => {});
+  else v.pause();
+}), { threshold: [0, 0.6, 1] }) : null;
+
+/** Photos and videos as a swipeable carousel (each slide opens the theater). */
+function carousel(files, onOpen) {
+  const ok = (files || []).filter(mediaUrl).slice(0, 10);
+  if (!ok.length) return null;
+  const n = ok.length;
+  const track = h("div.c-car-track", ...ok.map((f, i) => h("button.c-slide", { type: "button", "aria-label": `Open ${isVideo(f) ? "video" : "photo"} ${i + 1} of ${n} full screen`, onclick: () => onOpen(i) },
+    isVideo(f) ? (() => { const v = h("video", { src: mediaUrl(f), muted: true, loop: true, playsinline: true, preload: "metadata", "aria-hidden": "true" }); playing?.observe(v); return v; })()
+      : h("img", { src: mediaUrl(f), alt: `Photo ${i + 1} of ${n}`, loading: "lazy", decoding: "async" }),
+    isVideo(f) ? h("span.c-playbadge", { "aria-hidden": "true" }, "▶") : null)));
+  if (n === 1) return h("div.c-car", track);
+  const dots = h("div.c-dots", { "aria-hidden": "true" }, ...ok.map((_, i) => h("i" + (i ? "" : ".on"))));
+  const num = h("span.c-carnum", `1/${n}`);
+  track.addEventListener("scroll", () => {
+    const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    [...dots.children].forEach((d, j) => d.classList.toggle("on", j === i)); num.textContent = `${i + 1}/${n}`;
+  }, { passive: true });
+  return h("div.c-car", track, num, dots);
 }
-async function viewImage(url) { (await import("../chat/media.js")).viewPhoto(url, "", null, { noSave: false }); }
 
-/** One post as a card. `onChange(updated|null)` when it's edited or removed. */
-export function postCard(p, { onChange, open = true } = {}) {
-  const el = h("article.c-post");
+export function topicChips(topics) {
+  if (!topics?.length) return null;
+  return h("div.c-topics", topics.map((t) => h("a.c-topic", { href: feedHref({ q: `#${t}` }) }, `#${t}`)));
+}
+
+function linkCard(link) {
+  if (!link?.url || !/^https?:\/\//i.test(link.url)) return null;
+  return h("a.c-linkcard.no-i18n", { href: link.url, target: "_blank", rel: "noopener noreferrer nofollow ugc" },
+    glyph("link"), h("span.grow", h("b", link.host), link.path ? h("small", link.path) : null), glyph("chevron"));
+}
+
+/** A poll: tap an answer to vote (tap it again to take it back); results once you've voted. */
+function pollEl(p, redraw) {
+  const poll = p.poll;
+  if (!poll) return null;
+  const voted = poll.mine !== null && poll.mine !== undefined;
+  const total = poll.votes || 0;
+  const vote = async (i) => {
+    const before = structuredClone(poll);
+    const next = voted && poll.mine === i ? null : i;
+    if (voted) poll.options[poll.mine].n = Math.max(0, poll.options[poll.mine].n - 1);
+    if (next !== null) poll.options[next].n++;
+    poll.mine = next; poll.votes = poll.options.reduce((a, o) => a + o.n, 0); redraw();
+    try { const r = await post(`/posts/${p.id}/vote`, { option: next }); p.poll = r.poll; redraw(); }
+    catch (e) { p.poll = before; redraw(); fail(e); }
+  };
+  return h("div.c-poll", { role: "group", "aria-label": "Poll" },
+    ...poll.options.map((o, i) => {
+      const pct = total ? Math.round((o.n / total) * 100) : 0;
+      return h("button.c-popt" + (voted ? ".shown" : "") + (poll.mine === i ? ".mine" : ""), { type: "button", "aria-pressed": String(poll.mine === i), onclick: () => vote(i), style: { "--pct": `${voted ? pct : 0}%` } },
+        h("span.no-i18n", o.t), voted ? h("b", `${pct}%`) : null);
+    }),
+    h("small.muted", `${total} vote${total === 1 ? "" : "s"}${voted ? " · tap your answer to undo" : ""}`));
+}
+
+/** The reaction summary (top three) and the picker. */
+function reactionSummary(p) {
+  const list = Object.entries(p.reactions || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const total = list.reduce((a, [, n]) => a + n, 0);
+  if (!total) return null;
+  return h("span.c-rsum", { "aria-label": `${total} reaction${total === 1 ? "" : "s"}` }, h("span.c-remo", { "aria-hidden": "true" }, list.slice(0, 3).map(([e]) => e).join("")), h("span", count(total)));
+}
+function pickReaction(anchor, current, onPick) {
+  document.querySelector(".c-rpick")?.remove();
+  const pick = h("div.c-rpick", { role: "menu", "aria-label": "Reactions" },
+    ...REACTIONS.map((e) => h("button" + (e === current ? ".on" : ""), { type: "button", role: "menuitemradio", "aria-checked": String(e === current), "aria-label": REACTION_NAMES[e], onclick: () => { close(); onPick(e === current ? null : e); } }, e)));
+  const close = () => { pick.remove(); document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", esc); };
+  const outside = (ev) => { if (!pick.contains(ev.target) && ev.target !== anchor && !anchor.contains(ev.target)) close(); };
+  const esc = (ev) => { if (ev.key === "Escape") { close(); anchor.focus(); } };
+  anchor.closest(".c-acts, .c-trail")?.append(pick);
+  setTimeout(() => { document.addEventListener("pointerdown", outside, true); document.addEventListener("keydown", esc); pick.querySelector("button")?.focus(); });
+}
+const REACTION_NAMES = { "❤️": "Love", "👏": "Applause", "😂": "Haha", "🔥": "Fire", "🫂": "Hug" };
+
+/** React (optimistic): `emoji` null takes yours back. */
+export async function react(p, emoji, redraw) {
+  const before = { reaction: p.reaction, reactions: { ...(p.reactions || {}) }, likes: p.likes };
+  const r = { ...(p.reactions || {}) };
+  if (p.reaction) r[p.reaction] = Math.max(0, (r[p.reaction] || 0) - 1);
+  if (emoji) r[emoji] = (r[emoji] || 0) + 1;
+  p.likes += (emoji ? 1 : 0) - (p.reaction ? 1 : 0);
+  p.reaction = emoji; p.liked = !!emoji; p.reactions = r; redraw();
+  try { const res = await post(`/posts/${p.id}/react`, { emoji }); Object.assign(p, { reactions: res.reactions, likes: res.likes, reaction: res.reaction }); redraw(); }
+  catch (e) { Object.assign(p, before, { liked: !!before.reaction }); redraw(); fail(e); }
+}
+export async function toggleSave(p, redraw) {
+  const on = !p.saved;
+  p.saved = on; redraw();
+  try { await (on ? post(`/posts/${p.id}/save`) : del(`/posts/${p.id}/save`)); toast(on ? "Saved" : "Removed from Saved"); }
+  catch (e) { p.saved = !on; redraw(); fail(e); }
+}
+export async function sharePost(p) {
+  const url = `${location.origin}/${postHref(p.id)}`;
+  if (navigator.share) return navigator.share({ title: `${p.author.name} on Meowfee`, text: (p.text || "").slice(0, 120), url }).catch(() => {});
+  try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { toast(url); }
+}
+
+/** One post as a card. `onOpenMedia(post, index)` opens the theater; `onChange(null)` when it's removed. */
+export function postCard(p, { onChange, onOpenMedia, open = true } = {}) {
+  const el = h("article.c-post", { "aria-label": `Post by ${p.author?.name || "someone"}` });
+  const openMedia = (post_, i) => (onOpenMedia ? onOpenMedia(post_, i) : theater([post_], 0, i));
   const draw = () => {
     const orig = p.original;
-    const head = h("div.c-post-head",
-      h("a.c-who", { href: profileUrl(p.author) }, avatar(p.author), h("span.c-who-t", h("b", nameOf(p.author)), h("small.muted", handle(p.author), " · ", when(p.at), p.edited ? " · edited" : ""))),
-      h("span.c-vis", { title: `Seen by: ${VIS[p.visibility]?.[1]}`, "aria-label": `Seen by: ${VIS[p.visibility]?.[1]}` }, VIS[p.visibility]?.[0] || ""),
-      h("button.icon-btn.c-more", { type: "button", "aria-label": "More", onclick: menu }, glyph("more")));
-    const repost = p.original !== undefined ? h("div.c-repost",
-      orig ? postInner(orig) : h("p.muted.small", "This post isn't available any more.")) : null;
-    const like = h("button.c-act" + (p.liked ? ".on" : ""), { type: "button", "aria-pressed": String(!!p.liked), "aria-label": p.liked ? "Unlike" : "Like", onclick: toggleLike },
-      glyph("heart"), h("span", p.likes ? String(p.likes) : ""));
-    el.replaceChildren(head,
-      p.text ? rich(p.text) : null, media(p.files), topicChips(p.topics), repost,
+    const reactBtn = h("button.c-act.c-reactbtn" + (p.reaction ? ".on" : ""), { type: "button", "aria-haspopup": "menu", "aria-label": p.reaction ? `Your reaction: ${REACTION_NAMES[p.reaction]}. Change` : "React",
+      onclick: (e) => pickReaction(e.currentTarget, p.reaction, (emo) => react(p, emo, draw)) },
+      p.reaction ? h("span.c-myr", { "aria-hidden": "true" }, p.reaction) : glyph("heart"), h("span", p.reaction ? REACTION_NAMES[p.reaction] : "React"));
+    el.replaceChildren(
+      h("header.c-post-head",
+        h("a.c-who", { href: profileUrl(p.author) }, avatar(p.author), h("span.c-who-t", h("b", nameOf(p.author)), h("small.muted", handle(p.author), " · ", when(p.at), p.edited ? " · edited" : ""))),
+        p.flair && FLAIRS[p.flair] ? h("a.c-flair", { href: feedHref({ flair: p.flair }) }, FLAIRS[p.flair]) : null,
+        h("button.icon-btn.c-more", { type: "button", "aria-label": "Post options", onclick: menu }, glyph("more"))),
+      p.text ? rich(p.text) : null,
+      carousel(p.files, (i) => openMedia(p, i)),
+      pollEl(p, draw),
+      linkCard(p.link),
+      p.original !== undefined ? h("div.c-repost", orig ? inner(orig) : h("p.muted.small", "This post isn't available any more.")) : null,
+      topicChips(p.topics),
+      h("div.c-meta", reactionSummary(p), p.comments ? h("a.c-mlink", { href: postHref(p.id) }, `${count(p.comments)} comment${p.comments === 1 ? "" : "s"}`) : null,
+        p.reposts ? h("span.muted", `${count(p.reposts)} repost${p.reposts === 1 ? "" : "s"}`) : null),
       h("div.c-acts",
-        like,
-        h("button.c-act", { type: "button", "aria-label": "Comments", onclick: () => (location.hash = `${BASE}/post/${p.id}`) }, glyph("chat"), h("span", p.comments ? String(p.comments) : "")),
-        h("button.c-act" + (p.reposted ? ".on" : ""), { type: "button", "aria-label": "Repost", onclick: repostIt }, glyph("repeat"), h("span", p.reposts ? String(p.reposts) : "")),
-        h("button.c-act", { type: "button", "aria-label": "Send in a chat", onclick: () => shareInChat(p) }, glyph("share")),
-        p.likes ? h("button.c-act.c-likers", { type: "button", onclick: () => likers(p) }, `${p.likes} like${p.likes > 1 ? "s" : ""}`) : null));
+        reactBtn,
+        h("a.c-act", { href: postHref(p.id), "aria-label": `Comments (${p.comments || 0})` }, glyph("chat"), h("span", "Comment")),
+        h("button.c-act" + (p.reposted ? ".on" : ""), { type: "button", "aria-label": "Repost or quote", onclick: repostIt }, glyph("repeat"), h("span", "Repost")),
+        h("button.c-act.c-ico" + (p.saved ? ".on" : ""), { type: "button", "aria-pressed": String(!!p.saved), "aria-label": p.saved ? "Remove from Saved" : "Save post", onclick: () => toggleSave(p, draw) }, glyph("bookmark")),
+        h("button.c-act.c-ico", { type: "button", "aria-label": "Share link", onclick: () => sharePost(p) }, glyph("share"))));
   };
-  const postInner = (o) => h("div.c-inner",
+  const inner = (o) => h("div.c-inner",
     h("a.c-who.small", { href: profileUrl(o.author) }, avatar(o.author, "xs"), h("b", nameOf(o.author)), h("small.muted", " ", handle(o.author))),
-    o.text ? rich(o.text) : null, media(o.files),
-    open ? h("a.small", { href: `${BASE}/post/${o.id}` }, "Open post") : null);
-  async function toggleLike() {
-    const on = !p.liked;
-    p.liked = on; p.likes += on ? 1 : -1; draw();   // straight away; put back if it fails
-    try { const r = await (on ? post(`/posts/${p.id}/like`) : del(`/posts/${p.id}/like`)); p.likes = r.likes; draw(); }
-    catch (e) { p.liked = !on; p.likes += on ? -1 : 1; draw(); fail(e); }
-  }
-  async function repostIt() {
+    o.text ? rich(o.text) : null, carousel(o.files, (i) => openMedia(o, i)), o.poll ? h("small.muted", "📊 Poll") : null,
+    open ? h("a.small", { href: postHref(o.id) }, "Open the original post") : null);
+  function repostIt() {
     const target = p.original || p;
-    if (target.visibility !== "public" || target.author.private) return toast("Only public posts can be reposted");
     choose("Repost", [
-      { icon: "repeat", label: "Repost", sub: "Share it with your followers as it is", onclick: async () => { try { await post("/posts", { repost_of: target.id, text: "" }); toast("Reposted"); p.reposted = true; p.reposts++; draw(); } catch (e) { fail(e); } } },
-      { icon: "edit", label: "Quote", sub: "Add your own words", onclick: () => composer({ quote: target }) },
+      { icon: "repeat", label: "Repost", sub: "Share it to the community as it is", onclick: async () => {
+        p.reposted = true; p.reposts++; draw();
+        try { await post("/posts", { repost_of: target.id, text: "" }); toast("Reposted"); } catch (e) { p.reposted = false; p.reposts--; draw(); fail(e); }
+      } },
+      { icon: "edit", label: "Quote", sub: "Add your own words above it", onclick: () => composer({ quote: target, onPosted: () => { p.reposts++; draw(); } }) },
     ]);
   }
   function menu() {
@@ -70,19 +168,12 @@ export function postCard(p, { onChange, open = true } = {}) {
       items.push({ icon: "alert", label: "Report post", onclick: () => report("post", p.id, "this post") });
       items.push({ icon: "lock", label: `Block ${p.author.name}`, onclick: () => blockPerson(p.author, () => { el.remove(); onChange?.(null); }) });
     }
-    items.push({ icon: "share", label: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(`${location.origin}/${BASE}/post/${p.id}`); toast("Link copied"); } catch { toast("Couldn't copy"); } } });
+    items.push({ icon: "chat", label: "Send in a chat", onclick: () => shareInChat(p) });
+    items.push({ icon: "link", label: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(`${location.origin}/${postHref(p.id)}`); toast("Link copied"); } catch { toast("Couldn't copy"); } } });
     choose("Post", items);
   }
   draw();
   return el;
-}
-
-async function likers(p) {
-  try {
-    const people = await sapi(`/posts/${p.id}/likes`);
-    const { personRow } = await import("./shared.js");
-    sheet("Liked by", () => (people.length ? list(people.map((x) => personRow(x))) : h("p.muted", "No likes yet")));
-  } catch (e) { fail(e); }
 }
 
 async function shareInChat(p) {
@@ -95,198 +186,199 @@ async function shareInChat(p) {
   } catch (e) { fail(e); }
 }
 
+function flairPicker(get, set) {
+  const box = h("div.c-flairs", { role: "radiogroup", "aria-label": "Topic" });
+  const draw = () => box.replaceChildren(...Object.entries(FLAIRS).map(([k, label]) =>
+    h("button.c-chip" + (get() === k ? ".on" : ""), { type: "button", role: "radio", "aria-checked": String(get() === k), onclick: () => { set(get() === k ? null : k); draw(); } }, label)));
+  draw();
+  return box;
+}
+
 function editPost(p, done) {
   sheet("Edit post", (close) => {
-    const text = h("textarea.no-i18n", { rows: 5, maxlength: 3000 });
+    const text = h("textarea.no-i18n", { rows: 5, maxlength: 3000, "aria-label": "Post text" });
     text.value = p.text || "";
-    let vis = p.visibility;
-    return h("div.stack", text,
-      segmented([["public", "🌐 Everyone"], ["followers", "👥 Followers"], ["friends", "🤝 Friends"]], vis, (k) => { vis = k; }, { label: "Who can see it", small: true }),
+    let flair = p.flair || null;
+    return h("div.stack", text, h("small.muted", "Topic"), flairPicker(() => flair, (k) => { flair = k; }),
       h("button.btn.block", { type: "button", onclick: async () => {
-        try { const np = await patchSocial(`/posts/${p.id}`, { text: text.value, visibility: vis }); done(np); close(); } catch (e) { fail(e); }
+        try { const np = await patchSocial(`/posts/${p.id}`, { text: text.value, flair: flair || "" }); done(np); close(); } catch (e) { fail(e); }
       } }, "Save"));
   });
 }
 
 // ── writing a post ──
-/** The composer: words, up to 10 photos or videos, who can see it; or a quote of a post. */
+/** The composer: words, up to 10 photos or videos, a topic, an optional poll; or a quote of a post. Everything is public. */
 export function composer({ quote = null, onPosted } = {}) {
   sheet(quote ? "Quote post" : "New post", (close) => {
-    const text = h("textarea.no-i18n", { rows: 5, maxlength: 3000, placeholder: quote ? "Add your thoughts" : "What's happening?" });
-    const files = [], topics = [];
+    const text = h("textarea.no-i18n", { rows: 4, maxlength: 3000, placeholder: quote ? "Add your thoughts" : "Share something with the community… #hashtags work too", "aria-label": "Post text" });
+    const files = [];
+    let flair = null, busy = false, poll = null;
     const thumbs = h("div.c-thumbs");
-    let vis = "public", busy = false;
     const drawThumbs = () => thumbs.replaceChildren(...files.map((f, i) => h("div.c-thumb",
-      f.type.startsWith("video/") ? h("video", { src: f.url, muted: true, playsinline: true }) : h("img", { src: f.url, alt: "" }),
-      h("button", { type: "button", "aria-label": "Remove", onclick: () => { files.splice(i, 1); drawThumbs(); } }, "✕"))));
+      isVideo(f) ? h("video", { src: f.url, muted: true, playsinline: true }) : h("img", { src: f.url, alt: `Attachment ${i + 1}` }),
+      h("button", { type: "button", "aria-label": `Remove attachment ${i + 1}`, onclick: () => { files.splice(i, 1); drawThumbs(); } }, "✕"))));
     const add = async () => {
       if (files.length >= 10) return toast("Up to 10 photos or videos");
       const f = await pickFile("image/*,video/mp4,video/webm,video/quicktime");
       if (!f) return;
       try { const r = await upload(f, "post"); files.push(r); drawThumbs(); } catch (e) { fail(e); }
     };
-    const go = h("button.btn.block", { type: "button" }, "Post");
+    const pollBox = h("div.c-polledit");
+    const drawPoll = () => pollBox.replaceChildren(...(poll ? [
+      h("small.muted", "Poll answers (2 to 4)"),
+      ...poll.map((v, i) => h("div.row", h("input.no-i18n", { value: v, maxlength: 80, placeholder: `Answer ${i + 1}`, "aria-label": `Poll answer ${i + 1}`, oninput: (e) => { poll[i] = e.target.value; } }),
+        poll.length > 2 ? h("button.icon-btn", { type: "button", "aria-label": `Remove answer ${i + 1}`, onclick: () => { poll.splice(i, 1); drawPoll(); } }, glyph("close")) : null)),
+      h("div.row", poll.length < 4 ? button("Add answer", () => { poll.push(""); drawPoll(); }, { icon: "add" }) : null, button("Remove poll", () => { poll = null; drawPoll(); }, { icon: "delete" })),
+    ] : []));
+    const go = h("button.btn.block", { type: "button" }, quote ? "Post quote" : "Post");
     go.addEventListener("click", async () => {
       if (busy) return;
+      const answers = poll?.map((x) => x.trim()).filter(Boolean);
+      if (poll && (answers.length < 2)) return toast("A poll needs at least 2 answers");
       if (!text.value.trim() && !files.length && !quote) return toast("Write something or add a photo");
       busy = true; go.disabled = true;
       try {
-        const r = await post("/posts", { text: text.value, files: files.map((f) => ({ id: f.id })), visibility: quote ? "public" : vis, repost_of: quote?.id ?? null, topics: quote ? [] : topics });
+        const r = await post("/posts", { text: text.value, files: files.map((f) => ({ id: f.id })), repost_of: quote?.id ?? null, flair, poll: answers ? { options: answers } : null });
         close(); toast("Posted"); onPosted?.(r);
       } catch (e) { fail(e); } finally { busy = false; go.disabled = false; }
     });
-    return h("div.stack",
-      h("div.c-compose-who", avatar(S.me), h("b", nameOf(S.me))),
+    return h("div.stack.c-composer",
+      h("div.c-compose-who", avatar(S.me), h("b", nameOf(S.me)), h("small.muted", "· posting publicly")),
       text,
-      quote ? h("div.c-repost", h("div.c-inner", h("b", nameOf(quote.author)), quote.text ? rich(quote.text) : null)) : null,
-      quote ? null : thumbs,
-      quote ? null : h("div.row", button("Photo or video", add, { icon: "photos" })),
-      quote ? null : topicPicker(topics),
-      quote ? h("small.muted", "Quotes are public, like the post you quote.")
-        : segmented([["public", "🌐 Everyone"], ["followers", "👥 Followers"], ["friends", "🤝 Friends"]], vis, (k) => { vis = k; }, { label: "Who can see it", small: true }),
-      h("small.muted", "Be kind. Posts that break the community rules can be reported and removed."),
+      quote ? h("div.c-repost", h("div.c-inner", h("b", nameOf(quote.author)), quote.text ? rich(quote.text) : null)) : thumbs,
+      quote ? null : pollBox,
+      quote ? null : h("div.row.c-ctools", button("Photo or video", add, { icon: "photos" }), button("Poll", () => { if (!poll) { poll = ["", ""]; drawPoll(); } }, { icon: "poll" })),
+      h("small.muted", "Topic"), flairPicker(() => flair, (k) => { flair = k; }),
+      h("small.muted", "Everyone in the community can see posts. Be kind: posts that break the rules can be reported and removed."),
       go);
   });
 }
 
-// ── a post's page, with comments ──
-export async function postPage(id, redraw) {
-  let data;
-  try { data = await sapi(`/posts/${id}`); } catch (e) { return [empty({ icon: "alert", title: "This post isn't available", text: e.message })]; }
-  let replyTo = null;
-  const comments = h("div.c-comments");
-  const input = h("textarea.no-i18n", { rows: 2, maxlength: 1000, placeholder: "Add a comment…", "aria-label": "Comment" });
+// ── threaded comments ──
+/** Comments as threads you can fold, sorted Top or Newest, with replies to any comment. */
+function commentsBox(id, data, { onCount } = {}) {
+  let sort = "top", replyTo = null;
+  const folded = new Set();
+  const list = h("div.c-comments");
+  const input = h("textarea.no-i18n", { rows: 1, maxlength: 1000, placeholder: "Add a comment…", "aria-label": "Write a comment" });
   const replying = h("small.muted.c-replying");
   const send = h("button.btn.small", { type: "button" }, "Send");
-  const setReply = (c) => { replyTo = c; replying.replaceChildren(c ? h("span", "Replying to ", nameOf(c.author), " ", h("button.linkish", { type: "button", onclick: () => setReply(null) }, "Cancel")) : ""); if (c) input.focus(); };
-  const drawComments = () => {
-    const top = data.comments.filter((c) => !c.parent), kids = (id2) => data.comments.filter((c) => c.parent === id2);
-    comments.replaceChildren(...(top.length ? top.map((c) => h("div.c-thread", commentEl(c), ...kids(c.id).map((k) => commentEl(k, true))))
-      : [h("p.muted.center", "No comments yet. Say something nice.")]));
+  const setReply = (c) => { replyTo = c; replying.replaceChildren(c ? h("span", "Replying to ", nameOf(c.author), " · ", h("button.linkish", { type: "button", onclick: () => setReply(null) }, "Cancel")) : ""); if (c) input.focus(); };
+  const kids = (pid) => data.comments.filter((c) => (c.parent || null) === pid);
+  const order = (arr) => [...arr].sort(sort === "top" ? (a, b) => (b.likes - a.likes) || (a.id - b.id) : (a, b) => b.id - a.id);
+  const size = (c) => kids(c.id).reduce((n, k) => n + 1 + size(k), 0);
+  const draw = () => {
+    const top = order(kids(null));
+    list.replaceChildren(...(top.length ? top.map((c) => thread(c, 0)) : [h("p.muted.center", "No comments yet. Start the conversation.")]));
   };
-  const commentEl = (c, reply = false) => h("div.c-comment" + (reply ? ".reply" : ""),
+  const thread = (c, depth) => {
+    const replies = order(kids(c.id)), n = size(c), closed = folded.has(c.id);
+    return h("div.c-thread" + (depth ? ".nested" : ""),
+      commentEl(c),
+      n ? h("button.linkish.c-fold", { type: "button", "aria-expanded": String(!closed), onclick: () => { closed ? folded.delete(c.id) : folded.add(c.id); draw(); } },
+        closed ? `Show ${n} repl${n === 1 ? "y" : "ies"}` : "Hide replies") : null,
+      closed ? null : replies.map((r) => thread(r, depth + 1)));
+  };
+  const commentEl = (c) => h("div.c-comment" + (c.pending ? ".pending" : ""),
     h("a", { href: profileUrl(c.author), "aria-label": c.author.name }, avatar(c.author, "xs")),
     h("div.grow",
       h("div.c-bubble", h("a.c-cname", { href: profileUrl(c.author) }, nameOf(c.author)), c.deleted ? h("i.muted", "Comment removed") : rich(c.text, "span.c-ctext")),
-      c.deleted ? null : h("div.c-cacts", h("small.muted", when(c.at)),
-        h("button.linkish" + (c.liked ? ".on" : ""), { type: "button", onclick: async () => {
-          try { const r = await (c.liked ? del(`/comments/${c.id}/like`) : post(`/comments/${c.id}/like`)); c.liked = r.liked; c.likes = r.likes; drawComments(); } catch (e) { fail(e); }
-        } }, c.liked ? `Liked${c.likes ? ` · ${c.likes}` : ""}` : `Like${c.likes ? ` · ${c.likes}` : ""}`),
+      c.deleted || c.pending ? null : h("div.c-cacts", h("small.muted", when(c.at)),
+        h("button.linkish" + (c.liked ? ".on" : ""), { type: "button", "aria-pressed": String(!!c.liked), onclick: async () => {
+          const on = !c.liked; c.liked = on; c.likes += on ? 1 : -1; draw();
+          try { const r = await (on ? post(`/comments/${c.id}/like`) : del(`/comments/${c.id}/like`)); c.likes = r.likes; } catch (e) { c.liked = !on; c.likes += on ? -1 : 1; draw(); fail(e); }
+        } }, `${c.liked ? "♥ Liked" : "♡ Like"}${c.likes ? ` · ${c.likes}` : ""}`),
         h("button.linkish", { type: "button", onclick: () => setReply(c) }, "Reply"),
-        c.can_delete ? h("button.linkish", { type: "button", onclick: async () => { if (await confirmBox("Delete this comment?", { ok: "Delete", danger: true })) { await del(`/comments/${c.id}`).catch(fail); redraw(); } } }, "Delete")
-          : h("button.linkish", { type: "button", onclick: () => report("comment", c.id, "this comment") }, "Report"))));
-  send.addEventListener("click", async () => {
+        c.can_delete ? h("button.linkish", { type: "button", onclick: async () => {
+          if (!(await confirmBox("Delete this comment?", { ok: "Delete", danger: true }))) return;
+          try { await del(`/comments/${c.id}`); c.deleted = true; c.text = ""; draw(); } catch (e) { fail(e); }
+        } }, "Delete") : h("button.linkish", { type: "button", onclick: () => report("comment", c.id, "this comment") }, "Report"))));
+  const submit = async () => {
     const t = input.value.trim();
     if (!t) return;
-    send.disabled = true;
-    try { const r = await post(`/posts/${id}/comments`, { text: t, parent: replyTo?.id ?? null }); data.comments = r.comments; data.post.comments = r.count; input.value = ""; setReply(null); drawComments(); }
-    catch (e) { fail(e); } finally { send.disabled = false; }
-  });
-  drawComments();
-  return [postCard(data.post, { onChange: (np) => { if (!np) location.hash = BASE; } }),
-    card({ title: "Comments", icon: "chat" }, comments, h("div.c-cbox", replying, h("div.row", input, send)))];
-}
-
-// ── stories ──
-/** The row of story rings at the top of the feed (yours first, with a + to add one). */
-export async function storiesRow(redraw) {
-  let groups = [];
-  try { groups = await sapi("/stories"); } catch { return null; }
-  const mineGroup = groups.find((g) => g.mine);
-  const ring = (g) => h("button.c-story" + (g.unseen ? ".new" : ""), { type: "button", onclick: () => viewStories(groups, groups.indexOf(g), redraw), "aria-label": `${g.person.name}'s story` },
-    h("span.c-ring", avatar(g.person)), h("small.no-i18n", g.mine ? "Your story" : g.person.name.split(" ")[0]));
-  return h("div.c-stories", { role: "list", "aria-label": "Stories" },
-    mineGroup ? null : h("button.c-story.add", { type: "button", onclick: () => newStory(redraw), "aria-label": "Add to your story" },
-      h("span.c-ring", avatar(S.me), h("span.c-plus", "+")), h("small", "Your story")),
-    ...groups.map(ring));
-}
-
-export async function newStory(redraw) {
-  const f = await pickFile("image/*,video/mp4,video/webm,video/quicktime");
-  if (!f) return;
-  let up;
-  try { up = await upload(f, "story"); } catch (e) { return fail(e); }
-  sheet("Your story", (close) => {
-    const caption = h("input.no-i18n", { maxlength: 300, placeholder: "Add a caption (optional)" });
-    let vis = "friends";
-    return h("div.stack",
-      h("div.c-story-preview", up.type.startsWith("video/") ? h("video", { src: up.url, autoplay: true, muted: true, loop: true, playsinline: true }) : h("img", { src: up.url, alt: "" })),
-      caption,
-      segmented([["friends", "🤝 Friends"], ["followers", "👥 Followers"], ["public", "🌐 Everyone"]], vis, (k) => { vis = k; }, { label: "Who can see it", small: true }),
-      h("small.muted", "Stories disappear after 24 hours. You'll see who watched."),
-      h("button.btn.block", { type: "button", onclick: async () => {
-        try { await post("/posts", { kind: "story", text: caption.value, files: [{ id: up.id }], visibility: vis }); close(); toast("Added to your story"); redraw?.(); } catch (e) { fail(e); }
-      } }, "Share to story"));
-  });
-}
-
-/** Full-screen stories: tap right for next, left for back, hold to pause; swipe down or ✕ to close. */
-export function viewStories(groups, gi = 0, onClose) {
-  let g = gi, s = Math.max(0, groups[gi].stories.findIndex((x) => !x.seen)), timer = 0, started = 0, left = 0, paused = false;
-  const DUR = 6000;
-  const bars = h("div.c-sbars"), stage = h("div.c-sstage"), cap = h("div.c-scap.no-i18n"), head = h("div.c-shead"), foot = h("div.c-sfoot");
-  const box = h("div.c-sview", { role: "dialog", "aria-label": "Stories" }, bars, head, stage, cap, foot);
-  const release = backLayer(() => close(true));
-  const close = (fromBack) => { clearTimeout(timer); box.remove(); document.removeEventListener("keydown", onKey); if (fromBack !== true) release(); onClose?.(); };
-  const onKey = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") next(); else if (e.key === "ArrowLeft") prev(); };
-  const next = () => { const gr = groups[g]; if (s < gr.stories.length - 1) s++; else if (g < groups.length - 1) { g++; s = 0; } else return close(); show(); };
-  const prev = () => { if (s > 0) s--; else if (g > 0) { g--; s = groups[g].stories.length - 1; } show(); };
-  const run = (ms) => { clearTimeout(timer); started = performance.now(); left = ms; timer = setTimeout(next, ms); };
-  function show() {
-    const gr = groups[g], st = gr.stories[s], f = st.files[0];
-    bars.replaceChildren(...gr.stories.map((x, i) => h("i", h("b", { style: { width: i < s ? "100%" : "0%" } }))));
-    const fill = bars.children[s]?.firstChild;
-    head.replaceChildren(h("a.c-who", { href: profileUrl(gr.person), onclick: () => close() }, avatar(gr.person, "xs"), h("b", nameOf(gr.person)), h("small", " ", when(st.at))),
-      h("button.c-sx", { type: "button", "aria-label": "Close", onclick: () => close() }, "✕"));
-    cap.replaceChildren(st.text || "");
-    const url = f?.url?.startsWith("/social/media/") ? f.url : "";
-    if (f?.type?.startsWith("video/")) {
-      const v = h("video", { src: url, autoplay: true, playsinline: true });
-      v.addEventListener("loadedmetadata", () => { const ms = Math.min(60000, (v.duration || 6) * 1000); animate(fill, ms); run(ms); });
-      stage.replaceChildren(v);
-    } else {
-      stage.replaceChildren(h("img", { src: url, alt: "" }));
-      animate(fill, DUR); run(DUR);
-    }
-    if (!st.mine && !st.seen) { st.seen = true; gr.unseen = Math.max(0, gr.unseen - 1); post(`/stories/${st.id}/view`).catch(() => {}); }
-    foot.replaceChildren(st.mine
-      ? h("div.row", button("Seen by", () => viewers(st), { icon: "users" }), button("Delete", async () => { if (await confirmBox("Delete this story?", { ok: "Delete", danger: true })) { await del(`/posts/${st.id}`).catch(fail); gr.stories.splice(s, 1); if (!gr.stories.length) { groups.splice(g, 1); if (!groups.length) return close(); g = Math.min(g, groups.length - 1); s = 0; } else s = Math.min(s, gr.stories.length - 1); show(); } }, { icon: "delete" }))
-      : replyBox(gr.person, st));
-  }
-  const animate = (fill, ms) => { if (!fill) return; fill.style.transition = "none"; fill.style.width = "0%"; void fill.offsetWidth; fill.style.transition = `width ${ms}ms linear`; fill.style.width = "100%"; };
-  const pause = (on) => {
-    if (on === paused) return; paused = on;
-    const fill = bars.children[s]?.firstChild, v = stage.querySelector("video");
-    if (on) { clearTimeout(timer); left -= performance.now() - started; if (fill) { fill.style.width = getComputedStyle(fill).width; fill.style.transition = "none"; } v?.pause(); }
-    else { if (fill) { fill.style.transition = `width ${left}ms linear`; fill.style.width = "100%"; } v?.play().catch(() => {}); run(left); }
+    const temp = { id: -Date.now(), parent: replyTo?.id ?? null, author: S.me, at: Date.now() / 1000, text: t, likes: 0, liked: false, pending: true };
+    data.comments.push(temp); if (temp.parent) folded.delete(temp.parent);
+    const parent = replyTo; input.value = ""; setReply(null); draw(); onCount?.(1);
+    try { const r = await post(`/posts/${id}/comments`, { text: t, parent: parent?.id ?? null }); data.comments = r.comments; draw(); onCount?.(0, r.count); }
+    catch (e) { data.comments = data.comments.filter((c) => c !== temp); input.value = t; setReply(parent); draw(); onCount?.(-1); fail(e); }
   };
-  function replyBox(person, st) {
-    const inp = h("input.no-i18n", { placeholder: `Reply to ${person.name}…`, maxlength: 500, onfocus: () => pause(true), onblur: () => pause(false) });
-    const send = async () => {
-      const t = inp.value.trim(); if (!t) return;
-      try { const c = await post(`/chats/dm/${person.id}`); await post(`/chats/${c.id}/messages`, { body: `Replied to your story: ${t}` }); inp.value = ""; toast("Sent"); } catch (e) { fail(e); }
-    };
-    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
-    return h("div.row", inp, h("button.btn.small", { type: "button", onclick: send }, "Send"));
-  }
-  // A quick tap moves on (left third: back); holding pauses until you let go.
-  let downAt = 0;
-  stage.addEventListener("pointerdown", () => { downAt = performance.now(); pause(true); });
-  stage.addEventListener("pointerup", (e) => {
-    const tap = performance.now() - downAt < 280;
-    pause(false);
-    if (tap) { const r = stage.getBoundingClientRect(); (e.clientX - r.left < r.width / 3 ? prev : next)(); }
-  });
-  stage.addEventListener("pointercancel", () => pause(false));
-  document.addEventListener("keydown", onKey);
-  document.body.append(box);
-  show();
-}
-async function viewers(st) {
-  try {
-    const people = await sapi(`/stories/${st.id}/viewers`);
-    const { personRow } = await import("./shared.js");
-    sheet("Seen by", () => (people.length ? list(people.map((p) => personRow(p, { sub: when(p.at) }))) : h("p.muted", "No one yet")));
-  } catch (e) { fail(e); }
+  send.addEventListener("click", submit);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } });
+  draw();
+  return h("section.c-cwrap", { "aria-label": "Comments" },
+    h("div.c-chead", h("h3", "Comments"), segmented([["top", "Top"], ["new", "Newest"]], sort, (k) => { sort = k; draw(); }, { label: "Sort comments", small: true })),
+    list, h("div.c-cbox", replying, h("div.row", input, send)));
 }
 
+// ── a post's page, with comments ──
+export async function postPage(id) {
+  let data;
+  try { data = await sapi(`/posts/${id}`); } catch (e) { return [empty({ icon: "alert", title: "This post isn't available", text: e.message })]; }
+  const card_ = postCard(data.post, { onChange: (np) => { if (!np) location.hash = BASE; } });
+  return [h("a.c-back", { href: BASE }, glyph("back"), "Community"), card_,
+    commentsBox(id, data, { onCount: (d, exact) => { data.post.comments = exact ?? data.post.comments + d; } })];
+}
+
+// ── the media theater ──
+/** Full screen, one post per screen: swipe up/down between posts, left/right through a
+ *  post's photos and videos. React, save, share and read comments without leaving. */
+export function theater(posts, start = 0, startMedia = 0) {
+  const items = posts.filter((p) => p.files?.some(mediaUrl));
+  if (!items.length) return;
+  let at = Math.max(0, items.indexOf(posts[start]));
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const box = h("div.c-theater", { role: "dialog", "aria-modal": "true", "aria-label": "Media viewer" });
+  const feed = h("div.c-tfeed");
+  const xBtn = h("button.c-tx", { type: "button", "aria-label": "Close viewer" }, "✕");
+  const release = backLayer(() => close(true));
+  const prevFocus = document.activeElement;
+  const close = (fromBack) => { io.disconnect(); box.remove(); document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("c-noscroll"); if (fromBack !== true) release(); prevFocus?.focus?.(); };
+  xBtn.addEventListener("click", () => close());
+  const onKey = (e) => {
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); go(at + 1); }
+    else if (e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); go(at - 1); }
+  };
+  const go = (i) => { const el = feed.children[Math.max(0, Math.min(items.length - 1, i))]; el?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" }); };
+  const slide = (p, idx) => {
+    const files = p.files.filter(mediaUrl);
+    const strip = h("div.c-tstrip", ...files.map((f, i) => h("div.c-tmedia",
+      isVideo(f) ? h("video", { src: mediaUrl(f), playsinline: true, loop: true, controls: true, preload: idx === at ? "auto" : "metadata", "aria-label": `Video ${i + 1} of ${files.length}` })
+        : h("img", { src: mediaUrl(f), alt: `Photo ${i + 1} of ${files.length} by ${p.author.name}`, decoding: "async", loading: Math.abs(idx - at) > 1 ? "lazy" : "eager" }))));
+    const num = files.length > 1 ? h("span.c-tnum", `1/${files.length}`) : null;
+    strip.addEventListener("scroll", () => { if (num) num.textContent = `${Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth)) + 1}/${files.length}`; strip.querySelectorAll("video").forEach((v) => v.pause()); }, { passive: true });
+    const trail = h("div.c-trail");
+    const drawTrail = () => trail.replaceChildren(
+      h("button.c-tbtn" + (p.reaction ? ".on" : ""), { type: "button", "aria-haspopup": "menu", "aria-label": p.reaction ? `Your reaction: ${REACTION_NAMES[p.reaction]}` : "React", onclick: (e) => pickReaction(e.currentTarget, p.reaction, (emo) => react(p, emo, drawTrail)) },
+        p.reaction ? h("span", { "aria-hidden": "true" }, p.reaction) : glyph("heart"), h("small", count(p.likes) || "React")),
+      h("button.c-tbtn", { type: "button", "aria-label": `Comments (${p.comments || 0})`, onclick: () => commentsSheet(p, drawTrail) }, glyph("chat"), h("small", count(p.comments) || "Comment")),
+      h("button.c-tbtn" + (p.saved ? ".on" : ""), { type: "button", "aria-pressed": String(!!p.saved), "aria-label": p.saved ? "Remove from Saved" : "Save post", onclick: () => toggleSave(p, drawTrail) }, glyph("bookmark"), h("small", p.saved ? "Saved" : "Save")),
+      h("button.c-tbtn", { type: "button", "aria-label": "Share link", onclick: () => sharePost(p) }, glyph("share"), h("small", "Share")));
+    drawTrail();
+    const el = h("section.c-tslide", { "data-i": idx, "aria-label": `Post ${idx + 1} of ${items.length} by ${p.author.name}` }, strip, num,
+      h("div.c-tcap", h("a.c-who", { href: profileUrl(p.author), onclick: () => close() }, avatar(p.author, "xs"), h("b", nameOf(p.author)), h("small", " · ", when(p.at))),
+        p.text ? rich(p.text, "div.c-ttext") : null), trail);
+    if (idx === at && startMedia) requestAnimationFrame(() => { strip.scrollLeft = strip.clientWidth * startMedia; });
+    return el;
+  };
+  feed.append(...items.map(slide));
+  // Only the post on screen plays.
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    const vids = e.target.querySelectorAll("video");
+    if (e.isIntersecting && e.intersectionRatio > 0.6) { at = Number(e.target.dataset.i); if (!reduce) vids[0]?.play().catch(() => {}); }
+    else vids.forEach((v) => v.pause());
+  }), { root: feed, threshold: [0, 0.6] });
+  [...feed.children].forEach((c) => io.observe(c));
+  box.append(feed, xBtn);
+  document.documentElement.classList.add("c-noscroll");
+  document.body.append(box);
+  document.addEventListener("keydown", onKey);
+  feed.children[at]?.scrollIntoView();
+  xBtn.focus();
+}
+
+async function commentsSheet(p, after) {
+  let data;
+  try { data = await sapi(`/posts/${p.id}`); } catch (e) { return fail(e); }
+  sheet(null, () => commentsBox(p.id, data, { onCount: (d, exact) => { p.comments = exact ?? p.comments + d; after?.(); } }));
+}

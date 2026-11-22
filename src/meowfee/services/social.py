@@ -41,9 +41,11 @@ from meowfee.db import (
     SocialMedia,
     SocialMessage,
     SocialNotification,
+    SocialPollVote,
     SocialPost,
     SocialProfile,
     SocialReport,
+    SocialSave,
     SocialStoryView,
     User,
 )
@@ -73,6 +75,15 @@ TOPIC = re.compile(r"(?<![\w#])#([a-z0-9_]{2,30})", re.I)
 MAX_TOPICS = 5
 MENTION = re.compile(r"(?<![\w@])@([a-z0-9_.]{3,32})", re.I)
 VIDEO = ("video/mp4", "video/webm", "video/quicktime")
+# The community's topic flairs (one per post) and the reactions you can leave on a post.
+FLAIRS = {
+    "daily_life": "Daily Life", "finance": "Finance", "wellbeing": "Wellbeing",
+    "food": "Food", "pets": "Pets", "ask": "Ask Community",
+}  # fmt: skip
+REACTIONS = ("❤️", "👏", "😂", "🔥", "🫂")
+URL_RE = re.compile(r"https?://[^\s<>\"'()]{4,300}", re.I)
+TRENDING_DAYS = 14
+MAX_COMMENT_DEPTH = 4  # replies nest this deep; deeper replies join the thread above
 AUDIO = ("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/aac", "audio/wav")
 # Documents (PDF, Office, ZIP, text...) sent as "file" attachments in a chat.
 DOCS = tuple(t for t in mediamod.CHAT_TYPES if not t.startswith(("image/", "video/", "audio/")))
@@ -395,13 +406,24 @@ async def leave(ctx: Ctx, user: User) -> dict[str, Any]:
     post_ids = list(await ctx.db.scalars(select(SocialPost.id).where(SocialPost.user_id == uid)))
     # Counters on other people's posts stay right.
     liked = await ctx.db.execute(
-        select(SocialLike.target, SocialLike.target_id).where(SocialLike.user_id == uid)
+        select(SocialLike.target, SocialLike.target_id, SocialLike.emoji).where(SocialLike.user_id == uid)
     )
-    for target, tid in liked.all():
+    for target, tid, emoji in liked.all():
         model = SocialPost if target == "post" else SocialComment
         await ctx.db.execute(
             update(model).where(model.id == tid, model.like_count > 0).values(like_count=model.like_count - 1)
         )
+        if target == "post":
+            p = await ctx.db.get(SocialPost, tid)
+            if p is not None:
+                p.reactions = _bump(p.reactions, emoji, -1)
+    voted = await ctx.db.execute(
+        select(SocialPollVote.post_id, SocialPollVote.option).where(SocialPollVote.user_id == uid)
+    )
+    for pid, opt in voted.all():
+        p = await ctx.db.get(SocialPost, pid)
+        if p is not None and p.poll:
+            p.poll = _poll_count(p.poll, opt, -1)
     commented = await ctx.db.execute(
         select(SocialComment.post_id, func.count())
         .where(SocialComment.user_id == uid, SocialComment.deleted.is_(False))
@@ -413,6 +435,8 @@ async def leave(ctx: Ctx, user: User) -> dict[str, Any]:
             post.comment_count = max(0, (post.comment_count or 0) - n)
     for stmt in (
         delete(SocialLike).where(SocialLike.user_id == uid),
+        delete(SocialSave).where(SocialSave.user_id == uid),
+        delete(SocialPollVote).where(SocialPollVote.user_id == uid),
         delete(SocialLike).where(SocialLike.target == "post", SocialLike.target_id.in_(post_ids or [-1])),
         delete(SocialComment).where(SocialComment.user_id == uid),
         delete(SocialComment).where(SocialComment.post_id.in_(post_ids or [-1])),
@@ -1019,12 +1043,30 @@ async def _posts_out(ctx: Ctx, v: Viewer, posts: list[SocialPost]) -> list[dict[
     }
     authors = await _authors(ctx, [*posts, *originals.values()])
     ids = [p.id for p in posts] + list(originals)
-    liked = set(
-        await ctx.db.scalars(
-            select(SocialLike.target_id).where(
-                SocialLike.target == "post", SocialLike.user_id == v.id, SocialLike.target_id.in_(ids or [-1])
+    mine_r = dict(
+        (
+            await ctx.db.execute(
+                select(SocialLike.target_id, SocialLike.emoji).where(
+                    SocialLike.target == "post",
+                    SocialLike.user_id == v.id,
+                    SocialLike.target_id.in_(ids or [-1]),
+                )
             )
+        ).all()
+    )
+    saved = set(
+        await ctx.db.scalars(
+            select(SocialSave.post_id).where(SocialSave.user_id == v.id, SocialSave.post_id.in_(ids or [-1]))
         )
+    )
+    voted = dict(
+        (
+            await ctx.db.execute(
+                select(SocialPollVote.post_id, SocialPollVote.option).where(
+                    SocialPollVote.user_id == v.id, SocialPollVote.post_id.in_(ids or [-1])
+                )
+            )
+        ).all()
     )
     reposted = set(
         await ctx.db.scalars(
@@ -1045,7 +1087,10 @@ async def _posts_out(ctx: Ctx, v: Viewer, posts: list[SocialPost]) -> list[dict[
             "topics": [t[1:] for t in (p.media or {}).get("topics", [])],
             "files": [{**f, "url": media_url(f["id"])} for f in (p.media or {}).get("files", [])],
             "likes": p.like_count, "comments": p.comment_count, "reposts": p.repost_count,
-            "liked": p.id in liked, "reposted": p.id in reposted, "mine": p.user_id == v.id,
+            "reactions": {e: n for e, n in (p.reactions or {}).items() if n > 0}, "reaction": mine_r.get(p.id),
+            "liked": p.id in mine_r, "saved": p.id in saved, "reposted": p.id in reposted, "mine": p.user_id == v.id,
+            "flair": p.flair, "link": (p.media or {}).get("link"),
+            "poll": {**p.poll, "mine": voted.get(p.id)} if p.poll else None,
             "at": epoch(p.created_at), "edited": epoch(p.edited_at), "expires": epoch(p.expires_at),
         }  # fmt: skip
 
@@ -1082,6 +1127,46 @@ def clean_topics(given: Any, text: str = "") -> list[str]:
     return out
 
 
+def _new_poll(given: Any) -> dict[str, Any] | None:
+    """A poll from 2-4 answers, or None."""
+    if not given:
+        return None
+    opts = [" ".join(str(o or "").split())[:80] for o in (given.get("options") or [])]
+    opts = [o for o in opts if o]
+    if not 2 <= len(opts) <= 4 or len({o.lower() for o in opts}) != len(opts):
+        raise BadRequest("A poll needs 2 to 4 different answers")
+    return {"options": [{"t": o, "n": 0} for o in opts], "votes": 0}
+
+
+def _poll_count(poll: dict[str, Any], option: int, by: int) -> dict[str, Any]:
+    opts = [dict(o) for o in poll.get("options", [])]
+    if 0 <= option < len(opts):
+        opts[option]["n"] = max(0, int(opts[option].get("n", 0)) + by)
+    return {**poll, "options": opts, "votes": sum(int(o.get("n", 0)) for o in opts)}
+
+
+def _bump(counts: dict[str, Any] | None, emoji: str, by: int) -> dict[str, int]:
+    out = {k: int(n) for k, n in (counts or {}).items()}
+    out[emoji] = max(0, out.get(emoji, 0) + by)
+    return {k: n for k, n in out.items() if n > 0}
+
+
+def _link(text: str) -> dict[str, str] | None:
+    """The first web address in a post, shown as a card (its address only: nothing is fetched)."""
+    from urllib.parse import urlsplit
+
+    m = URL_RE.search(text or "")
+    if not m:
+        return None
+    url = m.group(0).rstrip(".,!?;:")
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    host = parts.hostname.removeprefix("www.")
+    path = (parts.path or "").rstrip("/")
+    return {"url": url, "host": host, "path": path[:80]}
+
+
 async def create_post(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, Any]:
     v = await viewer(ctx, user)
     kind = body.get("kind") or "post"
@@ -1093,6 +1178,12 @@ async def create_post(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, A
     vis = body.get("visibility") or "public"
     if vis not in VISIBILITY:
         raise BadRequest("Choose who can see it")
+    if kind != "story":
+        vis = "public"  # the community is public: every post is for everyone
+    flair = body.get("flair") or None
+    if flair is not None and flair not in FLAIRS:
+        raise BadRequest("Pick one of the topics")
+    poll = _new_poll(body.get("poll")) if kind == "post" else None
     repost_of = body.get("repost_of")
     original = None
     if repost_of:
@@ -1116,10 +1207,19 @@ async def create_post(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, A
     if kind == "reel" and len(files) != 1:
         raise BadRequest("A reel is one video")
     topics = clean_topics(body.get("topics"), text) if kind != "story" else []
-    if not text and not files and not original:
+    if not text and not files and not original and not poll:
         raise BadRequest("Write something or add a photo")
+    if poll and not text:
+        raise BadRequest("Ask your question in the post")
     post = SocialPost(
-        user_id=v.id, kind=kind, text=text, visibility=vis, repost_of=original.id if original else None
+        user_id=v.id,
+        kind=kind,
+        text=text,
+        visibility=vis,
+        repost_of=original.id if original else None,
+        flair=flair if kind != "story" else None,
+        poll=poll,
+        reactions={},
     )
     if kind == "story":
         post.expires_at = utcnow() + timedelta(hours=STORY_HOURS)
@@ -1128,7 +1228,12 @@ async def create_post(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, A
     attached = await _attach(ctx, user, files, "post" if kind == "reel" else kind, post.id)
     if kind == "reel" and attached[0]["type"] not in VIDEO:
         raise BadRequest("A reel is one video (MP4, WebM or MOV)")
-    post.media = {"files": attached, **({"topics": topics} if topics else {})}
+    link = _link(text) if kind != "story" else None
+    post.media = {
+        "files": attached,
+        **({"topics": topics} if topics else {}),
+        **({"link": link} if link else {}),
+    }
     if original:
         original.repost_count = (original.repost_count or 0) + 1
     await ctx.db.commit()
@@ -1161,10 +1266,14 @@ async def edit_post(ctx: Ctx, user: User, post_id: int, body: dict[str, Any]) ->
         if not p.text and not (p.media or {}).get("files") and not p.repost_of:
             raise BadRequest("A post can't be empty")
         p.edited_at = utcnow()
-    if "visibility" in body:
+    if "visibility" in body and p.kind == "story":
         if body["visibility"] not in VISIBILITY:
             raise BadRequest("Choose who can see it")
         p.visibility = body["visibility"]
+    if "flair" in body and p.kind != "story":
+        if body["flair"] and body["flair"] not in FLAIRS:
+            raise BadRequest("Pick one of the topics")
+        p.flair = body["flair"] or None
     await ctx.db.commit()
     return (await _posts_out(ctx, v, [p]))[0]
 
@@ -1286,6 +1395,110 @@ async def explore(
     return await _page(ctx, v, stmt, before)
 
 
+def _public_posts(v: Viewer):
+    """Every public post in the community you may see (one engine for posts, photos, videos and polls)."""
+    return (
+        select(SocialPost)
+        .join(SocialProfile, SocialProfile.user_id == SocialPost.user_id)
+        .join(User, User.id == SocialPost.user_id)
+        .where(
+            SocialPost.kind.in_(FEED_KINDS),
+            SocialPost.deleted.is_(False),
+            SocialPost.visibility == "public",
+            SocialProfile.private.is_(False),
+            User.disabled.is_(False),
+            SocialPost.user_id.not_in(v.blocked or {-1}),
+        )
+    )
+
+
+def _search(stmt, q: str):
+    """Words in the text, a #hashtag, @someone, or a topic flair's name."""
+    q = " ".join((q or "").split())[:60].lower()
+    if not q:
+        return stmt
+    if q.startswith("#") and (t := clean_topic(q)):
+        return stmt.where(
+            or_(
+                func.lower(SocialPost.text).contains(f"#{t}"),
+                cast(SocialPost.media, String).contains(f'"#{t}"'),
+            )
+        )
+    if q.startswith("@"):
+        return stmt.where(func.lower(User.username).contains(q[1:]))
+    flairs = [k for k, label in FLAIRS.items() if q in label.lower() or q == k]
+    return stmt.where(
+        or_(
+            func.lower(SocialPost.text).contains(q),
+            func.lower(User.username).contains(q),
+            func.lower(User.display_name).contains(q),
+            cast(SocialPost.media, String).contains(f'"#{q.replace(" ", "_")}"'),
+            SocialPost.flair.in_(flairs or ["-"]),
+        )
+    )
+
+
+def _score(p: SocialPost) -> float:
+    """Trending: reactions, comments, reposts and votes, cooling over a day or two."""
+    hours = max(0.0, (utcnow() - _aware(p.created_at)).total_seconds() / 3600)
+    heat = (p.like_count or 0) + 2 * (p.comment_count or 0) + 3 * (p.repost_count or 0)
+    heat += int((p.poll or {}).get("votes", 0)) // 2
+    return (heat + 1) / (hours + 2) ** 1.4
+
+
+async def community(
+    ctx: Ctx, user: User, tab: str = "trending", flair: str = "", q: str = "", cursor: int | None = None
+) -> dict[str, Any]:
+    """The community feed: Trending, Latest or your Saved posts, by topic flair or a search.
+    `next` is the cursor for the next page (None at the end)."""
+    v = await viewer(ctx, user)
+    if flair and flair not in FLAIRS:
+        raise BadRequest("Unknown topic")
+    if q.strip():
+        await _limit(ctx, f"search:{user.id}", 120, 60, "searches")
+    if tab == "saved":
+        stmt = (
+            select(SocialPost)
+            .join(SocialSave, and_(SocialSave.post_id == SocialPost.id, SocialSave.user_id == v.id))
+            .join(User, User.id == SocialPost.user_id)
+            .where(SocialPost.deleted.is_(False))
+        )
+    else:
+        stmt = _public_posts(v)
+    if flair:
+        stmt = stmt.where(SocialPost.flair == flair)
+    stmt = _search(stmt, q)
+    if tab != "trending":
+        return await _page(ctx, v, stmt, cursor)
+    # Trending: score the last two weeks, page through them by position.
+    since = utcnow() - timedelta(days=TRENDING_DAYS)
+    rows = list(
+        await ctx.db.scalars(
+            stmt.where(SocialPost.created_at >= since).order_by(SocialPost.id.desc()).limit(400)
+        )
+    )
+    if len(rows) < PAGE:  # a quiet fortnight: fill up with older posts
+        older = await ctx.db.scalars(
+            stmt.where(SocialPost.created_at < since).order_by(SocialPost.id.desc()).limit(PAGE * 3)
+        )
+        rows += list(older)
+    rows.sort(key=_score, reverse=True)
+    start = max(0, cursor or 0)
+    chunk = rows[start : start + PAGE]
+    out = await _posts_out(ctx, v, chunk)
+    nxt = start + PAGE if start + PAGE < len(rows) else None
+    return {"posts": out, "next": nxt}
+
+
+async def trending_tags(ctx: Ctx, user: User) -> list[dict[str, Any]]:
+    """The most used #hashtags in public posts this week."""
+    return (await topics(ctx, user, days=7))[:12]
+
+
+def flairs() -> list[dict[str, str]]:
+    return [{"key": k, "label": label} for k, label in FLAIRS.items()]
+
+
 async def reels(ctx: Ctx, user: User, before: int | None = None) -> dict[str, Any]:
     """Short videos: from friends and who you follow, and public ones, newest first."""
     v = await viewer(ctx, user)
@@ -1299,10 +1512,10 @@ async def reels(ctx: Ctx, user: User, before: int | None = None) -> dict[str, An
     return await _page(ctx, v, q, before, n=10)
 
 
-async def topics(ctx: Ctx, user: User) -> list[dict[str, Any]]:
+async def topics(ctx: Ctx, user: User, days: int = 30) -> list[dict[str, Any]]:
     """Popular topics in public posts of the last 30 days (for the topic picker and Explore)."""
     await viewer(ctx, user)
-    since = utcnow() - timedelta(days=30)
+    since = utcnow() - timedelta(days=days)
     rows = await ctx.db.execute(
         select(SocialPost.text, SocialPost.media)
         .where(
@@ -1349,7 +1562,77 @@ async def _visible_post(ctx: Ctx, v: Viewer, post_id: int) -> SocialPost:
     return p
 
 
+async def react_post(ctx: Ctx, user: User, post_id: int, emoji: str | None) -> dict[str, Any]:
+    """Leave one reaction on a post (picking another swaps it), or take yours back (None)."""
+    v = await viewer(ctx, user)
+    await _limit(ctx, f"like:{v.id}", 600, 3600, "reactions")
+    if emoji is not None and emoji not in REACTIONS:
+        raise BadRequest("Pick one of the reactions")
+    p = await _visible_post(ctx, v, post_id)
+    have = await ctx.db.get(SocialLike, ("post", p.id, v.id))
+    counts = dict(p.reactions or {})
+    if have is not None:
+        counts = _bump(counts, have.emoji or "❤️", -1)
+    if emoji is None:
+        if have is not None:
+            await ctx.db.delete(have)
+            p.like_count = max(0, (p.like_count or 0) - 1)
+    elif have is None:
+        ctx.db.add(SocialLike(target="post", target_id=p.id, user_id=v.id, emoji=emoji))
+        p.like_count = (p.like_count or 0) + 1
+    else:
+        have.emoji = emoji
+    if emoji is not None:
+        counts = _bump(counts, emoji, 1)
+    p.reactions = counts
+    await ctx.db.commit()
+    if emoji is not None and have is None:
+        await notify(ctx, p.user_id, v.id, "like", "post", p.id)
+    return {"reaction": emoji, "reactions": counts, "likes": p.like_count}
+
+
+async def save(ctx: Ctx, user: User, post_id: int, on: bool) -> dict[str, Any]:
+    v = await viewer(ctx, user)
+    p = await _visible_post(ctx, v, post_id)
+    have = await ctx.db.get(SocialSave, (v.id, p.id))
+    if on and have is None:
+        ctx.db.add(SocialSave(user_id=v.id, post_id=p.id))
+    elif not on and have is not None:
+        await ctx.db.delete(have)
+    await ctx.db.commit()
+    return {"saved": on}
+
+
+async def vote(ctx: Ctx, user: User, post_id: int, option: int | None) -> dict[str, Any]:
+    """Answer a post's poll (again to change your answer; None takes it back)."""
+    v = await viewer(ctx, user)
+    await _limit(ctx, f"vote:{v.id}", 300, 3600, "votes")
+    p = await _visible_post(ctx, v, post_id)
+    if not p.poll:
+        raise BadRequest("This post has no poll")
+    if option is not None and not 0 <= option < len(p.poll.get("options", [])):
+        raise BadRequest("Pick one of the answers")
+    have = await ctx.db.get(SocialPollVote, (p.id, v.id))
+    poll = dict(p.poll)
+    if have is not None:
+        poll = _poll_count(poll, have.option, -1)
+        if option is None:
+            await ctx.db.delete(have)
+        else:
+            have.option = option
+    elif option is not None:
+        ctx.db.add(SocialPollVote(post_id=p.id, user_id=v.id, option=option))
+    if option is not None:
+        poll = _poll_count(poll, option, 1)
+    p.poll = poll
+    await ctx.db.commit()
+    return {"poll": {**poll, "mine": option}}
+
+
 async def like(ctx: Ctx, user: User, target: str, target_id: int, on: bool) -> dict[str, Any]:
+    if target == "post":  # an old client's like is a ❤️
+        r = await react_post(ctx, user, target_id, "❤️" if on else None)
+        return {"liked": on, "likes": r["likes"]}
     v = await viewer(ctx, user)
     await _limit(ctx, f"like:{v.id}", 600, 3600, "likes")
     if target == "post":
@@ -1438,8 +1721,15 @@ async def add_comment(
         parent_c = await ctx.db.get(SocialComment, int(parent))
         if parent_c is None or parent_c.post_id != post.id:
             raise BadRequest("No such comment")
-        if parent_c.parent_id:  # replies stay one level deep: reply to the thread
-            parent_c = await ctx.db.get(SocialComment, parent_c.parent_id) or parent_c
+        # Threads nest a few levels; a reply deeper than that joins the level above.
+        chain = [parent_c]
+        while chain[-1].parent_id and len(chain) <= MAX_COMMENT_DEPTH:
+            up = await ctx.db.get(SocialComment, chain[-1].parent_id)
+            if up is None:
+                break
+            chain.append(up)
+        if len(chain) >= MAX_COMMENT_DEPTH:
+            parent_c = chain[len(chain) - MAX_COMMENT_DEPTH + 1]
     c = SocialComment(post_id=post.id, user_id=v.id, text=text, parent_id=parent_c.id if parent_c else None)
     ctx.db.add(c)
     post.comment_count = (post.comment_count or 0) + 1

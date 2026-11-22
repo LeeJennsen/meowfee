@@ -3,7 +3,7 @@ comments, likes, chats, notifications and reports. See services/social.py."""
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -46,6 +46,18 @@ class FileRef(BaseModel):
     id: Annotated[str, Field(max_length=48)]
 
 
+class PollIn(BaseModel):
+    options: Annotated[list[Annotated[str, Field(max_length=80)]], Field(min_length=2, max_length=4)]
+
+
+class ReactIn(BaseModel):
+    emoji: Annotated[str, Field(max_length=8)] | None = None
+
+
+class VoteIn(BaseModel):
+    option: Annotated[int, Field(ge=0, le=3)] | None = None
+
+
 class PostIn(BaseModel):
     kind: Annotated[str, Field(max_length=8)] = "post"
     text: Annotated[str, Field(max_length=3000)] = ""
@@ -53,12 +65,15 @@ class PostIn(BaseModel):
     visibility: Annotated[str, Field(max_length=10)] = "public"
     repost_of: int | None = None
     topics: Annotated[list[Annotated[str, Field(max_length=31)]], Field(max_length=5)] = []
+    flair: Annotated[str, Field(max_length=20)] | None = None
+    poll: PollIn | None = None
 
 
 class PostEdit(BaseModel):
     model_config = ConfigDict(extra="ignore")
     text: Annotated[str, Field(max_length=3000)] | None = None
     visibility: Annotated[str, Field(max_length=10)] | None = None
+    flair: Annotated[str, Field(max_length=20)] | None = None
 
 
 class CommentIn(BaseModel):
@@ -242,6 +257,43 @@ async def explore(
     return await s.explore(ctx, user, before, q, sort, topic, kind)
 
 
+@router.get(f"{P}/community", dependencies=ON)
+async def community_feed(
+    user: UserDep,
+    ctx: CtxDep,
+    tab: Literal["trending", "latest", "saved"] = "trending",
+    flair: str = "",
+    q: Annotated[str, Query(max_length=80)] = "",
+    cursor: int | None = None,
+):
+    return await s.community(ctx, user, tab, flair, q, cursor)
+
+
+@router.get(f"{P}/community/tags", dependencies=ON)
+async def community_tags(user: UserDep, ctx: CtxDep):
+    return {"tags": await s.trending_tags(ctx, user), "flairs": s.flairs()}
+
+
+@router.post(f"{P}/posts/{{pid}}/react", dependencies=ON)
+async def react_post(pid: int, body: ReactIn, user: UserDep, ctx: CtxDep):
+    return await s.react_post(ctx, user, pid, body.emoji)
+
+
+@router.post(f"{P}/posts/{{pid}}/save", dependencies=ON)
+async def save_post(pid: int, user: UserDep, ctx: CtxDep):
+    return await s.save(ctx, user, pid, True)
+
+
+@router.delete(f"{P}/posts/{{pid}}/save", dependencies=ON)
+async def unsave_post(pid: int, user: UserDep, ctx: CtxDep):
+    return await s.save(ctx, user, pid, False)
+
+
+@router.post(f"{P}/posts/{{pid}}/vote", dependencies=ON)
+async def vote_post(pid: int, body: VoteIn, user: UserDep, ctx: CtxDep):
+    return await s.vote(ctx, user, pid, body.option)
+
+
 @router.get(f"{P}/reels", dependencies=ON)
 async def reels(user: UserDep, ctx: CtxDep, before: int | None = None):
     return await s.reels(ctx, user, before)
@@ -256,6 +308,7 @@ async def topics(user: UserDep, ctx: CtxDep):
 async def new_post(body: PostIn, user: UserDep, ctx: CtxDep):
     data = body.model_dump()
     data["files"] = [f.id for f in body.files]
+    data["poll"] = body.poll.model_dump() if body.poll else None
     return await s.create_post(ctx, user, data)
 
 

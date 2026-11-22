@@ -458,7 +458,10 @@ class SocialPost(Base):
     """A post, or a story (kind "story", gone after 24 h)."""
 
     __tablename__ = "social_posts"
-    __table_args__ = (Index("ix_social_posts_user_id_id", "user_id", "id"),)
+    __table_args__ = (
+        Index("ix_social_posts_user_id_id", "user_id", "id"),
+        Index("ix_social_posts_flair_id", "flair", "id"),
+    )
 
     id: Mapped[int] = mapped_column(BigId, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -466,6 +469,9 @@ class SocialPost(Base):
     text: Mapped[str] = mapped_column(Text, default="")
     media: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {"files": [{"id", "type"}]}
     visibility: Mapped[str] = mapped_column(String(10), default="public")  # public | followers | friends
+    flair: Mapped[str | None] = mapped_column(String(20))  # a topic flair: daily_life, finance, …
+    reactions: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {"❤️": 3, "🔥": 1}
+    poll: Mapped[dict[str, Any] | None] = mapped_column()  # {"options": [{"t": "Yes", "n": 2}], "votes": 2}
     repost_of: Mapped[int | None] = mapped_column(BigId, index=True)
     like_count: Mapped[int] = mapped_column(Integer, default=0)
     comment_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -491,7 +497,7 @@ class SocialComment(Base):
 
 
 class SocialLike(Base):
-    """A like on a post or a comment."""
+    """A like on a comment, or a reaction (one emoji) on a post."""
 
     __tablename__ = "social_likes"
 
@@ -500,6 +506,32 @@ class SocialLike(Base):
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
+    emoji: Mapped[str] = mapped_column(String(8), default="❤️", server_default="❤️")
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialSave(Base):
+    """A post you saved (bookmarked)."""
+
+    __tablename__ = "social_saves"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    post_id: Mapped[int] = mapped_column(
+        ForeignKey("social_posts.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialPollVote(Base):
+    """Your answer to a post's poll (one per person; you can change it)."""
+
+    __tablename__ = "social_poll_votes"
+
+    post_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    option: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 

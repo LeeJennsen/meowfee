@@ -114,25 +114,23 @@ def test_private_accounts_approve_followers_and_hide_posts():
     assert other[0].get(f"/api/social/people/{star[2]}").json()["relation"]["following"] == "accepted"
 
 
-def test_visibility_public_followers_friends_and_explore():
-    a, friend, follower, stranger = member("svisa"), member("svisf"), member("svisfo"), member("svisx")
+def test_community_posts_are_public_to_everyone():
+    """The visibility bug: posts only reached friends and followers. Every post is public now."""
+    a, friend, stranger = member("svisa"), member("svisf"), member("svisx")
     befriend(a, friend)
-    follower[0].post(f"/api/social/follow/{a[1]}/follow", headers=H)
-    pub, fol, fri = (
-        post(a[0], "pub"),
-        post(a[0], "fol", visibility="followers"),
-        post(a[0], "fri", visibility="friends"),
-    )
+    pub = post(a[0], "pub")
+    old_friends_only = post(a[0], "fri", visibility="friends")  # an old client's choice is ignored
+    assert old_friends_only["visibility"] == "public"
 
     def sees(c):
         return {x["id"] for x in c.get(f"/api/social/people/{a[1]}/posts").json()["posts"]}
 
-    assert sees(friend[0]) == {pub["id"], fol["id"], fri["id"]}
-    assert sees(follower[0]) == {pub["id"], fol["id"]}
-    assert sees(stranger[0]) == {pub["id"]}
-    explore = {x["id"] for x in stranger[0].get("/api/social/explore").json()["posts"]}
-    assert pub["id"] in explore and fol["id"] not in explore and fri["id"] not in explore
-    assert pub["id"] in {x["id"] for x in stranger[0].get("/api/social/explore?q=pub").json()["posts"]}
+    assert sees(friend[0]) == sees(stranger[0]) == {pub["id"], old_friends_only["id"]}
+    for tab in ("trending", "latest"):
+        hub = {x["id"] for x in stranger[0].get(f"/api/social/community?tab={tab}").json()["posts"]}
+        assert {pub["id"], old_friends_only["id"]} <= hub
+    explore = {x["id"] for x in stranger[0].get("/api/social/explore?q=pub").json()["posts"]}
+    assert pub["id"] in explore
     assert (
         stranger[0]
         .post("/api/social/posts", json={"text": "x", "visibility": "secret"}, headers=H)
@@ -140,6 +138,72 @@ def test_visibility_public_followers_friends_and_explore():
         == 400
     )
     assert stranger[0].post("/api/social/posts", json={"text": ""}, headers=H).status_code == 400
+
+
+def test_post_engine_reactions_saves_polls_flairs_search_and_threads():
+    a, b, c = member("speng_a"), member("speng_b"), member("speng_c")
+    p = post(a[0], "Ramen night #noodles https://example.com/recipes/ramen", flair="food")
+    assert p["flair"] == "food" and p["link"]["host"] == "example.com" and "noodles" in p["topics"]
+    assert a[0].post("/api/social/posts", json={"text": "x", "flair": "nope"}, headers=H).status_code == 400
+    # One reaction each; picking another swaps it; None takes it back.
+    url = f"/api/social/posts/{p['id']}/react"
+    assert b[0].post(url, json={"emoji": "🔥"}, headers=H).json()["reactions"] == {"🔥": 1}
+    assert c[0].post(url, json={"emoji": "🔥"}, headers=H).json()["reactions"] == {"🔥": 2}
+    r = b[0].post(url, json={"emoji": "😂"}, headers=H).json()
+    assert r["reactions"] == {"🔥": 1, "😂": 1} and r["likes"] == 2
+    assert c[0].post(url, json={"emoji": None}, headers=H).json() == {
+        "reaction": None,
+        "reactions": {"😂": 1},
+        "likes": 1,
+    }
+    assert b[0].post(url, json={"emoji": "👎"}, headers=H).status_code == 400
+    assert b[0].get(f"/api/social/posts/{p['id']}").json()["post"]["reaction"] == "😂"
+    # Saved posts.
+    assert b[0].post(f"/api/social/posts/{p['id']}/save", headers=H).json() == {"saved": True}
+    saved = b[0].get("/api/social/community?tab=saved").json()["posts"]
+    assert [x["id"] for x in saved] == [p["id"]] and saved[0]["saved"]
+    assert c[0].get("/api/social/community?tab=saved").json()["posts"] == []
+    # Polls: one vote each, changeable.
+    q = post(a[0], "Best snack?", poll={"options": ["Kaya toast", "Kuih"]})
+    assert q["poll"]["votes"] == 0 and q["poll"]["mine"] is None
+    v = f"/api/social/posts/{q['id']}/vote"
+    b[0].post(v, json={"option": 0}, headers=H)
+    r = c[0].post(v, json={"option": 0}, headers=H).json()["poll"]
+    assert [o["n"] for o in r["options"]] == [2, 0] and r["mine"] == 0
+    r = c[0].post(v, json={"option": 1}, headers=H).json()["poll"]
+    assert [o["n"] for o in r["options"]] == [1, 1] and r["votes"] == 2
+    assert (
+        a[0]
+        .post("/api/social/posts", json={"text": "?", "poll": {"options": ["a", "a"]}}, headers=H)
+        .status_code
+        == 400
+    )
+    # Flair filter and search (words, #tag, @author, flair name).
+    food = {x["id"] for x in c[0].get("/api/social/community?tab=latest&flair=food").json()["posts"]}
+    assert p["id"] in food and q["id"] not in food
+    for term in ("ramen", "%23noodles", f"%40{a[2]}", "Food"):
+        found = {x["id"] for x in c[0].get(f"/api/social/community?tab=latest&q={term}").json()["posts"]}
+        assert p["id"] in found, term
+    tags = c[0].get("/api/social/community/tags").json()
+    assert "noodles" in {t["topic"] for t in tags["tags"]} and {f["key"] for f in tags["flairs"]} >= {
+        "food",
+        "ask",
+    }
+    # Threads nest a few levels deep.
+    cm = f"/api/social/posts/{p['id']}/comments"
+    parent = None
+    for i in range(6):
+        out = b[0].post(cm, json={"text": f"level {i}", "parent": parent}, headers=H).json()["comments"]
+        parent = out[-1]["id"]
+    by_id = {x["id"]: x for x in out}
+
+    def depth(x):
+        return 0 if not x["parent"] else 1 + depth(by_id[x["parent"]])
+
+    assert max(depth(x) for x in out) == social.MAX_COMMENT_DEPTH - 1
+    # Leaving takes your reactions and votes off the counts.
+    c[0].post("/api/social/leave", headers=H)
+    assert a[0].get(f"/api/social/posts/{q['id']}").json()["post"]["poll"]["votes"] == 1
 
 
 def test_likes_comments_replies_mentions_and_deleting():
@@ -183,8 +247,12 @@ def test_reposts_point_at_the_original_and_only_public_ones():
     again = post(c[0], "via b", repost_of=rp["id"])  # a repost of a repost points at the original
     assert again["original"]["id"] == orig["id"]
     assert a[0].get(f"/api/social/posts/{orig['id']}").json()["post"]["reposts"] == 2
-    secret = post(a[0], "friends only", visibility="friends")
-    assert b[0].post("/api/social/posts", json={"repost_of": secret["id"]}, headers=H).status_code == 403
+    a[0].patch("/api/social/me", json={"private": True}, headers=H)  # an old private account
+    secret = post(a[0], "followers only")
+    assert b[0].post("/api/social/posts", json={"repost_of": secret["id"]}, headers=H).status_code in (
+        403,
+        404,
+    )
     a[0].delete(f"/api/social/posts/{orig['id']}", headers=H)
     assert (
         b[0].get(f"/api/social/posts/{rp['id']}").json()["post"]["original"] is None
@@ -217,9 +285,9 @@ def test_media_is_only_served_to_people_who_may_see_it():
     loose = upload(a[0])
     assert a[0].get(f"/social/media/{loose['id']}").status_code == 200
     assert b[0].get(f"/social/media/{loose['id']}").status_code == 404  # not attached to anything yet
-    p = post(a[0], "pic", files=[{"id": loose["id"]}], visibility="friends")
+    p = post(a[0], "pic", files=[{"id": loose["id"]}])  # posts are public: every member may see it
     assert b[0].get(p["files"][0]["url"]).status_code == 200
-    assert c[0].get(p["files"][0]["url"]).status_code == 404
+    assert c[0].get(p["files"][0]["url"]).status_code == 200
     assert user("snonmember").get(p["files"][0]["url"]).status_code == 404
     # Someone else's upload can't be attached; a fake image is refused; wrong kinds too.
     assert (
