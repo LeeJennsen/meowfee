@@ -1,6 +1,6 @@
 # Meowfee
 
-> Meowfee is a calm, private, ad-free app for everyday life, used solo or together with a partner or a small circle under one account. It combines a one-tap daily log, a couple and friends chat hub, a personal and couple finance hub, wellbeing tracking, shared plans and memories, games and a virtual pet. It runs in any modern browser and installs as a PWA on Android, iOS, Windows, macOS and Linux. It is free, with no ads, and sign-up is by invite code. Languages: English, Simplified Chinese, Bahasa Melayu. Made in Malaysia.
+> Meowfee is a calm, private, ad-free app for everyday life, used solo or together with a partner or a small circle under one account. It combines a one-tap daily log, a couple and friends chat hub, a personal and couple finance hub, wellbeing tracking, shared plans and memories, games and a virtual pet. It runs in any modern browser and installs as a PWA on Android, iOS, Windows, macOS and Linux. It is free, with no ads, and anyone can sign up. Languages: English, Simplified Chinese, Bahasa Melayu. Made in Malaysia.
 
 - Website: https://meowfee.com/
 - App: https://app.meowfee.com/
