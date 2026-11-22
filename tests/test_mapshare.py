@@ -91,3 +91,19 @@ def test_live_share_ends_by_itself(monkeypatch):
     later = mapshare.utcnow() + mapshare.timedelta(minutes=16)
     monkeypatch.setattr(mapshare, "utcnow", lambda: later)
     assert ida not in seen(b)
+
+
+def test_always_with_friends_is_the_friends_switch_and_stop_turns_it_off():
+    a, b = user("mapaa"), user("mapab")
+    ida, idb = befriend(a, b)
+    r = a.post("/api/map/shares", json={"mode": "live", "to": "friends", "minutes": 0}, headers=H).json()
+    assert r["always"] and a.get("/api/me").json()["sharing"]["friends_location"] is True
+    move(a, 4.0, 100.0)
+    assert seen(b)[ida]["until"] is None  # all the time, like a partner
+    assert a.get("/api/map/shares").json()[0]["always"]
+    # always with one chosen person
+    a.post("/api/map/shares", json={"mode": "live", "to": [idb], "minutes": 0}, headers=H)
+    assert any(x["always"] and x["viewer"] == idb for x in a.get("/api/map/shares").json())
+    a.delete("/api/map/shares", headers=H)
+    assert a.get("/api/me").json()["sharing"]["friends_location"] is False
+    assert ida not in seen(b)

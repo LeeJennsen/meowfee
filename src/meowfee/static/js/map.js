@@ -280,17 +280,31 @@ async function renderMap(view) {
   function drawFriendsInfo() {
     clear(friendsInfo);
     const me = here || store.live.me?.location;
-    friendsInfo.append(h("div.row.between", h("b", "Friends on the map"), h("button.btn.small.ghost", { type: "button", onclick: () => shareSheet() }, "Share location")));
-    if (!friends.length) friendsInfo.append(h("p.muted", h("small", "No friends are sharing with you right now. Friends appear here when they turn on “Friends can see me on the map”, or send you their location.")));
+    // Always on, like with your partner: your friends see you on their map until you turn it off.
+    const always = h("input", { type: "checkbox", checked: !!store.sharing?.friends_location, "aria-label": "Always show my location to friends" });
+    always.addEventListener("change", async () => {
+      const on = always.checked;
+      try {
+        if (on && navigator.geolocation) await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, () => no(new Error("Allow location in your browser to share it")), { timeout: 15000 }));
+        const { saveSharing } = await import("./app/settings.js");
+        await saveSharing({ friends_location: on });
+        toast(on ? "Your friends can see you on their map" : "Friends can't see you on the map any more"); loadFriends();
+      } catch (e) { always.checked = !on; fail(e); }
+    });
+    friendsInfo.append(
+      h("div.map-always", h("div.grow", h("b", "Always show my location to friends"), h("br"),
+        h("small.muted", "Like with your partner: your friends see where you are, all the time, until you turn this off. Pausing sharing hides you.")),
+        h("label.switch", always, h("span"))),
+      h("div.row.between", { style: { marginTop: "12px" } }, h("b", "Friends on the map"), h("button.btn.small.ghost", { type: "button", onclick: () => shareSheet() }, "Share location")));
+    if (!friends.length) friendsInfo.append(h("p.muted", h("small", "No friends are sharing with you yet. They appear here, all the time, once they turn on “Always show my location to friends” (or when they send you their location).")));
     else friendsInfo.append(h("ul.list", friends.map((p) => h("li", { style: { cursor: "pointer" }, onclick: () => { map.setView([p.location.lat, p.location.lng], 16); } },
       h("span.map-fdot" + (p.live ? ".live" : ""), { "aria-hidden": "true" }),
       h("div.grow", h("b.no-i18n", p.name), h("br"), h("small.muted", `${friendLabel(p)}${me ? ` · ${kmText(distanceKm(p.location, me))} away` : ""}`))))));
     if (myShares.length) {
       friendsInfo.append(h("p", h("small", h("b", "You're sharing: ")), ...myShares.map((x) => h("span.chip.on", { style: { marginRight: "6px" } },
-        `${x.mode === "live" ? "📡 Live" : "📍 Pin"} with ${x.viewer ? (friendName(x.viewer) || "1 person") : "all friends"} · until ${new Date(x.until * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`)),
+        `${x.mode === "live" ? "📡 Live" : "📍 Pin"} with ${x.viewer ? (friendName(x.viewer) || "1 person") : "all friends"} · ${x.always || !x.until ? "always" : `until ${new Date(x.until * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}`)),
         h("button.btn.small.danger", { type: "button", style: { marginLeft: "6px" }, onclick: stopSharing }, "Stop sharing")));
     }
-    if (!store.sharing?.friends_location) friendsInfo.append(h("p.muted", h("small", "Friends can't see you unless you share. Turn on “Friends can see me on the map” in what you share, or use Share location for a one-off.")));
   }
   let people = [];
   const friendName = (id) => people.find((x) => x.id === id)?.name;
@@ -305,7 +319,7 @@ async function renderMap(view) {
     } catch {}
   }
   async function stopSharing() {
-    try { await api("/api/map/shares", { method: "DELETE" }); try { localStorage.removeItem("meowfee.liveshare.until"); } catch {} syncGeo(); toast("Stopped sharing your location"); loadFriends(); } catch (e) { fail(e); }
+    try { await api("/api/map/shares", { method: "DELETE" }); store.sharing = { ...store.sharing, friends_location: false }; try { localStorage.removeItem("meowfee.liveshare.until"); } catch {} syncGeo(); toast("Stopped sharing your location"); loadFriends(); } catch (e) { fail(e); }
   }
   const currentSpot = () => here || store.live.me?.location || new Promise((ok, no) => navigator.geolocation
     ? navigator.geolocation.getCurrentPosition((pos) => ok({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }), () => no(new Error("Allow location in your browser to share it")), { enableHighAccuracy: true, timeout: 15000 })
@@ -317,13 +331,13 @@ async function renderMap(view) {
     } catch {}
     if (!people.length) return toast("Add friends (Together → Friends) to share your location with them");
     sheet("Share your location", (close) => {
-      let mode = "live", minutes = 60, to = "friends";
+      let mode = "live", minutes = 0, to = "friends";
       const picked = new Set();
       const body = h("div.stack");
       const draw = () => body.replaceChildren(
         segmented([["live", "📡 Live"], ["once", "📍 Just once"]], mode, (k) => { mode = k; draw(); }, { label: "How to share" }),
-        h("small.muted", mode === "live" ? "They see where you are as you move, until the time is up or you stop." : "They get a pin of where you are now. It stays on their map for an hour."),
-        mode === "live" ? segmented([["15", "15 min"], ["60", "1 hour"], ["480", "8 hours"]], String(minutes), (k) => { minutes = Number(k); }, { label: "For how long", small: true }) : null,
+        h("small.muted", mode === "live" ? "They see where you are as you move: always (until you stop), or for a while." : "They get a pin of where you are now. It stays on their map for an hour."),
+        mode === "live" ? segmented([["0", "Always"], ["15", "15 min"], ["60", "1 hour"], ["480", "8 hours"]], String(minutes), (k) => { minutes = Number(k); }, { label: "For how long", small: true }) : null,
         segmented([["friends", "All friends"], ["pick", "Choose people"]], to, (k) => { to = k; draw(); }, { label: "With whom", small: true }),
         to === "pick" ? h("div.map-pick", people.map((p) => {
           const c = h("input", { type: "checkbox", checked: picked.has(p.id), onchange: () => (c.checked ? picked.add(p.id) : picked.delete(p.id)) });
@@ -335,10 +349,11 @@ async function renderMap(view) {
           try {
             const spot = mode === "once" ? await currentSpot() : {};
             await api("/api/map/shares", { method: "POST", body: { mode, to: to === "friends" ? "friends" : [...picked], ...(mode === "live" ? { minutes } : { lat: spot.lat, lng: spot.lng, acc: spot.acc }) } });
+            if (mode === "live" && minutes === 0 && to === "friends") store.sharing = { ...store.sharing, friends_location: true };
             if (mode === "live") {
-              const until = Date.now() / 1000 + minutes * 60;
+              const until = minutes === 0 ? Date.now() / 1000 + 3650 * 86400 : Date.now() / 1000 + minutes * 60;
               try { localStorage.setItem("meowfee.liveshare.until", String(Math.max(until, Number(localStorage.getItem("meowfee.liveshare.until")) || 0))); } catch {}
-              syncGeo(); setTimeout(syncGeo, minutes * 60000 + 2000);
+              syncGeo(); if (minutes) setTimeout(syncGeo, minutes * 60000 + 2000);
             }
             toast(mode === "live" ? "Sharing your live location" : "Location sent");
             close(); loadFriends();

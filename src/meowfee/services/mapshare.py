@@ -17,7 +17,8 @@ from .context import Ctx
 from .people import partner_of
 from .sharing import is_paused, sharing_of
 
-LIVE_MINUTES = (15, 60, 480)
+LIVE_MINUTES = (0, 15, 60, 480)  # 0: always, until you stop
+ALWAYS = timedelta(days=36500)
 ONCE_MINUTES = 60  # a pin sent once stays on their map for an hour
 
 
@@ -85,14 +86,23 @@ async def share(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, Any]:
             raise BadRequest("You can share only with your partner and friends")
         viewers = sorted(ids)
     if mode == "live":
-        minutes = int(body.get("minutes") or 60)
+        minutes = int(body.get("minutes") if body.get("minutes") is not None else 60)
         if minutes not in LIVE_MINUTES:
-            raise BadRequest("15 minutes, 1 hour or 8 hours")
+            raise BadRequest("Always, 15 minutes, 1 hour or 8 hours")
         lat = lng = acc = None
+        if minutes == 0 and viewers == [None]:
+            # always, with all your friends: that's the "Friends can see me on the map" switch
+            user.sharing = {**sharing_of(user), "friends_location": True}
+            await ctx.db.commit()
+            await ctx.hub.send(
+                sorted(await friend_ids(ctx, user.id)),
+                {"t": "mapshare", "from": user.id, "name": user.display_name, "mode": "live", "until": None},
+            )
+            return {"shares": [], "always": True}
     else:
         minutes = ONCE_MINUTES
         lat, lng, acc = _coords(body)
-    until = now + timedelta(minutes=minutes)
+    until = now + (ALWAYS if minutes == 0 else timedelta(minutes=minutes))
     rows = [
         LocationShare(user_id=user.id, viewer_id=v, mode=mode, lat=lat, lng=lng, acc=acc, until=until)
         for v in viewers
@@ -115,8 +125,9 @@ async def share(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, Any]:
 
 
 def _share_out(r: LocationShare) -> dict[str, Any]:
+    always = r.until - r.created_at > timedelta(days=3650) if r.created_at else False
     return {
-        "id": r.id, "mode": r.mode, "viewer": r.viewer_id, "until": epoch(r.until),
+        "id": r.id, "mode": r.mode, "viewer": r.viewer_id, "until": None if always else epoch(r.until), "always": always,
         **({"lat": r.lat, "lng": r.lng} if r.mode == "once" else {}),
     }  # fmt: skip
 
@@ -130,12 +141,21 @@ async def mine(ctx: Ctx, user: User) -> list[dict[str, Any]]:
         .order_by(LocationShare.id.desc())
     )
     out = [_share_out(r) for r in rows]
+    if sharing_of(user).get("friends_location"):  # the always-on switch, shown like a share
+        out.insert(0, {"id": 0, "mode": "live", "viewer": None, "until": None, "always": True})
     await ctx.db.commit()
     return out
 
 
 async def stop(ctx: Ctx, user: User, share_id: int | None = None) -> dict[str, Any]:
-    """Stop one share, or all of yours (share_id None)."""
+    """Stop one share, or all of yours (share_id None; that also turns off showing friends
+    where you are all the time). Share 0 is that always-on switch."""
+    if share_id is None or share_id == 0:
+        user.sharing = {**sharing_of(user), "friends_location": False}
+        if share_id == 0:
+            await ctx.db.commit()
+            await push(ctx, user)
+            return {"stopped": True}
     q = delete(LocationShare).where(LocationShare.user_id == user.id)
     if share_id is not None:
         row = await ctx.db.get(LocationShare, share_id)

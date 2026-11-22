@@ -2875,3 +2875,4 @@ body.reading { overflow: hidden; }
 .squeeze-pct { text-align: center; padding: 6px 10px; border-radius: 12px; background: var(--paper-2); }
 .squeeze-pct.good b { color: var(--good, #2e7d4f); }
 .btn.c-storygo { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 6px); z-index: 2; }
+.map-always { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--paper-2); }
