@@ -26,7 +26,7 @@ import {
 } from "./state.js";
 
 const SC = { water: ["💧", "Drank enough water"], habit: ["🔥", "Did a habit"], mood: ["🙂", "Checked in on your mood"], sleep: ["😴", "Logged your sleep"], exercise: ["🏃", "Moved your body"] };
-const SC_LINK = { water: "#/life/water", habit: "#/life/habits", mood: "#/life/moods", sleep: "#/life/sleep", exercise: "#/life/exercise" };
+const SC_LINK = { water: "#/wellbeing/water", habit: "#/wellbeing/habits", mood: "#/wellbeing/moods", sleep: "#/wellbeing/sleep", exercise: "#/wellbeing/exercise" };
 
 // ── shared bits ─────────────────────────────────────────────────────────────
 function coinsPill(s) { return h("a.pet-coins", { href: "#/pet/shop", title: "Coins: spend them in the shop" }, petIcon("coin", "🪙"), h("b", String(s.coins ?? 0))); }
@@ -515,6 +515,7 @@ export function petCard() {
       h("div.grow",
         h("a.pet-home-name", { href: "#/pet" }, h("b", l.name), h("small.muted", ` · Bond level ${s.level}`)),
         h("p.pet-feel", feeling(s, l.name)),
+        careLine(s, l.name),
         h("div.pet-mini", NEEDS.map(([key, lab, e]) => h("span" + ((n[key] ?? 0) < 35 ? ".low" : ""), { title: `${lab} ${Math.round(n[key] ?? 0)}%` }, e, h("i", h("b", { style: { width: `${Math.round(n[key] ?? 0)}%` } })))))),
       h("div.pet-home-acts",
         h("button.btn.small", { type: "button", onclick: async (e) => { e.currentTarget.disabled = true; spr.className = "pet-sprite happy"; petVoice(l.species, "purr"); const r = await q[3](); if (r) { s = r; draw(); } } }, petIcon(q[0], q[1]), " ", q[2]),
@@ -523,5 +524,33 @@ export function petCard() {
   wirePet();
   loadPet().then((x) => { s = x; draw(); }).catch(() => box.remove());
   const off = bus.on("pet", (x) => { if (!box.isConnected) { off(); return; } s = x; draw(); });
+  // Your pet notices your check-ins: log water, a mood, sleep… and the card reacts.
+  let t = 0;
+  const offItems = bus.on("items", ({ kind } = {}) => {
+    if (!box.isConnected) { offItems(); return; }
+    if (!SC[kind]) return;
+    clearTimeout(t);
+    t = setTimeout(() => loadPet(true).then((x) => { const before = (s?.selfcare || []).filter((y) => y.done).length; s = x; draw();
+      if ((x.selfcare || []).filter((y) => y.done).length > before) box.querySelector(".pet-sprite")?.classList.add("happy"); }).catch(() => {}), 600);
+  });
   return box;
+}
+
+// One line under your pet on Today: what it noticed you logged, a gentle nudge for
+// the next check-in, and the coins waiting for you (the server caps them per day).
+function careLine(s, name) {
+  const care = s.selfcare || [];
+  if (!care.length) return null;
+  const done = care.filter((x) => x.done), ready = done.filter((x) => !x.claimed), next = care.find((x) => !x.done);
+  const msg = !done.length ? `${name} would love to see you check in today.`
+    : done.length === care.length ? `${name} is so proud: every check-in done today!`
+      : `${name} is happy you ${done.map((x) => SC[x.key][1].toLowerCase()).slice(0, 2).join(" and ")}.`;
+  const collect = async (e) => {
+    e.currentTarget.disabled = true;
+    const r = await petCall("claim", dayBody());
+    if (r) { toast(`+${r.gained.coins} coins for looking after yourself 💗`, { big: true }); bus.emit("pet", r); }
+  };
+  return h("div.pet-care-line",
+    h("small", msg, " ", next ? h("a", { href: SC_LINK[next.key] }, `${SC[next.key][0]} ${SC[next.key][1]}?`) : null),
+    ready.length ? h("button.btn.small.ghost", { type: "button", onclick: collect }, `Collect ${ready.reduce((a, x) => a + x.coins, 0)} coins`) : null);
 }

@@ -40,6 +40,7 @@ import { calm } from "./calm.js";
 import { devices } from "./devices.js";
 import { apps } from "./apps.js";
 import { us, single } from "../app/solo.js";
+import { toolPath, sectionOf } from "../app/sections.js";
 
 export const TOOLS = [
   { key: "story", icon: "💞", get name() { return us("Our story", "My story"); }, get desc() { return us("Days together, milestones, your timeline", "Milestones and memories on one timeline"); }, render: story },
@@ -79,13 +80,20 @@ export const TOOLS = [
   { key: "wishes", icon: "🎁", name: "Wishlist", get desc() { return us("Gift ideas for each other", "Things you'd love, and gift ideas"); }, render: wishes },
 ];
 
-// Finance is its own section (#/finance/<section>), not a Life tool; it reuses the tool's page.
-// Old #/life/budget links are redirected by the router.
-export const toolHref = (t) => (t.key === "budget" ? "#/finance" : `#/life/${t.key}`);
+// Every tool lives in a main section: #/wellbeing/water, #/plans/calendar, #/play/library…
+// (see app/sections.js). Finance is its own section (#/finance/<section>) and reuses the
+// tool's page. Old #/life/<tool> and #/life/budget links are redirected by the router.
+export const toolHref = (t) => toolPath(t.key);
+const SECTION_TITLES = { wellbeing: "Wellbeing", plans: "Plans & Memories", play: "Play", today: "Today" };
 export const lifeRoutes = {
-  life: { title: () => "Life", render: hub },
+  tools: { title: () => "All tools", render: hub },
+  wellbeing: { title: () => "Wellbeing", render: (v) => hub(v, null, { section: "wellbeing" }) },
+  plans: { title: () => "Plans & Memories", render: (v) => hub(v, null, { section: "plans" }) },
   finance: { title: () => "Finance", render: (v, p) => withRefresh(v, p, TOOLS.find((t) => t.key === "budget")) },
-  ...Object.fromEntries(TOOLS.map((t) => [`life/${t.key}`, { title: () => t.name, back: "#/life", render: (v, p) => withRefresh(v, p, t) }])),
+  ...Object.fromEntries(TOOLS.filter((t) => t.key !== "budget").map((t) => {
+    const sec = sectionOf(t.key);
+    return [`${sec}/${t.key}`, { title: () => t.name, back: `#/${sec}`, section: SECTION_TITLES[sec], render: (v, p) => withRefresh(v, p, t) }];
+  })),
 };
 
 export const KINDS = { apps: ["applink", "appsection"], devices: [], story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food", "fincfg"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], plan: ["food", "exercise", "water", "weight", "sleep"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
@@ -119,24 +127,29 @@ export async function withRefresh(view, params, tool) {
   return () => { off(); state.cleanup?.(); };
 }
 
-// Tools grouped by what they're about. On your own there's no "Us": the
-// same tools sit under plain names (plans, memories).
+// Tools grouped by section and what they're about (the All tools page, and each
+// section's own page). On your own there's no "Us": the same tools under plain names.
+export const SECTION_GROUPS = {
+  wellbeing: [
+    ["Daily check-ins", ["moods", "water", "sleep", "food", "exercise", "weight", "habits"]],
+    ["Body & health", ["plan", "health", "period", "calm"]],
+    ["Trends", ["insights"]],
+  ],
+  plans: [
+    ["Plans", ["calendar", "countdowns", "lists", "wishes"]],
+    ["Notes", ["diary", "memos", "voice"]],
+    ["Memories", ["story", "photos", "letters", "family"]],
+  ],
+  play: [["Discover", ["library", "learn", "facts", "calc"]]],
+  today: [["Daily helpers", ["weather", "outfit", "news", "alarms", "apps", "devices", "media"]]],
+};
 export const TOOL_GROUPS = [
-  ["Our life together", ["story", "calendar", "countdowns", "photos", "letters", "family", "insights"]],
-  ["Shared plans", ["lists", "habits", "wishes"]],
-  ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
-  ["Journal & mood", ["diary", "memos", "moods", "calm"]],
-  ["Daily helpers", ["apps", "devices", "weather", "news", "media", "outfit", "alarms", "calc"]],
-  ["Learn & enjoy", ["library", "facts", "learn", "voice"]],
+  ["Wellbeing", [...SECTION_GROUPS.wellbeing.flatMap(([, k]) => k)]],
+  ["Plans & Memories", [...SECTION_GROUPS.plans.flatMap(([, k]) => k)]],
+  ["Discover", SECTION_GROUPS.play[0][1]],
+  ["Daily helpers", SECTION_GROUPS.today[0][1]],
 ];
-const SOLO_GROUPS = [
-  ["Plans", ["calendar", "countdowns", "lists", "habits"]],
-  ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
-  ["Journal & mood", ["diary", "memos", "moods", "calm"]],
-  ["Memories", ["story", "photos", "letters", "family", "wishes", "insights"]],
-  ["Daily helpers", ["apps", "devices", "weather", "news", "media", "outfit", "alarms", "calc"]],
-  ["Learn & enjoy", ["library", "facts", "learn", "voice"]],
-];
+const SOLO_GROUPS = TOOL_GROUPS;
 export const toolGroups = () => (single() ? SOLO_GROUPS : TOOL_GROUPS);
 // The Period tool shows when you track a cycle or your partner shares theirs (see periodMode()).
 const shown = (t) => t.key !== "period" || periodMode() !== "none";
@@ -220,10 +233,10 @@ const SUMMARIES = {
   },
 };
 
-export function hub(view, _params, { filter = "", all = false } = {}) {
+export function hub(view, _params, { filter = "", all = false, section = null } = {}) {
   const q = filter.trim().toLowerCase();
   const match = (t) => !q || `${t.name} ${t.desc}`.toLowerCase().includes(q);
-  const again = (opts = {}) => { clear(view); hub(view, null, { filter: search.value, all: openAll, ...opts }); };
+  const again = (opts = {}) => { clear(view); hub(view, null, { filter: search.value, all: openAll, section, ...opts }); };
   const search = h("input.tool-search", { type: "search", placeholder: "Find a tool", value: filter, "aria-label": "Find a tool" });
   search.addEventListener("input", () => {
     again();
@@ -247,14 +260,15 @@ export function hub(view, _params, { filter = "", all = false } = {}) {
         onclick: () => { togglePin(t.key); again(); },
       }, icon("star", { filled: on })));
   };
-  const groups = toolGroups().map(([title, keys]) => [title, toolsIn(keys).filter(match)]).filter(([, ts]) => ts.length);
+  const groups = (section ? SECTION_GROUPS[section] : toolGroups()).map(([title, keys]) => [title, toolsIn(keys).filter(match)]).filter(([, ts]) => ts.length);
   // Groups use compact rows (icon, name, one line) so the whole list fits in a few screens.
   const grouped = groups.map(([title, ts]) => h("section", h("h2.section-title", title), h("div.tool-grid.compact", ts.map(tile))));
-  const pinnedTools = toolsIn(pinned).filter(match);
+  const pinnedTools = toolsIn(pinned).filter(match).filter((t) => !section || sectionOf(t.key) === section);
   view.append(...[
     bar,
     pinnedTools.length ? h("section", h("h2.section-title", "Pinned"), h("div.tool-grid", pinnedTools.map(tile))) : null,
     ...grouped,
     !pinnedTools.length && !groups.length ? h("p.center.muted", `No tool called “${filter}”.`) : null,
+    section ? h("p.center", h("a.btn.small.ghost", { href: "#/tools" }, "All tools")) : null,
   ].filter(Boolean));
 }

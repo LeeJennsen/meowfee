@@ -142,7 +142,7 @@ export function renderSettings(view) {
       row("💞", store.partner ? `Linked with ${store.partner.display_name}` : "Link a partner", store.partner ? "Couple name, anniversary, uncouple" : "Optional: chat, plan and play together", "#/settings/partner"),
       store.partner ? row("📍", "What you share", "Location, battery, activity, last seen", sharingSheet) : null),
     group("Preferences",
-      row("🎨", "Appearance", "Look, colours, background, language, Home screen", "#/settings/look"),
+      row("🎨", "Appearance", "Look, colours, background, language, Today screen", "#/settings/look"),
       row("🔔", "Sound & notifications", "Alerts, sounds, music, call devices", "#/settings/sound")),
     group("Privacy",
       row("🛡️", "Privacy & data", "Location history, download or delete your data", "#/settings/privacy")),
@@ -303,7 +303,7 @@ export function linkPartnerBox() {
     h("div.or-line", h("span", "or type theirs")),
     code,
     h("button.btn.block", { onclick: async () => {
-      try { await post("/api/couple/join", { code: code.value }); await refreshMe(); confetti(80); toast("💞 You're linked!", { big: true }); location.hash = "#/home"; startApp(); }
+      try { await post("/api/couple/join", { code: code.value }); await refreshMe(); confetti(80); toast("💞 You're linked!", { big: true }); location.hash = "#/today"; startApp(); }
       catch (e) { fail(e); }
     } }, "Link with my partner"),
     h("small.muted", "What you added on your own comes with you. Your notes to self stay private."));
@@ -327,7 +327,7 @@ function partnerPage(view) {
       h("p.muted", h("small", "You both go back to using Meowfee on your own. Your personal trackers (sleep, water, weight, food, diary…) and private things come with you; shared history stays with the space. You can link again any time.")),
       h("button.btn.line.block", { onclick: async () => {
         if (!(await confirmBox(`Uncouple from ${p.display_name}? Live sharing stops right away.`, { ok: "Uncouple", danger: true }))) return;
-        try { await post("/api/couple/leave"); await refreshMe(); stopDevice(); toast("You're on your own now. Link again any time."); location.hash = "#/home"; startApp(); } catch (e) { fail(e); }
+        try { await post("/api/couple/leave"); await refreshMe(); stopDevice(); toast("You're on your own now. Link again any time."); location.hash = "#/today"; startApp(); } catch (e) { fail(e); }
       } }, "Uncouple")));
 }
 
@@ -466,7 +466,7 @@ function lookPage(view) {
     h("div.card", h("h3", "Layout"),
       h("div.theme-group", "Spacing"), chipRow("density", [["comfy", "Comfortable"], ["compact", "Compact"]]),
       h("div.theme-group", "Corners"), chipRow("corners", [["round", "Round"], ["soft", "Soft"], ["sharp", "Sharp"]]),
-      h("div.theme-group", "Life tools"), chipRow("hub", [["cards", "Cards"], ["list", "List"]]),
+      h("div.theme-group", "Tool lists"), chipRow("hub", [["cards", "Cards"], ["list", "List"]]),
       h("ul.list.ap-switches",
         toggle(o.motion === "reduce" || systemReduced, "Reduce motion",
           systemReduced ? "Your phone asks apps to reduce motion, so Meowfee does too." : "Fewer animations and no moving effects.", (on) => setMotion(on), systemReduced),
@@ -794,7 +794,7 @@ function lockCard(view) {
 // ── home layout ────────────────────────────────────────────────────────────
 function homeCard(view) {
   const hidden = homeHidden();
-  return h("div.card", h("h3", "🏠 Home screen"), h("p.muted", "Choose what shows on Home."),
+  return h("div.card", h("h3", "☀️ Today screen"), h("p.muted", "Choose what shows on Today."),
     h("ul.list", homeSections().map(([k, label]) => {
       const inp = h("input", { type: "checkbox", checked: !hidden.includes(k) });
       inp.addEventListener("change", () => {

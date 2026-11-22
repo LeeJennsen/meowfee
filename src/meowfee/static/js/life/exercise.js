@@ -87,7 +87,7 @@ export async function exercise(params, state, draw) {
     card({ title: "This week", icon: "target", action: { label: `Goal ${goal} min`, icon: "edit", onclick: () => goalSheet(goal) } },
       h("div.ex-week", whoBar("You", myWho, goal, "var(--me)"), store.partner ? whoBar(store.partner.display_name ?? "Your partner", theirWho, pgoal, "var(--you)") : null),
       h("small.muted", `${Math.round(myWho.moderate)} moderate + ${Math.round(myWho.vigorous)} vigorous min (vigorous counts double). WHO: 150–300 moderate or 75–150 vigorous minutes a week, plus strength on 2+ days.`)),
-    today && today.kind !== "rest" ? card({ title: `Today's plan: ${today.title}`, icon: "bulb", action: { label: "Plan", icon: "target", onclick: () => { location.hash = "#/life/exercise/plan"; } } },
+    today && today.kind !== "rest" ? card({ title: `Today's plan: ${today.title}`, icon: "bulb", action: { label: "Plan", icon: "target", onclick: () => { location.hash = "#/wellbeing/exercise/plan"; } } },
       planDayBody(today, redraw)) : null,
     disclosure("Ideas: burn about 300 kcal today", { icon: "bulb" },
       list(burnIdeas(bodyKg(), 300).map((x) => row({ emoji: x.icon, title: x.name, value: `${x.minutes} min` }))),

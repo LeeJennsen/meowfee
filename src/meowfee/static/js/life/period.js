@@ -269,7 +269,7 @@ function partnerStatus(s) {
 /** Your partner's shared summary as a small card (Home). Fills itself in. */
 export function partnerCycleCard() {
   if (!store.partner || !partnerShares()) return null;
-  const card = h("a.card.cycle-partner.pt-mini", { href: "#/life/period" });
+  const card = h("a.card.cycle-partner.pt-mini", { href: "#/wellbeing/period" });
   loadPartner().then((s) => {
     if (!s) { card.remove(); return; }
     const [icon, label] = PHASE[s.phase] || ["🌸", "Cycle"];

@@ -1,7 +1,7 @@
 // app/kinds — how each kind of item is named, linked and described in search
 // results and the activity feed. One table, so both read the same.
 export const KIND_META = {
-  event: { icon: "📅", label: "Calendar", route: "life/calendar", verb: "added a plan" },
+  event: { icon: "📅", label: "Calendar", route: "plans/calendar", verb: "added a plan" },
   expense: { icon: "💰", label: "Finance", route: "finance/tx", verb: "logged money" },
   goal: { icon: "🎯", label: "Goals", route: "finance/goals", verb: "added a savings goal" },
   recurring: { icon: "📆", label: "Bills", route: "finance/bills", verb: "added a repeating bill" },
@@ -10,24 +10,24 @@ export const KIND_META = {
   holding: { icon: "📈", label: "Investments", route: "finance/invest", verb: "added an investment" },
   asset: { icon: "🏡", label: "Things you own", route: "finance/accounts", verb: "added something they own" },
   watch: { icon: "📡", label: "Watchlist", route: "finance/live", verb: "updated their watchlist" },
-  food: { icon: "🍱", label: "Food", route: "life/food", verb: "logged a meal" },
-  exercise: { icon: "🏃", label: "Exercise", route: "life/exercise", verb: "worked out" },
-  sleep: { icon: "😴", label: "Sleep", route: "life/sleep", verb: "logged sleep" },
-  weight: { icon: "⚖️", label: "Weight", route: "life/weight", verb: "logged weight" },
-  mood: { icon: "🌈", label: "Moods", route: "life/moods", verb: "checked in" },
-  countdown: { icon: "⏳", label: "Countdowns", route: "life/countdowns", verb: "started a countdown" },
-  diary: { icon: "📔", label: "Diary", route: "life/diary", verb: "wrote in the diary" },
-  memo: { icon: "🗒️", label: "Memos", route: "life/memos", verb: "left a memo" },
-  list: { icon: "✅", label: "Lists", route: "life/lists", verb: "updated a list" },
-  letter: { icon: "💌", label: "Letters", route: "life/letters", verb: "wrote you a letter" },
-  habit: { icon: "🔥", label: "Habits", route: "life/habits", verb: "updated a habit" },
-  wish: { icon: "🎁", label: "Wishlist", route: "life/wishes", verb: "added a wish" },
+  food: { icon: "🍱", label: "Food", route: "wellbeing/food", verb: "logged a meal" },
+  exercise: { icon: "🏃", label: "Exercise", route: "wellbeing/exercise", verb: "worked out" },
+  sleep: { icon: "😴", label: "Sleep", route: "wellbeing/sleep", verb: "logged sleep" },
+  weight: { icon: "⚖️", label: "Weight", route: "wellbeing/weight", verb: "logged weight" },
+  mood: { icon: "🌈", label: "Moods", route: "wellbeing/moods", verb: "checked in" },
+  countdown: { icon: "⏳", label: "Countdowns", route: "plans/countdowns", verb: "started a countdown" },
+  diary: { icon: "📔", label: "Diary", route: "plans/diary", verb: "wrote in the diary" },
+  memo: { icon: "🗒️", label: "Memos", route: "plans/memos", verb: "left a memo" },
+  list: { icon: "✅", label: "Lists", route: "plans/lists", verb: "updated a list" },
+  letter: { icon: "💌", label: "Letters", route: "plans/letters", verb: "wrote you a letter" },
+  habit: { icon: "🔥", label: "Habits", route: "wellbeing/habits", verb: "updated a habit" },
+  wish: { icon: "🎁", label: "Wishlist", route: "plans/wishes", verb: "added a wish" },
   answer: { icon: "💭", label: "Questions", route: "home", verb: "answered today's question" },
-  photo: { icon: "📸", label: "Photos", route: "life/photos", verb: "added a photo" },
-  moment: { icon: "💞", label: "Our story", route: "life/story", verb: "added to your story" },
+  photo: { icon: "📸", label: "Photos", route: "plans/photos", verb: "added a photo" },
+  moment: { icon: "💞", label: "Our story", route: "plans/story", verb: "added to your story" },
 };
 
-export const metaOf = (kind) => KIND_META[kind] || { icon: "•", label: kind, route: "life", verb: "added something" };
+export const metaOf = (kind) => KIND_META[kind] || { icon: "•", label: kind, route: "tools", verb: "added something" };
 
 // The line people recognise an item by.
 export function titleOf(x) {
