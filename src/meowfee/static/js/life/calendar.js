@@ -222,8 +222,8 @@ async function dueDates() {
   return out;
 }
 // Tapping an automatic entry opens where it came from.
-const SOURCE = { period: "#/wellbeing/period", memo: "#/plans/memos", list: "#/plans/lists", goal: "#/finance/goals", letter: "#/plans/letters",
-  countdown: "#/plans/countdowns", money: "#/finance/bills" };
+const SOURCE = { period: "#/wellbeing/period", memo: "#/plans/notes/memos", list: "#/plans/lists", goal: "#/finance/goals", letter: "#/plans/memories/letters",
+  countdown: "#/plans/calendar/countdowns", money: "#/finance/bills" };
 function openSource(e) { if (SOURCE[e.src]) location.hash = SOURCE[e.src]; }
 // The next few things after the chosen day (up to 60 days ahead), one row each;
 // a multi-day entry (a period, a trip) shows once, on its first day.

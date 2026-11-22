@@ -2825,3 +2825,10 @@ body.reading { overflow: hidden; }
 .dl-nav h2 { margin: 0; }
 .dl-day { display: flex; flex-direction: column; text-decoration: none; color: var(--ink); }
 .dl-sum { margin: 0 0 8px; }
+
+/* a merged tool's tabs (Calendar · Countdowns · Alarms, Notes · Diary · Memos · Voice…) */
+.merge-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin: 0 0 12px; padding-bottom: 2px; scrollbar-width: none; }
+.merge-tabs .chip { flex: none; text-decoration: none; }
+.notes-hub { display: flex; flex-direction: column; gap: 10px; }
+.notes-new { gap: 6px; }
+.notes-list li { cursor: pointer; }
