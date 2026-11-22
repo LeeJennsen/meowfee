@@ -9,7 +9,7 @@
 import { h, bus, store, toast, fail, patch, sheet } from "../core.js";
 import { pickImage, uploadPicture } from "../app/layout.js";
 import { card, list, button, glyph, segmented, empty } from "../ui/kit.js";
-import { S, sapi, post, loadMe, setUnread, refreshUnread, personRow, personSheet, handle, avatar, chatHref, dmHref } from "../community/shared.js";
+import { S, sapi, post, loadMe, setUnread, refreshUnread, personRow, personSheet, handle, avatar, chatHref, dmHref, presenceLine } from "../community/shared.js";
 import { conversation, newGroup } from "../community/chat.js";
 import { pinChat } from "./pane.js";
 
@@ -65,7 +65,7 @@ function friendsTab(fr, redraw) {
   }
   const q = h("input.no-i18n", { type: "search", placeholder: `Search ${fr.friends.length} friends`, "aria-label": "Search friends", autocomplete: "off" });
   const rows = fr.friends.map((p) => {
-    const r = personRow(p, { onclick: () => personSheet(p.username, redraw),
+    const r = personRow(p, { onclick: () => personSheet(p.username, redraw), sub: h("span", handle(p), p.presence ? " · " : "", presenceLine(p.presence)),
       trailing: h("button.icon-btn", { type: "button", "aria-label": `Message ${p.name}`, title: "Message", onclick: message(p) }, glyph("chat")) });
     r.dataset.name = `${p.name} ${p.username}`.toLowerCase();
     return r;

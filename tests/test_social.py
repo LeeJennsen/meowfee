@@ -615,3 +615,25 @@ def test_partner_dm_is_the_partner_chat_and_likers_show_reactions():
     b[0].post(f"/api/social/posts/{p['id']}/react", json={"emoji": "🔥"}, headers=H)
     likers = a[0].get(f"/api/social/posts/{p['id']}/likes").json()
     assert [(x["id"], x["emoji"]) for x in likers] == [(b[1], "🔥")]
+
+
+def test_friends_see_online_and_last_seen_if_shared():
+    import time
+
+    a, b, stranger = member("sprea"), member("spreb"), member("sprex")
+    befriend(a, b)
+    with a[0].websocket_connect("/ws"):  # a is online now
+        got = b[0].get(f"/api/social/presence?ids={a[1]}").json()
+        assert got[str(a[1])]["online"] is True
+        mine = {f["id"]: f for f in b[0].get("/api/social/friends").json()["friends"]}
+        assert mine[a[1]]["presence"]["online"] is True
+        assert stranger[0].get(f"/api/social/presence?ids={a[1]}").json() == {}  # friends only
+        dm = b[0].post(f"/api/social/chats/dm/{a[1]}", headers=H).json()
+        assert dm["presence"]["online"] is True
+        # switched off, or paused: hidden
+        a[0].patch("/api/me", json={"sharing": {"last_seen": False}}, headers=H)
+        assert b[0].get(f"/api/social/presence?ids={a[1]}").json() == {}
+        a[0].patch(
+            "/api/me", json={"sharing": {"last_seen": True, "paused_until": time.time() + 600}}, headers=H
+        )
+        assert b[0].get(f"/api/social/presence?ids={a[1]}").json() == {}

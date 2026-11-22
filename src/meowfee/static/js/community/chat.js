@@ -2,7 +2,7 @@
 // a conversation with friends that works like the partner chat (see conversation()).
 import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey, timeOf, backLayer } from "../core.js";
 import { card, list, row, empty, button, choose, glyph, banner } from "../ui/kit.js";
-import { BASE, CHATS, chatHref, dmHref, openPerson, sapi, post, del, avatar, nameOf as personName, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
+import { BASE, CHATS, chatHref, dmHref, presenceText, openPerson, sapi, post, del, avatar, nameOf as personName, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
 import { voicePlayer } from "../chat/voice.js";
 import { clock, fileSize, fileIcon, rich, plain, emojiCount, callLine } from "../chat/format.js";
 import { startCall } from "../chat/calls.js";
@@ -131,7 +131,7 @@ export async function conversation(view, chatId, setTitle, { fit } = {}) {
   // calls are between friends only (the server refuses the rest)
   const canCall = () => chat.kind === "dm" && chat.state === "active" && !chat.blocked && !!chat.friend && !!other();
   const call = (video) => { const o = other(); if (o) startCall(video, { peer: { id: o.id, name: o.name, avatar: o.avatar || null }, chat: chatId }); };
-  const subtitle = () => (chat.kind === "group" ? chat.members.filter((m) => m.state === "active").map((m) => m.name.split(" ")[0]).join(", ") : `@${other()?.username || ""}`);
+  const subtitle = () => (chat.kind === "group" ? chat.members.filter((m) => m.state === "active").map((m) => m.name.split(" ")[0]).join(", ") : presenceText(chat.presence) || `@${other()?.username || ""}`);
   function drawHead() {
     header.replaceChildren(
       h("button.icon-btn.chat-back", { type: "button", "aria-label": "All chats", onclick: () => (location.hash = CHATS) }, "‹"),
@@ -681,5 +681,11 @@ export async function conversation(view, chatId, setTitle, { fit } = {}) {
   document.addEventListener("visibilitychange", onVis);
 
   drawHead(); drawComposer(); draw(); markRead();
-  return () => { off(); document.removeEventListener("visibilitychange", onVis); clearTimeout(typingTimer); barLayer(false); toggleXp(false); };
+  // a friend's online / last seen, kept fresh while the chat is open
+  const presTimer = chat.kind === "dm" && chat.friend ? setInterval(async () => {
+    const o = other();
+    if (!o || document.hidden) return;
+    try { const r = await sapi(`/presence?ids=${o.id}`); chat.presence = r[o.id] || null; paintStatus(); } catch {}
+  }, 30000) : 0;
+  return () => { clearInterval(presTimer); off(); document.removeEventListener("visibilitychange", onVis); clearTimeout(typingTimer); barLayer(false); toggleXp(false); };
 }

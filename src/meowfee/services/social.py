@@ -31,6 +31,7 @@ from meowfee.core import uploads
 from meowfee.core.errors import BadRequest, Forbidden, Gone, NotFound, TooMany, Unsupported
 from meowfee.core.time import epoch, utcnow
 from meowfee.db import (
+    LiveState,
     Media,
     SocialBlock,
     SocialChat,
@@ -606,6 +607,37 @@ async def friend_action(ctx: Ctx, user: User, other: int, action: str) -> dict[s
     return await relation(ctx, await viewer(ctx, user), other)
 
 
+async def presence(ctx: Ctx, v: Viewer, ids: set[int] | list[int]) -> dict[int, dict[str, Any]]:
+    """Online / last seen of your friends, for those who share it (their "Online & last seen"
+    switch, not paused). Others are left out."""
+    from .sharing import is_paused, sharing_of
+
+    want = {int(i) for i in ids} & set(v.friends)
+    want -= v.blocked
+    if not want:
+        return {}
+    users = {u.id: u for u in await ctx.db.scalars(select(User).where(User.id.in_(want)))}
+    seen = dict(
+        (
+            await ctx.db.execute(
+                select(LiveState.user_id, LiveState.last_seen).where(LiveState.user_id.in_(want))
+            )
+        ).all()
+    )
+    out: dict[int, dict[str, Any]] = {}
+    for uid, u in users.items():
+        s = sharing_of(u)
+        if not s["last_seen"] or is_paused(s):
+            continue
+        out[uid] = {"online": await ctx.hub.is_online(uid), "last_seen": epoch(seen.get(uid))}
+    return out
+
+
+async def presence_of(ctx: Ctx, user: User, ids: list[int]) -> dict[str, Any]:
+    v = await viewer(ctx, user)
+    return {str(k): val for k, val in (await presence(ctx, v, ids[:200])).items()}
+
+
 async def friends(ctx: Ctx, user: User, *, of: int | None = None) -> dict[str, Any]:
     """Your friends and friend requests; or someone else's friends (if you may see them)."""
     v = await viewer(ctx, user)
@@ -634,6 +666,11 @@ async def friends(ctx: Ctx, user: User, *, of: int | None = None) -> dict[str, A
             out["friends"].append(item)
         elif who == v.id:
             out["incoming" if f.requested_by != v.id else "outgoing"].append(item)
+    if who == v.id:  # your own friends: who's online, when they were last seen
+        pres = await presence(ctx, v, [x["id"] for x in out["friends"]])
+        for x in out["friends"]:
+            if x["id"] in pres:
+                x["presence"] = pres[x["id"]]
     for k in out:
         out[k].sort(key=lambda x: x["name"].lower())
     return out
@@ -2043,10 +2080,11 @@ async def _chat_out(ctx: Ctx, v: Viewer, chat: SocialChat, me_m: SocialChatMembe
     )
     blocked = chat.kind == "dm" and others and others[0].user_id in v.blocked
     friend = chat.kind == "dm" and others and others[0].user_id in v.friends
+    pres = (await presence(ctx, v, [others[0].user_id])).get(others[0].user_id) if friend else None
     return {
         "id": chat.id, "kind": chat.kind, "title": title, "avatar": avatar, "state": me_m.state, "role": me_m.role,
         "muted": me_m.muted, "unread": unread, "at": epoch(chat.last_at), "blocked": bool(blocked),
-        "friend": bool(friend), "last": _msg_out(last) if last else None,
+        "friend": bool(friend), "last": _msg_out(last) if last else None, "presence": pres,
         "members": [{**person_out(*people[m.user_id]), "role": m.role, "state": m.state, "last_read": m.last_read}
                     for m in mems if m.user_id in people],
     }  # fmt: skip

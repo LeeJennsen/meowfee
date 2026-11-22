@@ -133,6 +133,13 @@ export function rich(text, tag = "div.c-text") {
 }
 
 export const when = (ts) => (ts ? ago(ts) : "");
+/** A friend's presence ("Online", "Last seen 5 min ago"), or "" when they don't share it. */
+export const presenceText = (pr) => (!pr ? "" : pr.online ? "Online" : pr.last_seen ? `Last seen ${ago(pr.last_seen)}` : "");
+/** The same as a small line with a green dot when online. */
+export function presenceLine(pr) {
+  const t = presenceText(pr);
+  return t ? h("span.c-pres" + (pr.online ? ".on" : ""), h("i", { "aria-hidden": "true" }), t) : null;
+}
 // The community's topic flairs and post reactions (the server checks the same lists).
 export const FLAIRS = { daily_life: "Daily Life", finance: "Finance", wellbeing: "Wellbeing", food: "Food", pets: "Pets", ask: "Ask Community" };
 export const REACTIONS = ["❤️", "👏", "😂", "🔥", "🫂"];

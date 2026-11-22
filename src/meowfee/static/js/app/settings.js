@@ -102,7 +102,7 @@ export function sharingSheet() {
         row("friends_location", "🧭", "Friends can see me on the map", "Your friends see where you are on their map while this is on. For a one-off, use Map → Share location instead."),
         row("battery", "🔋", "Battery", "Level and whether you're charging"),
         row("activity", "✨", "Activity & status", "In the app / away, your status, workouts, sleep mode"),
-        row("last_seen", "🕒", "Online & last seen", "Whether you're online and when you were last active")),
+        row("last_seen", "🕒", "Online & last seen", "Whether you're online and when you were last active. Your friends see this too")),
       h("h3", { style: { marginTop: "14px" } }, paused ? `⏸ Paused until ${new Date(s.paused_until * 1000).toLocaleString([], { hour: "2-digit", minute: "2-digit", weekday: "short" })}` : "Need a break?"),
       h("small", "Pausing hides everything above until the time is up."),
       h("div.chips", { style: { marginTop: "8px" } },

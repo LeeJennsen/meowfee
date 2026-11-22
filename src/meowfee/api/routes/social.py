@@ -218,6 +218,13 @@ async def person_list(uid: int, which: str, user: UserDep, ctx: CtxDep):
     return await s.follows(ctx, user, uid, which)
 
 
+@router.get(f"{P}/presence")
+async def presence(user: UserDep, ctx: CtxDep, ids: str = ""):
+    """Online / last seen for some of your friends (ids=1,2,3), for those who share it."""
+    wanted = [int(x) for x in ids.split(",") if x.strip().isdigit()]
+    return await s.presence_of(ctx, user, wanted)
+
+
 @router.get(f"{P}/friends")
 async def my_friends(user: UserDep, ctx: CtxDep):
     return await s.friends(ctx, user)

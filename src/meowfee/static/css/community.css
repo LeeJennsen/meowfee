@@ -384,3 +384,9 @@ button.c-rsum { border: 0; background: none; padding: 2px 4px; margin-left: -4px
 .c-slike { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgb(255 255 255 / .14); font-size: 1.3rem; cursor: pointer; }
 .c-slike.on { background: rgb(255 255 255 / .28); }
 .c-sfoot .row > .row { flex: 1; min-width: 0; }
+
+/* a friend's online / last seen */
+.c-pres { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-soft); }
+.c-pres i { width: 7px; height: 7px; border-radius: 50%; background: var(--rule); }
+.c-pres.on { color: var(--good, #2e7d4f); }
+.c-pres.on i { background: var(--good, #2e9e5b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good, #2e9e5b) 22%, transparent); }
