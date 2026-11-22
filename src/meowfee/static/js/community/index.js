@@ -3,7 +3,7 @@
 // settings and (for admins) reports. Everything here is public. Friends and their
 // chats live in Together, not here. Nothing from the couple space appears here.
 //
-//   #/community               The hub (#/community/feed?tab=trending|latest|saved&flair=…&q=… for a filtered link)
+//   #/community               The hub, newest first (#/community/feed?tab=latest|trending|saved&flair=…&q=… for a filtered link)
 //   #/community/alerts        Notifications and follow requests
 //   #/community/me            Your profile
 //   #/community/settings      Who can find and message you, blocked people, leaving

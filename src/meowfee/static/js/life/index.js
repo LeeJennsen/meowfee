@@ -162,8 +162,8 @@ export const SECTION_GROUPS = {
     ["Plans", ["calendar", "lists"]],
     ["Notes & memories", ["notes", "memories", "family"]],
   ],
-  play: [["Discover", ["library", "learn", "facts", "calc"]]],
-  // News is a Today card you can switch on; the media converter is for admins only.
+  play: [["Discover", ["news", "library", "learn", "facts", "calc"]]],
+  // News is also a Today card (on by default); the media converter is for admins only.
   today: [["Daily helpers", ["weather", "outfit", "apps", "devices", "media"]]],
 };
 export const TOOL_GROUPS = [

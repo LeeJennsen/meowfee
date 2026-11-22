@@ -62,7 +62,9 @@ function metres(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 export function syncGeo() {
-  const want = store.sharing?.location && !(store.sharing.paused_until > Date.now() / 1000);
+  // Send your position while anyone may see it: your partner, your friends, or a live share.
+  let liveShare = 0; try { liveShare = Number(localStorage.getItem("meowfee.liveshare.until")) || 0; } catch {}
+  const want = (store.sharing?.location || store.sharing?.friends_location || liveShare > Date.now() / 1000) && !(store.sharing?.paused_until > Date.now() / 1000);
   if (want && geoWatch == null && navigator.geolocation) {
     geoWatch = navigator.geolocation.watchPosition((pos) => {
       const now = Date.now();
@@ -88,6 +90,12 @@ export function syncGeo() {
     geoWatch = null;
   }
 }
+
+// A friend (or your partner) started sharing their location with you.
+bus.on("ws:mapshare", (m) => {
+  if (location.hash.startsWith("#/map")) return;   // the map shows it already
+  toast(m.mode === "live" ? `📡 ${m.name || "A friend"} is sharing their live location with you. Open Map to see them.` : `📍 ${m.name || "A friend"} sent you their location. Open Map to see it.`, { ms: 6000 });
+});
 
 // ── live updates from partner ──────────────────────────────────────────────
 bus.on("ws:live", (m) => {

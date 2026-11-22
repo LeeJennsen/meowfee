@@ -276,7 +276,7 @@ async def explore(
 async def community_feed(
     user: UserDep,
     ctx: CtxDep,
-    tab: Literal["trending", "latest", "saved"] = "trending",
+    tab: Literal["trending", "latest", "saved"] = "latest",
     flair: str = "",
     q: Annotated[str, Query(max_length=80)] = "",
     cursor: int | None = None,

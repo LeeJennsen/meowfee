@@ -34,6 +34,7 @@ class LoginIn(_In):
 
 class SharingIn(_In):
     location: bool | None = None
+    friends_location: bool | None = None
     battery: bool | None = None
     activity: bool | None = None
     last_seen: bool | None = None

@@ -10,11 +10,11 @@ import { S, BASE, FLAIRS, sapi, avatar } from "./shared.js";
 import { postCard, composer, theater, feedHref } from "./posts.js";
 import { storiesRow } from "./stories.js";
 
-const TABS = [["trending", "Trending"], ["latest", "Latest"], ["saved", "Saved"]];
+const TABS = [["latest", "Latest"], ["trending", "Trending"], ["saved", "Saved"]];   // newest first by default
 
 function readQuery() {
   const q = new URLSearchParams(location.hash.split("?")[1] || "");
-  const tab = TABS.some(([k]) => k === q.get("tab")) ? q.get("tab") : "trending";
+  const tab = TABS.some(([k]) => k === q.get("tab")) ? q.get("tab") : "latest";
   const flair = FLAIRS[q.get("flair")] ? q.get("flair") : "";
   return { tab, flair, q: (q.get("q") || "").slice(0, 80) };
 }
@@ -44,7 +44,7 @@ export function hubPage() {
   const status = h("div.c-status");
 
   const syncUrl = () => {
-    const url = feedHref({ tab: st.tab === "trending" ? "" : st.tab, flair: st.flair, q: st.q });
+    const url = feedHref({ tab: st.tab === "latest" ? "" : st.tab, flair: st.flair, q: st.q });
     if (location.hash !== url) history.replaceState(null, "", url);
   };
   const drawTabs = () => tabsBox.replaceChildren(segmented(TABS, st.tab, (k) => { st.tab = k; syncUrl(); drawTabs(); reload(); }, { label: "Feed" }));

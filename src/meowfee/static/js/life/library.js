@@ -190,14 +190,27 @@ function ensurePlayer() {
   audio.addEventListener("ended", () => { if (p.queue && p.i + 1 < p.queue.tracks.length) load(p.i + 1); });
   // something else started playing (a film, a video, YouTube…): close this player
   audio.addEventListener("km-superseded", () => x.click());
-  audio.addEventListener("error", () => toast(p.live ? "This station isn't playing right now. Try another." : "Couldn't play this track"));
+  // A station that errors or stays silent: try its second address once, then give up and grey it out.
+  let watchdog = 0;
+  const stationFailed = () => {
+    clearTimeout(watchdog);
+    const t = p.queue?.tracks[p.i];
+    if (t?.alt && !t.triedAlt) { t.triedAlt = true; audio.src = t.alt; audio.play().catch(() => {}); watchdog = setTimeout(stationFailed, 15000); return; }
+    audio.pause(); pos.textContent = "Not playing"; playBtn.textContent = "▶";
+    toast("This station isn't playing right now. Try another.");
+    p.onDead?.(t);
+  };
+  audio.addEventListener("playing", () => { clearTimeout(watchdog); if (p.live) pos.textContent = "● Live"; });
+  audio.addEventListener("error", () => (p.live ? stationFailed() : toast("Couldn't play this track")));
   seek.addEventListener("input", () => { if (audio.duration) audio.currentTime = (Number(seek.value) / 1000) * audio.duration; });
   prev.addEventListener("click", () => p.queue && p.i > 0 && load(p.i - 1));
   next.addEventListener("click", () => p.queue && p.i + 1 < p.queue.tracks.length && load(p.i + 1));
-  x.addEventListener("click", () => { audio.pause(); audio.removeAttribute("src"); el.remove(); player = null; document.body.classList.remove("has-lib-player"); });
+  x.addEventListener("click", () => { clearTimeout(watchdog); audio.pause(); audio.removeAttribute("src"); el.remove(); player = null; document.body.classList.remove("has-lib-player"); });
   const load = (i) => {
     p.i = i; const t = p.queue.tracks[i];
+    clearTimeout(watchdog);
     audio.src = t.url; audio.play().catch(() => {});
+    if (p.live) { pos.textContent = "Connecting…"; watchdog = setTimeout(stationFailed, 15000); }
     title.textContent = t.title; sub.textContent = p.queue.title + (p.queue.creator ? ` · ${p.queue.creator}` : "");
     prev.disabled = i === 0; next.disabled = i + 1 >= p.queue.tracks.length;
     if ("mediaSession" in navigator) {
@@ -216,9 +229,11 @@ function playQueue(it, i) {
   const p = ensurePlayer();
   p.queue = it; p.paint(false); p.load(i);
 }
-function playStation(s) {
+const deadStations = new Set();   // this visit: stations that didn't play are greyed out
+function playStation(s, btn) {
   const p = ensurePlayer();
-  p.queue = { title: s.name, creator: s.tags, tracks: [{ title: s.name, url: s.url }] };
+  p.queue = { title: s.name, creator: s.tags, tracks: [{ title: s.name, url: s.url, alt: s.alt, id: s.id }] };
+  p.onDead = (t) => { if (t?.id) deadStations.add(t.id); btn?.classList.add("dead"); btn?.setAttribute("title", "Not playing right now"); };
   p.paint(true); p.load(0);
 }
 
@@ -229,7 +244,7 @@ function radioPage(state, draw) {
   const load = async () => {
     try {
       const r = await api(`/api/library/radio?${st.q ? `q=${encodeURIComponent(st.q)}` : `country=${st.country}`}`);
-      box.replaceChildren(r.items.length ? h("div.lib-tracks", r.items.map((s) => h("button.lib-track.radio", { type: "button", onclick: () => playStation(s) },
+      box.replaceChildren(r.items.length ? h("div.lib-tracks", r.items.map((s) => h("button.lib-track.radio" + (deadStations.has(s.id) ? ".dead" : ""), { type: "button", onclick: (e) => playStation(s, e.currentTarget) },
         h("span.lib-radio-ic", "📻"), h("span.grow", h("b.no-i18n", s.name), s.tags ? h("small.muted.no-i18n", ` ${s.tags}`) : null), h("small.muted", s.country)))) : h("p.muted", "No stations found."));
     } catch (e) { box.replaceChildren(empty({ icon: "radio", title: "Couldn't load stations", text: e.message, action: { label: "Try again", onclick: load } })); }
   };

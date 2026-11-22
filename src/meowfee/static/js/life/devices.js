@@ -1,11 +1,12 @@
 // life/devices — Bluetooth & peripherals: heart-rate monitors and fitness bands (live BPM, log
 // to Exercise), battery level and services of any Bluetooth LE device (Web Bluetooth), and a
-// remote shutter: the camera takes a photo (saved to Photos) when a camera remote, watch media
-// button, volume/keyboard key or gamepad button is pressed, when you say "cheese", or when your
-// partner/friend presses their button (you allow each photo).
+// remote shutter: the camera takes a photo or records a video (saved privately to Photos) when a
+// camera remote, watch media button, volume/keyboard key or gamepad button is pressed, when you
+// say "cheese", or when your partner/friend presses their button (you allow each photo or video).
 import { h, api, bus, store, toast, fail, confirmBox, addItem, dayKey } from "../core.js";
 import { card, button, segmented, banner } from "../ui/kit.js";
 import { uploadPhoto } from "../chat/media.js";
+import { toolPath } from "../app/sections.js";
 
 const hasBT = () => !!navigator.bluetooth;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -75,12 +76,20 @@ async function inspectDevice(out) {
 }
 
 // ── remote shutter ──
-const cam = { stream: null, video: null, facing: "environment", countdown: 0, burst: 1, busy: false, voice: null, pad: 0, padDown: false, onKey: null, overlay: null, remote: null };
+const cam = { stream: null, video: null, stage: null, facing: "environment", mode: "photo", countdown: 0, burst: 1, busy: false,
+  voice: null, pad: 0, padDown: false, onKey: null, overlay: null, remote: null, rec: null, recAt: 0, recTick: 0, recStop: 0 };
+const MAX_REC_MS = 3 * 60 * 1000;   // a recording stops by itself after 3 minutes
+let pending = null;   // a request that arrived while the camera was closed: answered once it opens
 function camOpen() { return !!cam.stream; }
 async function startCamera(stage) {
-  stopCamera();
-  try { cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: cam.facing, width: { ideal: 1920 } }, audio: false }); }
-  catch (e) { return fail(new Error(e.name === "NotAllowedError" ? "Allow the camera to use the remote shutter" : "Couldn't open the camera")); }
+  await stopCamera();
+  cam.stage = stage;
+  const video = { facingMode: cam.facing, width: { ideal: 1920 } };
+  try {
+    cam.stream = await navigator.mediaDevices.getUserMedia({ video, audio: cam.mode === "video" })
+      .catch((e) => (cam.mode === "video" && e.name !== "NotAllowedError" ? navigator.mediaDevices.getUserMedia({ video, audio: false }) : Promise.reject(e)));
+  } catch (e) { stage.replaceChildren(); return fail(new Error(e.name === "NotAllowedError" ? "Allow the camera (and the microphone, for video) to use the remote shutter" : "Couldn't open the camera")); }
+  if (!stage.isConnected) { stopCamera(); return; }   // you left while it was opening
   cam.video = h("video.dev-cam", { autoplay: true, playsinline: true, muted: true });
   cam.video.srcObject = cam.stream;
   cam.overlay = h("div.dev-count", { hidden: true });
@@ -96,11 +105,14 @@ async function startCamera(stage) {
     cam.pad = requestAnimationFrame(poll);
   };
   cam.pad = requestAnimationFrame(poll);
+  if (pending) { const m = pending; pending = null; answer(m); }
 }
-function stopCamera() {
+async function stopCamera() {
+  if (cam.rec) await stopRecording();   // a recording in progress is saved, not lost
   cam.stream?.getTracks().forEach((t) => t.stop());
   cam.stream = null;
   if (cam.onKey) document.removeEventListener("keydown", cam.onKey);
+  cam.onKey = null;
   cancelAnimationFrame(cam.pad);
   stopVoice();
 }
@@ -117,7 +129,7 @@ function startVoice(btn) {
   rec.onend = () => { if (cam.voice === rec && cam.stream) try { rec.start(); } catch {} };   // keep listening
   rec.onerror = (e) => { if (e.error === "not-allowed") { toast("Allow the microphone for the voice trigger"); stopVoice(); btn?.classList.remove("on"); } };
   cam.voice = rec;
-  try { rec.start(); toast("Say “cheese” to take a photo"); } catch {}
+  try { rec.start(); toast(cam.mode === "video" ? "Say “cheese” to start or stop recording" : "Say “cheese” to take a photo"); } catch { btn?.classList.remove("on"); }
 }
 function stopVoice() { const r = cam.voice; cam.voice = null; try { r?.stop(); } catch {} }
 
@@ -133,27 +145,79 @@ async function capture() {
   const file = new File([blob], `shutter-${Date.now()}.jpg`, { type: "image/jpeg" });
   await uploadPhoto(file, { caption: "Remote shutter", album: "Camera", priv: true });
 }
-async function shoot() {
-  if (!camOpen() || cam.busy) return;
-  cam.busy = true;
-  try {
-    for (let n = cam.countdown; n > 0; n--) { cam.overlay.hidden = false; cam.overlay.textContent = String(n); await new Promise((r) => setTimeout(r, 1000)); }
-    cam.overlay.hidden = true;
-    for (let i = 0; i < cam.burst; i++) { await capture(); if (i < cam.burst - 1) await new Promise((r) => setTimeout(r, 350)); }
-    toast(cam.burst > 1 ? `${cam.burst} photos saved to Photos` : "Saved to Photos");
-  } catch (e) { fail(e); } finally { cam.busy = false; if (cam.overlay) cam.overlay.hidden = true; }
+
+// ── video ──
+const recType = () => ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || "";
+const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+function startRecording() {
+  if (!window.MediaRecorder) return toast("This browser can't record video");
+  const type = recType(), chunks = [];
+  const rec = new MediaRecorder(cam.stream, type ? { mimeType: type } : undefined);
+  rec.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+  rec.done = new Promise((ok) => { rec.onstop = () => ok(new Blob(chunks, { type: (rec.mimeType || type || "video/webm").split(";")[0] })); });
+  rec.start(1000);
+  cam.rec = rec; cam.recAt = Date.now();
+  cam.overlay.hidden = false; cam.overlay.classList.add("rec");
+  const tick = () => { cam.overlay.textContent = `● ${clock(Date.now() - cam.recAt)}`; };
+  tick(); cam.recTick = setInterval(tick, 500);
+  cam.recStop = setTimeout(() => stopRecording(), MAX_REC_MS);
+  bus.emit("shutter:rec", true);
+}
+async function stopRecording() {
+  const rec = cam.rec;
+  if (!rec) return;
+  cam.rec = null;
+  clearInterval(cam.recTick); clearTimeout(cam.recStop);
+  if (cam.overlay) { cam.overlay.hidden = true; cam.overlay.classList.remove("rec"); }
+  bus.emit("shutter:rec", false);
+  try { rec.state !== "inactive" && rec.stop(); } catch {}
+  const blob = await rec.done;
+  if (!blob.size) return toast("Nothing was recorded");
+  const ext = blob.type.includes("mp4") ? "mp4" : "webm";
+  toast("Saving the video…");
+  try { await uploadPhoto(new File([blob], `shutter-${Date.now()}.${ext}`, { type: blob.type }), { caption: "Remote shutter", album: "Camera", priv: true }); toast("Video saved to Photos"); }
+  catch (e) { fail(e); }
 }
 
-// someone asks to use your camera: you allow each photo (only while your camera is open)
+async function countdown() {
+  for (let n = cam.countdown; n > 0; n--) { cam.overlay.hidden = false; cam.overlay.textContent = String(n); await new Promise((r) => setTimeout(r, 1000)); }
+  cam.overlay.hidden = true;
+}
+/** The shutter: a photo (or a burst), or start / stop a video. */
+async function shoot() {
+  if (!camOpen() || cam.busy) return;
+  if (cam.mode === "video" && cam.rec) return stopRecording();
+  cam.busy = true;
+  try {
+    await countdown();
+    if (!camOpen()) return;
+    if (cam.mode === "video") { startRecording(); return; }
+    for (let i = 0; i < cam.burst; i++) { await capture(); if (i < cam.burst - 1) await new Promise((r) => setTimeout(r, 350)); }
+    toast(cam.burst > 1 ? `${cam.burst} photos saved to Photos` : "Saved to Photos");
+  } catch (e) { fail(e); } finally { cam.busy = false; if (cam.overlay && !cam.rec) cam.overlay.hidden = true; }
+}
+
+// ── someone asks to use your camera: you allow each photo or video ──
+async function answer(m) {
+  const what = m.mode === "video" ? "record one video" : "take one photo";
+  const ok = await confirmBox(`${m.name || "Someone"} wants to ${what} with your camera. Allow it?`, { ok: m.mode === "video" ? "Allow one video" : "Allow one photo" });
+  if (ok && m.mode !== cam.mode) { cam.mode = m.mode === "video" ? "video" : "photo"; bus.emit("shutter:mode"); if (cam.stage) await startCamera(cam.stage); }
+  api("/api/devices/shutter/consent", { method: "POST", body: { controller: m.from, allow: ok } }).catch(fail);
+}
 bus.on("ws:shutter", async (m) => {
   if (m.what === "ask") {
-    if (!camOpen()) { toast(`${m.name || "Someone"} wants to take a photo with your camera. Open Life → Devices → Remote shutter first.`, { ms: 6000 }); return; }
-    const ok = await confirmBox(`${m.name || "Someone"} wants to take one photo with your camera. Allow it?`, { ok: "Allow one photo" });
-    api("/api/devices/shutter/consent", { method: "POST", body: { controller: m.from, allow: ok } }).catch(fail);
+    if (camOpen()) return answer(m);
+    // The camera isn't open: offer to open it, then ask.
+    const go = await confirmBox(`${m.name || "Someone"} wants to ${m.mode === "video" ? "record a video" : "take a photo"} with your camera. Open the camera to answer?`, { ok: "Open camera" });
+    if (!go) return api("/api/devices/shutter/consent", { method: "POST", body: { controller: m.from, allow: false } }).catch(() => {});
+    pending = m; openTab = "shutter";
+    if (location.hash.split("?")[0] === toolPath("devices") && redrawDevices) redrawDevices();
+    else location.hash = toolPath("devices");
   } else if (m.what === "fire") shoot();
-  else if (m.what === "ready" && cam.remote) cam.remote(m.from);
+  else if (m.what === "ready" && cam.remote) cam.remote(m.from, m.mode);
   else if (m.what === "declined") toast("They didn't allow it this time");
 });
+let openTab = null, redrawDevices = null;
 
 async function people() {
   const out = store.partner ? [{ id: store.partner.id, name: store.partner.display_name }] : [];
@@ -162,6 +226,8 @@ async function people() {
 }
 
 export async function devices(params, state, redraw) {
+  redrawDevices = redraw;
+  if (openTab) { state.tab = openTab; openTab = null; }
   const tab = state.tab || "bluetooth";
   const tabs = segmented([["bluetooth", "Bluetooth"], ["shutter", "Remote shutter"], ["remote", "Be the remote"]], tab, (k) => { state.tab = k; if (k !== "shutter") stopCamera(); redraw(); }, { label: "Devices" });
   const btNote = hasBT() ? null : banner({ icon: "alert", tone: "warn", text: isIOS()
@@ -183,41 +249,67 @@ export async function devices(params, state, redraw) {
   if (tab === "shutter") {
     const stage = h("div.dev-stage", h("p.muted", "Opening the camera…"));
     queueMicrotask(() => startCamera(stage));
-    const voiceBtn = h("button.chip" + (cam.voice ? ".on" : ""), { type: "button", onclick: (e) => { if (cam.voice) { stopVoice(); e.currentTarget.classList.remove("on"); } else { startVoice(e.currentTarget); e.currentTarget.classList.add("on"); } } }, "🗣️ Say “cheese”");
-    return h("div.dev-page", tabs, stage,
-      h("div.row.wrap",
-        button("Take photo", () => shoot(), { icon: "camera", kind: "" }),
-        button("Flip", () => { cam.facing = cam.facing === "user" ? "environment" : "user"; startCamera(stage); }, { icon: "refresh" }),
+    const voiceBtn = h("button.chip" + (cam.voice ? ".on" : ""), { type: "button", onclick: (e) => { if (cam.voice) { stopVoice(); e.currentTarget.classList.remove("on"); } else { e.currentTarget.classList.add("on"); startVoice(e.currentTarget); } } }, "🗣️ Say “cheese”");
+    const shutterBtn = h("button.btn.dev-shoot", { type: "button", onclick: () => shoot() });
+    const paintShutter = () => { shutterBtn.textContent = cam.mode === "video" ? (cam.rec ? "⏹ Stop recording" : "⏺ Start recording") : "📸 Take photo"; shutterBtn.classList.toggle("rec", !!cam.rec); };
+    paintShutter();
+    const offs = [bus.on("shutter:rec", paintShutter), bus.on("shutter:mode", () => redraw())];
+    const unhook = setInterval(() => { if (!stage.isConnected) { offs.forEach((f) => f?.()); clearInterval(unhook); } }, 2000);
+    const photoOnly = cam.mode === "photo" ? segmented([["1", "1 photo"], ["3", "Burst 3"], ["5", "Burst 5"]], String(cam.burst), (k) => { cam.burst = Number(k); }, { label: "Burst", small: true }) : null;
+    return h("div.dev-page", tabs,
+      segmented([["photo", "📷 Photo"], ["video", "🎥 Video"]], cam.mode, async (k) => { if (cam.rec) await stopRecording(); cam.mode = k; redraw(); }, { label: "Photo or video" }),
+      stage,
+      h("div.row.wrap", shutterBtn,
+        button("Flip", async () => { if (cam.rec) await stopRecording(); cam.facing = cam.facing === "user" ? "environment" : "user"; startCamera(stage); }, { icon: "refresh" }),
         SpeechRec() ? voiceBtn : null),
       segmented([["0", "No timer"], ["3", "3 s"], ["5", "5 s"], ["10", "10 s"]], String(cam.countdown), (k) => { cam.countdown = Number(k); }, { label: "Countdown", small: true }),
-      segmented([["1", "1 photo"], ["3", "Burst 3"], ["5", "Burst 5"]], String(cam.burst), (k) => { cam.burst = Number(k); }, { label: "Burst", small: true }),
+      photoOnly,
       card({ title: "Triggers", icon: "info" }, h("ul.dev-list",
+        h("li", cam.mode === "video" ? "Each press starts or stops recording (up to 3 minutes)." : "Each press takes a photo (or a burst)."),
         h("li", "Bluetooth camera remotes and watch media buttons: most send volume-up or play/pause, which works when the browser passes the key on (Chrome on Android and desktop usually do; some phones keep volume keys for themselves)."),
         h("li", "Keyboard or presenter: Enter, Space, Page Up/Down or K."),
         h("li", "Game controllers: any button (Gamepad API)."),
         h("li", SpeechRec() ? "Voice: tap “Say cheese”, then say cheese, snap or shoot." : "Voice trigger isn't supported in this browser."),
-        h("li", "Your partner or a friend: they open “Be the remote” and ask; you allow each photo here."),
+        h("li", "Your partner or a friend: they open “Be the remote” and ask; you allow each photo or video here. If your camera is closed, Meowfee offers to open it."),
         h("li.muted", "Bluetooth HID remotes can't be read directly by web pages (browsers block it for safety); pair them in Bluetooth settings and they act as keys."))),
-      h("p.muted", h("small", "Photos are saved privately to Photos → Camera.")));
+      h("p.muted", h("small", "Photos and videos are saved privately to Photos → Camera.")));
   }
 
   // be the remote for someone else's camera
   const list = await people();
-  const status = h("p.muted", "Pick who you're taking the photo for. They need Devices → Remote shutter open, and they allow each photo.");
+  let mode = state.remoteMode || "photo";
+  const status = h("p.muted", "Pick who it's for. They allow each photo or video on their phone (Meowfee offers to open their camera).");
   const fireBox = h("div");
-  cam.remote = (from) => {
-    const who = list.find((p) => p.id === from);
-    status.textContent = `${who?.name || "They"} allowed one photo (for a minute).`;
-    fireBox.replaceChildren(h("button.btn.block.dev-fire", { type: "button", onclick: async (e) => {
-      e.currentTarget.disabled = true;
-      try { await api("/api/devices/shutter/fire", { method: "POST", body: { owner: from } }); toast("📸 Snap!"); } catch (err) { fail(err); }
-      fireBox.replaceChildren(); status.textContent = "Ask again for another photo.";
-    } }, "📸 Take the photo"));
+  cam.remote = (from, m = "photo") => {
+    const who = list.find((p) => p.id === from)?.name || "They";
+    const press = async (btn, label) => {
+      btn.disabled = true;
+      try { const r = await api("/api/devices/shutter/fire", { method: "POST", body: { owner: from } }); return r; }
+      catch (err) { fail(err); fireBox.replaceChildren(); status.textContent = "Ask again to try once more."; return null; }
+      finally { btn.disabled = false; btn.textContent = label; }
+    };
+    if (m === "video") {
+      status.textContent = `${who} allowed one video. Start within a minute.`;
+      const b = h("button.btn.block.dev-fire", { type: "button" }, "⏺ Start recording");
+      b.onclick = async () => {
+        const r = await press(b, "⏹ Stop recording");
+        if (!r) return;
+        if (r.more) { status.textContent = `Recording on ${who}'s camera…`; b.onclick = async () => { if (await press(b, "")) { toast("Stopped. The video is saved on their phone."); fireBox.replaceChildren(); status.textContent = "Ask again for another video."; } }; }
+      };
+      fireBox.replaceChildren(b);
+    } else {
+      status.textContent = `${who} allowed one photo (for a minute).`;
+      const b = h("button.btn.block.dev-fire", { type: "button" }, "📸 Take the photo");
+      b.onclick = async () => { if (await press(b, "📸 Take the photo")) { toast("📸 Snap!"); fireBox.replaceChildren(); status.textContent = "Ask again for another photo."; } };
+      fireBox.replaceChildren(b);
+    }
   };
   return h("div.dev-page", tabs,
-    card({ title: "Be the remote", icon: "camera" }, status,
+    card({ title: "Be the remote", icon: "camera" },
+      segmented([["photo", "📷 Photo"], ["video", "🎥 Video"]], mode, (k) => { mode = state.remoteMode = k; redraw(); }, { label: "Photo or video" }),
+      status,
       list.length ? h("div.chips", list.map((p) => h("button.chip", { type: "button", onclick: async () => {
-        try { await api("/api/devices/shutter/ask", { method: "POST", body: { owner: p.id } }); status.textContent = `Asked ${p.name}. Waiting for them to allow it…`; } catch (e) { fail(e); }
-      } }, `📷 ${p.name}`))) : h("p", "Link with your partner or add friends to use this."),
+        try { await api("/api/devices/shutter/ask", { method: "POST", body: { owner: p.id, mode } }); fireBox.replaceChildren(); status.textContent = `Asked ${p.name}. Waiting for them to allow it…`; } catch (e) { fail(e); }
+      } }, `${mode === "video" ? "🎥" : "📷"} ${p.name}`))) : h("p", "Link with your partner or add friends to use this."),
       fireBox));
 }

@@ -47,7 +47,7 @@ export const HOME_SECTIONS = [
   ["question", "Today's question"], ["upcoming", "Coming up"], ["numbers", "Your day in numbers"], ["fact", "Fun fact"], ["headlines", "News headlines"], ["tools", "Tool shortcuts"], ["idea", "Date idea"],
 ];
 // Cards that start hidden (switch them on in Settings → Appearance → Today screen).
-const OFF_AT_FIRST = ["headlines"];
+const OFF_AT_FIRST = [];
 // Sections that only mean something with a partner.
 const DUO_SECTIONS = ["nudges", "news", "idea"];
 // Simple mode keeps Home short: the essentials only.
@@ -68,6 +68,11 @@ export function homeHidden() {
       const add = OFF_AT_FIRST.filter((k) => !list.includes(k));
       localStorage.setItem("meowfee.home.v2", "1");
       if (add.length) { v = [...list, ...add]; localStorage.setItem(HIDE_KEY, JSON.stringify(v)); }
+    }
+    // once: News headlines started hidden before; they're on by default now (you can still hide them)
+    if (!localStorage.getItem("meowfee.home.v3")) {
+      localStorage.setItem("meowfee.home.v3", "1");
+      if (Array.isArray(v) && v.includes("headlines")) { v = v.filter((k) => k !== "headlines"); localStorage.setItem(HIDE_KEY, JSON.stringify(v)); }
     }
   } catch {}
   return Array.isArray(v) ? v : [...OFF_AT_FIRST];

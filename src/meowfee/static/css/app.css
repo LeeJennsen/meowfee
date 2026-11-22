@@ -1690,6 +1690,9 @@ svg.garden-svg { width: 100%; height: auto; display: block; border-radius: 14px;
 .photos .gallery .ph { position: relative; }
 .photos .gallery .ph.picked { outline: 3px solid var(--me); outline-offset: -3px; opacity: .85; }
 .ph-love { position: absolute; right: 5px; bottom: 4px; color: #fff; font-size: .75rem; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.photos .gallery .ph.vid { overflow: hidden; background: #111; }
+.ph-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.ph-play { position: absolute; left: 6px; top: 5px; color: #fff; font-size: .7rem; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 .ph-check { position: absolute; left: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.85); color: var(--me); display: grid; place-items: center; font-weight: 900; }
 .photo-month .section-title { margin: 16px 4px 8px; }
 .slideshow { display: grid; gap: 8px; }
@@ -2285,6 +2288,8 @@ input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear, input::-m
 .lib-tracks { display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; max-height: 46vh; overflow-y: auto; }
 .lib-track { display: flex; align-items: center; gap: 10px; padding: 11px 12px; background: var(--raised); border: 0; border-bottom: 1px solid var(--rule); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .lib-track:last-child { border-bottom: 0; }
+.lib-track.radio.dead { opacity: .45; }
+.lib-track.radio.dead .grow::after { content: " · not playing right now"; color: var(--ink-soft); font-size: .8rem; }
 .lib-track:hover { background: color-mix(in srgb, var(--me) 8%, var(--raised)); }
 .lib-track .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lib-tracks:has(.radio) { max-height: none; }
@@ -2772,6 +2777,9 @@ body.reading { overflow: hidden; }
 .dev-bpm { font-size: 48px; color: #e11d48; font-variant-numeric: tabular-nums; }
 .dev-list li { margin: 4px 0; }
 .dev-fire { font-size: 20px; padding: 16px; margin-top: 10px; }
+.dev-count.rec { inset: 12px auto auto 12px; display: block; font-size: 15px; padding: 4px 10px; border-radius: 99px; background: rgb(200 30 40 / .85); text-shadow: none; }
+.dev-shoot { min-height: 46px; font-size: 1rem; }
+.dev-shoot.rec { background: #b3261e; color: #fff; }
 
 /* the top bar's avatar: the profile menu (Settings, Updates, Help, Feedback, My apps, Devices) */
 .icon-btn.me-btn { position: relative; padding: 0; }
@@ -2832,3 +2840,9 @@ body.reading { overflow: hidden; }
 .wx-links { gap: 6px; }
 .fact-widget, .news-widget { display: block; text-decoration: none; color: var(--ink); }
 .fact-widget p, .news-widget p { margin: 4px 0 0; }
+/* Map: friends sharing with you, and sharing yours */
+.map-friends .list li { gap: 10px; }
+.map-fdot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #8a6a4a; }
+.map-fdot.live { background: #3b82f6; box-shadow: 0 0 0 4px color-mix(in srgb, #3b82f6 25%, transparent); }
+.map-pick { display: grid; gap: 6px; max-height: 40vh; overflow-y: auto; padding: 4px 0; }
+.map-pick .row { gap: 10px; align-items: center; }

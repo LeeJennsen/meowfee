@@ -14,7 +14,7 @@ export async function compressImage(file, max = 1600, quality = 0.85) {
 
 // Album photos (Photos tool). Chat attachments use uploadChatFile.
 export async function uploadPhoto(file, { caption = "", album = "", toChat = false, priv = false } = {}) {
-  const blob = await compressImage(file);
+  const blob = file.type?.startsWith("video/") ? file : await compressImage(file);   // videos go as they are
   const qs = new URLSearchParams({ caption, album, to_chat: toChat ? 1 : 0, private: priv ? 1 : 0 });
   return api(`/api/photos?${qs}`, { method: "POST", raw: blob, type: blob.type || "image/jpeg", label: file.name || "Photo" });
 }

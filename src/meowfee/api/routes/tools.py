@@ -1,5 +1,7 @@
 """Life tools with a server side: Devices (remote shutter with consent) and My apps (site icons)."""
 
+from typing import Literal
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
@@ -11,6 +13,7 @@ router = APIRouter(prefix="/api", tags=["tools"])
 
 class AskIn(BaseModel):
     owner: int
+    mode: Literal["photo", "video"] = "photo"
 
 
 class ConsentIn(BaseModel):
@@ -20,7 +23,7 @@ class ConsentIn(BaseModel):
 
 @router.post("/devices/shutter/ask")
 async def shutter_ask(body: AskIn, user: UserDep, ctx: CtxDep):
-    return await devices.ask(ctx, user, body.owner)
+    return await devices.ask(ctx, user, body.owner, body.mode)
 
 
 @router.post("/devices/shutter/consent")

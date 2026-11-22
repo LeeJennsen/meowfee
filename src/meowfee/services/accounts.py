@@ -397,7 +397,7 @@ async def update_me(ctx: Ctx, user: User, body: MePatch, current_token: str = ""
         sharing = sharing_of(user)
         sharing.update(body.sharing.model_dump(exclude_none=True))
         user.sharing = sharing
-        if not sharing["location"]:
+        if not sharing["location"] and not sharing.get("friends_location"):
             await live.forget_location(ctx, user.id)  # turning it off also forgets it
     if body.username and body.username.lower() != user.username:
         if await _taken(ctx, User.username, body.username.lower(), user.id):

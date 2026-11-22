@@ -352,7 +352,13 @@ export function fab({ label = "Add", icon = "add", onclick } = {}) {
  * Arrow keys move the choice (radio group). Many options scroll sideways.
  */
 export function segmented(options, value, onChange, { label = "View", small = false, cls = "" } = {}) {
-  const pick = (v) => { if (v !== value) onChange(v); };
+  // Show the new choice straight away (callers that redraw anyway don't mind), then tell them.
+  const pick = (v) => {
+    if (v === value) return;
+    value = v;
+    el.querySelectorAll(".k-seg-b").forEach((b, i) => { const on = options[i][0] === v; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; });
+    onChange(v);
+  };
   const onKey = (e) => {
     const i = options.findIndex(([v]) => v === value);
     const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1 }[e.key];

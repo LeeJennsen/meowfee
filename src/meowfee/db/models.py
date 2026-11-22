@@ -136,6 +136,24 @@ class LocationPoint(Base):
     recorded_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 
+class LocationShare(Base):
+    """Your location shared with friends for a while: a pin sent once ("once": the point is
+    kept here) or live ("live": viewers see where you are now, from your live state).
+    `viewer_id` None means all your friends."""
+
+    __tablename__ = "location_shares"
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    viewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    mode: Mapped[str] = mapped_column(String(4))  # once | live
+    lat: Mapped[float | None] = mapped_column(Float)
+    lng: Mapped[float | None] = mapped_column(Float)
+    acc: Mapped[float | None] = mapped_column(Float)
+    until: Mapped[datetime] = mapped_column(TS)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
 class Item(Base):
     __tablename__ = "items"
     __table_args__ = (

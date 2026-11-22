@@ -160,7 +160,12 @@ async def update(ctx: Ctx, user: User, patch: dict[str, Any]) -> None:
     if isinstance(patch.get("screen"), str):  # the part of Meowfee last used (e.g. "Chat")
         data["screen"] = patch["screen"].strip()[:40]
     note: str | None = None
-    coords = _coords(patch.get("location")) if s["location"] else None
+    # Location is kept only while someone may see it: your partner (their switch), your
+    # friends (the friends switch), or people you're sharing your live location with.
+    from . import mapshare  # avoid an import cycle
+
+    keep = s["location"] or s.get("friends_location") or await mapshare.live_share_active(ctx, user.id)
+    coords = _coords(patch.get("location")) if keep else None
     if coords:
         lat, lng, acc = coords
         now = utcnow()
@@ -197,6 +202,8 @@ async def update(ctx: Ctx, user: User, patch: dict[str, Any]) -> None:
     if note and user.couple_id:
         await messages.post(ctx, user, "system", note, {})
     await push_to_partner(ctx, user)
+    if coords:
+        await mapshare.push(ctx, user)
 
 
 async def _place_at(ctx: Ctx, user: User, lat: float, lng: float) -> str | None:

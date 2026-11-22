@@ -43,6 +43,35 @@ def test_remote_shutter_needs_consent_each_time(pair):
     assert b.post("/api/devices/shutter/fire", json={"owner": ida}, headers=H).status_code == 403
 
 
+def test_remote_video_needs_consent_and_allows_start_and_stop(pair):
+    a, b = pair
+    ida = a.get("/api/me").json()["user"]["id"]
+    idb = b.get("/api/me").json()["user"]["id"]
+    assert (
+        b.post("/api/devices/shutter/ask", json={"owner": ida, "mode": "movie"}, headers=H).status_code == 422
+    )
+    assert b.post("/api/devices/shutter/ask", json={"owner": ida, "mode": "video"}, headers=H).json() == {
+        "asked": True
+    }
+    a.post("/api/devices/shutter/consent", json={"controller": idb, "allow": True}, headers=H)
+    fire = lambda: b.post("/api/devices/shutter/fire", json={"owner": ida}, headers=H)  # noqa: E731
+    assert fire().json() == {"fired": True, "more": 1}  # start
+    assert fire().json() == {"fired": True, "more": 0}  # stop
+    assert fire().status_code == 403  # used up: ask again
+
+
+def test_photos_keep_videos_too(pair):
+    a, _ = pair
+    mp4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 300
+    r = a.post("/api/photos?album=Camera&private=1", content=mp4, headers={**H, "content-type": "video/mp4"})
+    assert r.status_code == 200, r.text
+    assert r.json()["video"] is True and r.json()["file"].endswith(".mp4")
+    fake = a.post(
+        "/api/photos", content=b"not a video at all" * 20, headers={**H, "content-type": "video/mp4"}
+    )
+    assert fake.status_code == 415
+
+
 def test_strangers_cant_ask(pair):
     a, _ = pair
     ida = a.get("/api/me").json()["user"]["id"]

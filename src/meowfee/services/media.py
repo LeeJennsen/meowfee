@@ -19,6 +19,8 @@ from .people import notify_partner, require_couple
 from .serialize import item_out, own_profile
 
 TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
+# Videos Photos keeps too (remote shutter recordings, clips you upload).
+PHOTO_VIDEO = {"video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov"}
 
 # Chat attachments: voice notes, videos and documents. Each type is checked
 # against the file's first bytes, so a renamed file can't pretend to be another.
@@ -171,13 +173,15 @@ async def upload_photo(
     to_chat: bool, private: bool,
 ) -> dict[str, Any]:  # fmt: skip
     cid = require_couple(user)
-    ext = TYPES.get(content_type.split(";")[0].strip())
+    content_type = content_type.split(";")[0].strip()
+    video = content_type in PHOTO_VIDEO
+    ext = PHOTO_VIDEO.get(content_type) or TYPES.get(content_type)
     if not ext:
-        raise Unsupported("Send a JPEG, PNG, WebP or GIF")
+        raise Unsupported("Send a photo (JPEG, PNG, WebP, GIF) or a video (MP4, WebM, MOV)")
     if len(body) > ctx.settings.max_upload_mb * 1024 * 1024:
-        raise TooLarge(f"Photo is larger than {ctx.settings.max_upload_mb} MB")
-    if not _looks_like_image(body[:12]):
-        raise Unsupported("That file isn't an image")
+        raise TooLarge(f"{'Video' if video else 'Photo'} is larger than {ctx.settings.max_upload_mb} MB")
+    if not _matches(content_type, body[:12]):
+        raise Unsupported("That file isn't a video" if video else "That file isn't an image")
     name = f"{uuid.uuid4().hex}.{ext}"
     await ctx.storage.save(name, body)
     try:
@@ -196,7 +200,13 @@ async def upload_photo(
             user_id=user.id,
             kind="photo",
             private=private,
-            data={"file": name, "caption": caption[:500], "album": album[:60], "likes": []},
+            data={
+                "file": name,
+                "caption": caption[:500],
+                "album": album[:60],
+                "likes": [],
+                **({"video": True} if video else {}),
+            },
         )
         ctx.db.add(item)
         await ctx.db.commit()

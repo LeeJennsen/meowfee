@@ -15,12 +15,12 @@ async def upload(
 ):  # fmt: skip
     limit = ctx.settings.max_upload_mb * 1024 * 1024
     if int(request.headers.get("content-length") or 0) > limit:
-        raise TooLarge(f"Photo is larger than {ctx.settings.max_upload_mb} MB")
+        raise TooLarge(f"File is larger than {ctx.settings.max_upload_mb} MB")
     chunks, size = [], 0
     async for chunk in request.stream():  # stop reading as soon as it's too big
         size += len(chunk)
         if size > limit:
-            raise TooLarge(f"Photo is larger than {ctx.settings.max_upload_mb} MB")
+            raise TooLarge(f"File is larger than {ctx.settings.max_upload_mb} MB")
         chunks.append(chunk)
     return await media.upload_photo(
         ctx, user, request.headers.get("content-type", ""), b"".join(chunks),

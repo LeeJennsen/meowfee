@@ -9,6 +9,7 @@ from meowfee.db import User
 
 DEFAULT_SHARING: dict[str, Any] = {
     "location": False,  # off until the person turns it on
+    "friends_location": False,  # your friends see you on their map (off until you turn it on)
     "battery": True,
     "activity": True,
     "last_seen": True,

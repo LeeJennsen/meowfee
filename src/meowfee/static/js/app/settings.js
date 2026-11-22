@@ -84,7 +84,7 @@ export function sharingSheet() {
       const inp = h("input", { type: "checkbox", checked: !!s[key] });
       inp.addEventListener("change", async () => {
         try {
-          if (key === "location" && inp.checked && navigator.geolocation) {
+          if ((key === "location" || key === "friends_location") && inp.checked && navigator.geolocation) {
             await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 15000 })).catch(() => {
               toast("Allow location in your browser to share it"); throw new Error("Location permission denied");
             });
@@ -99,6 +99,7 @@ export function sharingSheet() {
       h("p.muted", `${store.partner?.display_name || "Your partner"} only sees what you switch on here. You can change it any time.`),
       h("ul.list",
         row("location", "📍", "Live location", "Your position on their map, and arrivals at saved places"),
+        row("friends_location", "🧭", "Friends can see me on the map", "Your friends see where you are on their map while this is on. For a one-off, use Map → Share location instead."),
         row("battery", "🔋", "Battery", "Level and whether you're charging"),
         row("activity", "✨", "Activity & status", "In the app / away, your status, workouts, sleep mode"),
         row("last_seen", "🕒", "Online & last seen", "Whether you're online and when you were last active")),

@@ -306,19 +306,27 @@ async def radio(country: str = "", q: str = "", tag: str = "") -> list[dict[str,
         out = []
         for x in rows:
             u = x.get("url_resolved") or x.get("url") or ""
-            # https streams that browsers play in an <audio> element (not HLS playlists)
+            # https streams that browsers play in an <audio> element: not HLS or playlist
+            # files (.pls/.m3u), and only ones that passed the directory's last check
             codec = (x.get("codec") or "").upper()
+            path = urllib.parse.urlsplit(u).path.lower()
             if (
                 not u.startswith("https://")
+                or not x.get("lastcheckok", 1)
+                or path.endswith((".m3u8", ".m3u", ".pls", ".asx", ".xspf"))
                 or ".m3u8" in u
                 or codec not in ("MP3", "AAC", "AAC+", "OGG", "OPUS", "")
             ):
                 continue
+            # the station's own address, as a second try when the resolved one has gone stale
+            alt = x.get("url") or ""
+            alt = alt if alt.startswith("https://") and alt != u else ""
             out.append(
                 {
                     "id": x.get("stationuuid"),
                     "name": (x.get("name") or "").strip()[:80],
                     "url": u,
+                    "alt": alt,
                     "country": x.get("countrycode") or "",
                     "tags": ", ".join((x.get("tags") or "").split(",")[:3])[:80],
                     "codec": x.get("codec") or "",
