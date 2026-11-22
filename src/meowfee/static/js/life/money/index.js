@@ -35,7 +35,7 @@ export const SECTIONS = [
   { key: "tx", label: "Transactions", tab: "Activity", icon: "receipt", desc: "Everything in and out", render: transactions },
   { key: "plan", label: "Budget", icon: "compass", desc: "Split your pay, set limits", render: plan },
   { key: "accounts", label: "Accounts", icon: "bank", desc: "Balances & net worth", render: accounts },
-  { key: "bills", label: "Bills", icon: "bills", group: G_DAY, desc: "Repeating bills & income", render: bills },
+  { key: "bills", label: "Bills & subscriptions", tab: "Bills & subs", icon: "bills", group: G_DAY, desc: "Repeating bills, subscriptions & income", render: bills },
   { key: "debts", label: "Debts", icon: "chain", group: G_DAY, desc: "Loans, cards, DSR, payoff plan", render: debts },
   { key: "goals", label: "Goals", icon: "target", group: G_PLAN, desc: "House, car, wedding, retirement", render: goals },
   { key: "flow", label: "Cash flow", icon: "forecast", group: G_PLAN, desc: "Safe to spend, next 60 days", render: cashflow },

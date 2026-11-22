@@ -56,7 +56,7 @@ export const TOOLS = [
   { key: "media", icon: "🎬", name: "Media converter", desc: "Download audio or video from a link, convert files", render: media },
   { key: "insights", icon: "📊", name: "Insights", get desc() { return us("The two of you in numbers", "Your life in numbers"); }, render: insights },
   { key: "calendar", icon: "📅", name: "Calendar", get desc() { return us("Plans, reminders, free time together", "Plans and reminders"); }, render: calendar },
-  { key: "budget", icon: "💰", name: "Money", desc: "Spending, pay & tax, investments, goals, calculators", render: budget },
+  { key: "budget", icon: "💰", name: "Finance", desc: "Spending, pay & tax, investments, goals, calculators", render: budget },
   { key: "plan", icon: "🎯", name: "Body plan", desc: "One plan for food, exercise, water, weight & sleep around your goal", render: plan },
   { key: "food", icon: "🍱", name: "Food", desc: "Meals & calories", render: food },
   { key: "exercise", icon: "🏃", name: "Exercise", desc: "Workouts & timer", render: exercise },

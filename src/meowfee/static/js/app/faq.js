@@ -71,16 +71,17 @@ export const FAQ = [
     ["What is Calm?", "Help for anxiety, panic attacks, stress, low mood and sleep worries. It has a panic button with guided breathing and 5-4-3-2-1 grounding, muscle relaxation, a worry journal (situation, thought, evidence, kinder thought), mood and anxiety check-ins with trends, short guides, and helplines. Your Calm entries are always private.", "#/life/calm"],
     ["I'm having a panic attack right now.", "Open Life → Calm and tap the big panic button. Breathe in for 4, hold for 4, out for 6, following the circle. If you're in danger, call your local emergency number (999 in Malaysia), or Befrienders KL on 03-7627 2929. Calm isn't a replacement for professional help.", "#/life/calm"],
   ]],
-  ["Money", "💰", [
-    ["Where do I track money?", "Life → Money: spending, budgets, accounts, goals, pay and tax, investments and calculators. Amounts stay on Meowfee's server.", "#/life/budget"],
+  ["Finance", "💰", [
+    ["Where do I track my finances?", "Life → Finance: spending, budgets, accounts, goals, pay and tax, investments and calculators. Amounts stay on Meowfee's server.", "#/life/budget"],
     ["Which banks and e-wallets are there?", "Hundreds, grouped by country: Malaysia, Indonesia, Singapore, Thailand, the Philippines, Vietnam and more, plus PayPal, Wise and Revolut. Search by name (like GXBank, Touch 'n Go, DANA, BPR Dana Nusantara or GCash). Not there? Choose Other and type its name."],
-    ["Can payments be added automatically?", "Yes. Money can read bank and e-wallet alerts you forward or that arrive on your phone, and add them as entries. Chats are never read."],
+    ["Where do I track subscriptions?", "Life → Finance → Bills & subscriptions. Add each subscription (Netflix, Spotify, iCloud, phone plans, insurance…) with its price and how often it repeats. You see what's due next and your monthly total, and Fees & taxes points out forgotten subscriptions and free trials that roll into paid ones.", "#/life/budget/bills"],
+    ["Can payments be added automatically?", "Yes. Finance can read bank and e-wallet alerts you forward or that arrive on your phone, and add them as entries. Chats are never read."],
     ["Can I scan receipts or import statements?", "Yes. Scan a receipt or import a bank statement; you review the entries before they're saved. The files themselves aren't kept."],
   ]],
   ["More Life tools", "🗓️", [
     ["Calendar, Countdowns and reminders?", "Calendar holds your plans, including repeating ones; give a plan “Remind me” to get a notification. Countdowns count the days to a date you're looking forward to. Dates from memos, lists, goals and letters also show under “Reminders & due dates”.", "#/life/calendar"],
     ["Diary, Memos and Letters?", "Diary is for longer daily entries, private or shared. Memos are quick sticky notes. Letters open on a date you choose, like a time capsule.", "#/life/diary"],
-    ["Lists and the Wishlist?", "Lists cover shopping (with quantities and prices you can add to Money), to-dos with due dates, bucket lists and packing. The Wishlist keeps gift ideas for each other.", "#/life/lists"],
+    ["Lists and the Wishlist?", "Lists cover shopping (with quantities and prices you can add to Finance), to-dos with due dates, bucket lists and packing. The Wishlist keeps gift ideas for each other.", "#/life/lists"],
     ["Photos, Story and Voice memos?", "Photos is your album, with favourites, a slideshow and “on this day”. Story is your timeline of moments and milestones. Voice memos records anything you like, privately.", "#/life/photos"],
     ["Moods, Habits and Insights?", "Moods is a quick daily check-in with charts. Habits builds streaks. Insights turns your moods, sleep, exercise, spending and more into simple charts.", "#/life/insights"],
     ["What is the Calculator?", "Basic and Scientific calculators, plus Solve, which shows step-by-step working for equations (linear, quadratic, simultaneous), percentages and discounts, simple and compound interest, loan repayments, unit conversions, BMI, areas and volumes, and fractions.", "#/life/calc"],

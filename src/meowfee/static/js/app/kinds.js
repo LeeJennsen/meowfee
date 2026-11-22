@@ -2,7 +2,7 @@
 // results and the activity feed. One table, so both read the same.
 export const KIND_META = {
   event: { icon: "📅", label: "Calendar", route: "life/calendar", verb: "added a plan" },
-  expense: { icon: "💰", label: "Money", route: "life/budget/tx", verb: "logged money" },
+  expense: { icon: "💰", label: "Finance", route: "life/budget/tx", verb: "logged money" },
   goal: { icon: "🎯", label: "Goals", route: "life/budget/goals", verb: "added a savings goal" },
   recurring: { icon: "📆", label: "Bills", route: "life/budget/bills", verb: "added a repeating bill" },
   account: { icon: "🏦", label: "Accounts", route: "life/budget/accounts", verb: "added an account" },
