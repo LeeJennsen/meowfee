@@ -579,7 +579,7 @@ function personSheet(p, ctx) {
     const branchBtn = ctx.state ? button("Show their branch", () => {
       ctx.state.focus = p.id; ctx.state.hl = p.id; ctx.state.view = null; close();
       // from Everyone, switch to the tree so the branch is actually shown
-      if (/^#\/life\/family\/(list|everyone)/.test(location.hash)) { pendingBranch = p.id; location.hash = "#/life/family"; } else ctx.draw();
+      if (/^#\/plans\/family\/(list|everyone)/.test(location.hash)) { pendingBranch = p.id; location.hash = "#/plans/family"; } else ctx.draw();
     }, { icon: "tree" }) : null;
     const status = isDead(p) ? "Deceased" : p.living === "living" || (!p.living && !p.died) ? "" : "Not known if living";
     const about = (p.about || "").split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);

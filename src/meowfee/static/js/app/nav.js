@@ -9,9 +9,10 @@
 
 /** The route key of a hash ("#/play/ttt/f/9" → "play/ttt"), as the router resolves it. */
 export function routeKey(routes, hash) {
-  const parts = (String(hash || "").replace(/^#\/?/, "") || "home").split("/");
+  const home = routes.today ? "today" : "home";
+  const parts = (String(hash || "").replace(/^#\/?/, "") || home).split("/");
   if (parts.length > 1 && routes[`${parts[0]}/${parts[1]}`]) return `${parts[0]}/${parts[1]}`;
-  return routes[parts[0]] ? parts[0] : "home";
+  return routes[parts[0]] ? parts[0] : home;
 }
 
 /** null: go back in history; a hash: go up to it (replacing the page you're on). */

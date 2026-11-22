@@ -139,7 +139,7 @@ export function pinnedApps() {
     if (!pins.length) return;
     box.hidden = false;
     box.append(...pins.map((l) => h("button.app-tile.small", { type: "button", title: l.name, onclick: () => open(l) }, tileIcon(l), h("span", l.name))),
-      h("a.app-tile.small.more", { href: "#/life/apps", title: "My apps" }, h("span.app-ico.txt", "⋯"), h("span", "All")));
+      h("a.app-tile.small.more", { href: "#/today/apps", title: "My apps" }, h("span.app-ico.txt", "⋯"), h("span", "All")));
   }).catch(() => {});
   return box;
 }

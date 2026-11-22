@@ -2,7 +2,7 @@
 import { h, $, clear, api, store, bus, connect, fail, loadItems } from "../core.js";
 import { chatRoutes, initCalls, unreadInit } from "../chat.js";
 import { mapRoutes } from "../map.js";
-import { lifeRoutes, toolGroups, toolsIn } from "../life.js";
+import { lifeRoutes, toolsIn, SECTION_GROUPS } from "../life.js";
 import { playRoutes, GAMES } from "../games.js";
 import { petRoutes, PET_PAGES } from "../pet/index.js";
 import { communityRoutes, initCommunity } from "../community/index.js";
@@ -36,24 +36,22 @@ import { watchAlarms } from "../life/alarms.js";
 import { initMediaDock } from "./mediadock.js";
 import { single } from "./solo.js";
 import { upTarget } from "./nav.js";
+import { redirectOf, topOf, migrateOpenGroups } from "./sections.js";
+import { renderTogether, playTop, openProfileMenu } from "./hubs.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
-// Every place, with its name for who's here: on your own, Chat is your private
-// notes and the Map is your places.
-export const NAV = [["home", "🏠", "Home"], ["chat", "💬", "Chat"], ["friends", "👋", "Friends"], ["rooms", "📺", "Rooms"], ["community", "🌐", "Community"], ["pet", "🐾", "Pet"], ["map", "📍", "Map"], ["finance", "💰", "Finance"], ["life", "🗓️", "Life"], ["play", "🎮", "Play"]];
-const navLabel = (k, l) => (single() ? { map: "My places" }[k] || l : l);
-// The dock holds the main places only (at most 5 tabs); everything else is in the menu.
-// Your pet is a main place, in the middle of the dock. Play lives in the pet's area
-// ("Games") and in the menu; the Map stays a tab for couples, who use it most.
-//   with a partner: Home · Chat · Pet · Map · Life
-//   on your own:    Home · Notes · Pet · Life   (your places and Play are in the menu)
-//   simple mode:    Home · Chat/Notes · Pet · Life · More
+// The main sections. Each opens into its tools in the menu (see SUBS).
+export const NAV = [["today", "☀️", "Today"], ["together", "💞", "Together"], ["finance", "💰", "Finance"], ["wellbeing", "🌿", "Wellbeing"], ["plans", "🗓️", "Plans & Memories"], ["play", "🎮", "Play"]];
+const navLabel = (k, l) => l;
+// The phone's tab bar: Today · Together · Finance · Wellbeing · More (More opens the menu).
 function dockItems() {
-  const keys = single() ? ["home", "chat", "pet", "life"] : ["home", "chat", "pet", "map", "life"];
-  return keys.map((k) => [k, navLabel(k, NAV.find((x) => x[0] === k)[2])]);
+  return ["today", "together", "finance", "wellbeing"].map((k) => [k, NAV.find((x) => x[0] === k)[2]]);
 }
-export const routes = { home: { title: () => "Meowfee", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/home" },
-  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes, ...feedbackRoutes, ...faqRoutes, ...communityRoutes, ...friendsRoutes, ...updatesRoutes, ...roomsRoutes };
+const playRoute = playRoutes.play;
+export const routes = { today: { title: () => "Meowfee", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/today" },
+  together: { title: () => "Together", render: renderTogether },
+  ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes, ...feedbackRoutes, ...faqRoutes, ...communityRoutes, ...friendsRoutes, ...updatesRoutes, ...roomsRoutes,
+  play: { ...playRoute, render: (v, p) => { playTop(v); return playRoute.render(v, p); } } };
 
 // Live 2-player games need someone on the other side. Nothing else is locked:
 // on your own, Chat is your notes and the Map shows your places.
@@ -122,12 +120,16 @@ export function startApp() {
 // The full menu: a sidebar on wide screens, a drawer on phones. Life and Play open
 // into their tools and games (collapsible; remembered on this device).
 const SUBS = {
-  life: () => toolGroups().map(([g, keys]) => [g, toolsIn(keys).map((t) => [`life/${t.key}`, toolIcon(t.key, t.icon), t.name])]),
-  play: () => [[null, GAMES.map((g) => [`play/${g.key}`, toolIcon(g.key, g.icon), g.name])]],
-  pet: () => [[null, PET_PAGES.filter((x) => !x[4] || store.partner).map(([href, ic, e, name]) => [href, petIcon(ic, e, { tile: true }), name])]],
+  together: () => [[null, [["chat", placeIcon("chat"), "Chats"], ["friends", placeIcon("friends"), "Friends"], ["rooms", placeIcon("rooms"), "Rooms"],
+    ["map", placeIcon("map"), single() ? "My places" : "Map & sharing"], ...(store.features?.community ? [["community", placeIcon("community"), "Community"]] : [])]]],
+  wellbeing: () => SECTION_GROUPS.wellbeing.map(([g, keys]) => [g, toolsIn(keys).map((t) => [`wellbeing/${t.key}`, toolIcon(t.key, t.icon), t.name])]),
+  plans: () => SECTION_GROUPS.plans.map(([g, keys]) => [g, toolsIn(keys).map((t) => [`plans/${t.key}`, toolIcon(t.key, t.icon), t.name])]),
+  play: () => [["Pet", PET_PAGES.filter((x) => !x[4] || store.partner).map(([href, ic, e, name]) => [href, petIcon(ic, e, { tile: true }), name])],
+    ["Games & Discover", [["play", placeIcon("play"), "All games"], ...toolsIn(SECTION_GROUPS.play[0][1]).map((t) => [`play/${t.key}`, toolIcon(t.key, t.icon), t.name])]]],
 };
 const OPEN_KEY = "meowfee.side.open";
-const openGroups = () => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || []; } catch { return []; } };
+// Sections saved open before the new layout ("life", "pet") open their new sections.
+const openGroups = () => { try { return migrateOpenGroups(JSON.parse(localStorage.getItem(OPEN_KEY)) || []); } catch { return []; } };
 function toggleGroup(k, el) {
   const open = !el.classList.contains("open");
   el.classList.toggle("open", open);
@@ -138,7 +140,7 @@ function toggleGroup(k, el) {
 function sidebar() {
   const sameClose = (e) => { if (e.currentTarget.getAttribute("href") === location.hash) closeDrawer(); };
   const link = (k, l) => h("a.side-link", { href: `#/${k}`, "data-k": k, onclick: sameClose }, h("span.i", placeIcon(k)), h("span.l", l),
-    k === "chat" ? h("span.badge.hidden", { id: "side-chat-badge" }) : k === "community" ? h("span.badge.hidden", { id: "side-community-badge" }) : k === "friends" ? h("span.badge.hidden", { id: "side-friends-badge" }) : k === "updates" ? h("span.badge.hidden", { id: "side-updates-badge" }) : null);
+    k === "together" ? h("span.badge.hidden", { id: "side-chat-badge" }) : k === "community" ? h("span.badge.hidden", { id: "side-community-badge" }) : k === "friends" ? h("span.badge.hidden", { id: "side-friends-badge" }) : k === "updates" ? h("span.badge.hidden", { id: "side-updates-badge" }) : null);
   const group = (k, l) => {
     const isOpen = openGroups().includes(k);
     // Tapping the name opens or closes the section (and goes to its overview); the arrow does the same.
@@ -159,9 +161,9 @@ function sidebar() {
   // the places stay short: no long lists of every tool and game.
   return h("aside.sidebar", { "aria-label": "Menu" },
     h("div.side-head",
-      h("a.side-brand", { href: "#/home", onclick: sameClose }, h("span.side-title", h("img.side-icon", { src: "/static/icon.svg", alt: "" }), h("span.side-logo", wordmark())), store.partner ? h("span.l.side-sub", `you & ${store.partner.display_name}`) : null),
+      h("a.side-brand", { href: "#/today", onclick: sameClose }, h("span.side-title", h("img.side-icon", { src: "/static/icon.svg", alt: "" }), h("span.side-logo", wordmark())), store.partner ? h("span.l.side-sub", `you & ${store.partner.display_name}`) : null),
       h("button.side-collapse", { onclick: toggleSidebar, "aria-label": "Collapse or expand the menu", title: "Collapse menu" }, "«")),
-    h("nav.side-nav", NAV.filter(([k]) => k !== "community" || store.features?.community).map(([k, , l]) => (SUBS[k] ? group(k, navLabel(k, l)) : link(k, navLabel(k, l)))), link("updates", "Updates"), link("faq", "Help & FAQ"), link("feedback", "Feedback")),
+    h("nav.side-nav", NAV.filter(([k]) => k !== "community" || store.features?.community).map(([k, , l]) => (SUBS[k] ? group(k, navLabel(k, l)) : link(k, navLabel(k, l)))), link("tools", "All tools")),
     h("div.side-sep"),
     h("a.side-me", { href: "#/settings", onclick: sameClose, "data-k": "settings" }, tapProfile(h("span.avatar.sm", avatarFill(me)), "me"), h("span.l", me?.display_name || ""), h("span.side-me-sub", "Settings")));
 }
@@ -198,7 +200,9 @@ addEventListener("resize", () => fitTitle());
 document.fonts?.addEventListener?.("loadingdone", () => fitTitle());
 document.fonts?.ready.then(() => fitTitle());
 function navBar() {
-  return h("nav.nav", { "aria-label": "Main" }, dockItems().map(([k, l]) => h("a", { href: `#/${k}`, "data-k": k }, placeIcon(k), l, k === "chat" ? h("span.badge.hidden", { id: "chat-badge" }) : null)));
+  return h("nav.nav", { "aria-label": "Main" }, dockItems().map(([k, l]) => h("a", { href: `#/${k}`, "data-k": k }, placeIcon(k), l, k === "together" ? h("span.badge.hidden", { id: "chat-badge" }) : null)),
+    h("a.more", { role: "button", tabindex: "0", "aria-label": "More: the full menu", onclick: (e) => { e.preventDefault(); toggleSidebar(); },
+      onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSidebar(); } } }, placeIcon("more"), "More"));
 }
 export function shell() {
   document.body.classList.remove("simple");   // simple mode is gone; clear it for anyone who had it on
@@ -212,7 +216,8 @@ export function shell() {
         store.partner ? locationBtn() : null,
         h("button.icon-btn", { onclick: openSearch, title: "Search", "aria-label": "Search everything" }, icon("search")),
         h("button.icon-btn.bell", { onclick: openActivity, title: "What's new", "aria-label": "What's new" }, icon("bell"), h("span.badge.hidden", { id: "bell-badge" })),
-        h("button.icon-btn", { onclick: () => (location.hash = "#/settings"), title: "Settings", "aria-label": "Settings" }, icon("settings")))),
+        h("button.icon-btn.me-btn", { onclick: openProfileMenu, title: "You: settings, updates, help", "aria-label": "Profile menu" },
+          h("span.avatar.sm", avatarFill(store.me)), h("span.badge.hidden", { id: "side-updates-badge" })))),
     h("main", { id: "view" }),
     navBar(),
   );
@@ -269,13 +274,15 @@ export function route({ keepScroll = false } = {}) {
   const y = keepScroll ? scrollY : 0;
   // The old "Watch & listen" page became Rooms: old links and bookmarks land there.
   if (/^#\/play\/watch(\/|$)/.test(location.hash)) { location.replace("#/rooms"); return; }
+  // Old addresses (Home, Life's tools, Finance under Life) land on their new place:
+  // bookmarks, emails and notifications keep working.
+  const moved = redirectOf(location.hash);
+  if (moved) history.replaceState(history.state, "", moved);
   if (location.hash !== shownHash) { cameFrom = shownHash; shownHash = location.hash; }
-  // Finance moved out of Life: old links (bookmarks, emails, notifications) land on the new address
-  if (location.hash.startsWith("#/life/budget")) history.replaceState(history.state, "", location.hash.replace("#/life/budget", "#/finance"));
-  const parts = (location.hash.slice(2) || "home").split("/");
+  const parts = (location.hash.slice(2) || "today").split("/");
   let key = parts[0], params = parts.slice(1);
   if (parts.length > 1 && routes[`${parts[0]}/${parts[1]}`]) { key = `${parts[0]}/${parts[1]}`; params = parts.slice(2); }
-  const r = routes[key] || routes.home;
+  const r = routes[key] || routes.today;
   if (typeof cleanup === "function") { try { cleanup(); } catch (e) { console.error(e); } }
   cleanup = null;
   // A chat pins itself to the screen with page-wide classes. Let go of them here, on
@@ -297,16 +304,16 @@ export function route({ keepScroll = false } = {}) {
     requestAnimationFrame(tryScroll);
   };
   current = key;
-  countArea(key === "life" || key === "settings" ? parts.slice(0, 2).join("/") : key);
+  countArea(["wellbeing", "plans", "today", "settings"].includes(parts[0]) ? parts.slice(0, 2).join("/") : key);
   $(".topbar .title").textContent = r.title(params);
-  $(".topbar .title").classList.toggle("brand", key === "home");
+  $(".topbar .title").classList.toggle("brand", key === "today");
   fitTitle();
   $(".topbar .back").classList.toggle("hidden", !r.back);
-  document.querySelectorAll(".nav a, .sidebar a[data-k]").forEach((a) => a.classList.toggle("active", key.split("/")[0] === a.dataset.k));
+  document.querySelectorAll(".nav a, .sidebar a[data-k]").forEach((a) => a.classList.toggle("active", topOf(key) === a.dataset.k));
   document.querySelectorAll(".sidebar a[data-sub]").forEach((a) => a.classList.toggle("active", key === a.dataset.sub));
   // open the sidebar section of the page you're on
-  const grp = document.querySelector(`.side-group[data-k="${key.split("/")[0]}"]`);
-  if (grp && key.includes("/") && !grp.classList.contains("open")) toggleGroup(grp.dataset.k, grp);
+  const grp = document.querySelector(`.side-group[data-k="${topOf(key)}"]`);
+  if (grp && (key.includes("/") || topOf(key) !== key) && !grp.classList.contains("open")) toggleGroup(grp.dataset.k, grp);
   if (coupleOnly(key)) { forTwo(view, key); enter(view); return; }
   const latest = () => seq === navSeq;
   // A page that couldn't load says so where it would have been, with a way to try again.

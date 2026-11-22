@@ -2780,3 +2780,21 @@ body.reading { overflow: hidden; }
 .dev-bpm { font-size: 48px; color: #e11d48; font-variant-numeric: tabular-nums; }
 .dev-list li { margin: 4px 0; }
 .dev-fire { font-size: 20px; padding: 16px; margin-top: 10px; }
+
+/* the top bar's avatar: the profile menu (Settings, Updates, Help, Feedback, My apps, Devices) */
+.icon-btn.me-btn { position: relative; padding: 0; }
+.icon-btn.me-btn .avatar.sm { width: 32px; height: 32px; font-size: .85rem; }
+.icon-btn.me-btn .badge { top: -6px; left: auto; right: -6px; }
+.profile-menu .pm-me { display: flex; align-items: center; gap: 12px; padding: 6px 4px 14px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule); }
+.pm-list { display: flex; flex-direction: column; padding-top: 6px; }
+.pm-row { display: flex; align-items: center; gap: 12px; padding: 11px 6px; border-radius: 14px; color: var(--ink); text-decoration: none; font-weight: 700; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; position: relative; }
+.pm-row:hover { background: var(--paper-2); }
+.pm-row .pm-i { width: 28px; display: inline-flex; justify-content: center; }
+.pm-row .pm-i .i, .pm-row .pm-i .ticon { width: 24px; height: 24px; }
+.pm-row .badge { position: static; }
+/* Together: the shared places, then every chat */
+.together-tiles { margin-bottom: 14px; }
+.together-inbox { min-height: 0; }
+/* the pet on Today notices your check-ins */
+.pet-care-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0; }
+.pet-care-line small { color: var(--ink-soft); }

@@ -33,7 +33,7 @@ they are.
    tab is the tool's home. With five or fewer sections, they are all tabs.
 3. **More** is a hub: grouped rows (icon, name, one line, chevron). A section
    opened from More shows a small "‹ More" crumb and its own heading.
-4. Every section has a URL (`#/life/<tool>/<section>`). Tabs are lateral (they
+4. Every section has a URL (`#/<section>/<tool>/<page>`, e.g. `#/wellbeing/water/history`). Tabs are lateral (they
    replace history; leaving home and pressing Back returns home). Opening a
    section from More or from a link inside a page pushes history, so Back
    returns there with the scroll position you left.

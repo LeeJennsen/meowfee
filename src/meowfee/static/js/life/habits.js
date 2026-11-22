@@ -8,7 +8,7 @@ import { addDays, daysBack, heatmap, monthOf } from "./kit.js";
 import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, monthSwitch, disclosure, button, glyph, go } from "../ui/kit.js";
 import { GOOD_HABITS, BAD_HABITS } from "./suggest.js";
 
-// Today (tick off, week at a glance) · Ideas (one tap to start one). A habit opens at #/life/habits/<id>.
+// Today (tick off, week at a glance) · Ideas (one tap to start one). A habit opens at #/wellbeing/habits/<id>.
 const SECTIONS = [
   { key: "today", label: "Today", icon: "habits", cat: "together" },
   { key: "ideas", label: "Ideas", icon: "bulb", cat: "together" },

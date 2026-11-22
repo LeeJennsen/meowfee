@@ -17,7 +17,7 @@
 //     At most 4 tabs + "More" (the first tab is the tool's home). Sections beyond
 //     that live in the More list (grouped rows: icon, name, one line, chevron),
 //     one tap away. A tool with 2–5 sections shows them all as tabs, no More.
-//  3. Each section has its own URL: #/life/<tool>/<section>. Back always works:
+//  3. Each section has its own URL: #/<area>/<tool>/<section>. Back always works:
 //       tab → tab      lateral: replaces history (tabs never pile up), but a tab
 //                      left from home comes back home on Back (Android model);
 //       More → section / a link inside a page to another section: drill-in,
@@ -62,6 +62,7 @@
 //   - Strings are plain English; add 中文 / Melayu for each new one to
 //     core/i18n-kit.js.
 //   - Keep data and calculations untouched; the kit is presentation only.
+import { toolPath } from "../app/sections.js";
 import { h, sheet } from "../core.js";
 import { catArt } from "./brand.js";
 import { toolIcon, hasIcon, currentIconStyle } from "../app/icons.js";
@@ -100,10 +101,10 @@ function leadOf({ icon, emoji, lead, cat }) {
 
 // ── navigation ────────────────────────────────────────────────────────────────
 const MAX_TABS = 4;            // + More = 5, the most a phone row holds comfortably
-// Tools live under #/life/<tool>; a place of its own (the community) can set its own address.
+// Tools live under #/<section>/<tool> (app/sections.js); a place of its own (the community) can set its own address.
 const BASES = {};
 export const setToolBase = (tool, url) => { BASES[tool] = url; };
-const base = (tool) => BASES[tool] || `#/life/${tool}`;
+const base = (tool) => BASES[tool] || toolPath(tool);
 const urlOf = (tool, key, home) => (key && key !== home ? `${base(tool)}/${key}` : base(tool));
 const visible = (sections) => sections.filter((s) => !s.show || s.show());
 

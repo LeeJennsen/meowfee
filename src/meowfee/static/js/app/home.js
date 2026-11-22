@@ -95,7 +95,7 @@ function cafeHero() {
   const n = h("span.n", reducedMotion() ? String(info.days) : "0");
   const el = h("section.cafe", { "aria-label": `${info.days} ${info.label}` },
     h("span.cafe-hint", "Drag to spin, tap a heart, tap the cup to say hi"),
-    h("a.cafe-days", { href: "#/life/story", title: us("Open our story", "Open my story") }, n, h("span.l", info.label)));
+    h("a.cafe-days", { href: "#/plans/story", title: us("Open our story", "Open my story") }, n, h("span.l", info.label)));
   if (!reducedMotion()) {
     const start = performance.now() + 300, dur = 1200;
     const tick = (t) => {
@@ -271,7 +271,7 @@ export async function renderHome(view) {
       show("numbers") ? await todayCard() : null,
 
       // Shortcuts to your own tools only (the full list is one tap away in Life).
-      show("tools") ? [h("div.row.between", h("h2.section-title", "Your tools"), h("a.btn.small.ghost", { href: "#/life" }, "All tools")),
+      show("tools") ? [h("div.row.between", h("h2.section-title", "Your tools"), h("a.btn.small.ghost", { href: "#/tools" }, "All tools")),
         h("div.tiles", topTools(6).map((t) => h("a.tile", { href: toolHref(t) }, h("span.i", toolIcon(t.key, t.icon)), t.name)))] : null,
 
       show("idea") ? h("p.idea", "An idea for your next date", h("b", DATE_IDEAS[Math.floor(Math.random() * DATE_IDEAS.length)])) : null,
@@ -298,9 +298,9 @@ export async function todayCard() {
     const exMin = ex.filter((e) => e.user_id === store.me.id && (e.day || tsDay(e.created_at)) === today).reduce((s, e) => s + (e.minutes || 0), 0);
     return [h("h2.section-title", "Your day in numbers"),
       h("div.card", { style: { padding: "4px 8px" } }, h("div.readouts", { style: { gridTemplateColumns: "repeat(4, 1fr)", marginTop: 0, borderTop: 0 } },
-        h("a", { href: "#/life/food" }, h("b", Math.round(cal.eaten)), h("small", "kcal eaten")),
-        h("a", { href: "#/life/exercise" }, h("b", exMin), h("small", "min active")),
-        h("a", { href: "#/life/sleep" }, h("b", lastSleep ? `${(lastSleep.hours || 0).toFixed(1)}h` : "—"), h("small", "last sleep")),
+        h("a", { href: "#/wellbeing/food" }, h("b", Math.round(cal.eaten)), h("small", "kcal eaten")),
+        h("a", { href: "#/wellbeing/exercise" }, h("b", exMin), h("small", "min active")),
+        h("a", { href: "#/wellbeing/sleep" }, h("b", lastSleep ? `${(lastSleep.hours || 0).toFixed(1)}h` : "—"), h("small", "last sleep")),
         h("a", { href: "#/finance" }, h("b", { style: { fontSize: "1rem" } }, money(spend)), h("small", "spent"))))];
   } catch { return null; }
 }

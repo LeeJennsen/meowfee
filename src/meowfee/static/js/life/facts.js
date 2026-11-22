@@ -102,7 +102,7 @@ async function discoverPage() {
 
 function savedPage(state, draw) {
   const s = saved();
-  if (!s.length) return empty({ icon: "heart", title: "No saved facts yet", text: "Tap ♡ on any fact to keep it here.", action: { label: "See today's fact", onclick: () => { location.hash = "#/life/facts"; } } });
+  if (!s.length) return empty({ icon: "heart", title: "No saved facts yet", text: "Tap ♡ on any fact to keep it here.", action: { label: "See today's fact", onclick: () => { location.hash = "#/play/facts"; } } });
   return h("div.stack", h("small.muted", `${s.length} saved on this device`), s.map((f) => factCard(f)),
     button("Clear all", () => { if (confirm("Remove all saved facts?")) { setSaved([]); draw(); } }));
 }
