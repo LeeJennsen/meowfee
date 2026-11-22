@@ -138,7 +138,10 @@ class LocationPoint(Base):
 
 class Item(Base):
     __tablename__ = "items"
-    __table_args__ = (Index("ix_items_couple_kind_updated", "couple_id", "kind", "updated_at"),)
+    __table_args__ = (
+        Index("ix_items_couple_kind_updated", "couple_id", "kind", "updated_at"),
+        Index("ix_items_couple_user_day", "couple_id", "user_id", "day"),
+    )
 
     id: Mapped[int] = mapped_column(BigId, primary_key=True)
     couple_id: Mapped[int] = mapped_column(ForeignKey("couples.id", ondelete="CASCADE"))
@@ -146,6 +149,9 @@ class Item(Base):
     kind: Mapped[str] = mapped_column(String(20))
     data: Mapped[dict[str, Any]] = mapped_column(default=dict)
     private: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The day (YYYY-MM-DD) a daily check-in is about (mood, water, sleep, notes…), for the
+    # Daily Log; None for kinds that aren't about one day (services/daylog.py).
+    day: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 

@@ -2798,3 +2798,30 @@ body.reading { overflow: hidden; }
 /* the pet on Today notices your check-ins */
 .pet-care-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0; }
 .pet-care-line small { color: var(--ink-soft); }
+
+/* the Daily Log: one card per check-in, quick inputs, a link to each full tool */
+.dl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.dl-grid > .card.dl-card { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.dl-head { display: flex; align-items: center; gap: 8px; }
+.dl-head b { flex: 1; }
+.dl-i { font-size: 1.2rem; }
+.dl-more { font-size: .8rem; font-weight: 700; color: var(--ink-soft); text-decoration: none; }
+.dl-row { display: flex; align-items: center; gap: 8px; }
+.dl-row input.dl-text { flex: 1 1 auto; width: auto; min-width: 0; }
+.dl-row input.dl-num { flex: 0 0 84px; width: 84px; min-width: 0; }
+.dl-text, .dl-num { padding: 8px 10px; border-radius: 12px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; }
+.dl-bar { flex: 1; height: 10px; border-radius: 6px; background: var(--paper-2); overflow: hidden; }
+.dl-bar i { display: block; height: 100%; background: linear-gradient(90deg, #7cc4f0, #3d8fd1); border-radius: 6px; transition: width .4s; }
+.dl-acts { gap: 6px; }
+.dl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dl-list li { display: flex; align-items: center; gap: 8px; }
+.dl-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.dl-ok { color: var(--ok, #3a9d5d); font-weight: 700; }
+.dl-moods .chip { font-size: 1rem; }
+.daylog.compact .dl-moods .chip { padding: 4px 8px; font-size: 1.2rem; }
+.dl-fold summary { cursor: pointer; font-size: .85rem; color: var(--ink-soft); }
+.dl-fold .chips { margin-top: 6px; }
+.dl-snap { align-self: flex-start; }
+.dl-nav h2 { margin: 0; }
+.dl-day { display: flex; flex-direction: column; text-decoration: none; color: var(--ink); }
+.dl-sum { margin: 0 0 8px; }

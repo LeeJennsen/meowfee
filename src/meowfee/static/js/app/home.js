@@ -35,10 +35,11 @@ import { mountCafe } from "../fx/index.js";
 import { myStatus, sendNudge, setStatus } from "./device.js";
 import { recentActivity, activityRow, openActivity } from "./activity.js";
 import { petCard } from "../pet/index.js";
+import { dailyLog } from "../life/daylog.js";
 
 // Sections people can hide from Home (Settings → Home screen). Saved to the account.
 export const HOME_SECTIONS = [
-  ["partner", "Partner card"], ["pet", "Your pet"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
+  ["partner", "Partner card"], ["pet", "Your pet"], ["log", "Daily Log"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
   ["question", "Today's question"], ["upcoming", "Coming up"], ["numbers", "Your day in numbers"], ["tools", "Tool shortcuts"], ["idea", "Date idea"],
 ];
 // Sections that only mean something with a partner.
@@ -199,7 +200,7 @@ function dateBox(key) {
 
 export async function renderHome(view) {
   const hero = cafeHero();
-  let petBox = null;   // built once, keeps itself up to date
+  let petBox = null, logBox = null;   // built once, keep themselves up to date
   const draw = async () => {
     const today = dayKey();
     let moods = [], answers = [], events = [], countdowns = [];
@@ -229,6 +230,7 @@ export async function renderHome(view) {
       show("partner") ? (store.partner ? partnerCard() : linkCard(draw)) : null,
       store.partner ? cycleSlot() : null,
       show("pet") ? (petBox ||= petCard()) : null,
+      show("log") ? [h("div.row.between", h("h2.section-title", "Daily Log"), h("a.btn.small.ghost", { href: "#/wellbeing/log" }, "History")), (logBox ||= dailyLog(today, { compact: true }))] : null,
 
       show("nudges") && store.partner ? [h("h2.section-title", `Send ${name} something`), stamps()] : null,
 
@@ -242,7 +244,7 @@ export async function renderHome(view) {
             st?.until ? h("small", ` until ${hhmm(st.until)}`) : null),
           h("button.btn.small.ghost", { onclick: statusSheet }, st ? "Change" : "Set status")),
         single() ? null : h("div.spacer"),
-        h("div.chips", { role: "group", "aria-label": "Your mood today" }, MOODS.map(([e, l, score]) => h("button.chip" + (myMood?.emoji === e ? ".on" : ""), {
+        show("log") ? null : h("div.chips", { role: "group", "aria-label": "Your mood today" }, MOODS.map(([e, l, score]) => h("button.chip" + (myMood?.emoji === e ? ".on" : ""), {
           onclick: async () => {
             try {
               if (myMood) await saveItem("mood", myMood.id, { emoji: e, label: l, score });

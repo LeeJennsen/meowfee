@@ -18,6 +18,7 @@ from meowfee.schemas.items import (
 )
 
 from .context import Ctx
+from .daylog import day_of
 from .people import notify_couple, notify_partner, require_couple
 from .serialize import item_out
 
@@ -148,6 +149,7 @@ async def create(ctx: Ctx, user: User, kind: str, body: dict[str, Any]) -> dict[
         created_at=from_epoch(float(created)) if isinstance(created, int | float) and created > 0 else now,
         updated_at=now,
     )
+    item.day = day_of(item.kind, item.data, item.created_at, ctx.settings.tz_offset_hours)
     ctx.db.add(item)
     await _sync_file_privacy(ctx, item)
     await ctx.db.commit()
@@ -171,6 +173,7 @@ async def update(ctx: Ctx, user: User, item_id: int, body: dict[str, Any]) -> di
     if item.kind in ALWAYS_PRIVATE:
         item.private = True
     await _sync_file_privacy(ctx, item)
+    item.day = day_of(item.kind, item.data, item.created_at, ctx.settings.tz_offset_hours)
     item.updated_at = utcnow()
     await ctx.db.commit()
     await _broadcast(ctx, user, item, "update")
