@@ -7,8 +7,10 @@ import { toolPage, sectionKey, card, list as klist, row, empty, fab, banner, dis
 
 const SECTIONS = [
   { key: "all", label: "Alarms", icon: "alarms", cat: "day" },
-  { key: "world", label: "World clock", icon: "globe", cat: "day" },
-  { key: "stopwatch", label: "Stopwatch", icon: "stopwatch", cat: "day" },
+  // The clock and stopwatch left the menu with the new layout (alarms are Calendar's
+  // reminders now); their pages stay for old links.
+  { key: "world", label: "World clock", icon: "globe", cat: "day", show: () => location.hash.includes("/world") },
+  { key: "stopwatch", label: "Stopwatch", icon: "stopwatch", cat: "day", show: () => location.hash.includes("/stopwatch") },
   { key: "timer", label: "Timer", icon: "clock", cat: "day" },
 ];
 import { worldClock, stopwatch, timersPage, watchTimers } from "./clock.js";

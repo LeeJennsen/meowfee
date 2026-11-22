@@ -13,6 +13,7 @@ import { TEXT as KIT_TEXT, PATTERNS as KIT_PATTERNS } from "./i18n-kit.js";
 import { TEXT as PET_TEXT, PATTERNS as PET_PATTERNS } from "./i18n-pet.js";
 import { TEXT as COMMUNITY_TEXT, PATTERNS as COMMUNITY_PATTERNS } from "./i18n-community.js";
 import { TEXT as TOOLS_TEXT, PATTERNS as TOOLS_PATTERNS } from "./i18n-tools.js";
+import { TEXT as NAV_TEXT, PATTERNS as NAV_PATTERNS } from "./i18n-nav.js";
 // Tool screens dropped the emoji in their headings, buttons and notes (icons follow the
 // chosen icon style now), so each "🎯 Goals" / "All square ✨" also counts without it.
 const EDGE_L = /^[^\p{L}\p{N}{"“‘'(¿¡]+\s*/u, EDGE_R = /\s*[^\p{L}\p{N}}"”’').!?:,…%]+$/u;
@@ -26,8 +27,8 @@ function plainToo(dict) {
   return dict;
 }
 // The kit file only fills gaps: an existing translation of the same text wins.
-const TEXT = plainToo({ ...TOOLS_TEXT, ...COMMUNITY_TEXT, ...KIT_TEXT, ...BASE_TEXT, ...AUTH_TEXT, ...LOOK_TEXT, ...PERIOD_TEXT, ...SOLO_TEXT, ...PET_TEXT });
-const GEN_PATTERNS = plainToo({ ...TOOLS_PATTERNS, ...COMMUNITY_PATTERNS, ...KIT_PATTERNS, ...BASE_PATTERNS, ...PERIOD_PATTERNS, ...PET_PATTERNS });
+const TEXT = plainToo({ ...NAV_TEXT, ...TOOLS_TEXT, ...COMMUNITY_TEXT, ...KIT_TEXT, ...BASE_TEXT, ...AUTH_TEXT, ...LOOK_TEXT, ...PERIOD_TEXT, ...SOLO_TEXT, ...PET_TEXT });
+const GEN_PATTERNS = plainToo({ ...NAV_PATTERNS, ...TOOLS_PATTERNS, ...COMMUNITY_PATTERNS, ...KIT_PATTERNS, ...BASE_PATTERNS, ...PERIOD_PATTERNS, ...PET_PATTERNS });
 import { flushPrefs } from "./prefsync.js";
 const KEY = "meowfee.lang";
 export const LANGS = [["en", "English"], ["zh", "简体中文"], ["ms", "Bahasa Melayu"]];

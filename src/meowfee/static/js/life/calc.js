@@ -6,9 +6,9 @@ import { toolPage, sectionKey, keep, card, button, segmented } from "../ui/kit.j
 import * as M from "./calcmath.js";
 
 const SECTIONS = [
+  { key: "solve", label: "Solve", icon: "sparkle", cat: "day" },   // first: the equation solver (quick sums are in Search)
   { key: "basic", label: "Basic", icon: "calc", cat: "day" },
   { key: "sci", label: "Scientific", icon: "calc", cat: "day" },
-  { key: "solve", label: "Solve", icon: "sparkle", cat: "day" },
 ];
 const STORE = "meowfee.calc";
 const load = () => { try { return { hist: [], mem: 0, angle: "deg", ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch { return { hist: [], mem: 0, angle: "deg" }; } };
