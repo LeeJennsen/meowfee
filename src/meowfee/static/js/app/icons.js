@@ -89,6 +89,8 @@ const PATHS = {
   once: '<circle class="f" cx="12" cy="12" r="8.5" stroke-dasharray="3 2.2"/><path d="M10.6 9.3 12.4 8v8.2"/>',
   poll: '<rect class="f" x="4" y="11" width="3.6" height="8.5" rx="1"/><rect class="f" x="10.2" y="5" width="3.6" height="14.5" rx="1"/><rect class="f" x="16.4" y="8.5" width="3.6" height="11" rx="1"/>',
   screen: '<rect class="f" x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20M12 13V8.2M9.8 10.2 12 8l2.2 2.2"/>',
+  apps: '<rect class="f" x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/>',
+  devices: '<rect class="f" x="7" y="6" width="10" height="12" rx="3"/><path d="M9 6V3.5h6V6M9 18v2.5h6V18M12 9.5v3l1.8 1.2"/>',
   diary: '<rect class="f" x="4.5" y="3.5" width="15" height="17" rx="1.8"/><path d="M8 3.5v17M13 3.5v6.2l1.8-1.3 1.8 1.3V3.5"/>',
   memos: '<path class="f" d="M5.5 4h13A1.5 1.5 0 0 1 20 5.5v9L14.5 20h-9A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z"/><path d="M20 14.5h-4a1.5 1.5 0 0 0-1.5 1.5v4M8 9h8M8 12.5h4.5"/>',
   lists: '<path d="M11 6.5h9M11 12h9M11 17.5h9M3.6 6.6l1.5 1.5 2.6-3M3.6 12.1l1.5 1.5 2.6-3"/><rect class="f" x="3.6" y="15.5" width="4" height="4" rx="1"/>',
@@ -246,7 +248,7 @@ const PATHS = {
 // The emoji each icon stands for in the "Classic emoji" style (when the caller gives none).
 export const ICON_EMOJI = {
   videonote: "⭕", sticker: "🧸", once: "①", poll: "📊", screen: "🖥️",
-  media: "🎬", feedback: "💌", faq: "❓", news: "📰", community: "🌐", friends: "👋", facts: "💡", learn: "🎓", library: "📚", talk: "🐱", family: "🌳", calc: "🧮", calm: "🫶", rooms: "📺", announcements: "📣", updates: "📣", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
+  apps: "📲", devices: "⌚", media: "🎬", feedback: "💌", faq: "❓", news: "📰", community: "🌐", friends: "👋", facts: "💡", learn: "🎓", library: "📚", talk: "🐱", family: "🌳", calc: "🧮", calm: "🫶", rooms: "📺", announcements: "📣", updates: "📣", home: "🏠", chat: "💬", map: "📍", life: "📅", play: "🎮", search: "🔍", bell: "🔔", settings: "⚙️",
   add: "➕", edit: "✏️", delete: "🗑️", share: "📤", lock: "🔒", unlock: "🔓", more: "⋯", pin: "📌", star: "⭐", heart: "💗", check: "✔️", close: "✖️",
   chevron: "›", undo: "↩️", repeat: "🔁", swap: "🔁", income: "📥", expense: "📤", download: "📥", filter: "🔎", info: "ℹ️", alert: "⚠️",
   bulb: "💡", sparkle: "✨", clock: "🕒", user: "🙋", users: "👫", grid: "▦", gear: "⚙️", doc: "📜", cup: "☕", glass: "🥛",
