@@ -55,7 +55,9 @@ export function viewStories(groups, gi = 0, onClose, { highlight = null } = {}) 
   const bars = h("div.c-sbars"), stage = h("div.c-sstage"), cap = h("div.c-scap.no-i18n"), head = h("div.c-shead"), foot = h("div.c-sfoot");
   const box = h("div.c-sview", { role: "dialog", "aria-label": "Stories" }, bars, head, stage, cap, foot);
   const release = backLayer(() => close(true));
-  const close = (fromBack) => { clearTimeout(timer); box.remove(); document.removeEventListener("keydown", onKey); if (fromBack !== true) release(); onClose?.(); };
+  const close = (fromBack) => { clearTimeout(timer); box.remove(); document.removeEventListener("keydown", onKey); removeEventListener("hashchange", onNav); if (fromBack !== true) release(); onClose?.(); };
+  const onNav = () => close();   // opened someone's profile from a list: leave the stories
+  addEventListener("hashchange", onNav);
   const onKey = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") next(); else if (e.key === "ArrowLeft") prev(); };
   const next = () => { const gr = groups[g]; if (s < gr.stories.length - 1) s++; else if (g < groups.length - 1) { g++; s = 0; } else return close(); show(); };
   const prev = () => { if (s > 0) s--; else if (g > 0) { g--; s = groups[g].stories.length - 1; } show(); };
@@ -81,7 +83,7 @@ export function viewStories(groups, gi = 0, onClose, { highlight = null } = {}) 
       ? h("div.row", button("Edit highlight", () => { close(); highlightEditor(highlight, onClose); }, { icon: "edit" }))
       : highlight ? null
       : st.mine
-      ? h("div.row", button("Seen by", () => viewers(st), { icon: "users" }), button(`Liked by${st.likes ? ` · ${st.likes}` : ""}`, () => { pause(true); likersSheet(st.id); }, { icon: "heart" }), button("Delete", async () => { if (await confirmBox("Delete this story?", { ok: "Delete", danger: true })) { await del(`/posts/${st.id}`).catch(fail); gr.stories.splice(s, 1); if (!gr.stories.length) { groups.splice(g, 1); if (!groups.length) return close(); g = Math.min(g, groups.length - 1); s = 0; } else s = Math.min(s, gr.stories.length - 1); show(); } }, { icon: "delete" }))
+      ? h("div.row", button("Seen by", () => { pause(true); viewers(st, () => pause(false)); }, { icon: "users" }), button(`Liked by${st.likes ? ` · ${st.likes}` : ""}`, () => { pause(true); likersSheet(st.id, "Liked by", { onClose: () => pause(false) }); }, { icon: "heart" }), button("Delete", async () => { pause(true); const yes = await confirmBox("Delete this story?", { ok: "Delete", danger: true }); pause(false); if (yes) { await del(`/posts/${st.id}`).catch(fail); gr.stories.splice(s, 1); if (!gr.stories.length) { groups.splice(g, 1); if (!groups.length) return close(); g = Math.min(g, groups.length - 1); s = 0; } else s = Math.min(s, gr.stories.length - 1); show(); } }, { icon: "delete" }))
       : h("div.row", likeBtn(st), replyBox(gr.person, st)));
   }
   const animate = (fill, ms) => { if (!fill) return; fill.style.transition = "none"; fill.style.width = "0%"; void fill.offsetWidth; fill.style.transition = `width ${ms}ms linear`; fill.style.width = "100%"; };
@@ -128,12 +130,12 @@ export function viewStories(groups, gi = 0, onClose, { highlight = null } = {}) 
   document.body.append(box);
   show();
 }
-async function viewers(st) {
+async function viewers(st, onClose) {
   try {
     const people = await sapi(`/stories/${st.id}/viewers`);
     const { personRow } = await import("./shared.js");
-    sheet("Seen by", () => (people.length ? list(people.map((p) => personRow(p, { sub: when(p.at) }))) : h("p.muted", "No one yet")));
-  } catch (e) { fail(e); }
+    sheet(`Seen by (${people.length})`, () => (people.length ? list(people.map((p) => personRow(p, { sub: when(p.at) }))) : h("p.muted", "No one yet")), { onClose });
+  } catch (e) { onClose?.(); fail(e); }
 }
 
 // ── highlights ──

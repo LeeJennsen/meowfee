@@ -2876,3 +2876,6 @@ body.reading { overflow: hidden; }
 .squeeze-pct.good b { color: var(--good, #2e7d4f); }
 .btn.c-storygo { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 6px); z-index: 2; }
 .map-always { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--paper-2); }
+/* A sheet or dialog opened from a full-screen viewer (story, media theater, camera) goes on
+   top of it, not hidden underneath until the viewer closes. */
+:is(.c-sview, .c-theater, .cam) ~ .sheet-bg { z-index: 99; }

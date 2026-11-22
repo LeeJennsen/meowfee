@@ -85,13 +85,13 @@ function reactionSummary(p) {
 }
 
 /** Who liked (reacted to) a post or story: picture, name and their reaction, newest first. */
-export async function likersSheet(id, title = "Liked by") {
+export async function likersSheet(id, title = "Liked by", { onClose } = {}) {
   let people;
-  try { people = await sapi(`/posts/${id}/likes`); } catch (e) { return fail(e); }
+  try { people = await sapi(`/posts/${id}/likes`); } catch (e) { onClose?.(); return fail(e); }
   sheet(`${title} (${people.length})`, (close) => (people.length
     ? h("ul.list.c-likers", people.map((x) => h("li", { style: { cursor: "pointer" }, onclick: () => { close(); location.hash = profileUrl(x); } },
       avatar(x), h("div.grow", h("b.no-i18n", x.name), h("br"), h("small.muted.no-i18n", `@${x.username}`)), h("span.c-likemoji", { "aria-label": REACTION_NAMES[x.emoji] || "Like" }, x.emoji))))
-    : h("p.muted", "No likes yet")));
+    : h("p.muted", "No likes yet")), { onClose });
 }
 function pickReaction(anchor, current, onPick) {
   document.querySelector(".c-rpick")?.remove();
