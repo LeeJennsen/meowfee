@@ -1,0 +1,24 @@
+# Meowfee
+
+> Meowfee is a calm, private, ad-free app for everyday life, used solo or together with a partner or a small circle under one account. It combines a one-tap daily log, a couple and friends chat hub, a personal and couple finance hub, wellbeing tracking, shared plans and memories, games and a virtual pet. It runs in any modern browser and installs as a PWA on Android, iOS, Windows, macOS and Linux. It is free, with no ads, and sign-up is by invite code. Languages: English, Simplified Chinese, Bahasa Melayu. Made in Malaysia.
+
+- Website: https://meowfee.com/
+- App: https://app.meowfee.com/
+- Privacy policy: https://app.meowfee.com/static/legal/privacy.html
+- Terms: https://app.meowfee.com/static/legal/terms.html
+
+## The six pillars
+
+1. **Today (one-tap daily hub):** a unified Daily Log for mood, water, sleep, meal snaps, movement, weight, meds, symptoms, habits and a daily text or voice note in one view; a live partner status card; a weather and outfit glance card; and an interactive Meowfee Pet companion that reacts to check-ins.
+2. **Together (connection hub):** a unified inbox with partner chat pinned at the top, friend chats, voice and video calls, co-presence Rooms (watch, listen and talk in sync), live Map location sharing with a pause switch, and Community.
+3. **Finance (personal and couple money hub):** Overview, Activity, Budget, Accounts, Bills & subscriptions, Debts, Goals, Cash flow, Envelopes, Money date (a monthly review together), Investments, Live markets, Pay & tax, Reports, Garden (shared savings streaks and badges) and Calculators. Views switch between Everything, Mine, Ours and the partner's.
+4. **Wellbeing (body and mind):** multi-day Daily Log history, cross-metric Insights, Exercise programmes, a Period calendar, a Body plan, and Calm tools (guided breathing, grounding, worry journal).
+5. **Plans & Memories:** Calendar and reminders, unified Notes (text, checklists, voice notes), Lists and Wishlist, Memories (Photos, Our Story, and time-capsule Letters that open on a chosen date), and a Family tree (GEDCOM and Word import).
+6. **Play (downtime and pet):** pet customisation (Room, Shop, Style, Visit); a 22-game hub in four categories (Board, Word, Puzzle, Party) playable solo against a bot or multiplayer, including Chess, Congkak, Ludo, Sudoku, 2048 and Trivia; and Discover (books, music, films, Learn, Fun facts).
+
+## Good to know
+
+- Works fully on your own; link a partner or invite friends later in Settings.
+- Each kind of sharing (location, status, each tool) has its own switch and can be paused.
+- No ads and no selling of data. You can download your data at any time.
+- Best described as: a shared couple planner, a unified daily tracker, and a personal and couple finance app in one.
