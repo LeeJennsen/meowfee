@@ -2832,3 +2832,11 @@ body.reading { overflow: hidden; }
 .notes-hub { display: flex; flex-direction: column; gap: 10px; }
 .notes-new { gap: 6px; }
 .notes-list li { cursor: pointer; }
+
+/* Today's small cards: weather & what to wear, a fun fact, the news */
+.wx-widget .wx-w-top { gap: 10px; align-items: center; }
+.wx-widget .wx-e { font-size: 2rem; }
+.wx-widget .wx-tip { margin: 6px 0; font-size: .9rem; }
+.wx-links { gap: 6px; }
+.fact-widget, .news-widget { display: block; text-decoration: none; color: var(--ink); }
+.fact-widget p, .news-widget p { margin: 4px 0 0; }

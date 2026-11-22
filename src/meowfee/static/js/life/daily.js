@@ -1,5 +1,6 @@
 // life/daily — live weather (Open-Meteo via the server). Outfit and alarms live in
 // life/outfit.js and life/alarms.js.
+import { toolPath } from "../app/sections.js";
 import { h, store, api, fromKey, dateLabel } from "../core.js";
 import { toolPage, card, list, row, stats, stat, banner } from "../ui/kit.js";
 
@@ -29,6 +30,27 @@ function tip(w) {
   if (!t.length) t.push("Nice out: nothing special to bring");
   return t;
 }
+/** Today's weather and what to wear in one small card. It never asks for your location
+ *  on its own: until you've allowed it, it waits for a tap. */
+export function weatherWidget() {
+  const box = h("div.card.wx-widget", { "aria-label": "Weather and what to wear" });
+  const links = () => h("div.row.wrap.wx-links", h("a.btn.small.ghost", { href: toolPath("weather") }, "Forecast ›"), h("a.btn.small.ghost", { href: toolPath("outfit") }, "👗 What to wear ›"));
+  const show = () => {
+    box.replaceChildren(h("small.muted", "Checking the weather…"));
+    myWeather().then((w) => {
+      if (w.unavailable || !w.now) { box.replaceChildren(h("small.muted", "Weather is unavailable right now."), links()); return; }
+      const n = w.now;
+      box.replaceChildren(
+        h("div.row.wx-w-top", h("span.wx-e", n.emoji), h("div.grow", h("b", `${Math.round(n.temp)}° · ${n.words}`), h("br"), h("small.muted", `Feels ${Math.round(n.feels)}°`))),
+        h("p.wx-tip", tip(w).join(" · ")), links());
+    }).catch((e) => box.replaceChildren(h("small.muted", e.message || "No weather right now."), links()));
+  };
+  const ask = () => box.replaceChildren(h("div.row.between", h("span", "🌤️ Weather and what to wear"), h("button.btn.small", { type: "button", onclick: show }, "Show")));
+  if (navigator.permissions?.query) navigator.permissions.query({ name: "geolocation" }).then((p) => (p.state === "granted" ? show() : ask())).catch(ask);
+  else ask();
+  return box;
+}
+
 function weatherCard(w, title) {
   if (w.unavailable) return card({ title, icon: "weather" }, h("p.muted", "Weather is unavailable right now."));
   const n = w.now, d = w.days?.[0] || {};

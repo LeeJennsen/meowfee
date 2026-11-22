@@ -50,7 +50,7 @@ export const TOOLS = [
   { key: "story", icon: "💞", get name() { return us("Our story", "My story"); }, get desc() { return us("Days together, milestones, your timeline", "Milestones and memories on one timeline"); }, render: story },
   { key: "weather", icon: "🌤️", name: "Weather", get desc() { return us("Live forecast for you and your partner", "Live forecast where you are"); }, render: weather },
   { key: "outfit", icon: "👗", name: "Outfit", desc: "What to wear: weather, occasion, your style and wardrobe", render: outfit },
-  { key: "calc", icon: "🧮", name: "Calculator", desc: "Basic & scientific, plus step-by-step maths: equations, percentages, loans, units", render: calc },
+  { key: "calc", icon: "🧮", name: "Equation solver", desc: "Step-by-step maths: equations, percentages, interest, units. Quick sums: type them in Search", render: calc },
   { key: "alarms", icon: "⏰", name: "Alarms & reminders", desc: "Alarms that ring at a time, and timers", render: alarms },
   { key: "facts", icon: "💡", name: "Fun facts", desc: "Hundreds of facts by topic, today in history, random discoveries", render: facts },
   { key: "learn", icon: "🎓", name: "Learn", desc: "Free courses by subject, quizzes, flashcards, focus timer", render: learn },
@@ -163,7 +163,8 @@ export const SECTION_GROUPS = {
     ["Notes & memories", ["notes", "memories", "family"]],
   ],
   play: [["Discover", ["library", "learn", "facts", "calc"]]],
-  today: [["Daily helpers", ["weather", "outfit", "news", "apps", "devices", "media"]]],
+  // News is a Today card you can switch on; the media converter is for admins only.
+  today: [["Daily helpers", ["weather", "outfit", "apps", "devices", "media"]]],
 };
 export const TOOL_GROUPS = [
   ["Wellbeing", [...SECTION_GROUPS.wellbeing.flatMap(([, k]) => k)]],
@@ -174,7 +175,7 @@ export const TOOL_GROUPS = [
 const SOLO_GROUPS = TOOL_GROUPS;
 export const toolGroups = () => (single() ? SOLO_GROUPS : TOOL_GROUPS);
 // The Period tool shows when you track a cycle or your partner shares theirs (see periodMode()).
-const shown = (t) => t.key !== "period" || periodMode() !== "none";
+const shown = (t) => (t.key !== "period" || periodMode() !== "none") && (t.key !== "media" || store.account?.role === "admin");
 export const toolsIn = (keys) => keys.map((k) => TOOLS.find((t) => t.key === k)).filter(Boolean).filter(shown);
 
 // Pinned tools live on this device, so each of you can pin your own.

@@ -36,12 +36,18 @@ import { myStatus, sendNudge, setStatus } from "./device.js";
 import { recentActivity, activityRow, openActivity } from "./activity.js";
 import { petCard } from "../pet/index.js";
 import { dailyLog } from "../life/daylog.js";
+import { weatherWidget } from "../life/daily.js";
+import { factOfTheDay } from "../life/facts.js";
+import { newsSummary } from "../life/news.js";
+import { toolPath } from "./sections.js";
 
 // Sections people can hide from Home (Settings → Home screen). Saved to the account.
 export const HOME_SECTIONS = [
-  ["partner", "Partner card"], ["pet", "Your pet"], ["log", "Daily Log"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
-  ["question", "Today's question"], ["upcoming", "Coming up"], ["numbers", "Your day in numbers"], ["tools", "Tool shortcuts"], ["idea", "Date idea"],
+  ["partner", "Partner card"], ["pet", "Your pet"], ["log", "Daily Log"], ["weather", "Weather & outfit"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
+  ["question", "Today's question"], ["upcoming", "Coming up"], ["numbers", "Your day in numbers"], ["fact", "Fun fact"], ["headlines", "News headlines"], ["tools", "Tool shortcuts"], ["idea", "Date idea"],
 ];
+// Cards that start hidden (switch them on in Settings → Appearance → Today screen).
+const OFF_AT_FIRST = ["headlines"];
 // Sections that only mean something with a partner.
 const DUO_SECTIONS = ["nudges", "news", "idea"];
 // Simple mode keeps Home short: the essentials only.
@@ -51,7 +57,21 @@ export function homeSections() {
     .map(([k, l]) => [k, k === "partner" && single() ? "Invite card" : l]);
 }
 const HIDE_KEY = "meowfee.home.hidden";
-export function homeHidden() { try { const v = JSON.parse(localStorage.getItem(HIDE_KEY)); return Array.isArray(v) ? v : []; } catch { return []; } }
+export function homeHidden() {
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(HIDE_KEY)); } catch {}
+  // once per device: cards new in the Today layout that start hidden join the hidden list
+  // (kept with your other choices, so switching one on sticks)
+  try {
+    if (!localStorage.getItem("meowfee.home.v2")) {
+      const list = Array.isArray(v) ? v : [];
+      const add = OFF_AT_FIRST.filter((k) => !list.includes(k));
+      localStorage.setItem("meowfee.home.v2", "1");
+      if (add.length) { v = [...list, ...add]; localStorage.setItem(HIDE_KEY, JSON.stringify(v)); }
+    }
+  } catch {}
+  return Array.isArray(v) ? v : [...OFF_AT_FIRST];
+}
 export function setHomeHidden(list) { try { localStorage.setItem(HIDE_KEY, JSON.stringify(list)); } catch {} }
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -198,9 +218,16 @@ function dateBox(key) {
   return h("div.datebox", h("small", d.toLocaleDateString([], { month: "short" })), h("b", d.getDate()));
 }
 
+// The top headline, for people who switch the News card on.
+function headlines() {
+  const line = h("p", h("small.muted", "Loading the news…"));
+  newsSummary().then((t) => { line.textContent = t || "No headlines right now."; }).catch(() => { line.textContent = "No headlines right now."; });
+  return h("a.card.news-widget", { href: toolPath("news") }, h("small.muted", "📰 News"), line);
+}
+
 export async function renderHome(view) {
   const hero = cafeHero();
-  let petBox = null, logBox = null;   // built once, keep themselves up to date
+  let petBox = null, logBox = null, wxBox = null, newsBox = null;   // built once, keep themselves up to date
   const draw = async () => {
     const today = dayKey();
     let moods = [], answers = [], events = [], countdowns = [];
@@ -231,6 +258,8 @@ export async function renderHome(view) {
       store.partner ? cycleSlot() : null,
       show("pet") ? (petBox ||= petCard()) : null,
       show("log") ? [h("div.row.between", h("h2.section-title", "Daily Log"), h("a.btn.small.ghost", { href: "#/wellbeing/log" }, "History")), (logBox ||= dailyLog(today, { compact: true }))] : null,
+
+      show("weather") ? (wxBox ||= weatherWidget()) : null,
 
       show("nudges") && store.partner ? [h("h2.section-title", `Send ${name} something`), stamps()] : null,
 
@@ -273,6 +302,9 @@ export async function renderHome(view) {
       show("numbers") ? await todayCard() : null,
 
       // Shortcuts to your own tools only (the full list is one tap away in Life).
+      show("fact") ? (() => { const f = factOfTheDay(); return f ? h("a.card.fact-widget", { href: toolPath("facts") }, h("small.muted", "💡 Fun fact"), h("p", f.text)) : null; })() : null,
+      show("headlines") ? (newsBox ||= headlines()) : null,
+
       show("tools") ? [h("div.row.between", h("h2.section-title", "Your tools"), h("a.btn.small.ghost", { href: "#/tools" }, "All tools")),
         h("div.tiles", topTools(6).map((t) => h("a.tile", { href: toolHref(t) }, h("span.i", toolIcon(t.key, t.icon)), t.name)))] : null,
 

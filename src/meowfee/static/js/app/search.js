@@ -3,6 +3,21 @@ import { h, api, sheet, ago, tsDay, dateLabel, nameOf } from "../core.js";
 import { toolIcon } from "./icons.js";
 import { TOOLS, toolHref } from "../life.js";
 import { metaOf, titleOf } from "./kinds.js";
+import { calc, fmt } from "../life/calcmath.js";
+import { toolPath } from "./sections.js";
+
+// Quick sums right in the search box ("12*7.5", "(250+90)/3", "15% of 80" is for Solve):
+// the answer shows on top, with the full solver one tap away.
+export function quickCalc(q) {
+  const src = String(q || "").trim().replace(/×/g, "*").replace(/÷/g, "/").replace(/(\d)\s*x\s*(?=\d)/gi, "$1*").replace(/,/g, "");
+  if (!/^[\d\s.+\-*/^()%]+$/.test(src) || !/\d/.test(src) || !/\d\s*[+\-*/^%]\s*[\d(]|\)\s*[+\-*/^]/.test(src)) return null;
+  try { const v = calc(src); return Number.isFinite(v) ? fmt(v) : null; } catch { return null; }
+}
+const calcGroup = (q, go) => {
+  const v = quickCalc(q);
+  return v == null ? null : h("section.search-calc", h("ul.list", h("li.hit", { onclick: () => go(`${toolPath("calc")}`) },
+    h("span.hit-i", "🧮"), h("div.grow", h("small.muted", q), h("br"), h("b.no-i18n", `= ${v}`)))));
+};
 
 // Wrap the matched part in <mark>, built as nodes so nothing is parsed as HTML.
 function highlight(text, q) {
@@ -23,6 +38,7 @@ export function openSearch() {
       const q = input.value.trim();
       if (q.length < 2) { out.replaceChildren(hint()); return; }
       const tools = TOOLS.filter((t) => `${t.name} ${t.desc}`.toLowerCase().includes(q.toLowerCase()));
+      if (quickCalc(q) != null) { out.replaceChildren(calcGroup(q, go)); return; }   // a sum: just the answer
       out.replaceChildren(toolGroup(tools, q, go), h("p.muted.center", "Searching…"));
       timer = setTimeout(async () => {
         const mine = ++seq;
