@@ -11,6 +11,7 @@ const mediaUrl = (f) => (typeof f?.url === "string" && f.url.startsWith("/social
 const isVideo = (f) => !!f?.type?.startsWith("video/");
 export const postHref = (id) => `${BASE}/post/${id}`;
 export const feedHref = (q = {}) => { const s = new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString(); return s ? `${BASE}/feed?${s}` : BASE; };
+export const AUDIENCE = [["public", "🌐 Everyone"], ["followers", "👥 Followers"]];
 const count = (n) => (n > 999 ? `${(n / 1000).toFixed(n > 9999 ? 0 : 1)}k` : n ? String(n) : "");
 
 // Videos in the feed play muted while you look at them, and pause when they scroll away.
@@ -128,6 +129,7 @@ export function postCard(p, { onChange, onOpenMedia, open = true } = {}) {
     el.replaceChildren(
       h("header.c-post-head",
         h("a.c-who", { href: profileUrl(p.author) }, avatar(p.author), h("span.c-who-t", h("b", nameOf(p.author)), h("small.muted", handle(p.author), " · ", when(p.at), p.edited ? " · edited" : ""))),
+        p.archived ? h("span.c-flair.c-arch", "Archived") : p.visibility !== "public" ? h("span.c-aud", { title: "Followers only", "aria-label": "Followers only" }, "👥") : null,
         p.flair && FLAIRS[p.flair] ? h("a.c-flair", { href: feedHref({ flair: p.flair }) }, FLAIRS[p.flair]) : null,
         h("button.icon-btn.c-more", { type: "button", "aria-label": "Post options", onclick: menu }, glyph("more"))),
       p.text ? rich(p.text) : null,
@@ -162,7 +164,9 @@ export function postCard(p, { onChange, onOpenMedia, open = true } = {}) {
   function menu() {
     const items = [];
     if (p.mine) {
-      items.push({ icon: "edit", label: "Edit", onclick: () => editPost(p, (np) => { Object.assign(p, np); draw(); }) });
+      items.push({ icon: "edit", label: "Edit (words, topic, who can see it)", onclick: () => editPost(p, (np) => { Object.assign(p, np); draw(); }) });
+      items.push({ icon: "download", label: p.archived ? "Show on profile again" : "Archive", sub: p.archived ? "Back where people can see it" : "Hide it from everyone; only you see it in your Archive",
+        onclick: async () => { try { const np = await patchSocial(`/posts/${p.id}`, { archived: !p.archived }); toast(np.archived ? "Archived" : "Back on your profile"); if (onChange && np.archived !== p.archived) { el.remove(); onChange(null); } else { Object.assign(p, np); draw(); } } catch (e) { fail(e); } } });
       items.push({ icon: "delete", label: "Delete", onclick: async () => { if (await confirmBox("Delete this post?", { ok: "Delete", danger: true })) { try { await del(`/posts/${p.id}`); el.remove(); onChange?.(null); toast("Deleted"); } catch (e) { fail(e); } } } });
     } else {
       items.push({ icon: "alert", label: "Report post", onclick: () => report("post", p.id, "this post") });
@@ -198,10 +202,13 @@ function editPost(p, done) {
   sheet("Edit post", (close) => {
     const text = h("textarea.no-i18n", { rows: 5, maxlength: 3000, "aria-label": "Post text" });
     text.value = p.text || "";
-    let flair = p.flair || null;
+    let flair = p.flair || null, vis = p.visibility === "public" ? "public" : "followers";
+    const arch = h("input", { type: "checkbox", checked: !!p.archived });
     return h("div.stack", text, h("small.muted", "Topic"), flairPicker(() => flair, (k) => { flair = k; }),
+      h("small.muted", "Who can see it"), segmented(AUDIENCE, vis, (k) => { vis = k; }, { label: "Who can see it", small: true }),
+      h("label.row.c-archrow", arch, h("span", h("b", "Archive"), h("br"), h("small.muted", "Hide it from everyone. Only you see it, in your profile's Archive."))),
       h("button.btn.block", { type: "button", onclick: async () => {
-        try { const np = await patchSocial(`/posts/${p.id}`, { text: text.value, flair: flair || "" }); done(np); close(); } catch (e) { fail(e); }
+        try { const np = await patchSocial(`/posts/${p.id}`, { text: text.value, flair: flair || "", visibility: vis, archived: arch.checked }); done(np); close(); } catch (e) { fail(e); }
       } }, "Save"));
   });
 }
@@ -212,7 +219,7 @@ export function composer({ quote = null, onPosted } = {}) {
   sheet(quote ? "Quote post" : "New post", (close) => {
     const text = h("textarea.no-i18n", { rows: 4, maxlength: 3000, placeholder: quote ? "Add your thoughts" : "Share something with the community… #hashtags work too", "aria-label": "Post text" });
     const files = [];
-    let flair = null, busy = false, poll = null;
+    let flair = null, busy = false, poll = null, vis = "public";
     const thumbs = h("div.c-thumbs");
     const drawThumbs = () => thumbs.replaceChildren(...files.map((f, i) => h("div.c-thumb",
       isVideo(f) ? h("video", { src: f.url, muted: true, playsinline: true }) : h("img", { src: f.url, alt: `Attachment ${i + 1}` }),
@@ -238,18 +245,20 @@ export function composer({ quote = null, onPosted } = {}) {
       if (!text.value.trim() && !files.length && !quote) return toast("Write something or add a photo");
       busy = true; go.disabled = true;
       try {
-        const r = await post("/posts", { text: text.value, files: files.map((f) => ({ id: f.id })), repost_of: quote?.id ?? null, flair, poll: answers ? { options: answers } : null });
+        const r = await post("/posts", { text: text.value, files: files.map((f) => ({ id: f.id })), repost_of: quote?.id ?? null, flair, poll: answers ? { options: answers } : null, visibility: vis });
         close(); toast("Posted"); onPosted?.(r);
       } catch (e) { fail(e); } finally { busy = false; go.disabled = false; }
     });
     return h("div.stack.c-composer",
-      h("div.c-compose-who", avatar(S.me), h("b", nameOf(S.me)), h("small.muted", "· posting publicly")),
+      h("div.c-compose-who", avatar(S.me), h("b", nameOf(S.me))),
       text,
       quote ? h("div.c-repost", h("div.c-inner", h("b", nameOf(quote.author)), quote.text ? rich(quote.text) : null)) : thumbs,
       quote ? null : pollBox,
       quote ? null : h("div.row.c-ctools", button("Photo or video", add, { icon: "photos" }), button("Poll", () => { if (!poll) { poll = ["", ""]; drawPoll(); } }, { icon: "poll" })),
       h("small.muted", "Topic"), flairPicker(() => flair, (k) => { flair = k; }),
-      h("small.muted", "Everyone in the community can see posts. Be kind: posts that break the rules can be reported and removed."),
+      h("small.muted", "Who can see it"),
+      segmented(AUDIENCE, vis, (k) => { vis = k; }, { label: "Who can see it", small: true }),
+      h("small.muted", "Everyone: anyone in the community. Followers: only people who follow you. You can change this or archive the post later. Be kind: posts that break the rules can be reported and removed."),
       go);
   });
 }

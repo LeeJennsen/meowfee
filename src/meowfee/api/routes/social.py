@@ -74,6 +74,14 @@ class PostEdit(BaseModel):
     text: Annotated[str, Field(max_length=3000)] | None = None
     visibility: Annotated[str, Field(max_length=10)] | None = None
     flair: Annotated[str, Field(max_length=20)] | None = None
+    archived: bool | None = None
+
+
+class HighlightIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    title: Annotated[str, Field(max_length=30)] | None = None
+    stories: Annotated[list[int], Field(max_length=100)] | None = None
+    cover: int | None = None
 
 
 class CommentIn(BaseModel):
@@ -197,8 +205,15 @@ async def person(username: str, user: UserDep, ctx: CtxDep):
 
 
 @router.get(f"{P}/people/{{uid}}/posts", dependencies=ON)
-async def person_posts(uid: int, user: UserDep, ctx: CtxDep, before: int | None = None):
-    return await s.user_posts(ctx, user, uid, before)
+async def person_posts(
+    uid: int, user: UserDep, ctx: CtxDep, before: int | None = None, archived: bool = False
+):
+    return await s.user_posts(ctx, user, uid, before, archived)
+
+
+@router.get(f"{P}/people/{{uid}}/highlights", dependencies=ON)
+async def person_highlights(uid: int, user: UserDep, ctx: CtxDep):
+    return await s.highlights(ctx, user, uid)
 
 
 @router.get(f"{P}/people/{{uid}}/{{which}}", dependencies=ON)
@@ -360,6 +375,26 @@ async def like_comment(cid: int, user: UserDep, ctx: CtxDep):
 @router.delete(f"{P}/comments/{{cid}}/like", dependencies=ON)
 async def unlike_comment(cid: int, user: UserDep, ctx: CtxDep):
     return await s.like(ctx, user, "comment", cid, False)
+
+
+@router.get(f"{P}/stories/archive", dependencies=ON)
+async def story_archive(user: UserDep, ctx: CtxDep):
+    return await s.story_archive(ctx, user)
+
+
+@router.post(f"{P}/highlights", dependencies=ON)
+async def new_highlight(body: HighlightIn, user: UserDep, ctx: CtxDep):
+    return await s.save_highlight(ctx, user, body.model_dump())
+
+
+@router.patch(f"{P}/highlights/{{hid}}", dependencies=ON)
+async def edit_highlight(hid: int, body: HighlightIn, user: UserDep, ctx: CtxDep):
+    return await s.save_highlight(ctx, user, _clean(body), hid)
+
+
+@router.delete(f"{P}/highlights/{{hid}}", dependencies=ON)
+async def delete_highlight(hid: int, user: UserDep, ctx: CtxDep):
+    return await s.delete_highlight(ctx, user, hid)
 
 
 @router.get(f"{P}/stories", dependencies=ON)

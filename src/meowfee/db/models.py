@@ -29,7 +29,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from meowfee.core.time import utcnow
 
-from .base import Base, BigId
+from .base import Base, BigId, JSONType
 
 TS = DateTime(timezone=True)
 
@@ -477,6 +477,7 @@ class SocialPost(Base):
     comment_count: Mapped[int] = mapped_column(Integer, default=0)
     repost_count: Mapped[int] = mapped_column(Integer, default=0)
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # only you see it
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow, index=True)
     edited_at: Mapped[datetime | None] = mapped_column(TS)
     expires_at: Mapped[datetime | None] = mapped_column(TS)
@@ -532,6 +533,20 @@ class SocialPollVote(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     option: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class SocialHighlight(Base):
+    """A story highlight on a profile: stories kept after their 24 hours, under a title."""
+
+    __tablename__ = "social_highlights"
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(30))
+    stories: Mapped[list[int]] = mapped_column(JSONType, default=list)  # story post ids, in order
+    cover: Mapped[int | None] = mapped_column(BigId)  # the story whose picture is the cover
+    position: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 

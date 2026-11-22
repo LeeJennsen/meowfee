@@ -228,6 +228,26 @@ html.c-noscroll, html.c-noscroll body { overflow: hidden; }
 .c-sfoot input { flex: 1; background: rgb(255 255 255 / .12); color: #fff; border-color: rgb(255 255 255 / .3); }
 .c-sfoot .btn.ghost { color: #fff; }
 
+/* highlights (story circles on a profile) and picking stories for one */
+.c-storyslot:empty { display: none; }
+.c-highlights { padding-top: 10px; }
+.c-hlring { width: 64px; height: 64px; padding: 3px; display: grid; place-items: center; overflow: hidden; background: var(--rule); }
+.c-hlring img, .c-hlring video { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 3px solid var(--paper); display: block; }
+.c-hlring .k-icon, .c-hlring svg { width: 24px; height: 24px; color: var(--ink-soft); }
+.c-hlnew { background: none; border: 1.5px dashed var(--rule); }
+.c-hlpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 46vh; overflow-y: auto; padding: 2px; }
+.c-hlthumb { position: relative; aspect-ratio: 9 / 16; padding: 0; border: 2px solid transparent; border-radius: 12px; overflow: hidden; background: var(--paper-2); cursor: pointer; }
+.c-hlthumb img, .c-hlthumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.c-hlthumb small { position: absolute; left: 6px; bottom: 4px; color: #fff; font-size: .7rem; font-weight: 700; text-shadow: 0 1px 3px rgb(0 0 0 / .7); }
+.c-hlthumb.on { border-color: var(--me); }
+.c-hlnum { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--me); color: var(--on-me, #fff); font-size: .75rem; }
+
+/* who can see a post, and archived posts */
+.c-aud { flex: none; font-size: .85rem; opacity: .75; }
+.c-flair.c-arch { background: var(--paper-2); }
+.c-archrow { align-items: flex-start; gap: 10px; }
+.c-archrow input { margin-top: 4px; flex: none; }
+
 /* profiles */
 .c-profile .c-phead { display: flex; gap: 14px; align-items: center; }
 .c-profile h2 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }

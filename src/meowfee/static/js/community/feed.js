@@ -8,6 +8,7 @@ import { h, fail } from "../core.js";
 import { empty, glyph, segmented } from "../ui/kit.js";
 import { S, BASE, FLAIRS, sapi, avatar } from "./shared.js";
 import { postCard, composer, theater, feedHref } from "./posts.js";
+import { storiesRow } from "./stories.js";
 
 const TABS = [["trending", "Trending"], ["latest", "Latest"], ["saved", "Saved"]];
 
@@ -98,7 +99,11 @@ export function hubPage() {
   io.observe(sentinel);
   drawTabs(); drawFlairs(); load();
 
+  const stories = h("div.c-storyslot");
+  const drawStories = () => storiesRow(drawStories).then((row) => stories.replaceChildren(row || "")).catch(() => {});
+  drawStories();
   const nodes = [
+    stories,
     h("div.c-hubtop",
       h("div.c-searchbar", glyph("search"), input, clear),
       tags),

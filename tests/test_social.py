@@ -114,23 +114,35 @@ def test_private_accounts_approve_followers_and_hide_posts():
     assert other[0].get(f"/api/social/people/{star[2]}").json()["relation"]["following"] == "accepted"
 
 
-def test_community_posts_are_public_to_everyone():
-    """The visibility bug: posts only reached friends and followers. Every post is public now."""
-    a, friend, stranger = member("svisa"), member("svisf"), member("svisx")
-    befriend(a, friend)
+def test_community_posts_reach_everyone_or_followers():
+    """The visibility bug: public posts only reached friends and followers. Now every public
+    post is in the hub for everyone, and followers-only posts reach followers."""
+    a, follower, stranger = member("svisa"), member("svisfo"), member("svisx")
+    follower[0].post(f"/api/social/follow/{a[1]}/follow", headers=H)
     pub = post(a[0], "pub")
-    old_friends_only = post(a[0], "fri", visibility="friends")  # an old client's choice is ignored
-    assert old_friends_only["visibility"] == "public"
+    fol = post(a[0], "fol", visibility="followers")
+    old = post(a[0], "old friends-only", visibility="friends")  # an old client: means followers now
+    assert old["visibility"] == "followers"
 
     def sees(c):
         return {x["id"] for x in c.get(f"/api/social/people/{a[1]}/posts").json()["posts"]}
 
-    assert sees(friend[0]) == sees(stranger[0]) == {pub["id"], old_friends_only["id"]}
-    for tab in ("trending", "latest"):
-        hub = {x["id"] for x in stranger[0].get(f"/api/social/community?tab={tab}").json()["posts"]}
-        assert {pub["id"], old_friends_only["id"]} <= hub
-    explore = {x["id"] for x in stranger[0].get("/api/social/explore?q=pub").json()["posts"]}
-    assert pub["id"] in explore
+    def hub(c, tab="latest"):
+        return {x["id"] for x in c.get(f"/api/social/community?tab={tab}").json()["posts"]}
+
+    assert sees(follower[0]) == {pub["id"], fol["id"], old["id"]}
+    assert sees(stranger[0]) == {pub["id"]}
+    assert {pub["id"], fol["id"]} <= hub(follower[0]) and {pub["id"], fol["id"]} <= hub(
+        follower[0], "trending"
+    )
+    assert pub["id"] in hub(stranger[0]) and fol["id"] not in hub(stranger[0])
+    # Change who can see a post afterwards.
+    a[0].patch(f"/api/social/posts/{fol['id']}", json={"visibility": "public"}, headers=H)
+    assert fol["id"] in hub(stranger[0])
+    assert (
+        a[0].patch(f"/api/social/posts/{fol['id']}", json={"visibility": "secret"}, headers=H).status_code
+        == 400
+    )
     assert (
         stranger[0]
         .post("/api/social/posts", json={"text": "x", "visibility": "secret"}, headers=H)
@@ -138,6 +150,67 @@ def test_community_posts_are_public_to_everyone():
         == 400
     )
     assert stranger[0].post("/api/social/posts", json={"text": ""}, headers=H).status_code == 400
+
+
+def test_archiving_hides_a_post_from_everyone_but_you():
+    a, b = member("sarca"), member("sarcb")
+    p = post(a[0], "a memory", files=[{"id": upload(a[0])["id"]}])
+    url = p["files"][0]["url"]
+    assert a[0].patch(f"/api/social/posts/{p['id']}", json={"archived": True}, headers=H).json()["archived"]
+    assert b[0].get(f"/api/social/posts/{p['id']}").status_code == 404
+    assert b[0].get(url).status_code == 404
+    assert p["id"] not in {x["id"] for x in b[0].get("/api/social/community?tab=latest").json()["posts"]}
+    assert p["id"] not in {x["id"] for x in a[0].get(f"/api/social/people/{a[1]}/posts").json()["posts"]}
+    archive = a[0].get(f"/api/social/people/{a[1]}/posts?archived=true").json()["posts"]
+    assert [x["id"] for x in archive] == [p["id"]]
+    assert b[0].get(f"/api/social/people/{a[1]}/posts?archived=true").status_code == 403
+    a[0].patch(f"/api/social/posts/{p['id']}", json={"archived": False}, headers=H)
+    assert b[0].get(f"/api/social/posts/{p['id']}").status_code == 200
+
+
+def test_highlights_keep_stories_after_a_day(monkeypatch):
+    a, fan, other = member("shla"), member("shlb"), member("shlc")
+    fan[0].post(f"/api/social/follow/{a[1]}/follow", headers=H)
+    s1 = post(a[0], "beach", kind="story", files=[{"id": upload(a[0], "story")["id"]}], visibility="public")
+    s2 = post(a[0], "sunset", kind="story", files=[{"id": upload(a[0], "story")["id"]}], visibility="public")
+    assert [x["id"] for x in a[0].get("/api/social/stories/archive").json()] == [s2["id"], s1["id"]]
+    assert (
+        a[0].post("/api/social/highlights", json={"title": "", "stories": [s1["id"]]}, headers=H).status_code
+        == 400
+    )
+    assert (
+        other[0]
+        .post("/api/social/highlights", json={"title": "x", "stories": [s1["id"]]}, headers=H)
+        .status_code
+        == 400
+    )
+    hl = (
+        a[0]
+        .post(
+            "/api/social/highlights",
+            json={"title": "Langkawi", "stories": [s1["id"], s2["id"]], "cover": s2["id"]},
+            headers=H,
+        )
+        .json()
+    )
+    assert (
+        hl["title"] == "Langkawi" and [x["id"] for x in hl["stories"]] == [s1["id"], s2["id"]] and hl["cover"]
+    )
+    # A day later: the stories are gone from the rings but stay in the highlight.
+    later = social.utcnow() + timedelta(hours=25)
+    monkeypatch.setattr(social, "utcnow", lambda: later)
+    assert fan[0].get("/api/social/stories").json() == []
+    got = fan[0].get(f"/api/social/people/{a[1]}/highlights").json()
+    assert [x["id"] for x in got[0]["stories"]] == [s1["id"], s2["id"]]
+    assert fan[0].get(got[0]["stories"][0]["files"][0]["url"]).status_code == 200
+    # Taking a story out of every highlight lets it expire again.
+    a[0].patch(f"/api/social/highlights/{hl['id']}", json={"stories": [s2["id"]]}, headers=H)
+    assert fan[0].get(f"/api/social/posts/{s1['id']}").status_code == 404
+    assert fan[0].get(f"/api/social/posts/{s2['id']}").status_code == 200
+    assert fan[0].delete(f"/api/social/highlights/{hl['id']}", headers=H).status_code == 404
+    a[0].delete(f"/api/social/highlights/{hl['id']}", headers=H)
+    assert fan[0].get(f"/api/social/people/{a[1]}/highlights").json() == []
+    assert fan[0].get(f"/api/social/posts/{s2['id']}").status_code == 404
 
 
 def test_post_engine_reactions_saves_polls_flairs_search_and_threads():

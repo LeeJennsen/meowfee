@@ -37,6 +37,7 @@ from meowfee.db import (
     SocialComment,
     SocialFollow,
     SocialFriend,
+    SocialHighlight,
     SocialLike,
     SocialMedia,
     SocialMessage,
@@ -64,6 +65,8 @@ from .messages import (
 )
 
 VISIBILITY = ("public", "followers", "friends")
+AUDIENCE = ("public", "followers")  # who a new post is for: everyone, or only your followers
+MAX_HIGHLIGHTS = 50
 REASONS = ("spam", "harassment", "hate", "nudity", "violence", "scam", "self_harm", "other")
 STORY_HOURS = 24
 EDIT_MINUTES = 15
@@ -285,9 +288,14 @@ def can_see(v: Viewer, post: SocialPost, author_prof: SocialProfile | None) -> b
         return False
     if post.user_id == v.id:
         return True
-    if post.user_id in v.blocked:
+    if post.user_id in v.blocked or post.archived:
         return False
-    if post.kind == "story" and post.expires_at is not None and _aware(post.expires_at) <= utcnow():
+    if (
+        post.kind == "story"
+        and post.expires_at is not None
+        and _aware(post.expires_at) <= utcnow()
+        and not (post.media or {}).get("hl")  # kept in a highlight
+    ):
         return False
     close = post.user_id in v.friends
     follows = close or post.user_id in v.following
@@ -436,6 +444,7 @@ async def leave(ctx: Ctx, user: User) -> dict[str, Any]:
     for stmt in (
         delete(SocialLike).where(SocialLike.user_id == uid),
         delete(SocialSave).where(SocialSave.user_id == uid),
+        delete(SocialHighlight).where(SocialHighlight.user_id == uid),
         delete(SocialPollVote).where(SocialPollVote.user_id == uid),
         delete(SocialLike).where(SocialLike.target == "post", SocialLike.target_id.in_(post_ids or [-1])),
         delete(SocialComment).where(SocialComment.user_id == uid),
@@ -1089,7 +1098,7 @@ async def _posts_out(ctx: Ctx, v: Viewer, posts: list[SocialPost]) -> list[dict[
             "likes": p.like_count, "comments": p.comment_count, "reposts": p.repost_count,
             "reactions": {e: n for e, n in (p.reactions or {}).items() if n > 0}, "reaction": mine_r.get(p.id),
             "liked": p.id in mine_r, "saved": p.id in saved, "reposted": p.id in reposted, "mine": p.user_id == v.id,
-            "flair": p.flair, "link": (p.media or {}).get("link"),
+            "flair": p.flair, "link": (p.media or {}).get("link"), "archived": bool(p.archived),
             "poll": {**p.poll, "mine": voted.get(p.id)} if p.poll else None,
             "at": epoch(p.created_at), "edited": epoch(p.edited_at), "expires": epoch(p.expires_at),
         }  # fmt: skip
@@ -1178,8 +1187,8 @@ async def create_post(ctx: Ctx, user: User, body: dict[str, Any]) -> dict[str, A
     vis = body.get("visibility") or "public"
     if vis not in VISIBILITY:
         raise BadRequest("Choose who can see it")
-    if kind != "story":
-        vis = "public"  # the community is public: every post is for everyone
+    if vis == "friends":  # friends live in Together now: "friends" means your followers
+        vis = "followers"
     flair = body.get("flair") or None
     if flair is not None and flair not in FLAIRS:
         raise BadRequest("Pick one of the topics")
@@ -1266,10 +1275,12 @@ async def edit_post(ctx: Ctx, user: User, post_id: int, body: dict[str, Any]) ->
         if not p.text and not (p.media or {}).get("files") and not p.repost_of:
             raise BadRequest("A post can't be empty")
         p.edited_at = utcnow()
-    if "visibility" in body and p.kind == "story":
-        if body["visibility"] not in VISIBILITY:
+    if "visibility" in body:
+        if body["visibility"] not in AUDIENCE:
             raise BadRequest("Choose who can see it")
         p.visibility = body["visibility"]
+    if "archived" in body and p.kind != "story":
+        p.archived = bool(body["archived"])
     if "flair" in body and p.kind != "story":
         if body["flair"] and body["flair"] not in FLAIRS:
             raise BadRequest("Pick one of the topics")
@@ -1404,8 +1415,11 @@ def _public_posts(v: Viewer):
         .where(
             SocialPost.kind.in_(FEED_KINDS),
             SocialPost.deleted.is_(False),
-            SocialPost.visibility == "public",
-            SocialProfile.private.is_(False),
+            SocialPost.archived.is_(False),
+            or_(
+                and_(SocialPost.visibility == "public", SocialProfile.private.is_(False)),
+                SocialPost.user_id.in_({v.id, *v.following, *v.friends}),
+            ),
             User.disabled.is_(False),
             SocialPost.user_id.not_in(v.blocked or {-1}),
         )
@@ -1535,13 +1549,21 @@ async def topics(ctx: Ctx, user: User, days: int = 30) -> list[dict[str, Any]]:
     return [{"topic": t, "count": n} for t, n in top]
 
 
-async def user_posts(ctx: Ctx, user: User, other: int, before: int | None = None) -> dict[str, Any]:
+async def user_posts(
+    ctx: Ctx, user: User, other: int, before: int | None = None, archived: bool = False
+) -> dict[str, Any]:
+    """Someone's posts, or (yours only) the posts you archived."""
     v = await viewer(ctx, user)
     _, p = await _member(ctx, v, other)
+    if archived and other != v.id:
+        raise Forbidden("Only you can see your archive")
     if other != v.id and p.private and other not in v.friends and other not in v.following:
         return {"posts": [], "next": None, "private": True}
     q = select(SocialPost).where(
-        SocialPost.kind.in_(FEED_KINDS), SocialPost.deleted.is_(False), SocialPost.user_id == other
+        SocialPost.kind.in_(FEED_KINDS),
+        SocialPost.deleted.is_(False),
+        SocialPost.user_id == other,
+        SocialPost.archived.is_(archived),
     )
     return await _page(ctx, v, q, before)
 
@@ -1793,6 +1815,136 @@ async def stories(ctx: Ctx, user: User) -> list[dict[str, Any]]:
         g["unseen"] += 0 if p["seen"] else 1
         g["stories"].append(p)
     return sorted(groups.values(), key=lambda g: (not g["mine"], g["unseen"] == 0, -g["stories"][-1]["at"]))
+
+
+async def story_archive(ctx: Ctx, user: User) -> list[dict[str, Any]]:
+    """All your stories, old ones too (only you see this): pick from them for highlights."""
+    v = await viewer(ctx, user)
+    rows = list(
+        await ctx.db.scalars(
+            select(SocialPost)
+            .where(SocialPost.kind == "story", SocialPost.deleted.is_(False), SocialPost.user_id == v.id)
+            .order_by(SocialPost.id.desc())
+            .limit(300)
+        )
+    )
+    return await _posts_out(ctx, v, rows)
+
+
+async def _mark_highlighted(ctx: Ctx, uid: int, ids: set[int]) -> None:
+    """Stories in any of your highlights stay visible after 24 hours; others don't."""
+    keep: set[int] = set()
+    for hl in await ctx.db.scalars(select(SocialHighlight).where(SocialHighlight.user_id == uid)):
+        keep |= {int(i) for i in hl.stories or []}
+    for st in await ctx.db.scalars(
+        select(SocialPost).where(SocialPost.id.in_(ids or {-1}), SocialPost.user_id == uid)
+    ):
+        on = st.id in keep
+        if bool((st.media or {}).get("hl")) != on:
+            media = {k: val for k, val in (st.media or {}).items() if k != "hl"}
+            st.media = {**media, "hl": True} if on else media
+
+
+async def _highlight_out(ctx: Ctx, v: Viewer, hl: SocialHighlight) -> dict[str, Any] | None:
+    rows = {
+        p.id: p for p in await ctx.db.scalars(select(SocialPost).where(SocialPost.id.in_(hl.stories or [-1])))
+    }
+    ordered = [rows[i] for i in hl.stories or [] if i in rows and not rows[i].deleted]
+    stories = await _posts_out(ctx, v, ordered)
+    if not stories:
+        return None if hl.user_id != v.id else {"id": hl.id, "title": hl.title, "cover": None, "stories": []}
+    cover = next((s for s in stories if s["id"] == hl.cover), stories[0])
+    f = (cover.get("files") or [{}])[0]
+    for st in stories:
+        st["seen"] = True
+    return {
+        "id": hl.id,
+        "title": hl.title,
+        "cover": f.get("url"),
+        "cover_type": f.get("type"),
+        "stories": stories,
+    }
+
+
+async def highlights(ctx: Ctx, user: User, other: int) -> list[dict[str, Any]]:
+    v = await viewer(ctx, user)
+    _, prof = await _member(ctx, v, other)
+    if other != v.id and prof.private and other not in v.friends and other not in v.following:
+        return []
+    rows = await ctx.db.scalars(
+        select(SocialHighlight)
+        .where(SocialHighlight.user_id == other)
+        .order_by(SocialHighlight.position, SocialHighlight.id)
+    )
+    out = [await _highlight_out(ctx, v, hl) for hl in rows]
+    return [x for x in out if x is not None]
+
+
+async def _own_stories(ctx: Ctx, v: Viewer, ids: list[Any]) -> list[int]:
+    clean = list(dict.fromkeys(int(i) for i in ids or []))[:100]
+    if not clean:
+        raise BadRequest("Pick at least one story")
+    mine = set(
+        await ctx.db.scalars(
+            select(SocialPost.id).where(
+                SocialPost.id.in_(clean),
+                SocialPost.user_id == v.id,
+                SocialPost.kind == "story",
+                SocialPost.deleted.is_(False),
+            )
+        )
+    )
+    if len(mine) != len(clean):
+        raise BadRequest("Only your own stories can go in your highlights")
+    return clean
+
+
+async def save_highlight(
+    ctx: Ctx, user: User, body: dict[str, Any], highlight_id: int | None = None
+) -> dict[str, Any]:
+    """Make a highlight, or change its title, stories or cover."""
+    v = await viewer(ctx, user)
+    if highlight_id is None:
+        count = await ctx.db.scalar(select(func.count()).where(SocialHighlight.user_id == v.id))
+        if (count or 0) >= MAX_HIGHLIGHTS:
+            raise BadRequest(f"Up to {MAX_HIGHLIGHTS} highlights")
+        hl = SocialHighlight(user_id=v.id, title="", stories=[], position=count or 0)
+        ctx.db.add(hl)
+    else:
+        hl = await ctx.db.get(SocialHighlight, highlight_id)
+        if hl is None or hl.user_id != v.id:
+            raise NotFound("No such highlight")
+    before = {int(i) for i in hl.stories or []}
+    if "title" in body or highlight_id is None:
+        title = " ".join(str(body.get("title") or "").split())[:30]
+        if not title:
+            raise BadRequest("Give the highlight a name")
+        hl.title = title
+    if "stories" in body or highlight_id is None:
+        hl.stories = await _own_stories(ctx, v, body.get("stories"))
+    if body.get("cover") is not None:
+        if int(body["cover"]) not in (hl.stories or []):
+            raise BadRequest("The cover must be one of the highlight's stories")
+        hl.cover = int(body["cover"])
+    elif hl.cover not in (hl.stories or []):
+        hl.cover = None
+    await ctx.db.flush()
+    await _mark_highlighted(ctx, v.id, before | set(hl.stories or []))
+    await ctx.db.commit()
+    return await _highlight_out(ctx, v, hl) or {}
+
+
+async def delete_highlight(ctx: Ctx, user: User, highlight_id: int) -> dict[str, Any]:
+    v = await viewer(ctx, user)
+    hl = await ctx.db.get(SocialHighlight, highlight_id)
+    if hl is None or hl.user_id != v.id:
+        raise NotFound("No such highlight")
+    ids = {int(i) for i in hl.stories or []}
+    await ctx.db.delete(hl)
+    await ctx.db.flush()
+    await _mark_highlighted(ctx, v.id, ids)
+    await ctx.db.commit()
+    return {"deleted": True}
 
 
 async def view_story(ctx: Ctx, user: User, story_id: int) -> dict[str, Any]:

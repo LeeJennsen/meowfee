@@ -16,6 +16,7 @@ import { toolPage, sectionKey, setToolBase, card, list, row, empty, button, stat
 import { S, BASE, CHATS, chatHref, sapi, post, del, patchSocial, loadMe, setUnread, refreshUnread, avatar, nameOf, handle, personRow, rich, when, upload, pickFile, personMenu, report } from "./shared.js";
 import { postCard, composer, postPage, theater } from "./posts.js";
 import { hubPage } from "./feed.js";
+import { highlightsRow } from "./stories.js";
 
 const TOOL = "community";
 setToolBase(TOOL, BASE);
@@ -193,14 +194,28 @@ async function profilePage(username, redraw) {
     h("div.c-pacts", buttons),
     !pr.me && pr.message_is_request && !rel.blocked ? h("small.muted", "Your message will arrive as a request.") : null);
   if (!pr.can_see_posts) return [head, empty({ icon: "lock", title: "This account is private", text: "Follow them to see their posts." })];
-  const r = await sapi(`/people/${p.id}/posts`);
-  const box = h("div.c-feed", ...r.posts.map((x) => postCard(x, { onOpenMedia: (pp, i) => theater(r.posts, r.posts.indexOf(pp), i) })));
-  let next = r.next;
-  const more = h("div.center");
-  const drawMore = () => more.replaceChildren(next ? button("Show more", async () => { const rr = await sapi(`/people/${p.id}/posts?before=${next}`); rr.posts.forEach((x) => box.append(postCard(x))); next = rr.next; drawMore(); }, { icon: "clock" }) : "");
-  drawMore();
-  return [head, pr.me ? h("button.c-compose-cta", { type: "button", onclick: () => composer({ onPosted: redraw }) }, avatar(S.me), h("span", "Share something"), glyph("photos")) : null,
-    r.posts.length ? box : empty({ icon: "photos", title: "No posts yet", text: pr.me ? "Your posts show up here." : "" }), more];
+  const highlights = await highlightsRow(p, pr.me, redraw);
+  // Your own profile has an Archive: posts you hid from everyone.
+  let tab = "posts";
+  const box = h("div.c-feed"), more = h("div.center"), holder = h("div");
+  const show = async () => {
+    const arch = tab === "archive" ? "&archived=true" : "";
+    const r = await sapi(`/people/${p.id}/posts?${arch.slice(1)}`);
+    const posts = [...r.posts];
+    const card_ = (x) => postCard(x, { onOpenMedia: (pp, i) => theater(posts, posts.indexOf(pp), i), onChange: (np) => { if (!np) posts.splice(posts.indexOf(x), 1); } });
+    box.replaceChildren(...posts.map(card_));
+    let next = r.next;
+    const drawMore = () => more.replaceChildren(next ? button("Show more", async () => { const rr = await sapi(`/people/${p.id}/posts?before=${next}${arch}`); posts.push(...rr.posts); rr.posts.forEach((x) => box.append(card_(x))); next = rr.next; drawMore(); }, { icon: "clock" }) : "");
+    drawMore();
+    holder.replaceChildren(posts.length ? box : tab === "archive"
+      ? empty({ icon: "download", title: "Nothing archived", text: "Archive a post from its ⋯ menu to hide it from everyone. It waits here, and you can bring it back." })
+      : empty({ icon: "photos", title: "No posts yet", text: pr.me ? "Your posts show up here." : "" }));
+  };
+  await show();
+  return [head, highlights,
+    pr.me ? h("button.c-compose-cta", { type: "button", onclick: () => composer({ onPosted: redraw }) }, avatar(S.me), h("span", "Share something"), glyph("photos")) : null,
+    pr.me ? segmented([["posts", "Posts"], ["archive", "Archive"]], tab, (k) => { tab = k; show().catch(fail); }, { label: "Your posts", small: true }) : null,
+    holder, more];
 }
 
 function shareProfile(p) {
@@ -241,10 +256,8 @@ async function settingsPage(redraw) {
     return h("li", h("div.grow", h("b", title), h("br"), h("small.muted", sub)), h("label.switch", i, h("span")));
   };
   return [
-    me.private ? card({ title: "Your account is private", icon: "lock", tone: "warn" },
-      h("p.muted", "Community posts are public now, but yours are still only shown to your followers. Make your account public so everyone can see them."),
-      button("Make my posts public", async () => { try { await patchSocial("/me", { private: false }); await loadMe(true); toast("Your posts are public"); redraw(); } catch (e) { fail(e); } }, { icon: "globe", kind: "" })) : null,
     card({ title: "Privacy", icon: "lock" }, h("ul.list",
+      toggle(me.private, "Private account", "People must ask to follow you, and only your followers see your posts, stories and highlights. Off: each post's own setting (Everyone or Followers) decides.", (v) => ({ private: v })),
       toggle(me.searchable, "Let people find me by name", "Off: only someone who knows your exact username can find you.", (v) => ({ searchable: v }))),
       h("div.theme-group", "Who can message you directly"),
       segmented([["friends", "Friends"], ["everyone", "Everyone"]], me.dm, async (k) => { try { await patchSocial("/me", { dm: k }); await loadMe(true); toast("Saved"); } catch (e) { fail(e); } }, { label: "Who can message you", small: true }),
