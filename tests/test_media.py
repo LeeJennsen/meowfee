@@ -450,3 +450,31 @@ def test_too_big_uploads_say_both_sizes(client):
     finally:
         s.max_video_mb, s.max_upload_mb = old, old_photo
     assert c.get("/api/me").json()["features"]["limits"]["video_mb"] == old
+
+
+def test_real_sized_uploads_are_not_caught_by_the_json_limit(client, settings):
+    """A video over 1 MB used to be refused as "Request is too large" before its own limit."""
+    c = user("bigclip")
+    c.post("/api/couple", headers=H)
+    mp4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * (3 * 1024 * 1024)
+    assert c.post("/api/photos", content=mp4, headers={**H, "content-type": "video/mp4"}).status_code == 200
+    s = client.app.state.settings
+    was = s.community
+    s.community = True
+    try:
+        c.post("/api/social/join", json={"accept": True}, headers=H)
+        r = c.post("/api/social/upload?kind=post", content=mp4, headers={**H, "content-type": "video/mp4"})
+        assert r.status_code == 200, r.text
+    finally:
+        s.community = was
+    big = b"hello world, " * 300_000  # ~3.9 MB, through the converter's Compress
+    assert compress(c, big, "low", "notes.txt").status_code == 200
+    # big JSON is still refused early
+    assert (
+        c.post(
+            "/api/social/posts",
+            content=b'{"text": "' + b"x" * 2_000_000 + b'"}',
+            headers={**H, "content-type": "application/json"},
+        ).status_code
+        == 413
+    )

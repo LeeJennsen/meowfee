@@ -50,7 +50,7 @@ services:
       MEOWFEE_ADMINS: ${MEOWFEE_ADMINS:-}   # comma-separated usernames with the admin role
       MEOWFEE_LOG_LEVEL: ${MEOWFEE_LOG_LEVEL:-INFO}
       MEOWFEE_MAX_UPLOAD_MB: ${MEOWFEE_MAX_UPLOAD_MB:-8}
-      MEOWFEE_MAX_VIDEO_MB: ${MEOWFEE_MAX_VIDEO_MB:-40}   # videos: posts, stories, Photos, chat
+      MEOWFEE_MAX_VIDEO_MB: ${MEOWFEE_MAX_VIDEO_MB:-100}   # videos: posts, stories, Photos, chat
       MEOWFEE_MAX_FILE_MB: ${MEOWFEE_MAX_FILE_MB:-25}
       MEOWFEE_PUSH_CONTACT: ${MEOWFEE_PUSH_CONTACT:-mailto:admin@localhost}
       MEOWFEE_GIF_PROVIDER: ${MEOWFEE_GIF_PROVIDER:-klipy}

@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     max_upload_mb: int = 8
     max_file_mb: int = Field(default=25, description="Largest chat attachment (voice, document)")
     max_video_mb: int = Field(
-        default=40,
+        default=100,
         description="Largest video (community posts and stories, Photos, chat). Keep the proxy's body limit above it",
     )
     gif_provider: Literal["klipy", "giphy"] = Field(default="klipy", description="GIF search provider")

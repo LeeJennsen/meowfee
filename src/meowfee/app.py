@@ -217,17 +217,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def _request_context(request: Request, call_next):
-        # Refuse oversized JSON bodies early (uploads have their own, larger limits).
-        if request.method in ("POST", "PUT", "PATCH") and not request.url.path.startswith(
-            (
-                "/api/photos",
-                "/api/me/picture",
-                "/api/chat/files",
-                "/api/finance/import",
-                "/api/finance/receipt",
-                "/api/finance/statement",
-                "/api/media/convert",
-                "/hooks/email",
+        # Refuse oversized JSON / form bodies early. File uploads (raw bytes or multipart:
+        # photos, videos, the media converter…) are never caught here: each upload route has
+        # its own, larger limit and says how big the file was.
+        ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        if (
+            request.method in ("POST", "PUT", "PATCH")
+            and ctype in ("application/json", "application/x-www-form-urlencoded")
+            and not request.url.path.startswith(
+                ("/hooks/email", "/api/finance/import", "/api/finance/statement")
             )
         ):
             size = request.headers.get("content-length")

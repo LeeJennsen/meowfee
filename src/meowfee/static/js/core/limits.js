@@ -3,7 +3,7 @@
 import { store } from "./store.js";
 
 const MB = 1024 * 1024;
-const DEFAULTS = { photo_mb: 8, video_mb: 40, file_mb: 25 };
+const DEFAULTS = { photo_mb: 8, video_mb: 100, file_mb: 25 };
 export const limits = () => ({ ...DEFAULTS, ...(store.features?.limits || {}) });
 
 /** The limit (MB) for a file: videos have their own; `kind` "file" is a chat attachment. */
