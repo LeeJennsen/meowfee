@@ -122,7 +122,7 @@ export const TOOL_GROUPS = [
   ["Shared plans & money", ["budget", "lists", "habits", "wishes"]],
   ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Journal & mood", ["diary", "memos", "moods", "calm"]],
-  ["Daily helpers", ["weather", "news", "media", "outfit", "alarms", "calc"]],
+  ["Daily helpers", ["apps", "devices", "weather", "news", "media", "outfit", "alarms", "calc"]],
   ["Learn & enjoy", ["library", "facts", "learn", "voice"]],
 ];
 const SOLO_GROUPS = [
@@ -130,7 +130,7 @@ const SOLO_GROUPS = [
   ["Health & body", ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"]],
   ["Journal & mood", ["diary", "memos", "moods", "calm"]],
   ["Memories", ["story", "photos", "letters", "family", "wishes", "insights"]],
-  ["Daily helpers", ["weather", "news", "media", "outfit", "alarms", "calc"]],
+  ["Daily helpers", ["apps", "devices", "weather", "news", "media", "outfit", "alarms", "calc"]],
   ["Learn & enjoy", ["library", "facts", "learn", "voice"]],
 ];
 export const toolGroups = () => (single() ? SOLO_GROUPS : TOOL_GROUPS);
