@@ -15,16 +15,16 @@ export const KIND_META = {
   sleep: { icon: "😴", label: "Sleep", route: "wellbeing/sleep", verb: "logged sleep" },
   weight: { icon: "⚖️", label: "Weight", route: "wellbeing/weight", verb: "logged weight" },
   mood: { icon: "🌈", label: "Moods", route: "wellbeing/moods", verb: "checked in" },
-  countdown: { icon: "⏳", label: "Countdowns", route: "plans/countdowns", verb: "started a countdown" },
-  diary: { icon: "📔", label: "Diary", route: "plans/diary", verb: "wrote in the diary" },
-  memo: { icon: "🗒️", label: "Memos", route: "plans/memos", verb: "left a memo" },
+  countdown: { icon: "⏳", label: "Countdowns", route: "plans/calendar/countdowns", verb: "started a countdown" },
+  diary: { icon: "📔", label: "Diary", route: "plans/notes/diary", verb: "wrote in the diary" },
+  memo: { icon: "🗒️", label: "Memos", route: "plans/notes/memos", verb: "left a memo" },
   list: { icon: "✅", label: "Lists", route: "plans/lists", verb: "updated a list" },
-  letter: { icon: "💌", label: "Letters", route: "plans/letters", verb: "wrote you a letter" },
+  letter: { icon: "💌", label: "Letters", route: "plans/memories/letters", verb: "wrote you a letter" },
   habit: { icon: "🔥", label: "Habits", route: "wellbeing/habits", verb: "updated a habit" },
-  wish: { icon: "🎁", label: "Wishlist", route: "plans/wishes", verb: "added a wish" },
+  wish: { icon: "🎁", label: "Wishlist", route: "plans/lists/wishes", verb: "added a wish" },
   answer: { icon: "💭", label: "Questions", route: "home", verb: "answered today's question" },
-  photo: { icon: "📸", label: "Photos", route: "plans/photos", verb: "added a photo" },
-  moment: { icon: "💞", label: "Our story", route: "plans/story", verb: "added to your story" },
+  photo: { icon: "📸", label: "Photos", route: "plans/memories/photos", verb: "added a photo" },
+  moment: { icon: "💞", label: "Our story", route: "plans/memories", verb: "added to your story" },
 };
 
 export const metaOf = (kind) => KIND_META[kind] || { icon: "•", label: kind, route: "tools", verb: "added something" };

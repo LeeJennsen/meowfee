@@ -96,7 +96,7 @@ function cafeHero() {
   const n = h("span.n", reducedMotion() ? String(info.days) : "0");
   const el = h("section.cafe", { "aria-label": `${info.days} ${info.label}` },
     h("span.cafe-hint", "Drag to spin, tap a heart, tap the cup to say hi"),
-    h("a.cafe-days", { href: "#/plans/story", title: us("Open our story", "Open my story") }, n, h("span.l", info.label)));
+    h("a.cafe-days", { href: "#/plans/memories", title: us("Open our story", "Open my story") }, n, h("span.l", info.label)));
   if (!reducedMotion()) {
     const start = performance.now() + 300, dur = 1200;
     const tick = (t) => {

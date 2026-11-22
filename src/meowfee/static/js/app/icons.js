@@ -268,7 +268,7 @@ export const ICON_EMOJI = {
 PATHS.finance = PATHS.budget;   // Finance in the menu uses the tool's drawing
 export const ICON_NAMES = Object.keys(PATHS);
 // The main sections reuse existing drawings.
-Object.assign(PATHS, { today: PATHS.sun, together: PATHS.heart, wellbeing: PATHS.moods, plans: PATHS.life, tools: PATHS.grid });
+Object.assign(PATHS, { today: PATHS.sun, together: PATHS.heart, wellbeing: PATHS.moods, plans: PATHS.life, tools: PATHS.grid, notes: PATHS.diary || PATHS.memos, memories: PATHS.story || PATHS.photos });
 export const hasIcon = (name) => Object.hasOwn(PATHS, name);
 
 function svg(name, filled) {

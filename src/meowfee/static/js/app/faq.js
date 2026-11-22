@@ -80,9 +80,9 @@ export const FAQ = [
   ]],
   ["More Life tools", "🗓️", [
     ["Calendar, Countdowns and reminders?", "Calendar holds your plans, including repeating ones; give a plan “Remind me” to get a notification. Countdowns count the days to a date you're looking forward to. Dates from memos, lists, goals and letters also show under “Reminders & due dates”.", "#/plans/calendar"],
-    ["Diary, Memos and Letters?", "Diary is for longer daily entries, private or shared. Memos are quick sticky notes. Letters open on a date you choose, like a time capsule.", "#/plans/diary"],
+    ["Diary, Memos and Letters?", "Diary is for longer daily entries, private or shared. Memos are quick sticky notes. Letters open on a date you choose, like a time capsule.", "#/plans/notes/diary"],
     ["Lists and the Wishlist?", "Lists cover shopping (with quantities and prices you can add to Finance), to-dos with due dates, bucket lists and packing. The Wishlist keeps gift ideas for each other.", "#/plans/lists"],
-    ["Photos, Story and Voice memos?", "Photos is your album, with favourites, a slideshow and “on this day”. Story is your timeline of moments and milestones. Voice memos records anything you like, privately.", "#/plans/photos"],
+    ["Photos, Story and Voice memos?", "Photos is your album, with favourites, a slideshow and “on this day”. Story is your timeline of moments and milestones. Voice memos records anything you like, privately.", "#/plans/memories/photos"],
     ["Moods, Habits and Insights?", "Moods is a quick daily check-in with charts. Habits builds streaks. Insights turns your moods, sleep, exercise, spending and more into simple charts.", "#/wellbeing/insights"],
     ["What is the Calculator?", "Basic and Scientific calculators, plus Solve, which shows step-by-step working for equations (linear, quadratic, simultaneous), percentages and discounts, simple and compound interest, loan repayments, unit conversions, BMI, areas and volumes, and fractions.", "#/play/calc"],
     ["What are the daily helpers?", "Weather, News for your country, Outfit (what to wear), Clock & alarms (alarms, world clock, stopwatch and timers) and the Media tool (download or convert files; files are removed about an hour later).", "#/tools"],

@@ -40,15 +40,18 @@ import { calm } from "./calm.js";
 import { devices } from "./devices.js";
 import { apps } from "./apps.js";
 import { us, single } from "../app/solo.js";
-import { toolPath, sectionOf } from "../app/sections.js";
+import { toolPath, sectionOf, MERGED, HOST_OF, mergedKey } from "../app/sections.js";
+import { notes } from "./notes.js";
 import { logPage, logHistory } from "./daylog.js";
 
 export const TOOLS = [
+  { key: "notes", icon: "📝", name: "Notes", get desc() { return us("Diary, memos and voice memos: private or shared", "Diary, memos and voice memos"); }, render: notes },
+  { key: "memories", icon: "💞", name: "Memories", get desc() { return us("Your story, photos and letters to open later", "Your story, photos and letters to future you"); }, render: story },
   { key: "story", icon: "💞", get name() { return us("Our story", "My story"); }, get desc() { return us("Days together, milestones, your timeline", "Milestones and memories on one timeline"); }, render: story },
   { key: "weather", icon: "🌤️", name: "Weather", get desc() { return us("Live forecast for you and your partner", "Live forecast where you are"); }, render: weather },
   { key: "outfit", icon: "👗", name: "Outfit", desc: "What to wear: weather, occasion, your style and wardrobe", render: outfit },
   { key: "calc", icon: "🧮", name: "Calculator", desc: "Basic & scientific, plus step-by-step maths: equations, percentages, loans, units", render: calc },
-  { key: "alarms", icon: "⏰", name: "Clock & alarms", desc: "Alarms, world clock, stopwatch and timers", render: alarms },
+  { key: "alarms", icon: "⏰", name: "Alarms & reminders", desc: "Alarms that ring at a time, and timers", render: alarms },
   { key: "facts", icon: "💡", name: "Fun facts", desc: "Hundreds of facts by topic, today in history, random discoveries", render: facts },
   { key: "learn", icon: "🎓", name: "Learn", desc: "Free courses by subject, quizzes, flashcards, focus timer", render: learn },
   { key: "family", icon: "🌳", name: "Family tree", desc: "Parents, partners, children and siblings, with photos and dates", render: family },
@@ -86,19 +89,37 @@ export const TOOLS = [
 // tool's page. Old #/life/<tool> and #/life/budget links are redirected by the router.
 export const toolHref = (t) => toolPath(t.key);
 const SECTION_TITLES = { wellbeing: "Wellbeing", plans: "Plans & Memories", play: "Play", today: "Today" };
+// A merged tool's page (Calendar, Notes, Memories, Lists) has a row of tabs for the tools
+// inside it; #/plans/<host>/<tool>/… opens one of them.
+function mergedTabs(host, on) {
+  const kids = MERGED[host] || [];
+  const label = (k) => TOOLS.find((t) => t.key === k)?.name || k;
+  return h("nav.chips.merge-tabs", { "aria-label": label(host) },
+    [host, ...kids].map((k) => h("a.chip" + (k === on ? ".on" : ""), { href: k === host ? toolPath(host) : toolPath(k), "aria-current": k === on ? "page" : null }, label(k))));
+}
+const withTabs = (host, t) => ({ ...t, render: async (params, state, draw) => h("div.merged", mergedTabs(host, t.key), await t.render(params, state, draw)) });
+function hostRoute(t, sec) {
+  const kids = MERGED[t.key];
+  return { title: (p) => TOOLS.find((x) => x.key === p?.[0] && kids.includes(x.key))?.name || t.name, back: `#/${sec}`, section: SECTION_TITLES[sec],
+    render: (v, p = []) => {
+      const kid = kids.includes(p[0]) && TOOLS.find((x) => x.key === p[0]);
+      return kid ? withRefresh(v, p.slice(1), withTabs(t.key, kid)) : withRefresh(v, p, withTabs(t.key, t));
+    } };
+}
 export const lifeRoutes = {
   tools: { title: () => "All tools", render: hub },
   wellbeing: { title: () => "Wellbeing", render: (v) => hub(v, null, { section: "wellbeing", top: logHistory() }) },
   "wellbeing/log": { title: () => "Daily Log", back: "#/wellbeing", render: logPage },
   plans: { title: () => "Plans & Memories", render: (v) => hub(v, null, { section: "plans" }) },
   finance: { title: () => "Finance", render: (v, p) => withRefresh(v, p, TOOLS.find((t) => t.key === "budget")) },
-  ...Object.fromEntries(TOOLS.filter((t) => t.key !== "budget").map((t) => {
+  ...Object.fromEntries(TOOLS.filter((t) => t.key !== "budget" && !HOST_OF[t.key]).map((t) => {
     const sec = sectionOf(t.key);
+    if (MERGED[t.key]) return [`${sec}/${t.key}`, hostRoute(t, sec)];
     return [`${sec}/${t.key}`, { title: () => t.name, back: `#/${sec}`, section: SECTION_TITLES[sec], render: (v, p) => withRefresh(v, p, t) }];
   })),
 };
 
-export const KINDS = { apps: ["applink", "appsection"], devices: [], story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food", "fincfg"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], plan: ["food", "exercise", "water", "weight", "sleep"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
+export const KINDS = { notes: ["diary", "memo", "recording"], memories: ["moment", "photo", "event", "exercise", "letter"], apps: ["applink", "appsection"], devices: [], story: ["moment", "photo", "event", "exercise", "letter"], insights: ["mood", "sleep", "exercise", "expense", "water", "food", "fincfg"], calendar: ["event", "countdown", "recurring"], budget: ["expense", "budget", "account", "goal", "recurring", "salary", "fincfg", "holding", "itx", "asset", "watch", "envelope", "moneydate"], plan: ["food", "exercise", "water", "weight", "sleep"], food: ["food", "exercise"], exercise: ["exercise"], sleep: ["sleep"],
   water: ["water"], weight: ["weight"], diary: ["diary"], memos: ["memo"], lists: ["list"], photos: ["photo"], moods: ["mood"],
   countdowns: ["countdown"], letters: ["letter"], habits: ["habit"], wishes: ["wish", "gift"], outfit: ["outfit", "garment"], alarms: ["alarm"], health: ["medicine", "dose", "symptom"], period: ["cycle", "cycle_share"], calm: ["calm"] };
 
@@ -138,12 +159,11 @@ export const SECTION_GROUPS = {
     ["Trends", ["insights"]],
   ],
   plans: [
-    ["Plans", ["calendar", "countdowns", "lists", "wishes"]],
-    ["Notes", ["diary", "memos", "voice"]],
-    ["Memories", ["story", "photos", "letters", "family"]],
+    ["Plans", ["calendar", "lists"]],
+    ["Notes & memories", ["notes", "memories", "family"]],
   ],
   play: [["Discover", ["library", "learn", "facts", "calc"]]],
-  today: [["Daily helpers", ["weather", "outfit", "news", "alarms", "apps", "devices", "media"]]],
+  today: [["Daily helpers", ["weather", "outfit", "news", "apps", "devices", "media"]]],
 };
 export const TOOL_GROUPS = [
   ["Wellbeing", [...SECTION_GROUPS.wellbeing.flatMap(([, k]) => k)]],
@@ -166,14 +186,23 @@ try {
 } catch {}
 export function pins() {
   // Finance has its own section now, so it's never a Life pin (pins also sync from other devices)
-  try { const v = JSON.parse(localStorage.getItem(PIN_KEY)); if (Array.isArray(v)) return v.filter((k) => k !== "budget"); } catch {}
+  // and a pinned tool that was merged (Diary, Photos…) shows as its new home (Notes, Memories…)
+  try { const v = JSON.parse(localStorage.getItem(PIN_KEY)); if (Array.isArray(v)) return [...new Set(v.filter((k) => k !== "budget").map(mergedKey))]; } catch {}
   return single() ? ["calendar", "lists", "habits"] : ["story", "calendar", "lists"];
 }
 // How often each tool is opened on this device, so simple mode can show the
 // ones you actually use first.
 const USE_KEY = "meowfee.tools.used";
-function usage() { try { return JSON.parse(localStorage.getItem(USE_KEY)) || {}; } catch { return {}; } }
-function noteUse(key) { const u = usage(); u[key] = (u[key] || 0) + 1; try { localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch {} }
+function usage() {
+  let u = {};
+  try { u = JSON.parse(localStorage.getItem(USE_KEY)) || {}; } catch {}
+  // a merged tool's opens count for its new home (Diary → Notes)
+  const out = {};
+  for (const [k, n] of Object.entries(u)) out[mergedKey(k)] = (out[mergedKey(k)] || 0) + n;
+  return out;
+}
+function rawUsage() { try { return JSON.parse(localStorage.getItem(USE_KEY)) || {}; } catch { return {}; } }
+function noteUse(key) { const u = rawUsage(); u[key] = (u[key] || 0) + 1; try { localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch {} }
 /** Pinned tools first, then the most used: what simple mode shows up front. */
 export function topTools(n = 6) {
   const u = usage(), p = pins();
@@ -181,7 +210,7 @@ export function topTools(n = 6) {
   return toolsIn([...p, ...used]).slice(0, Math.max(n, p.length));
 }
 function togglePin(key) {
-  const p = pins();
+  const p = pins();   // already mapped to the merged tools
   const next = p.includes(key) ? p.filter((k) => k !== key) : [...p, key];
   try { localStorage.setItem(PIN_KEY, JSON.stringify(next)); } catch {}
   return next;
@@ -227,6 +256,8 @@ const SUMMARIES = {
     return open ? `${open} thing${open > 1 ? "s" : ""} left to do` : "All done";
   },
   async photos() { const n = (await loadItems("photo")).length; return `${n} photo${n === 1 ? "" : "s"}`; },
+  async notes() { const n = (await loadItems("diary")).length + (await loadItems("memo")).filter((m) => !m.archived).length; return n ? `${n} note${n === 1 ? "" : "s"}` : "Write your first note"; },
+  async memories() { const n = (await loadItems("photo")).length + (await loadItems("moment")).length; return n ? `${n} memor${n === 1 ? "y" : "ies"}` : "Add a memory"; },
   async moods() {
     const mine = (await loadItems("mood")).find((x) => x.user_id === store.me.id && x.day === dayKey());
     if (single()) return mine ? `Today: ${mine.emoji}` : "Check in today";
