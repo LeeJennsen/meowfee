@@ -209,8 +209,10 @@ function tabBar(tool, items, current, home) {
 }
 
 /** Grouped rows for the sections that don't fit as tabs (the More page). */
-export function moreList(tool, sections, current = null) {
-  const all = visible(sections), home = all[0].key;
+// `home` is the tool's first section: the More list only gets the sections that didn't
+// fit as tabs, so its own first item must not be mistaken for the home page.
+export function moreList(tool, sections, current = null, home = null) {
+  const all = visible(sections);
   const groups = [];
   for (const s of all) {
     const g = s.group || "";
@@ -261,7 +263,7 @@ export function toolPage({ tool, sections, current, tabs = MAX_TABS, banners = n
           glyph("back", { cat: sec.cat }), "More"),
         h("h2.k-title", kicon(sec.icon, { emoji: sec.emoji, cat: sec.cat }), sec.label),
         sec.desc ? h("p.k-sub", sec.desc) : null) : null,
-      banners, current === "more" ? moreList(tool, rest) : content));
+      banners, current === "more" ? moreList(tool, rest, null, all[0]?.key) : content));
   // One primary action per page: when an empty state already offers the same
   // button ("Add a medicine"), don't show it a second time at the bottom.
   const label = action?.getAttribute?.("aria-label");
