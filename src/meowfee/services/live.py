@@ -51,7 +51,7 @@ async def visible(ctx: Ctx, user: User) -> dict[str, Any]:
     if s["battery"] and "battery" in data:
         out["battery"] = data["battery"]
     if s["activity"]:
-        out |= {k: data[k] for k in ("activity", "status", "app_state", "screen") if k in data}
+        out |= {k: data[k] for k in ("activity", "status", "app_state", "screen", "display") if k in data}
     if s["location"] and "location" in data:
         out["location"] = data["location"]
         out["place"] = data.get("place")
@@ -159,6 +159,14 @@ async def update(ctx: Ctx, user: User, patch: dict[str, Any]) -> None:
             data[k] = _clean_state(k, patch[k])
     if isinstance(patch.get("screen"), str):  # the part of Meowfee last used (e.g. "Chat")
         data["screen"] = patch["screen"].strip()[:40]
+    if isinstance(
+        patch.get("display"), dict
+    ):  # the phone's screen: {"on": bool, "at": epoch} (Android service)
+        d = patch["display"]
+        data["display"] = {
+            "on": bool(d.get("on")),
+            "at": float(d["at"]) if isinstance(d.get("at"), (int, float)) else utcnow().timestamp(),
+        }
     note: str | None = None
     # Location is kept only while someone may see it: your partner (their switch), your
     # friends (the friends switch), or people you're sharing your live location with.

@@ -70,6 +70,17 @@
         <service
             android:name="com.capacitorjs.plugins.pushnotifications.MessagingService"
             tools:node="remove" />
+        <!-- 24/7: battery, GPS and screen to the server, and the partner's status on the shade -->
+        <service
+            android:name=".MeowfeeLiveService"
+            android:exported="false"
+            android:foregroundServiceType="location|dataSync" />
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- Decline on a ringing call -->
         <receiver
             android:name=".MeowfeeFirebaseService$Decline"
@@ -99,6 +110,10 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- notifications: messages, calls, alarms and medicine reminders (asked for when turned on) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

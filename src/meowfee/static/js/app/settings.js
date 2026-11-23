@@ -37,6 +37,8 @@ import { themeGet, themeSet, lookGet, ensureCalmFonts } from "./theme.js";
 import { toolIcon } from "./icons.js";
 import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper, safeMedia } from "./layout.js";
 import { devicesCard } from "./devices.js";
+import { plugin } from "../core/native.js";
+import { syncLive } from "./native.js";
 import { mediaPrefs, setMediaPrefs } from "./mediadock.js";
 import { setMyMusic, FX_EVENTS, anyRingTone } from "../fx/sound.js";
 import { uploadChatFile } from "../chat/media.js";
@@ -488,8 +490,37 @@ function soundPage(view) {
       "Notification" in window && Notification.permission !== "granted"
         ? h("button.btn.ghost.block", { onclick: () => Notification.requestPermission().then(() => soundPage(clear(view))) }, "Turn on notifications") : null),
     emailsCard(),
+    liveCard(view),
     soundCard(),
     devicesCard());
+}
+
+// Android app only: 24/7 battery, GPS and screen sharing, and your partner's status always on the shade.
+function liveCard(view) {
+  const L = plugin("MeowfeeLive");
+  if (!L) return null;
+  const card = h("div.card", h("h3", "💗 Always-on partner status"), h("p.muted", "Loading…"));
+  const redraw = () => soundPage(clear(view));
+  L.status().then((s) => {
+    const note = !s.location || !s.notifications ? "Needs location and notification permission."
+      : !s.background ? "Set location to “Allow all the time” so it keeps working with the app closed." : "";
+    fill(card, h("h3", "💗 Always-on partner status"),
+      h("p.muted", "Keeps a notification on your shade and lock screen with your partner's status, battery, speed, place and weather, and keeps sending yours (what you share in Privacy) even when Meowfee is closed."),
+      note && s.on ? h("p.muted", note) : null,
+      h("button.btn.block" + (s.on ? ".ghost" : ""), { onclick: async () => {
+        try {
+          if (s.on) await L.stop();
+          else if (!s.location || !s.notifications) { await L.requestPermissions(); toast("Allow location and notifications, then turn this on again", { ms: 5000 }); }
+          else {
+            syncLive();
+            await L.start();
+            if (!s.background) { toast("Choose “Allow all the time” for 24/7", { ms: 6000 }); await L.requestPermissions(); }
+          }
+        } catch (e) { fail(e); }
+        setTimeout(redraw, 400);
+      } }, s.on ? "Turn off" : "Turn on"));
+  }).catch(() => {});
+  return card;
 }
 
 function emailsCard() {

@@ -8,7 +8,7 @@ import { logo } from "../ui/brand.js";
 import { themeGet, themeSet } from "./theme.js";
 import { startApp, forgetPages } from "./router.js";
 import { stopDevice } from "./device.js";
-import { initNative } from "./native.js";
+import { initNative, syncLive } from "./native.js";
 import { isNative } from "../core/native.js";
 
 export const app = document.getElementById("app");
@@ -41,6 +41,7 @@ export async function refreshMe() {
   store.me = r.user; store.partner = r.partner; store.couple = r.couple; store.sharing = r.sharing; store.account = r.account || {}; store.features = r.features || {};
   if (r.user.profile?.theme && !themeGet().theme) themeSet({ theme: r.user.profile.theme });
   applyPrefs(applyAccountPrefs(r.account?.prefs));
+  syncLive();
   return r;
 }
 

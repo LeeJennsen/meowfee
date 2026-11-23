@@ -7,9 +7,12 @@
 //   · status bar icons follow light/dark mode; the keyboard; short taps as haptics
 //   · links to the app (app.meowfee.com) opened from elsewhere land on the right page, and so do
 //     taps on notifications (MeowfeeFirebaseService opens the app with such a link)
+//   · 24/7 live status (MeowfeeLiveService): the signed-in session and partner's name are handed
+//     to the phone (syncLive) so it can keep sending battery/GPS/screen and show the partner's
+//     status on the shade with the app closed; turned on in Settings → Sound & notifications
 //   · notifications: the phone's FCM token goes to POST /api/push/fcm (chat/push), when they're on
-import { h } from "../core.js";
-import { isNative, plugin, backend, olderThan } from "../core/native.js";
+import { h, store } from "../core.js";
+import { isNative, plugin, backend, olderThan, BACKEND } from "../core/native.js";
 import { resumeNativePush } from "../chat/push.js";
 
 let started = false;
@@ -27,6 +30,11 @@ export function initNative() {
   links();
   resumeNativePush().catch(() => {});
   updates();
+}
+
+/** Tell the phone who is signed in (it reads the httpOnly session cookie itself); a no-op in a browser. */
+export function syncLive() {
+  plugin("MeowfeeLive")?.configure({ url: BACKEND, partner: store.partner?.display_name || "" }).catch(() => {});
 }
 
 // ── Back ───────────────────────────────────────────────────────────────────

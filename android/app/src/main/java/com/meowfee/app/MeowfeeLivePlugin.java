@@ -1,0 +1,96 @@
+package com.meowfee.app;
+
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.webkit.CookieManager;
+
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+/** app/native.js and the settings toggle talk to MeowfeeLiveService through this. */
+@CapacitorPlugin(name = "MeowfeeLive")
+public class MeowfeeLivePlugin extends Plugin {
+    /** Saves the server and the signed-in session (read from the WebView's httpOnly cookie when JS has none). */
+    @PluginMethod
+    public void configure(PluginCall call) {
+        String url = call.getString("url", MeowfeeFirebaseService.backend(getContext()));
+        String token = call.getString("token");
+        if (token == null) {
+            String cookies = CookieManager.getInstance().getCookie(url);
+            if (cookies != null) {
+                for (String c : cookies.split(";\\s*")) {
+                    if (c.startsWith("meowfee_session=")) token = c.substring(16);
+                }
+            }
+        }
+        if (token == null) {
+            Capture.setLive(getContext(), false);
+            MeowfeeLiveService.stop(getContext());
+        } else {
+            Capture.saveLive(getContext(), url, token, call.getString("partner"));
+            if (Capture.liveOn(getContext())) MeowfeeLiveService.start(getContext());
+        }
+        status(call);
+    }
+
+    @PluginMethod
+    public void start(PluginCall call) {
+        if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            call.reject("location");
+            return;
+        }
+        Capture.setLive(getContext(), true);
+        MeowfeeLiveService.start(getContext());
+        status(call);
+    }
+
+    @PluginMethod
+    public void stop(PluginCall call) {
+        Capture.setLive(getContext(), false);
+        MeowfeeLiveService.stop(getContext());
+        status(call);
+    }
+
+    /** Foreground location + notifications first; "all the time" is a second, separate ask (Android 10+). */
+    @PluginMethod
+    public void requestPermissions(PluginCall call) {
+        if (!granted(Manifest.permission.ACCESS_FINE_LOCATION) || (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS))) {
+            String[] p = Build.VERSION.SDK_INT >= 33
+                ? new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS}
+                : new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+            ActivityCompat.requestPermissions(getActivity(), p, 7001);
+        } else if (Build.VERSION.SDK_INT >= 29 && !granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
+            if (Build.VERSION.SDK_INT >= 30) {   // Android 11+: "Allow all the time" is chosen in the app's settings
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+                getActivity().startActivity(i);
+            } else {
+                ActivityCompat.requestPermissions(getActivity(), new String[] {Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 7002);
+            }
+        }
+        status(call);
+    }
+
+    @PluginMethod
+    public void status(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("on", Capture.liveOn(getContext()));
+        r.put("location", granted(Manifest.permission.ACCESS_FINE_LOCATION));
+        r.put("background", Build.VERSION.SDK_INT < 29 || granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION));
+        r.put("notifications", Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS));
+        call.resolve(r);
+    }
+
+    private boolean granted(String p) {
+        return ContextCompat.checkSelfPermission(getContext(), p) == PackageManager.PERMISSION_GRANTED;
+    }
+}

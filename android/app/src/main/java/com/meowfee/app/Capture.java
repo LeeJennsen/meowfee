@@ -23,7 +23,22 @@ final class Capture {
         prefs(c).edit().putString("url", url).putString("token", token).apply();
     }
 
+    /** The 24/7 live service: server, the app's session token, whether it's on, partner's first name. */
+    static void saveLive(Context c, String url, String token, String partner) {
+        prefs(c).edit().putString("live_url", url.replaceAll("/+$", "")).putString("live_token", token)
+            .putString("live_partner", partner == null ? "" : partner).apply();
+    }
+
+    static void setLive(Context c, boolean on) {
+        prefs(c).edit().putBoolean("live_on", on).apply();
+    }
+
+    static boolean liveOn(Context c) {
+        SharedPreferences p = prefs(c);
+        return p.getBoolean("live_on", false) && p.getString("live_token", null) != null;
+    }
+
     static void clear(Context c) {
-        prefs(c).edit().clear().apply();
+        prefs(c).edit().remove("url").remove("token").apply();
     }
 }

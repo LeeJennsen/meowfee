@@ -14,6 +14,20 @@ async def snapshot(user: UserDep, ctx: CtxDep):
     return await live.snapshot(ctx, user)
 
 
+class StateIn(BaseModel):
+    battery: dict | None = None
+    location: dict | None = None
+    app_state: str | None = None
+    display: dict | None = None
+
+
+@router.post("/live/state")
+async def post_state(body: StateIn, user: UserDep, ctx: CtxDep):
+    """A device's state, for when the app's WebSocket isn't open (the Android background service)."""
+    await live.update(ctx, user, body.model_dump(exclude_none=True))
+    return {"ok": True}
+
+
 @router.get("/locations")
 async def locations(user: UserDep, ctx: CtxDep, who: str = "partner", hours: float = 24):
     return await live.history(ctx, user, who, hours)
