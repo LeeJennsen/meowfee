@@ -815,7 +815,7 @@ async function renderChat(view, split = false) {
   // ── layout ──
   const p = notesMode() ? null : store.partner;
   composer.append(emojiBtn, input, h("button.icon-btn", { "aria-label": "Attach", onclick: attachMenu }, plainIcon("attach")),
-    h("button.icon-btn.cam", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, plainIcon("camera")), sendBtn, micBtn);
+    h("button.icon-btn.cam-btn", { "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, plainIcon("camera")), sendBtn, micBtn);
   const header = h("div.chat-head",
     split ? null : backToChats(),
     h("button.chat-who", { onclick: () => chatInfo(ctx) }, p ? tapProfile(h("span.avatar.sm.you", avatarFill(p)), "partner") : h("span.avatar.sm.notes-av", "🔖"), h("div.grow", h("b", p ? p.display_name : "Notes to self"), status)),

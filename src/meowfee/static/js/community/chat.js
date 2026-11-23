@@ -437,7 +437,7 @@ export async function conversation(view, chatId, setTitle, { fit } = {}) {
   const input = h("textarea.no-i18n", { rows: 1, maxlength: 4000, placeholder: "Message", enterkeyhint: "send", "aria-label": "Message" });
   const sendBtn = svgBtn("button.send-btn", "Send", "Send (hold for effects)", SEND_SVG);
   const micBtn = svgBtn("button.mic-btn", "Record voice message", "Voice message", MIC_SVG);
-  const camBtn = h("button.icon-btn.cam", { type: "button", "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, plainIcon("camera"));
+  const camBtn = h("button.icon-btn.cam-btn", { type: "button", "aria-label": "Camera", onclick: () => pick("image/*", { capture: "environment" }) }, plainIcon("camera"));
   const emojiBtn = h("button.icon-btn", { type: "button", "aria-label": "Emoji, GIFs and stickers", onclick: () => toggleXp() }, plainIcon("moods", "😊"));
   const attachBtn = h("button.icon-btn", { type: "button", "aria-label": "Attach", onclick: attachMenu }, plainIcon("attach"));
   const fileIn = h("input.hidden", { type: "file", multiple: true });
