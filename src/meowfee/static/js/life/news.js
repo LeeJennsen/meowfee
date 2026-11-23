@@ -1,7 +1,7 @@
 // life/news — headlines for your country or the world, from Google News RSS
 // fetched by the server (/api/news), so your phone never contacts Google.
 // Top · World · your country · Topics · Search. The news itself is not translated.
-import { h, api, ago, store } from "../core.js";
+import { h, api, ago, store, pageScope } from "../core.js";
 import { lang } from "../core/i18n.js";
 import { toolPage, sectionKey, keep, list, row, empty, segmented, button, banner } from "../ui/kit.js";
 import { REGIONS, regionName } from "../app/settings.js";
@@ -27,7 +27,9 @@ let fresh = false;
 const enName = (c) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(c); } catch { return c; } };
 const feed = ({ region, topic = "", q = "" }) =>
   api(`/api/news?${new URLSearchParams({ region, lang: newsLang(), ...(topic ? { topic } : {}), ...(q ? { q } : {}), ...(fresh ? { fresh: "1" } : {}),
-    ...(region !== "WORLD" ? { place: enName(region) } : {}) })}`);
+    ...(region !== "WORLD" ? { place: enName(region) } : {}) })}`,
+    // headlines change slowly: reuse them for 5 minutes (unless you asked for fresh ones); stop if you leave
+    { ttl: fresh ? 0 : 300_000, signal: pageScope()?.signal });
 const langName = (code) => { try { return new Intl.DisplayNames([lang() || "en"], { type: "language" }).of(code); } catch { return code; } };
 
 // Home summary: the top headline for the remembered region.

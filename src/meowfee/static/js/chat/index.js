@@ -3,7 +3,7 @@
 // GIFs, stickers (packs, text, your own), effects, polls, events, checklists,
 // view once, pins, stars, reminders, disappearing messages, link previews,
 // formatting, drafts, quick replies, multi-select, offline outbox and send later.
-import { h, clear, api, post, patch, store, bus, send, toast, fail, sheet, confirmBox, timeOf, dateLabel, tsDay, ago, initial, backLayer } from "../core.js";
+import { h, clear, api, post, patch, store, bus, send, toast, fail, sheet, confirmBox, timeOf, dateLabel, tsDay, ago, initial, backLayer, pageScope, isAbort } from "../core.js";
 import { currentRoute, updateBadge, rerender } from "../app.js";
 import { inbox } from "./inbox.js";
 import { pinChat, wide, backToChats } from "./pane.js";
@@ -157,23 +157,25 @@ async function renderChat(view, split = false) {
     if (S.loading || S.doneOld) return;
     S.loading = true;
     try {
-      const older = await api(`/api/messages?limit=50${S.oldest ? `&before=${S.oldest}` : ""}${threadQs()}`);
+      const older = await api(`/api/messages?limit=50${S.oldest ? `&before=${S.oldest}` : ""}${threadQs()}`, { signal: pageScope()?.signal });
       if (older.length < 50) S.doneOld = true;
       const before = msgs.scrollHeight, top = msgs.scrollTop;
       older.forEach(add);
       draw(true);
       if (S.oldest && older.length) msgs.scrollTop = msgs.scrollHeight - before + top;
-    } finally { S.loading = false; }
+    } catch (e) { if (!isAbort(e)) throw e; }   // left the chat while it loaded
+    finally { S.loading = false; }
   }
   async function loadNewer() {
     if (S.loading || !S.history) return;
     S.loading = true;
     try {
-      const newer = await api(`/api/messages?after=${S.newest}&limit=50${threadQs()}`);
+      const newer = await api(`/api/messages?after=${S.newest}&limit=50${threadQs()}`, { signal: pageScope()?.signal });
       newer.forEach(add);
       if (newer.length < 50) S.history = false;
       draw(true);
-    } finally { S.loading = false; }
+    } catch (e) { if (!isAbort(e)) throw e; }   // left the chat while it loaded
+    finally { S.loading = false; }
   }
   async function latest() {
     if (S.history) { S.list = []; S.byId.clear(); S.oldest = S.newest = 0; S.doneOld = false; S.history = false; await loadOlder(); }
@@ -829,7 +831,8 @@ async function renderChat(view, split = false) {
   // above the keyboard when it's open (phones that don't resize the page for it).
   const keepBottom = () => { const near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120; if (near) msgs.scrollTop = msgs.scrollHeight; };
   const pin = pinChat({ split, onResize: keepBottom, el: wrap });
-  input.addEventListener("focus", () => setTimeout(() => { pin.fit(); keepBottom(); }, 300));
+  // the keyboard opening resizes the view, and the pin then re-fits and keeps the bottom (onResize)
+  input.addEventListener("focus", () => { pin.fit(); keepBottom(); });
   const unfit = pin.stop;
   const ctx = { jump, settings: () => S.settings, reload: async () => { S.list = []; S.byId.clear(); S.doneOld = false; await loadOlder(); }, applyPrefs };
   function setTerm(t) { if (t === S.term) return; S.term = t; draw(true); }
@@ -852,7 +855,7 @@ async function renderChat(view, split = false) {
   if (unreadN) { const theirs = S.list.filter((m) => !mineMsg(m) && m.kind !== "system"); S.unreadFrom = theirs[Math.max(0, theirs.length - unreadN)]?.id || null; draw(); }
   markRead(); paintStatus();
   if (store.chatJump) { const id = store.chatJump; store.chatJump = null; jump(id); }
-  else if (S.unreadFrom) setTimeout(() => msgs.querySelector(".unread-sep")?.scrollIntoView({ block: "start" }), 50);
+  else if (S.unreadFrom) requestAnimationFrame(() => msgs.querySelector(".unread-sep")?.scrollIntoView({ block: "start" }));
 
   let typingTimer;
   const offs = [

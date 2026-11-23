@@ -2,11 +2,11 @@
 // four tabs (Overview · Transactions · Budget · Accounts) and More, a grouped
 // list of every other section, one tap away. Each section has its own URL
 // (#/finance/<key>), so Back and links from Home and search keep working.
-import { h, api, post, loadItems, bus, store, dayKey, saveItem } from "../../core.js";
+import { h, api, post, loadItems, bus, store, dayKey, saveItem, scope, pageScope } from "../../core.js";
 import { mine } from "../common.js";
 import { loadMoney, mySalary, payroll, monthKey, monthLabel, missingRates, view, loadFx, loadQuotes, livePrice, canEdit, cfgOf } from "./shared.js";
 import { toolPage, sectionKey, setToolBase, go as kitGo, keep, banner, segmented, fab } from "../../ui/kit.js";
-import { live } from "./live.js";
+import { live, stopLiveBoard } from "./live.js";
 import { cashflow } from "./forecast.js";
 import { envelopes } from "./envelopes.js";
 import { moneyDate, moneyDateDue } from "./moneydate.js";
@@ -102,15 +102,17 @@ async function savePrices(m) {
     await saveItem("holding", hd.id, { price: Math.round(p * 1e6) / 1e6, price_date: today }).catch(() => {});
   }
 }
-let liveTimer = null;
+// Tied to the page: leaving Money ends it (no checking whether Money is still on screen).
+let liveScope = null;
 function keepLive(m, draw, key) {
-  clearInterval(liveTimer);
-  liveTimer = setInterval(async () => {
-    if (!document.querySelector(".money")) return clearInterval(liveTimer);
+  liveScope?.end();
+  if (key !== "live") stopLiveBoard();   // the market board refreshes only while it's shown
+  const mine = liveScope = scope(pageScope()?.signal);
+  mine.every(90_000, async () => {
     if (document.hidden || key === "live" || document.querySelector(".sheet-bg")) return;
     const [rates, prices] = await Promise.all([loadFx(cfgOf(m), { force: true }), loadQuotes(tickers(m))]);
-    if (rates || prices) draw();
-  }, 90_000);
+    if ((rates || prices) && !mine.ended) draw();
+  });
 }
 // New tax rules waiting for approval (checked at most every 6 hours per session).
 let rulesFeed = null, rulesAt = 0;

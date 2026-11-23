@@ -65,6 +65,12 @@ class Cat {
     this.bind();
   }
 
+  // Whatever stops a walk (arriving, being picked up, a fall…) tells whoever waits on it (onStop).
+  get state() { return this._state; }
+  set state(v) {
+    this._state = v;
+    if (v !== "walk" && this.onStop) { const f = this.onStop; this.onStop = null; f(); }
+  }
   set(state) {
     this.state = state;
     this.el.className = `cat ${state}${this.away ? " away" : ""}`;
@@ -311,16 +317,15 @@ class Cat {
     setTimeout(() => burstAt(x + 12, f.y + H - 12, { kind: "star", n: 8, power: 0.35, size: 7 }), 650);
     this.say("!!!", 800); this.voice("meow");
     this.walkTo(x - W / 2, 190);
-    const wait = setInterval(() => {
-      if (this.busy) { clearInterval(wait); return; }   // picked up on the way: forget the snack
-      if (this.state !== "walk") {
-        clearInterval(wait);
-        this.idle("eat", 2.4); this.say(`nom nom ${emoji}`, 2200); this.voice("munch");
-        setTimeout(() => food.remove(), 2400);
-        this.later(2400, () => { this.idle("happy", 1.5); burstAt(this.x + W / 2, this.y + 10, { kind: "heart", n: 14, power: 0.6, size: 12 }); this.voice("purr"); });
-      }
-    }, 100);
-    setTimeout(() => { clearInterval(wait); food.remove(); }, 12000);
+    // Eat on arriving (when the walk stops), unless it was picked up on the way.
+    const eat = () => {
+      if (this.busy) return;
+      this.idle("eat", 2.4); this.say(`nom nom ${emoji}`, 2200); this.voice("munch");
+      setTimeout(() => food.remove(), 2400);
+      this.later(2400, () => { this.idle("happy", 1.5); burstAt(this.x + W / 2, this.y + 10, { kind: "heart", n: 14, power: 0.6, size: 12 }); this.voice("purr"); });
+    };
+    this.onStop = eat;
+    setTimeout(() => { if (this.onStop === eat) this.onStop = null; food.remove(); }, 12000);   // never got there
   }
   chase(seconds = 10) {
     if (this.busy) return;

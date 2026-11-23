@@ -79,7 +79,9 @@ export function instPicker(a, onPick) {
   input.addEventListener("focus", async () => { all = await institutions(); draw(); });
   input.addEventListener("input", () => { inst = null; showBadge(); draw(); });
   input.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); if (e.key === "Enter") { e.preventDefault(); const first = list.querySelector(".inst-opt:not(.inst-other)"); if (first && input.value.trim()) first.click(); else keepTyped(); } });
-  input.addEventListener("blur", () => setTimeout(close, 150));
+  // pressing a suggestion keeps the focus in the box, so leaving the box closes the list at once
+  list.addEventListener("pointerdown", (e) => e.preventDefault());
+  input.addEventListener("blur", close);
   institutions().then((x) => { all = x; showBadge(); });
   showBadge();
   const node = h("div.inst-pick", h("div.inst-field", badge, input), list);

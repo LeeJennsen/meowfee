@@ -17,13 +17,16 @@ export function fail(e) { if (e?.name === "AbortError") return;   // cancelled o
 export function sheet(title, build, { onClose } = {}) {
   const box = h("div.sheet", h("div.grab"), title ? h("h2", title) : null);
   const bg = h("div.sheet-bg", { onclick: (e) => { if (e.target === bg) close(); } }, box);
-  let closed = false;
+  let closed = false, gone;
+  // close.closed: a promise that resolves once the sheet has gone (to open the next one after it)
+  close.closed = new Promise((r) => (gone = r));
   const release = backLayer(() => close(true));   // phone Back closes the sheet, not the page
   play("open");
   function close(fromBack) {
     if (closed) return; closed = true;
     bg.remove(); onClose?.(); document.removeEventListener("keydown", onKey);
     if (fromBack !== true) release();
+    gone();
   }
   function onKey(e) { if (e.key === "Escape") close(); }
   document.addEventListener("keydown", onKey);

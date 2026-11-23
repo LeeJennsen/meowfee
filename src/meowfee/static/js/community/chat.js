@@ -104,7 +104,7 @@ const DEFAULT_QUICK = ["❤️", "😂", "😮", "😢", "🙏", "👍"];
 const quickReacts = () => { const q = store.me?.profile?.quick_reactions; return Array.isArray(q) && q.length === 6 ? q : DEFAULT_QUICK; };
 const summary = (m) => (m.kind === "text" ? plain(m.body || "") : `${LABEL[m.kind] || ""}${m.body && m.kind !== "sticker" ? " " + plain(m.body) : ""}`.trim());
 
-export async function conversation(view, chatId, setTitle, { fit } = {}) {
+export async function conversation(view, chatId, setTitle, { fit, hook } = {}) {
   let data;
   try { data = await sapi(`/chats/${chatId}`); } catch (e) { view.append(empty({ icon: "alert", title: "This chat isn't available", text: e.message, action: { label: "All chats", onclick: () => (location.hash = CHATS) } })); return () => {}; }
   let chat = data.chat, msgs = data.messages, more = data.more;
@@ -498,7 +498,11 @@ export async function conversation(view, chatId, setTitle, { fit } = {}) {
     if (e.key === "Escape") { setReply(null); setEdit(null); toggleXp(false); }
     if (e.key === "ArrowUp" && !input.value) { const last = [...msgs].reverse().find((m) => m.user === me && m.kind === "text" && !m.deleted && Date.now() / 1000 - m.at < 900); if (last) { e.preventDefault(); setEdit(last); } }
   });
-  input.addEventListener("focus", () => { toggleXp(false); setTimeout(() => { fit?.(); if (atBottom()) bottom(); }, 300); });
+  // Reading the latest when you tapped the box: stay there as the keyboard opens (it resizes the view: hook.resized).
+  let stick = false;
+  if (hook) hook.resized = () => { if (stick || atBottom()) bottom(); };
+  input.addEventListener("focus", () => { toggleXp(false); stick = atBottom(); fit?.(); if (stick) bottom(); });
+  input.addEventListener("blur", () => { stick = false; });
   input.addEventListener("paste", (e) => { const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); sendFiles(files); } });
   sendBtn.addEventListener("click", sendText);
   const sendOptions = () => effectsSheet({ onPick: (id) => { effect = id; paintEffect(); if (input.value.trim()) sendText(); } });

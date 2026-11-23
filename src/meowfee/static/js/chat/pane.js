@@ -54,9 +54,9 @@ export function pinChat({ split = false, onResize, el = null } = {}) {
   const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
   const resized = () => { fit(); onResize?.(); };
   fit();
-  // the top bar settles after fonts load and the title is fitted: measure again then
+  // the top bar settles after fonts load and the title is fitted: the ResizeObserver on it
+  // and fonts.ready below measure again then
   soon();
-  const late = setTimeout(fit, 400);
   // Anything that changes the top bar's height (a long title shrinking, the sharing
   // pill, a translation) or the window (rotating, the keyboard) lays the chat out again.
   const bar = document.querySelector(".topbar");
@@ -69,7 +69,6 @@ export function pinChat({ split = false, onResize, el = null } = {}) {
   document.fonts?.ready?.then(soon).catch?.(() => {});
   pin.fit = fit;
   pin.detach = () => {
-    clearTimeout(late);
     cancelAnimationFrame(raf);
     ro?.disconnect();
     window.visualViewport?.removeEventListener("resize", resized);

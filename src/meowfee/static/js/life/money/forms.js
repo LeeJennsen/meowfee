@@ -211,7 +211,7 @@ export function accountForm(m, a = {}) {
     applySharing(out, d, a);
     const saved = a.id ? await saveItem("account", a.id, out) : await addItem("account", out);
     // A new account, or one now named differently: were moves to or from it imported before it existed?
-    if (!a.id || out.inst !== (a.inst || null) || out.name !== a.name) setTimeout(() => relinkPrompt(saved), 300);
+    if (!a.id || out.inst !== (a.inst || null) || out.name !== a.name) close.closed.then(() => relinkPrompt(saved));
     if (a.id && a.private && out.private === false) {
       const n = await revealLinked(m, a.id);
       if (n) toast(`Shared. Its ${n} transaction${n > 1 ? "s are" : " is"} now visible to both of you.`);

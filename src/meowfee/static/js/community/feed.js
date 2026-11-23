@@ -4,7 +4,7 @@
 // theater for photos and videos.
 //
 //   #/community/feed?tab=latest&flair=food&q=%23ramen   (all optional; links can set them)
-import { h, fail } from "../core.js";
+import { h, fail, pageScope } from "../core.js";
 import { empty, glyph, segmented } from "../ui/kit.js";
 import { S, BASE, FLAIRS, sapi, avatar } from "./shared.js";
 import { postCard, composer, theater, feedHref } from "./posts.js";
@@ -69,7 +69,7 @@ export function hubPage() {
     list.setAttribute("aria-busy", "true");
     try {
       const qs = new URLSearchParams({ tab: st.tab, ...(st.flair ? { flair: st.flair } : {}), ...(st.q ? { q: st.q } : {}), ...(next !== null ? { cursor: next } : {}) });
-      const r = await sapi(`/community?${qs}`);
+      const r = await sapi(`/community?${qs}`, { signal: pageScope()?.signal });   // left the page: stop loading
       if (mine !== gen) return;
       skels.forEach((s) => s.remove());
       add(r.posts);

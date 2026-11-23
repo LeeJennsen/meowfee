@@ -17,8 +17,9 @@ import { pinChat } from "./pane.js";
 export async function friendChat(view, id, split = false) {
   const box = h("div.chat.f-conv");
   view.append(box);
-  const pin = pinChat({ split, el: box });
-  const stop = await conversation(box, id, (t) => { const el = document.querySelector(".topbar .title"); if (el && box.isConnected) el.textContent = t; }, { fit: () => pin.fit() });
+  const hook = {};
+  const pin = pinChat({ split, el: box, onResize: () => hook.resized?.() });
+  const stop = await conversation(box, id, (t) => { const el = document.querySelector(".topbar .title"); if (el && box.isConnected) el.textContent = t; }, { fit: () => pin.fit(), hook });
   return () => { pin.stop(); stop?.(); };
 }
 
@@ -135,7 +136,7 @@ function addCard(redraw) {
       input.value = ""; redraw();
     } catch (err) { fail(err); } finally { go.disabled = false; }
   } }, h("span.f-at", "@"), input, go);
-  setTimeout(() => { if (matchMedia("(min-width: 900px)").matches) input.focus({ preventScroll: true }); }, 50);
+  requestAnimationFrame(() => { if (input.isConnected && matchMedia("(min-width: 900px)").matches) input.focus({ preventScroll: true }); });
   return card({ title: "Add a friend", icon: "add" },
     h("small.muted", "Type their exact username. They'll get a request, and you can chat once they accept."), form,
     h("div.f-mine", h("small.muted", "Your username: "), handle({ username: store.me?.username }),

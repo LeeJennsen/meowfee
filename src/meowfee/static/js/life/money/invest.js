@@ -179,10 +179,10 @@ export function holdingForm(m, hd = {}, ctx = null, track = null) {
       if (putIn > 0) await addItem("itx", { holding: created.id, type: "deposit", date: since, amount: putIn, account: n(d.from_account), private: itxPrivate(m, created, n(d.from_account)) });
       if (worth > 0 && worth !== putIn) await addItem("itx", { holding: created.id, type: "value", date: dayKey(), amount: worth, private: itxPrivate(m, created, null) });
       toast(putIn || worth ? "Added" : "Added. Now record what you put in.");
-      if (!putIn && !worth) setTimeout(() => txForm(m, created, {}, "deposit"), 300);
+      if (!putIn && !worth) ref.close.closed.then(() => txForm(m, created, {}, "deposit"));
     } else {
       toast("Added. Now record what you bought.");
-      setTimeout(() => txForm(m, created, {}, "buy"), 300);
+      ref.close.closed.then(() => txForm(m, created, {}, "buy"));
     }
   }, { submit: hd.id ? "Save" : "Add", extra: hd.id ? (_, close) => h("button.btn.line.block", { type: "button", style: { marginBottom: "10px" }, onclick: async () => {
     if (await confirmBox("Delete this investment and its history? Linked bank balances move back too.", { danger: true, ok: "Delete" })) {

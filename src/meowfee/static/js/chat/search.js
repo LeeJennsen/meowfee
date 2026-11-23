@@ -129,6 +129,6 @@ export function openSearch(ctx) {
   });
   ctx.header.classList.add("hidden");
   ctx.header.after(bar);
-  setTimeout(() => input.focus(), 30);
+  input.focus();   // in the page already; doing it inside the tap lets phones open the keyboard
   return { close, bar };
 }

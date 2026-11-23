@@ -3,7 +3,7 @@
 // watchlist with price alerts. Prices refresh every minute while you look;
 // some exchanges are delayed by about 15 minutes. Also where tax-rule updates
 // are checked and applied.
-import { h, api, store, money, sheet, addItem, saveItem, toast, fail } from "../../core.js";
+import { h, api, store, money, sheet, addItem, saveItem, toast, fail, scope, pageScope } from "../../core.js";
 import { mine } from "../common.js";
 import { fx, market, loadQuotes, quotePrice, convert, livePrice, position, curOf, inView, pct, kpi, ruleState, saveCfg, cfgOf, ASSETS, trackOf, canEdit, isLiability, assetIcon, assetLead } from "./shared.js";
 import { card, kicon, glyph, segmented, button, banner, disclosure, empty } from "../../ui/kit.js";
@@ -81,7 +81,8 @@ function quoteRow(m, row, onOpen) {
 }
 
 // ── the Live section ───────────────────────────────────────────────────────
-let timer = null;
+let board = null;   // the board's refresh, ended with the page, the next draw or another Money tab
+export const stopLiveBoard = () => board?.end();
 export async function live(m, state, draw, ctx) {
   state.liveTab ||= (myWatch(m)?.symbols?.length ? "watch" : "fx");
   state.liveSort ||= "default";
@@ -105,13 +106,13 @@ export async function live(m, state, draw, ctx) {
   else if (need.length && Date.now() - market.checked > 20_000) loadQuotes(need).then((changed) => { if (changed && state.liveTab === tab) draw(); });
 
   // Keep it live: refresh while this section is open and visible.
-  clearInterval(timer);
-  timer = setInterval(async () => {
-    if (document.hidden || !document.querySelector(".live-board")) { if (!document.querySelector(".live-board")) clearInterval(timer); return; }
-    if (state.livePaused || document.querySelector(".sheet-bg")) return;
-    if (await loadQuotes(need)) draw();
+  board?.end();
+  const mine = board = scope(pageScope()?.signal);
+  mine.every(REFRESH, async () => {
+    if (document.hidden || state.livePaused || document.querySelector(".sheet-bg")) return;
+    if (await loadQuotes(need)) { if (!mine.ended) draw(); }
     else document.querySelector(".live-status .when")?.replaceChildren(`updated ${new Date(market.checked).toLocaleTimeString()}`);
-  }, REFRESH);
+  });
 
   // Filter and sort.
   const f = state.liveFilter.trim().toLowerCase();
@@ -215,7 +216,7 @@ function linkTicker(m, hd, draw) {
       } catch (e) { list.replaceChildren(h("li.muted", e.message)); }
     };
     q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(look, 350); });
-    setTimeout(look, 50);
+    look();
     return h("div.stack", h("p.muted", "Pick the listing you actually bought (the same stock can trade on several exchanges)."), q, list);
   });
 }
