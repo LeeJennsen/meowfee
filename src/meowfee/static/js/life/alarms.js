@@ -1,7 +1,9 @@
 // life/alarms — detailed alarms. The server rings them as a push (even when Meowfee
 // is closed); while Meowfee is open on screen they ring here instead: a full-screen
 // alarm with your chosen tone (getting louder), vibration, Snooze and Stop, and an
-// optional wake-up challenge so you don't switch it off half asleep.
+// optional wake-up challenge so you don't switch it off half asleep. In the Android app each
+// alarm's next rings are also scheduled on the phone (exact local notifications, app/localnotify),
+// so they go off on the minute with the app closed and no network.
 import { h, store, post, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, fromKey, dateLabel, bus } from "../core.js";
 import { toolPage, sectionKey, card, list as klist, row, empty, fab, banner, disclosure, button, kicon } from "../ui/kit.js";
 
@@ -15,6 +17,8 @@ const SECTIONS = [
 ];
 import { worldClock, stopwatch, timersPage, watchTimers } from "./clock.js";
 import { anyRingTone as ringTone, ALARM_TONES } from "../fx/sound.js";
+import { isNative, plugin } from "../core/native.js";
+import { syncLocal, noteId, debounce, ALARM_BASE, ALARM_SPAN } from "../app/localnotify.js";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const REPEATS = [["once", "Once", []], ["daily", "Every day", [0, 1, 2, 3, 4, 5, 6]], ["weekdays", "Weekdays", [0, 1, 2, 3, 4]], ["weekends", "Weekends", [5, 6]], ["custom", "Pick days", null]];
@@ -43,6 +47,37 @@ const inText = (d) => {
 };
 const repeatText = (a) => a.date ? dateLabel(fromKey(a.date)) : !a.days?.length ? "Once" : a.days.length === 7 ? "Every day"
   : a.days.join() === "0,1,2,3,4" ? "Weekdays" : a.days.join() === "5,6" ? "Weekends" : a.days.map((d) => DAYS[d]).join(" ");
+
+// ── on the phone (Android app) ─────────────────────────────────────────────
+const LOCAL_RINGS = 7;   // a week of rings per alarm (2 ids each, ALARM_SPAN 16); re-planned whenever alarms change or the app opens
+
+/** The local notifications for your alarms: the next rings, and their heads-ups. */
+export function alarmNotes(list, from = new Date()) {
+  const out = [];
+  for (const a of list) {
+    let t = from;
+    // A one-off alarm (no days) rings once, then the server switches it off
+    for (let k = 0; k < (a.days?.length ? LOCAL_RINGS : 1); k++) {
+      const n = nextRing(k ? { ...a, snooze: null } : a, t);
+      if (!n) break;
+      const label = a.label || "Alarm", at = n.toTimeString().slice(0, 5), url = "/#/plans/calendar/alarms";
+      out.push({ id: noteId(ALARM_BASE, ALARM_SPAN, a.id, k * 2), at: n, channelId: "alarms", actionTypeId: "alarm", ongoing: true,
+        title: `⏰ ${label}`, body: a.note ? `${at} · ${a.note}` : `${at} · tap to stop`, extra: { alarm: a.id, url } });
+      if (a.pre > 0 && !(k === 0 && a.snooze)) {
+        out.push({ id: noteId(ALARM_BASE, ALARM_SPAN, a.id, k * 2 + 1), at: new Date(n - a.pre * 60000), channelId: "reminders",
+          title: `🌅 ${label} in ${a.pre} min`, body: `Rings at ${at}`, extra: { url } });
+      }
+      t = new Date(n.getTime() + 60000);
+    }
+  }
+  return out;
+}
+
+const syncAlarms = debounce(async (ask) => {
+  if (!store.me || !store.items.alarm) return;
+  try { await syncLocal(ALARM_BASE, alarmNotes(store.items.alarm.filter(mine)), { ask }); }
+  catch (e) { console.warn("couldn't schedule alarms on the phone", e); }
+});
 
 // ── the editor ─────────────────────────────────────────────────────────────
 function alarmSheet(a) {
@@ -161,6 +196,15 @@ export function watchAlarms() {
   };
   setInterval(check, 5000);
   bus.on("ws:item", (m) => { if (m?.kind === "alarm") loadItems("alarm", true).catch(() => {}); });
+  if (isNative) {
+    // Alarms changed (here: may ask for permission; elsewhere: just follow), or the app opened
+    bus.on("items", (e) => { if (e?.kind === "alarm") syncAlarms(!e.remote); });
+    const replan = () => store.me && loadItems("alarm").then(() => syncAlarms(false)).catch(() => {});
+    replan();
+    plugin("App")?.addListener("resume", replan);   // a week ahead from now, every time it's opened
+    // medicine reminders too (life/health), loaded only in the app
+    import("./health.js").then((m) => m.watchMedicines()).catch(() => {});
+  }
 }
 
 // ── the screen ─────────────────────────────────────────────────────────────
@@ -172,7 +216,8 @@ export async function alarms(params, state, draw) {
   }
   await loadItems("sound").catch(() => []);   // your own sounds can be alarm tones
   const list = (await loadItems("alarm")).filter(mine).sort((a, b) => a.time.localeCompare(b.time));
-  const notif = "Notification" in window ? Notification.permission : "unsupported";
+  // (the app schedules alarms on the phone and asks for notifications itself)
+  const notif = isNative ? "granted" : "Notification" in window ? Notification.permission : "unsupported";
   const upcoming = list.map((a) => [a, nextRing(a)]).filter(([, n]) => n).sort((x, y) => x[1] - y[1]);
   const [na, nd] = upcoming[0] || [];
   const sleepGoal = Number(store.me.profile?.sleep || 8);

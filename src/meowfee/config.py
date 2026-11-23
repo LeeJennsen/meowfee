@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     push_contact: str = Field(
         default="mailto:admin@localhost", description="Contact sent to push services (VAPID subject)"
     )
+    fcm_credentials: Path | None = Field(
+        default=None,
+        description="Firebase service-account key (JSON file) for notifications in the Android app. Unset = off",
+    )
     session_days: int = 90
     max_item_bytes: int = 64_000
     fx_url: str | None = Field(

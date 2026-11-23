@@ -177,6 +177,12 @@ class ScheduleIn(_In):
     note: bool = False  # from your Notes: it arrives as a note to yourself
 
 
+class FcmTokenIn(_In):
+    """The Android app's Firebase Cloud Messaging token."""
+
+    token: Annotated[str, Field(min_length=20, max_length=500, pattern=r"^[A-Za-z0-9_:\-]+$")]
+
+
 class PushSubscriptionIn(_In):
     endpoint: Annotated[str, Field(min_length=10, max_length=600, pattern=r"^https://")]
     keys: dict[str, Annotated[str, Field(max_length=200)]]

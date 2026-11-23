@@ -8,6 +8,7 @@ from meowfee.core import uploads
 from meowfee.core.errors import BadRequest
 from meowfee.schemas.api import (
     ChatSettingsIn,
+    FcmTokenIn,
     GifSaveIn,
     LibraryIn,
     PushSubscriptionIn,
@@ -17,6 +18,8 @@ from meowfee.schemas.api import (
 from meowfee.services import gifs, media, messages, preview, push
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
+# The Android app's notifications (FCM): same payloads as Web Push, another delivery
+push_router = APIRouter(prefix="/api/push", tags=["chat"])
 
 
 @router.get("/settings")
@@ -95,6 +98,18 @@ async def push_subscribe(body: PushSubscriptionIn, user: UserDep, ctx: CtxDep):
 @router.post("/push/unsubscribe")
 async def push_unsubscribe(body: PushSubscriptionIn, user: UserDep, ctx: CtxDep):
     await push.unsubscribe(ctx, user, body.endpoint)
+    return {"ok": True}
+
+
+@push_router.post("/fcm")
+async def push_fcm(body: FcmTokenIn, user: UserDep, ctx: CtxDep):
+    await push.subscribe_fcm(ctx, user, body.token)
+    return {"ok": True, "sending": push.fcm_credentials(ctx) is not None}
+
+
+@push_router.post("/fcm/remove")
+async def push_fcm_remove(body: FcmTokenIn, user: UserDep, ctx: CtxDep):
+    await push.unsubscribe_fcm(ctx, user, body.token)
     return {"ok": True}
 
 

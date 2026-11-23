@@ -1,9 +1,13 @@
 // life/health — medicines with reminders, today's doses, a fever & symptom log,
 // and a plain-language self-care guide. General information only: it never
-// replaces a doctor or pharmacist, and the screen says so.
+// replaces a doctor or pharmacist, and the screen says so. In the Android app the week's
+// medicine times are also scheduled on the phone (exact local notifications with Taken /
+// In 10 min, app/localnotify), so they come on time with the app closed and no network.
 import { h, store, post, toast, fail, sheet, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem, upsertItem, bus, dayKey, fromKey, dateLabel } from "../core.js";
 import { lineChart } from "./kit.js";
 import { toolPage, sectionKey, card, list as klist, row, stats, stat, empty, fab, banner, button, glyph, kicon } from "../ui/kit.js";
+import { isNative, plugin } from "../core/native.js";
+import { syncLocal, noteId, debounce, MED_BASE, MED_SPAN } from "../app/localnotify.js";
 
 // Today (doses due) · Medicines (your list, common ones) · Fever (temperature and symptoms) · Guide (self-care). See ui/kit.js.
 const SECTIONS = [
@@ -89,6 +93,54 @@ async function logDose(m, slot, status = "taken") {
     const left = r.medicine.stock;
     if (status === "taken" && left != null && r.medicine.refill_at != null && left <= r.medicine.refill_at) toast(`Only ${left} left of ${m.name}: time to refill`);
   } catch (e) { fail(e); }
+}
+
+// ── on the phone (Android app) ─────────────────────────────────────────────
+const LOCAL_DAYS = 7, SLOTS = 8;   // ids: day * 8 + slot (0…55), the snooze 56; MED_SPAN is 64
+
+/** The local notifications for your medicines: each reminder time of the coming week (not ones
+ * already taken or skipped), and a pending snooze. */
+export function medicineNotes(meds, doses, from = new Date()) {
+  const out = [];
+  const logged = new Set(doses.map((d) => `${d.medicine}|${d.day}|${d.slot}`));
+  for (const m of meds) {
+    if (m.on === false) continue;
+    const how = { before: "before food", with: "with food", after: "after food" }[m.with_food] || "";
+    const body = [m.dose || "", how, m.reason ? `for ${m.reason}` : ""].filter(Boolean).join(" · ") || "Time for your medicine";
+    const note = (id, at, slot) => ({ id, at, channelId: "reminders", actionTypeId: "med", body,
+      title: `${m.emoji || "💊"} ${m.name || "Medicine"} · ${slot}`, extra: { medicine: m.id, slot, url: "/#/wellbeing/health" } });
+    if (m.snooze && m.snooze * 1000 > from.getTime()) out.push(note(noteId(MED_BASE, MED_SPAN, m.id, LOCAL_DAYS * SLOTS), new Date(m.snooze * 1000), m.snooze_slot || ""));
+    if (m.prn || !m.times?.length) continue;
+    for (let d = 0; d < LOCAL_DAYS; d++) {
+      const date = new Date(from); date.setDate(date.getDate() + d);
+      const day = dayKey(date);
+      if (!activeOn(m, day)) continue;
+      m.times.slice(0, SLOTS).forEach((t, i) => {
+        const [hh, mm] = t.split(":").map(Number);
+        const at = new Date(date); at.setHours(hh, mm, 0, 0);
+        if (at > from && !logged.has(`${m.id}|${day}|${t}`)) out.push(note(noteId(MED_BASE, MED_SPAN, m.id, d * SLOTS + i), at, t));
+      });
+    }
+  }
+  return out;
+}
+
+const syncMeds = debounce(async (ask) => {
+  if (!store.me || !store.items.medicine) return;
+  try { await syncLocal(MED_BASE, medicineNotes(store.items.medicine.filter(isMine), (store.items.dose || []).filter(isMine)), { ask }); }
+  catch (e) { console.warn("couldn't schedule medicines on the phone", e); }
+});
+
+let watching = false;
+/** In the app: keep the phone's medicine reminders in step (started by life/alarms watchAlarms). */
+export function watchMedicines() {
+  if (!isNative || watching) return;
+  watching = true;
+  // A medicine (or a dose) changed here (may ask for permission) or elsewhere (just follow)
+  bus.on("items", (e) => { if (e?.kind === "medicine" || e?.kind === "dose") syncMeds(e.kind === "medicine" && !e.remote); });
+  const replan = () => store.me && Promise.all([loadItems("medicine"), loadItems("dose")]).then(() => syncMeds(false)).catch(() => {});
+  replan();
+  plugin("App")?.addListener("resume", replan);   // a week ahead from now, every time it's opened
 }
 
 // ── the screen ──────────────────────────────────────────────────────────────
@@ -213,7 +265,7 @@ function medSheet(m) {
       stock: d.stock, refill_at: d.refill_at, notes: d.notes, emoji: { syrup: "🥄", drops: "💧", inhaler: "🌬️", cream: "🧴", injection: "💉" }[d.form] || "💊", fired: "" };
     if (isNew) await addItem("medicine", { ...data, private: !d.share });
     else await saveItem("medicine", m.id, { ...data, private: !d.share });
-    if (times.length && "Notification" in window && Notification.permission !== "granted") toast("Turn on notifications in Settings so reminders reach your phone");
+    if (times.length && !isNative && "Notification" in window && Notification.permission !== "granted") toast("Turn on notifications in Settings so reminders reach your phone");
     else toast(isNew ? "Added" : "Saved");
   }, { submit: isNew ? "Add" : "Save", extra: isNew ? null : (_, close) => h("button.btn.line.block", { type: "button", style: { marginBottom: "8px" }, onclick: async () => { if (await confirmBox(`Remove ${m.name}?`, { ok: "Remove", danger: true })) { close(); removeItem("medicine", m.id).catch(fail); } } }, "Remove") });
 }

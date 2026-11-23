@@ -333,6 +333,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         app.include_router(r.router)
     app.include_router(admin.public)  # announcements and usage counts
+    app.include_router(chat.push_router)  # the Android app's notification token (FCM)
     app.include_router(appbundle.router)  # the Android app's web code, for over-the-air updates
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     # The Android app runs the web code from its own origin (https://localhost) and calls meowfee

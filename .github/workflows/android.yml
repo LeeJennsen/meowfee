@@ -3,6 +3,9 @@
 #   - Actions -> Android app -> Run workflow -> the same, as build artifacts
 # Needs repo secrets MEOWFEE_KEYSTORE_BASE64 and MEOWFEE_KEYSTORE_PASSWORD (the signing key, alias
 # "meowfee"). Without them a manual run builds a debug-signed APK, so the code is still checked.
+# Optional secret GOOGLE_SERVICES_JSON (Firebase console, Android app com.meowfee.app): the
+# google-services.json file, as-is or base64. With it the app gets server pushes (messages,
+# calls); without it alarms and medicine reminders still work (scheduled on the phone).
 #
 # Web changes don't need a new release: the app updates its web code over the air from
 # GET /api/app-bundle. Release a new app when the native side changes (plugins, permissions,
@@ -39,6 +42,28 @@ jobs:
 
       - name: Copy the web app and plugins into the Android project
         run: npx cap sync android
+
+      - name: Firebase config (push notifications), if the GOOGLE_SERVICES_JSON secret is set
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::warning::No GOOGLE_SERVICES_JSON secret: building without Firebase push (messages and calls won't notify)"
+            exit 0
+          fi
+          out=android/app/google-services.json
+          # the file pasted as-is, or base64 of it
+          if printf '%s' "$GOOGLE_SERVICES_JSON" | python3 -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > "$out"
+          else
+            printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d ' \r\n' | base64 -d > "$out"
+          fi
+          python3 - "$out" <<'PY' || { echo "::error title=Bad GOOGLE_SERVICES_JSON::not a google-services.json for com.meowfee.app"; rm -f "$out"; exit 1; }
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          names = [c["client_info"]["android_client_info"]["package_name"] for c in d["client"]]
+          assert "com.meowfee.app" in names, names
+          PY
 
       - name: Signing key
         env:
@@ -82,7 +107,7 @@ jobs:
 
       - name: Remove the signing key
         if: always()
-        run: rm -f "$RUNNER_TEMP/release.p12"
+        run: rm -f "$RUNNER_TEMP/release.p12" android/app/google-services.json
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: meowfee-android, path: dist/, retention-days: 30 }

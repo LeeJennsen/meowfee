@@ -25,6 +25,13 @@
     "CapacitorCookies": {
       "enabled": false
     },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_meowfee",
+      "iconColor": "#E8833A"
+    },
+    "PushNotifications": {
+      "presentationOptions": []
+    },
     "CapacitorUpdater": {
       "autoUpdate": false,
       "appReadyTimeout": 10000,

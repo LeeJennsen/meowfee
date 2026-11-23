@@ -5,9 +5,12 @@
 //   · the phone's Back button walks back through Meowfee (closes the top sheet/menu first,
 //     core/back), and leaves the app only from the first page
 //   · status bar icons follow light/dark mode; the keyboard; short taps as haptics
-//   · links to the app (app.meowfee.com) opened from elsewhere land on the right page
+//   · links to the app (app.meowfee.com) opened from elsewhere land on the right page, and so do
+//     taps on notifications (MeowfeeFirebaseService opens the app with such a link)
+//   · notifications: the phone's FCM token goes to POST /api/push/fcm (chat/push), when they're on
 import { h } from "../core.js";
 import { isNative, plugin, backend, olderThan } from "../core/native.js";
+import { resumeNativePush } from "../chat/push.js";
 
 let started = false;
 export function initNative() {
@@ -22,6 +25,7 @@ export function initNative() {
   keyboard();
   haptics();
   links();
+  resumeNativePush().catch(() => {});
   updates();
 }
 
@@ -72,10 +76,12 @@ function haptics() {
 }
 
 function links() {
-  // https://app.meowfee.com/#/chat tapped in another app opens here, on that page
-  plugin("App")?.addListener("appUrlOpen", ({ url }) => {
-    try { const u = new URL(url); if (u.hash.startsWith("#/")) location.hash = u.hash; } catch {}
-  });
+  // https://app.meowfee.com/#/chat tapped in another app (or a notification) opens here, on that page
+  const App = plugin("App");
+  const go = (url) => { try { const u = new URL(url); if (u.hash.startsWith("#/")) location.hash = u.hash; } catch {} };
+  App?.addListener("appUrlOpen", ({ url }) => go(url));
+  // ...also when that tap is what started the app
+  App?.getLaunchUrl().then((r) => r?.url && go(r.url)).catch(() => {});
 }
 
 // ── over-the-air updates ────────────────────────────────────────────────────

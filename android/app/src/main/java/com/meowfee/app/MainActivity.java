@@ -1,7 +1,9 @@
 package com.meowfee.app;
 
 import android.app.DownloadManager;
+import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.webkit.CookieManager;
@@ -19,6 +21,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        MeowfeeFirebaseService.channels(this);   // alarms, calls, messages, reminders
+        overLockScreen(getIntent());
         if (bridge == null || bridge.getWebView() == null) return;   // this phone has no WebView
         WebView web = bridge.getWebView();
         AppWebViewClient client = new AppWebViewClient(bridge);
@@ -52,6 +56,28 @@ public class MainActivity extends BridgeActivity {
                 Toast.makeText(this, "Downloading " + name, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        overLockScreen(intent);
+    }
+
+    /** Opened by a ringing call (MeowfeeFirebaseService): show over the lock screen and wake it,
+     * only for that; any other time the lock screen stays in front as usual. */
+    private void overLockScreen(Intent intent) {
+        boolean call = intent != null && intent.getBooleanExtra(MeowfeeFirebaseService.EXTRA_CALL, false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(call);
+            setTurnScreenOn(call);
+        }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        overLockScreen(null);   // the call screen was left: back to normal
     }
 
     @Override
