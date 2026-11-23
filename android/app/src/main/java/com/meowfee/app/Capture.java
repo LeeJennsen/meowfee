@@ -4,10 +4,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 /** Where alerts go: the person's capture link, set from the web app (Automatic transactions). */
-final class Capture {
+public final class Capture {
     private Capture() {}
 
-    static SharedPreferences prefs(Context c) {
+    public static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("capture", Context.MODE_PRIVATE);
     }
 

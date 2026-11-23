@@ -235,6 +235,7 @@ public class MeowfeeLiveService extends Service {
             if (!listening) listen();
             post(new JSONObject());
             refreshPartner();
+            com.meowfee.app.widgets.Widgets.refresh(this);
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(ID, notification());
         } catch (Exception e) {
             Log.w(TAG, "tick failed", e);

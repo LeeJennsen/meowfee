@@ -4,4 +4,9 @@
     <string name="title_activity_main">Meowfee</string>
     <string name="package_name">com.meowfee.app</string>
     <string name="custom_url_scheme">com.meowfee.app</string>
+    <string name="widget_partner">Your partner: online, battery, speed, place and weather</string>
+    <string name="widget_daily">Today: mood, water and habits</string>
+    <string name="widget_schedule">Next alarm, next medicine and a countdown</string>
+    <string name="widget_finance">Today\'s spending against your budget</string>
+    <string name="widget_pet">Your pet\'s mood, hunger and energy</string>
 </resources>
