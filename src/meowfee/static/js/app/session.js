@@ -28,7 +28,7 @@ export async function boot() {
   startApp();  // with or without a partner: on your own, the couple parts are greyed out
 }
 export function renderOffline(e) {
-  clear(app).append(h("div.auth", logo(), h("p.center", "Can't reach the server."), h("p.center.muted", e.message),
+  clear(app).append(h("div.auth", logo(), h("p.center", "Can't reach the server."), h("p.center.muted", e?.offline ? "Check your connection and try again." : e.message),
     h("button.btn", { onclick: () => location.reload() }, "Try again")));
 }
 

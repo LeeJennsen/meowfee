@@ -1,6 +1,7 @@
 // app/router
 import { h, $, clear, api, store, bus, connect, fail, loadItems, scope, setPageScope, warmLazy, holdFrames, dayKey } from "../core.js";
 import { fxGet } from "../fx/state.js";
+import { initOffline } from "../ui/offline.js";
 import { loadMoney } from "../life/money/shared.js";
 import { chatRoutes, initCalls, unreadInit } from "../chat.js";
 import { mapRoutes } from "../map.js";
@@ -100,6 +101,7 @@ export function startApp() {
     initFabLayer(app);
     watchAlarms();
     initMediaDock();
+    initOffline();   // a quiet bar while the connection is gone
     initCommunity();
     initUpdates();
     initSeasons();   // holiday themes (Christmas, CNY, Raya, Deepavali…)

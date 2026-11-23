@@ -22,7 +22,9 @@ self.addEventListener("fetch", (e) => {
       const copy = res.clone();
       caches.open(CACHE).then((c) => c.put(e.request, copy));
       return res;
-    }).catch(() => caches.match(e.request))
+    }).catch(async () => (await caches.match(e.request))
+      // offline and never saved: open the app (it shows what it has) instead of the browser's error page
+      || (e.request.mode === "navigate" ? caches.match("/") : Response.error()))
   );
 });
 self.addEventListener("notificationclick", (e) => {

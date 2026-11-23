@@ -15,3 +15,10 @@ wheels/
 *~
 .env.*
 !.env.example
+
+# Android builds and signing keys: never in Git (CI builds the app and signs it from secrets)
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12

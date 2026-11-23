@@ -2888,3 +2888,35 @@ body.reading { overflow: hidden; }
 /* app/router: a sub-page drawing out of sight, after the page on screen (in the flow, so it is
    laid out at its real width beside the sidebar), shown whole when it's ready. */
 main.view-pending { visibility: hidden; pointer-events: none; }
+
+/* ── touch (phones, tablets): every control at least 44×44 ─────────────────
+   Only where the pointer is a finger. Things that read better small keep their look and get a
+   bigger invisible tap area around them instead. (!important: a minimum for touch, over the
+   sizes the denser layouts set.) */
+@media (pointer: coarse) {
+  :is(.icon-btn, .topbar .back, .k-month-b, .hub-view) { min-width: 44px !important; min-height: 44px !important; }
+  :is(.btn, .chip, .k-seg-b, .k-act, .k-tab) { min-height: 44px !important; min-width: 44px !important; }
+  .dl-more { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; margin-inline: -8px; }
+  /* the pin is see-through: a 44px button with the star where it was looks the same */
+  .tool-tile .pin { width: 44px; height: 44px; top: 2px; right: 2px; }
+  .avatar[role="button"]::after { content: ""; position: absolute; inset: -8px; pointer-events: auto; }   /* (decorative ::afters are click-through elsewhere) */
+  .avatar[role="button"] { position: relative; }
+  label:is(.row, .switch):has(input[type="checkbox"], input[type="radio"]) { min-height: 44px; align-items: center; }
+}
+
+/* Nothing that only shows on hover: what a mouse reveals by hovering, a finger sees anyway
+   (the message menu has a long press on phones; the keyboard reaches it with focus). */
+.msg:focus-within .msg-menu { opacity: 1; }
+@media (hover: none) { .rpet-name.rpet-name { opacity: 1; } }   /* (doubled: beats pet.css, which loads later) */
+
+/* Pressing a button, tab or menu item never starts selecting its text, and no grey flash on tap. */
+:is(button, .btn, .chip, .icon-btn, .k-tab, .k-seg-b, .k-act, [role="button"], [role="tab"], nav a, .side-link, .tool-tile a, summary) {
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+
+/* ui/offline: a quiet bar under the top bar while offline (it covers nothing you need) */
+.offline-bar { position: fixed; z-index: 35; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translate(-50%, -12px); opacity: 0;
+  display: flex; align-items: center; gap: 10px; max-width: min(560px, calc(100vw - 24px)); padding: 6px 8px 6px 14px; border-radius: 16px;
+  background: var(--ink); color: var(--paper); font-size: .85rem; box-shadow: 0 8px 24px rgb(0 0 0 / .18); transition: opacity .25s, transform .25s; pointer-events: auto; }
+.offline-bar.on { opacity: 1; transform: translate(-50%, 0); }
+.offline-bar .btn { color: var(--paper); border-color: color-mix(in srgb, var(--paper) 40%, transparent); flex: none; }

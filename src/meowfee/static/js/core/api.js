@@ -32,7 +32,17 @@ function sendWithProgress(path, init, label) {
 
 // ── API ────────────────────────────────────────────────────────────────────
 async function send(path, init, opts) {
-  const res = opts.raw && opts.label ? await sendWithProgress(path, init, opts.label) : await fetch(path, init);
+  let res;
+  try { res = opts.raw && opts.label ? await sendWithProgress(path, init, opts.label) : await fetch(path, init); }
+  catch (e) {
+    if (e?.name === "AbortError") throw e;
+    bus.emit("net", false);   // couldn't reach the server (ui/offline shows its bar)
+    // in words, not the browser's "Failed to fetch"
+    const err = new Error("Can't reach the server. Check your connection and try again.");
+    err.offline = true;
+    throw err;
+  }
+  bus.emit("net", res.status !== 0);
   if (res.status === 401 && !opts.quiet) { bus.emit("signedout"); }
   if (!res.ok) {
     let msg = res.statusText, field = null;

@@ -184,7 +184,7 @@ export function formKit() {
       f.focus();
       return f;
     }
-    if (err?.status === 0 || err instanceof TypeError) return showBanner("Can't reach the server. Check your connection and try again.");
+    if (err?.status === 0 || err?.offline || err instanceof TypeError) return showBanner("Can't reach the server. Check your connection and try again.");
     showBanner(msg);
     banner.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" });
     return null;
