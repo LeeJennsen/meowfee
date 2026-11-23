@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MeowfeeLivePlugin.class);
+        registerPlugin(MeowfeePermsPlugin.class);
         super.onCreate(savedInstanceState);
         MeowfeeFirebaseService.channels(this);   // alarms, calls, messages, reminders
         overLockScreen(getIntent());

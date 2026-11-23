@@ -10,10 +10,12 @@
 //   · 24/7 live status (MeowfeeLiveService): the signed-in session and partner's name are handed
 //     to the phone (syncLive) so it can keep sending battery/GPS/screen and show the partner's
 //     status on the shade with the app closed; turned on in Settings → Sound & notifications
+//   · permissions: all four asked once after sign-in, again when a feature needs one (app/permissions)
 //   · notifications: the phone's FCM token goes to POST /api/push/fcm (chat/push), when they're on
 import { h, store } from "../core.js";
 import { isNative, plugin, backend, olderThan, BACKEND } from "../core/native.js";
 import { resumeNativePush } from "../chat/push.js";
+import { guardDevices } from "./permissions.js";
 
 let started = false;
 export function initNative() {
@@ -23,6 +25,7 @@ export function initNative() {
   // First: this web bundle started fine, so the updater keeps it (otherwise it would roll
   // back to the last good one after a few seconds).
   plugin("CapacitorUpdater")?.notifyAppReady().catch(() => {});
+  guardDevices();   // camera, mic and location ask again when refused (app/permissions)
   backButton();
   statusBar();
   keyboard();

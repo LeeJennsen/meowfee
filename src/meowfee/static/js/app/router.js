@@ -35,6 +35,7 @@ import { updatesRoutes, initAnnouncements, paintBadge as paintUpdates, countArea
 import { startI18n } from "../core/i18n.js";
 import { initSleepDetect } from "../life/sleepdetect.js";
 import { initFabLayer } from "./fablayer.js";
+import { askOnce } from "./permissions.js";
 import { watchAlarms } from "../life/alarms.js";
 import { initMediaDock } from "./mediadock.js";
 import { single } from "./solo.js";
@@ -100,6 +101,7 @@ export function startApp() {
     bus.on("activity", updateBell);
     initFabLayer(app);
     watchAlarms();
+    setTimeout(askOnce, 1200);   // the Android app: notifications, location, camera, mic (once)
     initMediaDock();
     initOffline();   // a quiet bar while the connection is gone
     initCommunity();
