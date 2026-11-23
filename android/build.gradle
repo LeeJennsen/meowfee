@@ -1,0 +1,25 @@
+// Meowfee for Android: a Capacitor app. The web app (src/meowfee/static) is packaged inside and
+// runs from the phone; `npx cap sync android` copies it in and wires up the plugins.
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.0'
+    }
+}
+
+apply from: "variables.gradle"
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

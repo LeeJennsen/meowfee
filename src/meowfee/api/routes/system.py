@@ -131,7 +131,7 @@ async def service_worker():
 
 @router.get("/.well-known/assetlinks.json", include_in_schema=False)
 async def assetlinks(request: Request):
-    """Digital Asset Links: lets the Android app (a Trusted Web Activity) open meowfee full screen."""
+    """Digital Asset Links: meowfee links open in the Android app (App Links)."""
     st = request.app.state.settings
     fingerprints = [f.strip().upper() for f in (st.android_cert_sha256 or "").split(",") if f.strip()]
     if not st.android_package or not fingerprints:

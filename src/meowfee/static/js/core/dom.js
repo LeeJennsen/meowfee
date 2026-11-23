@@ -1,5 +1,6 @@
 // core/dom
 import { loop as frameLoop, whileVisible as frameWhileVisible } from "./frame.js";
+import { isNative } from "./native.js";
 
 // The browser's own append()/replaceChildren() print a missing piece as the text "null"
 // (or "false", or "a,b" for a list): `cond ? card : null` then showed "null" on screen.
@@ -111,39 +112,61 @@ export const pageScope = () => page;
 export function setPageScope(s) { page = s; }
 export const isAbort = (e) => e?.name === "AbortError";
 
-/** A screen whose code loads the first time it's opened: lazy(() => import("./x.js"), "x")
+/** A screen whose code loads the first time it's opened:
+ *   lazy(new URL("./x.js", import.meta.url), "x")
  * stands in for the function x from ./x.js (same arguments, returns a promise of its result).
  * If you've left the page by the time the code arrives (a slow connection), it does nothing:
- * nothing late draws over the page you went to. A failed load is tried again next time. */
-export function lazy(load, name) {
+ * nothing late draws over the page you went to. A failed load is tried again next time.
+ * Loading needs more than import() (keeping the module, say)? Pass a function and its address:
+ *   lazy(() => import("./x.js").then(keep), "x", new URL("./x.js", import.meta.url)) */
+export function lazy(spec, name, url) {
+  const load = typeof spec === "function" ? spec : () => import(String(spec));
+  if (typeof spec !== "function") url = spec;
   let mod = null;
+  const get = () => (mod ||= load().catch((e) => { mod = null; throw e; }));
   const fn = async (...args) => {
     const s = page;   // the page this was opened on
-    const m = await (mod ||= load().catch((e) => { mod = null; throw e; }));
+    const m = await get();
     if (s?.ended) return undefined;
     return m[name](...args);
   };
-  fn.load = () => (mod ||= load().catch((e) => { mod = null; throw e; }));
-  lazies.add(fn.load);
+  fn.load = get;
+  warmLater(url);
   return fn;
 }
-// Once the first page is up, the lazy screens load one at a time while the phone is idle, so
-// the offline copy (sw.js keeps every file the app has loaded) still has every screen, as it
-// did when they all loaded at startup. Not when the phone asks to save data.
-const lazies = new Set(), warmed = new Set();
+// The offline copy (web only). sw.js keeps every file the app has loaded, but lazy() screens load
+// only when opened, so once the first page is up:
+//   · main tabs (warmFirst: Finance) load for real, while the phone is idle, so they open at once;
+//   · every other lazy screen's address goes to the service worker, which saves it, and the files
+//     it imports, in its own thread: nothing is downloaded, parsed or run on this page for screens
+//     you may never open (1.5 MB of games and tools).
+// In the Android app every file is on the phone already (core/native): nothing to do.
+// Not when the phone asks to save data.
+const later = new Set(), firsts = new Set();
 const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 5000 }) : setTimeout(fn, 300));
-/** Code that isn't a lazy() screen but should also be warmed for offline (games' engine). */
-export const warmLater = (load) => { lazies.add(load); };
-/** Warm this one before the rest (a main tab, like Finance). */
-export const warmFirst = (load) => { firsts.add(load); lazies.add(load); };
-const firsts = new Set();
+/** Keep this module in the offline copy without loading it: its address (new URL(…, import.meta.url)). */
+export const warmLater = (url) => { if (url) later.add(String(url)); };
+/** Load this one for real once the first page is up (a main tab, like Finance): a function that imports it. */
+export const warmFirst = (load) => { firsts.add(load); };
+let warming = false;
 export function warmLazy() {
-  if (navigator.connection?.saveData) return;
+  if (warming || isNative || navigator.connection?.saveData) return;
+  warming = true;
+  const queue = [...firsts];
   const next = () => {
-    const f = [...firsts].find((x) => !warmed.has(x)) || [...lazies].find((x) => !warmed.has(x));   // main tabs first; (screens loaded meanwhile add their own)
-    if (!f) return;
-    warmed.add(f);
+    const f = queue.shift();
+    if (!f) return precache();
     f().catch(() => {}).finally(() => idle(next));
   };
   idle(next);
+}
+/** The module addresses the service worker is asked to keep (for tests and the curious). */
+export const warmList = () => [...later];
+async function precache() {
+  const urls = [...later];
+  if (!urls.length || !("serviceWorker" in navigator)) return;
+  try {
+    const sw = navigator.serviceWorker.controller || (await navigator.serviceWorker.ready).active;
+    sw?.postMessage({ t: "precache", urls });
+  } catch {}
 }

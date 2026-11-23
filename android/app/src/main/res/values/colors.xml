@@ -3,4 +3,7 @@
     <!-- same as theme_color / background_color in static/manifest.webmanifest -->
     <color name="brand">#F0679A</color>
     <color name="background">#FFF6F8</color>
+    <color name="colorPrimary">#F0679A</color>
+    <color name="colorPrimaryDark">#F0679A</color>
+    <color name="colorAccent">#F0679A</color>
 </resources>

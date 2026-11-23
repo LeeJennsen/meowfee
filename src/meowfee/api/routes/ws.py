@@ -109,6 +109,8 @@ async def friend_call(ctx: Ctx, user: User, msg: dict) -> None:
 def _same_origin(origin: str, ws: WebSocket) -> bool:
     from urllib.parse import urlparse
 
+    if origin.rstrip("/") in ws.app.state.settings.native_origin_list:  # the Android app
+        return True
     host = urlparse(origin).netloc.lower()
     allowed = {(ws.headers.get("host") or "").lower(), (ws.headers.get("x-forwarded-host") or "").lower()}
     public = ws.app.state.settings.public_url

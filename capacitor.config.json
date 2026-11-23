@@ -1,0 +1,40 @@
+{
+  "appId": "com.meowfee.app",
+  "appName": "Meowfee",
+  "webDir": "src/meowfee/static",
+  "android": {
+    "path": "android",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "plugins": {
+    "Meowfee": {
+      "backend": "https://meowfee.com"
+    },
+    "SystemBars": {
+      "insetsHandling": "css"
+    },
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "CapacitorCookies": {
+      "enabled": false
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "appReadyTimeout": 10000,
+      "autoDeleteFailed": true,
+      "autoDeletePrevious": true,
+      "resetWhenUpdate": true,
+      "updateUrl": "",
+      "statsUrl": "",
+      "channelUrl": "",
+      "shakeMenu": false
+    }
+  }
+}

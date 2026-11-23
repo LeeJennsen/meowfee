@@ -6,7 +6,7 @@ import { plainIcon } from "../app/icons.js";
 import { startRecording, voicePlayer, waveform } from "./voice.js";
 import { clock } from "./format.js";
 // The photo editor (doodles, stickers, edit photo) loads the first time it's opened.
-const openEditor = lazy(() => import("./editor.js"), "openEditor");
+const openEditor = lazy(new URL("./editor.js", import.meta.url), "openEditor");
 import { EFFECTS, playEffect } from "./effects.js";
 import { setInCall } from "../fx/sound.js";
 

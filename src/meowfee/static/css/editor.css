@@ -7,7 +7,7 @@
     radial-gradient(900px 500px at 50% -10%, color-mix(in srgb, var(--me, #f0679a) 22%, transparent), transparent 60%),
     #1b1216;
   color: #fff; font-family: var(--text, sans-serif);
-  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) 0 env(safe-area-inset-left, 0);
+  padding: var(--safe-area-inset-top, env(safe-area-inset-top, 0)) var(--safe-area-inset-right, env(safe-area-inset-right, 0)) 0 var(--safe-area-inset-left, env(safe-area-inset-left, 0));
   animation: ved-in .22s ease-out both;
   outline: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none;
 }
@@ -68,7 +68,7 @@
 
 /* bottom panel */
 .ved-panel {
-  display: grid; gap: 8px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0));
+  display: grid; gap: 8px; padding: 10px 10px calc(10px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0)));
   background: linear-gradient(180deg, rgba(27, 18, 22, 0), rgba(27, 18, 22, .9) 30%);
 }
 .ved-ctx { min-height: 40px; display: flex; justify-content: center; min-width: 0; }
@@ -126,7 +126,7 @@
 /* text entry sheet */
 .ved-textsheet {
   position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  padding: calc(80px + env(safe-area-inset-top, 0)) 20px 20px; background: rgba(20, 12, 16, .55);
+  padding: calc(80px + var(--safe-area-inset-top, env(safe-area-inset-top, 0))) 20px 20px; background: rgba(20, 12, 16, .55);
   -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
 }
 .ved.ved-typing .ved-panel { position: relative; z-index: 3; }

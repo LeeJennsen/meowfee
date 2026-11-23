@@ -1,47 +1,51 @@
-# Builds the Meowfee Android app (a Trusted Web Activity around the web app).
-#   - push a tag like v1.18      -> signed APK + AAB attached to a GitHub release
-#   - Actions -> Android app -> Run workflow -> signed APK + AAB as build artifacts
-# Needs repo secrets MEOWFEE_KEYSTORE_BASE64 and MEOWFEE_KEYSTORE_PASSWORD (the signing key).
+# Builds the Meowfee Android app: Capacitor around the web app in src/meowfee/static.
+#   - push a tag like v1.20      -> signed APK (sideload) + AAB (Play Store) attached to a GitHub release
+#   - Actions -> Android app -> Run workflow -> the same, as build artifacts
+# Needs repo secrets MEOWFEE_KEYSTORE_BASE64 and MEOWFEE_KEYSTORE_PASSWORD (the signing key, alias
+# "meowfee"). Without them a manual run builds a debug-signed APK, so the code is still checked.
+#
+# Web changes don't need a new release: the app updates its web code over the air from
+# GET /api/app-bundle. Release a new app when the native side changes (plugins, permissions,
+# Capacitor), and raise MEOWFEE_MIN_NATIVE_VERSION on the server if older apps must update.
 name: Android app
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
-    inputs:
-      url:
-        description: "Meowfee address baked into the app"
-        default: "https://meowfee.tail9f2b42.ts.net"
 
 permissions:
   contents: write    # attach the APK/AAB to the release
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-24.04
-    env:
-      MEOWFEE_URL: ${{ inputs.url || vars.MEOWFEE_URL || vars.KOPIMEW_URL || 'https://meowfee.tail9f2b42.ts.net' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with: { distribution: temurin, java-version: "21" }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: "22" }
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with: { gradle-version: "9.8.2" }
 
-      - name: Launcher icons from the web app's icon
-        run: |
-          sudo apt-get install -y -qq librsvg2-bin >/dev/null
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            dir="android/app/src/main/res/mipmap-${d%%:*}"; mkdir -p "$dir"
-            rsvg-convert -w "${d##*:}" -h "${d##*:}" src/meowfee/static/icon.svg -o "$dir/ic_launcher.png"
-          done
+      - name: Capacitor and its plugins
+        run: npm install --no-audit --no-fund    # exact versions in package.json
+
+      - name: Web bundle version (the app compares it with GET /api/app-bundle)
+        run: PYTHONPATH=src python3 -m meowfee.appbundle --write
+
+      - name: Copy the web app and plugins into the Android project
+        run: npx cap sync android
 
       - name: Signing key
         env:
-          KEYSTORE_B64: ${{ secrets.MEOWFEE_KEYSTORE_BASE64 || secrets.KOPIMEW_KEYSTORE_BASE64 }}
-          KEYSTORE_PW: ${{ secrets.MEOWFEE_KEYSTORE_PASSWORD || secrets.KOPIMEW_KEYSTORE_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.MEOWFEE_KEYSTORE_BASE64 }}
+          KEYSTORE_PW: ${{ secrets.MEOWFEE_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
-            # No signing key: a manual run still builds a test APK (debug-signed) so the code is checked.
             [[ $GITHUB_REF == refs/tags/* ]] && { echo "::error::add the MEOWFEE_KEYSTORE_BASE64 secret"; exit 1; }
             echo "::warning::No MEOWFEE_KEYSTORE_BASE64 secret: building a debug-signed test APK instead"
             echo "MEOWFEE_SIGNED=0" >> "$GITHUB_ENV"; exit 0
@@ -64,8 +68,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"; [[ $GITHUB_REF == refs/tags/* ]] || version="0.0.${GITHUB_RUN_NUMBER}-dev"
           set -o pipefail
           tasks="assembleRelease bundleRelease"; [ "$MEOWFEE_SIGNED" = 1 ] || tasks="assembleDebug"
-          if ! gradle --no-daemon $tasks \
-                 -PmeowfeeUrl="$MEOWFEE_URL" -PversionName="$version" -PversionCode="${GITHUB_RUN_NUMBER}" 2>&1 | tee ../gradle.log; then
+          if ! ./gradlew --no-daemon $tasks -PversionName="$version" -PversionCode="${GITHUB_RUN_NUMBER}" 2>&1 | tee ../gradle.log; then
             # surface the cause as an annotation (visible on the run page and via the API)
             msg=$(grep -E -A25 "What went wrong|^e: |error:" ../gradle.log | head -60)
             msg="${msg//'%'/'%25'}"; msg="${msg//$'\r'/}"; msg="${msg//$'\n'/'%0A'}"
@@ -76,7 +79,10 @@ jobs:
           if [ "$MEOWFEE_SIGNED" != 1 ]; then cp app/build/outputs/apk/debug/app-debug.apk "../dist/meowfee-${version}-debug.apk"; exit 0; fi
           cp app/build/outputs/apk/release/app-release.apk "../dist/meowfee-${version}.apk"
           cp app/build/outputs/bundle/release/app-release.aab "../dist/meowfee-${version}.aab"
-          rm -f "$RUNNER_TEMP/release.p12"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: meowfee-android, path: dist/, retention-days: 30 }
@@ -86,5 +92,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "meowfee $GITHUB_REF_NAME" --notes "Android app for meowfee $GITHUB_REF_NAME"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "meowfee $GITHUB_REF_NAME" --notes "Android app for meowfee $GITHUB_REF_NAME: the .apk installs directly, the .aab is for the Play Store."
           gh release upload "$GITHUB_REF_NAME" dist/* --clobber

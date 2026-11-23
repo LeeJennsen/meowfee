@@ -1,0 +1,62 @@
+package com.meowfee.app;
+
+import android.app.DownloadManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Environment;
+import android.webkit.CookieManager;
+import android.webkit.URLUtil;
+import android.webkit.WebView;
+import android.widget.Toast;
+
+import com.getcapacitor.BridgeActivity;
+
+/**
+ * Meowfee: the web app (src/meowfee/static), packaged inside and run from the phone at
+ * https://localhost. Meowfee's server is {@link AppWebViewClient#backend}.
+ */
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (bridge == null || bridge.getWebView() == null) return;   // this phone has no WebView
+        WebView web = bridge.getWebView();
+        AppWebViewClient client = new AppWebViewClient(bridge);
+        bridge.setWebViewClient(client);
+
+        // The page (https://localhost) calls meowfee.com: to the WebView its session cookie is a
+        // third-party cookie, which Android refuses unless allowed.
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(web, true);
+
+        // "Download" links (exports, chat files, media jobs) go to Downloads, signed in.
+        web.setDownloadListener((url, userAgent, disposition, mime, length) -> {
+            String real = client.toBackend(url);
+            if (!real.startsWith("https://") && !real.startsWith("http://")) {
+                Toast.makeText(this, "This file can't be saved from here", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String name = URLUtil.guessFileName(real, disposition, mime);
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(real));
+            String cookie = cookies.getCookie(real);
+            if (cookie != null) req.addRequestHeader("Cookie", cookie);
+            req.addRequestHeader("User-Agent", userAgent);
+            req.setMimeType(mime);
+            req.setTitle(name);
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            DownloadManager dm = getSystemService(DownloadManager.class);
+            if (dm != null) {
+                dm.enqueue(req);
+                Toast.makeText(this, "Downloading " + name, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();   // keep the sign-in if Android ends the app in the background
+    }
+}

@@ -1,6 +1,6 @@
 // community/chat — your chats and message requests, starting a chat or a group, and
 // a conversation with friends that works like the partner chat (see conversation()).
-import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey, timeOf, backLayer, lazy } from "../core.js";
+import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey, timeOf, backLayer, lazy, backend, CREDENTIALS } from "../core.js";
 import { card, list, row, empty, button, choose, glyph, banner } from "../ui/kit.js";
 import { BASE, CHATS, chatHref, dmHref, presenceText, openPerson, sapi, post, del, avatar, nameOf as personName, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
 import { voicePlayer } from "../chat/voice.js";
@@ -14,7 +14,7 @@ import { openSearch, markTerm } from "../chat/search.js";
 import { expressionPanel, renderSticker } from "../chat/panel.js";
 import { EFFECTS, playEffect, effectFor, bigEmojiAnim } from "../chat/effects.js";
 // The photo editor (doodles, stickers, edit photo) loads the first time it's opened.
-const openEditor = lazy(() => import("../chat/editor.js"), "openEditor");
+const openEditor = lazy(new URL("../chat/editor.js", import.meta.url), "openEditor");
 import { eventSheet, eventBlock, checklistSheet, checklistBlock, pollSheet, pollBlock, recordVideoNote, downloadIcs } from "../chat/extras.js";
 import { SEND_SVG, MIC_SVG, svgBtn, attachSheet, effectsSheet, mediaSendSheet, recordVoice, voiceFile, shareLocation, dictate, canDictate } from "../chat/compose.js";
 import { play } from "../fx/sound.js";
@@ -298,7 +298,7 @@ export async function conversation(view, chatId, setTitle, { fit, hook } = {}) {
     return h("button.once", { type: "button", onclick: async (e) => {
       e.stopPropagation();
       try {
-        const r = await fetch(url, { credentials: "same-origin", cache: "no-store" });
+        const r = await fetch(backend(url), { credentials: CREDENTIALS, cache: "no-store" });
         if (!r.ok) throw new Error(r.status === 410 ? "Already opened" : "Couldn't open it");
         const obj = URL.createObjectURL(await r.blob());
         if (m.kind === "voice") {

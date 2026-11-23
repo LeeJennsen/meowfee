@@ -7,7 +7,15 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from meowfee.api.deps import COOKIE, CtxDep, UserDep, client_ip, has_app_header, session_token
+from meowfee.api.deps import (
+    COOKIE,
+    CtxDep,
+    UserDep,
+    client_ip,
+    cookie_attrs,
+    has_app_header,
+    session_token,
+)
 from meowfee.core.errors import AppError, BadRequest, Forbidden, TooMany
 from meowfee.db import User
 from meowfee.schemas.api import LoginIn, MePatch, RegisterIn
@@ -24,11 +32,9 @@ def _secure(request: Request) -> bool:
 
 def _with_cookie(request: Request, token: str, resp: Response | None = None) -> Response:
     settings = request.app.state.settings
-    secure = _secure(request)
     resp = resp or JSONResponse({"ok": True})
     resp.set_cookie(
-        COOKIE, token, httponly=True, samesite="lax", secure=secure,
-        max_age=settings.session_days * 86400, path="/",
+        COOKIE, token, httponly=True, max_age=settings.session_days * 86400, path="/", **cookie_attrs(request),
     )  # fmt: skip
     return resp
 
@@ -184,7 +190,7 @@ async def login(body: LoginIn, request: Request, ctx: CtxDep):
 async def logout(request: Request, user: UserDep, ctx: CtxDep):
     await accounts.logout(ctx, (session_token(request) or ""))
     resp = JSONResponse({"ok": True})
-    resp.delete_cookie(COOKIE, path="/")
+    resp.delete_cookie(COOKIE, path="/", httponly=True, **cookie_attrs(request))
     resp.delete_cookie("voi_session", path="/")  # from before the rename
     return resp
 
@@ -230,10 +236,10 @@ async def revoke_others(request: Request, user: UserDep, ctx: CtxDep):
 
 
 @router.delete("/me")
-async def delete_me(user: UserDep, ctx: CtxDep):
+async def delete_me(request: Request, user: UserDep, ctx: CtxDep):
     await accounts.delete_account(ctx, user)
     resp = JSONResponse({"ok": True})
-    resp.delete_cookie(COOKIE, path="/")
+    resp.delete_cookie(COOKIE, path="/", httponly=True, **cookie_attrs(request))
     return resp
 
 

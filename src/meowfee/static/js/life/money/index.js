@@ -17,18 +17,18 @@ import { settingsSheet } from "./forms.js";
 // Sections whose code loads the first time they're opened. Overview and Activity (the usual
 // first views) and what they use (forecast, plan, debts, investments) load with Money.
 let liveBoard = null;   // the market board's module, once opened (to stop its refresh)
-const live = lazy(() => import("./live.js").then((m) => (liveBoard = m)), "live");
+const live = lazy(() => import("./live.js").then((m) => (liveBoard = m)), "live", new URL("./live.js", import.meta.url));
 const stopLiveBoard = () => liveBoard?.stopLiveBoard();
-const envelopes = lazy(() => import("./envelopes.js"), "envelopes");
-const garden = lazy(() => import("./garden.js"), "garden");
-const quickAdd = lazy(() => import("./quickadd.js"), "quickAdd");
-const salary = lazy(() => import("./salary.js"), "salary");
-const goals = lazy(() => import("./goals.js"), "goals");
-const accounts = lazy(() => import("./accounts.js"), "accounts");
-const bills = lazy(() => import("./bills.js"), "bills");
-const reports = lazy(() => import("./reports.js"), "reports");
-const fees = lazy(() => import("./fees.js"), "fees");
-const calculators = lazy(() => import("./calc.js"), "calculators");
+const envelopes = lazy(new URL("./envelopes.js", import.meta.url), "envelopes");
+const garden = lazy(new URL("./garden.js", import.meta.url), "garden");
+const quickAdd = lazy(new URL("./quickadd.js", import.meta.url), "quickAdd");
+const salary = lazy(new URL("./salary.js", import.meta.url), "salary");
+const goals = lazy(new URL("./goals.js", import.meta.url), "goals");
+const accounts = lazy(new URL("./accounts.js", import.meta.url), "accounts");
+const bills = lazy(new URL("./bills.js", import.meta.url), "bills");
+const reports = lazy(new URL("./reports.js", import.meta.url), "reports");
+const fees = lazy(new URL("./fees.js", import.meta.url), "fees");
+const calculators = lazy(new URL("./calc.js", import.meta.url), "calculators");
 
 // Every section of Money. The first four are the tabs; the rest are listed under
 // More in these groups. Keys are the URLs (#/finance/<key>): keep them stable.

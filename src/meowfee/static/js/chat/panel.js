@@ -7,7 +7,7 @@ import { emojiPicker } from "./emoji.js";
 import { PACKS, stickerEl, textStickerEl, TEXT_STYLES, findStickers } from "./stickers.js";
 import { uploadChatFile, imageSize } from "./media.js";
 // The photo editor (doodles, stickers, edit photo) loads the first time it's opened.
-const openEditor = lazy(() => import("./editor.js"), "openEditor");
+const openEditor = lazy(new URL("./editor.js", import.meta.url), "openEditor");
 
 const TAB = "meowfee.panel.tab", RECENT = "meowfee.stickers.recent";
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };

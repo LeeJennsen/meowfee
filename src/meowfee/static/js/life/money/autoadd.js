@@ -7,6 +7,7 @@
 // The server reads each alert, picks the account (card digits, bank, the app it came
 // from), categorises it and skips duplicates. See services/capture.py.
 import { h, api, post, patch, del, sheet, toast, fail, money, dateLabel } from "../../core.js";
+import { isNative, BACKEND } from "../../core/native.js";
 import { button, disclosure, list, row } from "../../ui/kit.js";
 import { canEdit } from "./shared.js";
 
@@ -60,7 +61,11 @@ function offView(m, draw) {
 
 function onView(m, st, draw, close) {
   const link = st.url;
-  const android = `intent://capture?url=${encodeURIComponent(location.origin)}&token=${st.token}#Intent;scheme=meowfee;package=com.leejennsen.meowfee;end`;
+  // Opens the Android app's setup screen. In the app itself a plain meowfee:// link does it (the
+  // server is BACKEND there, not this page's https://localhost); Chrome needs the intent:// form.
+  const server = encodeURIComponent(isNative ? BACKEND : location.origin);
+  const android = isNative ? `meowfee://capture?url=${server}&token=${st.token}`
+    : `intent://capture?url=${server}&token=${st.token}#Intent;scheme=meowfee;package=com.meowfee.app;end`;
   const events = (st.events || []).slice(0, 8);
   const confirmEv = events.find((e) => e.result === "confirm");
   const stepList = (...items) => h("ol.import-help", items.map((x) => h("li", x)));

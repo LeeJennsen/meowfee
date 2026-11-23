@@ -1,4 +1,4 @@
-package com.leejennsen.meowfee;
+package com.meowfee.app;
 
 import android.app.Notification;
 import android.os.Bundle;

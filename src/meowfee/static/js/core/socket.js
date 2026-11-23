@@ -1,5 +1,6 @@
 // core/socket
 import { bus } from "./events.js";
+import { socketUrl } from "./native.js";
 
 // ── live socket ────────────────────────────────────────────────────────────
 // Messages that change no stored data (typing, calls, locations, drawing, game moves, read
@@ -8,8 +9,7 @@ const EPHEMERAL = new Set(["typing", "rtc", "live", "maploc", "mapshare", "draw"
 export let sock = null, sockTimer = null, backoff = 1000, queue = [];
 export function connect() {
   if (sock && sock.readyState <= 1) return;
-  const proto = location.protocol === "https:" ? "wss" : "ws";
-  sock = new WebSocket(`${proto}://${location.host}/ws`);
+  sock = new WebSocket(socketUrl("/ws"));   // this server, or meowfee's in the app (core/native)
   sock.onopen = () => {
     backoff = 1000;
     bus.emit("socket", true);

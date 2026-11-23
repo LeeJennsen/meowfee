@@ -41,17 +41,27 @@ passed, rebuilds, and rolls back if the new version isn't healthy. See
 
 ### Android app
 
-`android/` is a Trusted Web Activity: a small Android app that opens your meowfee server in
-Chrome, full screen, with notifications, calls, camera and location. The GitHub Action
-**Android app** builds a signed `.apk` (install directly) and `.aab` (Google Play):
+`android/` is a [Capacitor](https://capacitorjs.com) app (`com.meowfee.app`) with the web app in
+`src/meowfee/static` packaged inside: no bundler, no build step, the same files the server serves.
+In the app, `/api`, `/media` and the live socket go to `CONFIG.backend` in `static/js/core/native.js`
+(keep it equal to `plugins.Meowfee.backend` in `capacitor.config.json`) with a `SameSite=None` session
+cookie; the server allows the app's WebView origins (`MEOWFEE_NATIVE_ORIGINS`) through CORS.
+
+Web changes reach phones without a new release: on start the app asks `GET /api/app-bundle`, downloads
+the new `static/` as a zip (`/api/app-bundle/download.zip`) in the background and uses it from the next
+start (`@capgo/capacitor-updater`, self-hosted). Release a new app when the native side changes; set
+`MEOWFEE_MIN_NATIVE_VERSION` (and `MEOWFEE_NATIVE_DOWNLOAD_URL`) on the server and older apps ask
+people to update.
+
+The GitHub Action **Android app** builds a signed `.apk` (install directly) and `.aab` (Google Play):
 
 1. Add the repo secrets `MEOWFEE_KEYSTORE_BASE64` (base64 of a PKCS#12 keystore, alias `meowfee`) and
    `MEOWFEE_KEYSTORE_PASSWORD`. Keep the keystore safe: updates must be signed with the same key.
-2. Push a tag (`git tag v1.18 && git push --tags`) or run the workflow by hand. The address
-   baked into the app defaults to the repo variable `MEOWFEE_URL`.
-3. On the server set `MEOWFEE_ANDROID_PACKAGE` and `MEOWFEE_ANDROID_CERT_SHA256` (the keystore's SHA-256
-   fingerprint) so `https://<meowfee>/.well-known/assetlinks.json` vouches for the app. meowfee must be
-   reachable over public HTTPS for Android to verify it (otherwise Chrome shows an address bar).
+2. Push a tag (`git tag v1.20 && git push --tags`) or run the workflow by hand.
+3. `https://<meowfee>/.well-known/assetlinks.json` vouches for the app (`MEOWFEE_ANDROID_PACKAGE`,
+   `MEOWFEE_ANDROID_CERT_SHA256`; the defaults are this app and its key), so meowfee links open in it.
+
+Locally (needs Node and the Android SDK): `npm install && npx cap sync android && npx cap open android`.
 
 ### Who can sign up
 

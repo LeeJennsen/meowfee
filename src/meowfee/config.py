@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -191,10 +191,27 @@ class Settings(BaseSettings):
         default=None, description="SoundCloud app client secret. Keep it in .env."
     )
     android_package: str | None = Field(
-        default=None, description="Android app id (e.g. com.example.meowfee) for /.well-known/assetlinks.json"
+        default="com.meowfee.app",
+        description="Android app id for /.well-known/assetlinks.json (links to meowfee open in the app)",
     )
     android_cert_sha256: str | None = Field(
-        default=None, description="Comma-separated SHA-256 fingerprints of the Android signing certificate(s)"
+        default="BC:40:E6:3E:0C:F7:D7:1A:DA:A6:C2:D9:A6:C1:6A:81:6F:EF:66:2E:DB:E4:26:E0:F0:5E:C5:DA:1F:1A:93:1E",
+        description="Comma-separated SHA-256 fingerprints of the Android signing certificate(s)",
+    )
+    native_origins: str = Field(
+        default="https://localhost,capacitor://localhost",
+        description="Origins of the Android/iOS app's WebView (Capacitor). They may call the API with the "
+        "session cookie (CORS), and sign-ins from them get a SameSite=None cookie",
+    )
+    min_native_version: str = Field(
+        default="0",
+        validation_alias=AliasChoices("MEOWFEE_MIN_NATIVE_VERSION", "MIN_NATIVE_VERSION"),
+        description="Oldest Android app version that still works (e.g. 1.20). Older apps ask to be updated",
+    )
+    native_download_url: str = Field(
+        default="https://play.google.com/store/apps/details?id=com.meowfee.app",
+        validation_alias=AliasChoices("MEOWFEE_NATIVE_DOWNLOAD_URL", "NATIVE_DOWNLOAD_URL"),
+        description="Where a too-old Android app sends people to get the new one (store page or release)",
     )
 
     # HTTP
@@ -212,6 +229,10 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
+
+    @property
+    def native_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.native_origins.split(",") if o.strip()]
 
 
 @lru_cache

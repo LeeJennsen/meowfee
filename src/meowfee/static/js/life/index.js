@@ -22,30 +22,30 @@ import { logPage, logHistory } from "./daylog.js";
 
 // Tools whose code loads the first time they're opened (not at startup). The ones Today and the
 // daily log use (calendar, food, water, moods, period, news…) are imported above as usual.
-const exercise = lazy(() => import("./exercise.js"), "exercise");
-const sleep = lazy(() => import("./sleep.js"), "sleep");
-const weight = lazy(() => import("./weight.js"), "weight");
-const plan = lazy(() => import("./plan.js"), "plan");
-const diary = lazy(() => import("./diary.js"), "diary");
-const memos = lazy(() => import("./memos.js"), "memos");
-const lists = lazy(() => import("./lists.js"), "lists");
-const photos = lazy(() => import("./photos.js"), "photos");
-const letters = lazy(() => import("./letters.js"), "letters");
-const habits = lazy(() => import("./habits.js"), "habits");
-const wishes = lazy(() => import("./wishes.js"), "wishes");
-const story = lazy(() => import("./story.js"), "story");
-const insights = lazy(() => import("./insights.js"), "insights");
-const outfit = lazy(() => import("./outfit.js"), "outfit");
-const health = lazy(() => import("./health.js"), "health");
-const media = lazy(() => import("./media.js"), "media");
-const learn = lazy(() => import("./learn.js"), "learn");
-const voice = lazy(() => import("./voice.js"), "voice");
-const library = lazy(() => import("./library.js"), "library");
-const family = lazy(() => import("./family.js"), "family");
-const calc = lazy(() => import("./calc.js"), "calc");
-const calm = lazy(() => import("./calm.js"), "calm");
-const devices = lazy(() => import("./devices.js"), "devices");
-const notes = lazy(() => import("./notes.js"), "notes");
+const exercise = lazy(new URL("./exercise.js", import.meta.url), "exercise");
+const sleep = lazy(new URL("./sleep.js", import.meta.url), "sleep");
+const weight = lazy(new URL("./weight.js", import.meta.url), "weight");
+const plan = lazy(new URL("./plan.js", import.meta.url), "plan");
+const diary = lazy(new URL("./diary.js", import.meta.url), "diary");
+const memos = lazy(new URL("./memos.js", import.meta.url), "memos");
+const lists = lazy(new URL("./lists.js", import.meta.url), "lists");
+const photos = lazy(new URL("./photos.js", import.meta.url), "photos");
+const letters = lazy(new URL("./letters.js", import.meta.url), "letters");
+const habits = lazy(new URL("./habits.js", import.meta.url), "habits");
+const wishes = lazy(new URL("./wishes.js", import.meta.url), "wishes");
+const story = lazy(new URL("./story.js", import.meta.url), "story");
+const insights = lazy(new URL("./insights.js", import.meta.url), "insights");
+const outfit = lazy(new URL("./outfit.js", import.meta.url), "outfit");
+const health = lazy(new URL("./health.js", import.meta.url), "health");
+const media = lazy(new URL("./media.js", import.meta.url), "media");
+const learn = lazy(new URL("./learn.js", import.meta.url), "learn");
+const voice = lazy(new URL("./voice.js", import.meta.url), "voice");
+const library = lazy(new URL("./library.js", import.meta.url), "library");
+const family = lazy(new URL("./family.js", import.meta.url), "family");
+const calc = lazy(new URL("./calc.js", import.meta.url), "calc");
+const calm = lazy(new URL("./calm.js", import.meta.url), "calm");
+const devices = lazy(new URL("./devices.js", import.meta.url), "devices");
+const notes = lazy(new URL("./notes.js", import.meta.url), "notes");
 
 export const TOOLS = [
   { key: "notes", icon: "📝", name: "Notes", get desc() { return us("Diary, memos and voice memos: private or shared", "Diary, memos and voice memos"); }, render: notes },

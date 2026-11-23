@@ -11,12 +11,14 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from meowfee import __version__
 from meowfee.api.routes import (
     admin,
+    appbundle,
     auth,
     bodyplan,
     capture,
@@ -331,5 +333,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         app.include_router(r.router)
     app.include_router(admin.public)  # announcements and usage counts
+    app.include_router(appbundle.router)  # the Android app's web code, for over-the-air updates
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    # The Android app runs the web code from its own origin (https://localhost) and calls meowfee
+    # across origins: allowed for those origins only, with the session cookie. Added last, so it
+    # runs first: preflights are answered before the rate limits and the CSRF header check.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.native_origin_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["content-type", "x-meowfee", "x-file-name", "x-request-id", "range"],
+        expose_headers=["content-disposition", "content-length", "x-request-id", "retry-after"],
+        max_age=600,
+    )
     return app

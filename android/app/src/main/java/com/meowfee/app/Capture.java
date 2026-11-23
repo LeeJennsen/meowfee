@@ -1,4 +1,4 @@
-package com.leejennsen.meowfee;
+package com.meowfee.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;

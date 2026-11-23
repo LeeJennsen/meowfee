@@ -4,6 +4,7 @@
 // and, when you sign in on any device, brings the account's settings down.
 // Device-only things (app-lock PIN, camera/mic choice, drafts, timers) stay local.
 import { api } from "./api.js";
+import { backend, CREDENTIALS } from "./native.js";
 
 export const SYNCED = ["meowfee.sound", "meowfee.theme", "meowfee.fx", "meowfee.lang", "meowfee.home.hidden", "meowfee.pins", "meowfee.currency",
   "meowfee.mapstyle", "meowfee.side", "meowfee.side.open", "meowfee.money.view", "meowfee.emoji.recent", "meowfee.stickers.recent", "meowfee.media",
@@ -44,7 +45,7 @@ export function flushPrefs() {
 addEventListener("pagehide", () => {
   if (!ready || !dirty) return;
   dirty = false;
-  try { fetch("/api/me", { method: "PATCH", keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json", "x-meowfee": "1" }, body: JSON.stringify({ profile: { prefs: snapshot() } }) }); } catch {}
+  try { fetch(backend("/api/me"), { method: "PATCH", keepalive: true, credentials: CREDENTIALS, headers: { "content-type": "application/json", "x-meowfee": "1" }, body: JSON.stringify({ profile: { prefs: snapshot() } }) }); } catch {}
 });
 
 /**

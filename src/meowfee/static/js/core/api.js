@@ -1,6 +1,7 @@
 // core/api
 import { bus } from "./events.js";
 import { trackTransfer } from "./transfer.js";
+import { backend, isNative, CREDENTIALS } from "./native.js";
 
 const mb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -14,7 +15,8 @@ function sendWithProgress(path, init, label) {
       t.fail("No connection");
       resolve({ ok: false, status: 0, statusText: "Can't reach the server. Check your connection and try again.", headers: new Headers(), json: async () => ({}) });
     };
-    x.open(init.method, path);
+    x.open(init.method, backend(path));
+    x.withCredentials = isNative;   // the app calls meowfee from another origin (core/native)
     for (const [k, v] of Object.entries(init.headers)) if (v) x.setRequestHeader(k, v);
     x.upload.onprogress = (e) => { if (e.lengthComputable) t.progress((e.loaded / e.total) * 100, `Uploading · ${mb(e.loaded)} of ${mb(e.total)}`); };
     x.upload.onload = () => t.progress(null, "Reading it on the server…");
@@ -33,7 +35,7 @@ function sendWithProgress(path, init, label) {
 // ── API ────────────────────────────────────────────────────────────────────
 async function send(path, init, opts) {
   let res;
-  try { res = opts.raw && opts.label ? await sendWithProgress(path, init, opts.label) : await fetch(path, init); }
+  try { res = opts.raw && opts.label ? await sendWithProgress(path, init, opts.label) : await fetch(backend(path), init); }
   catch (e) {
     if (e?.name === "AbortError") throw e;
     bus.emit("net", false);   // couldn't reach the server (ui/offline shows its bar)
@@ -83,7 +85,7 @@ export async function api(path, opts = {}) {
     }
     opts = { ...opts, keep: true };
   }
-  const init = { method: opts.method || "GET", headers: { "x-meowfee": "1" }, credentials: "same-origin" };
+  const init = { method: opts.method || "GET", headers: { "x-meowfee": "1" }, credentials: CREDENTIALS };
   if (opts.raw) { init.body = opts.raw; init.headers["content-type"] = opts.type; }
   else if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers["content-type"] = "application/json"; }
   const mine = opts.signal;

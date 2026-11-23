@@ -45,6 +45,9 @@ def test_code_mode_without_a_code_is_closed(client, monkeypatch):
 
 def test_assetlinks(client, monkeypatch):
     s = client.app.state.settings
+    [link] = client.get("/.well-known/assetlinks.json").json()  # the Android app, by default
+    assert link["target"]["package_name"] == "com.meowfee.app"
+    monkeypatch.setattr(s, "android_package", None)
     assert client.get("/.well-known/assetlinks.json").json() == []
     monkeypatch.setattr(s, "android_package", "com.example.meowfee")
     monkeypatch.setattr(s, "android_cert_sha256", "aa:bb , cc:dd")

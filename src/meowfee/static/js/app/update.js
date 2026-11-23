@@ -8,7 +8,7 @@
 //    in the background, otherwise on your next move to another page (or with Reload).
 // 2. Errors: anything that breaks in a button or a screen shows a short message
 //    instead of nothing happening, and is written to the server's log.
-import { api, bus, toast } from "../core.js";
+import { api, bus, toast, isNative } from "../core.js";
 
 let mine = null, stale = false, offered = false, lastCheck = 0;
 
@@ -37,6 +37,9 @@ export const needsReload = () => stale;
 export { reload as reloadNow };
 
 export function initUpdates() {
+  // The Android app runs the web code from the phone: reloading wouldn't load the server's new
+  // version. It updates itself instead (app/native: over-the-air, from the next start).
+  if (isNative) return;
   checkVersion(true);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") checkVersion();

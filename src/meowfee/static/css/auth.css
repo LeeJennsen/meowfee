@@ -16,7 +16,7 @@
 }
 
 /* ── the page ─────────────────────────────────────────────────────────────── */
-.auth-flow { padding: 20px 16px calc(28px + env(safe-area-inset-bottom)); }
+.auth-flow { padding: 20px 16px calc(28px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
 .auth-flow .logo { margin-bottom: 4px; }
 .logo.logo-compact::before, .logo.logo-compact::after { display: none; }
 .logo.logo-compact .logo-icon { width: 56px; height: 56px; border-radius: 17px; margin-bottom: 2px; }

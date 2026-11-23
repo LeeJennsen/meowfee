@@ -3,7 +3,7 @@
 // results for an hour; this page starts jobs, shows their progress and hands the files back.
 // Download · Convert · Unlock · My files. Polling (every 1.5 s) runs only while a job is running and stops
 // when you leave the page; it updates the progress bars in place, so nothing you typed is lost.
-import { h, api, confirmBox, toast, trackTransfer } from "../core.js";
+import { h, api, confirmBox, toast, trackTransfer, backend, isNative } from "../core.js";
 import { toolPage, sectionKey, card, list, row, empty, segmented, banner, button } from "../ui/kit.js";
 import { formKit, busy } from "../core/forms.js";
 
@@ -43,7 +43,8 @@ function upload(file, format, onProgress, { url = "/api/media/convert", field = 
     fd.append("file", file, file.name);
     const t = trackTransfer(file.name);   // shown at the top of the screen, even if you leave this page
     const x = new XMLHttpRequest();
-    x.open("POST", url);
+    x.open("POST", backend(url));
+    x.withCredentials = isNative;
     x.setRequestHeader("x-meowfee", "1");
     x.upload.onprogress = (e) => { if (!e.lengthComputable) return; const p = Math.round((e.loaded / e.total) * 100); onProgress(p); t.progress(p, `Uploading · ${mb(e.loaded)} of ${mb(e.total)}`); };
     x.upload.onload = () => t.progress(100, "Uploaded. Starting…");

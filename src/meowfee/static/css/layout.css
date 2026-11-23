@@ -8,7 +8,7 @@
 .sidebar {
   position: fixed; z-index: 70; top: 0; bottom: 0; left: 0; width: min(84vw, 280px);
   display: flex; flex-direction: column; gap: 4px;
-  padding: calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 14px);
+  padding: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 14px) 12px calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 14px);
   background: color-mix(in srgb, var(--raised) 94%, transparent); backdrop-filter: blur(8px) saturate(1.2);   /* nearly opaque: a small blur reads the same */
   border-right: 1px solid var(--rule); overflow-y: auto; overscroll-behavior: contain;
   transform: translateX(-104%); transition: transform .32s cubic-bezier(.2, .8, .2, 1), width .28s ease;
@@ -65,7 +65,7 @@
   .side-collapse { display: grid; place-items: center; }
   .nav, .menu-btn, .drawer-bg { display: none !important; }
   main { padding-bottom: 48px; }
-  .chat { height: calc(100dvh - 92px - env(safe-area-inset-top)); }
+  .chat { height: calc(100dvh - 92px - var(--safe-area-inset-top, env(safe-area-inset-top, 0px))); }
   .fab { bottom: 28px; }
   .side-collapsed .sidebar { padding-left: 10px; padding-right: 10px; }
   .side-collapsed .sidebar .l, .side-collapsed .side-sub { display: none; }
@@ -80,7 +80,7 @@
 /* ── bars slide away while scrolling down, come back on scroll up ─────────── */
 .topbar, .nav { transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
 .bars-hidden .topbar { transform: translateY(-110%); }
-.bars-hidden .nav { transform: translateY(calc(100% + 28px + env(safe-area-inset-bottom))); }
+.bars-hidden .nav { transform: translateY(calc(100% + 28px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))); }
 @media (prefers-reduced-motion: reduce) {
   .topbar, .nav, .sidebar, #app { transition: none; }
 }

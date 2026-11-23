@@ -21,6 +21,22 @@ def session_token(conn) -> str | None:
     return conn.cookies.get(COOKIE) or conn.cookies.get(LEGACY_COOKIE)
 
 
+def from_native_app(conn) -> bool:
+    """The request comes from the Android app's WebView (https://localhost), not a meowfee page."""
+    origin = (conn.headers.get("origin") or "").rstrip("/")
+    return bool(origin) and origin in conn.app.state.settings.native_origin_list
+
+
+def cookie_attrs(request) -> dict:
+    """SameSite/Secure for the session cookie. Web pages: Lax, as always. The app calls meowfee
+    from another origin (its own https://localhost), where a Lax cookie is never sent: None + Secure."""
+    if from_native_app(request):
+        return {"samesite": "none", "secure": True}
+    settings = request.app.state.settings
+    secure = settings.cookie_secure if settings.cookie_secure is not None else request.url.scheme == "https"
+    return {"samesite": "lax", "secure": secure}
+
+
 def has_app_header(request) -> bool:
     """CSRF guard: only Meowfee's own pages send this (x-voi from copies cached before the rename)."""
     return request.headers.get("x-meowfee") == "1" or request.headers.get("x-voi") == "1"

@@ -2,7 +2,7 @@
 // fixes and what's planned. Everyone reads them (a badge shows new ones, and a new one
 // gets a short note when you open the app); admins add, edit, pin and delete them.
 // Also counts which parts of the app you open (numbers only) for the admin dashboard.
-import { h, api, post, patch, del, toast, fail, sheet, confirmBox, store } from "../core.js";
+import { h, api, post, patch, del, toast, fail, sheet, confirmBox, store, backend, CREDENTIALS } from "../core.js";
 import { segmented, empty, button } from "../ui/kit.js";
 
 const SEEN = "meowfee.updates.seen";
@@ -87,6 +87,6 @@ export function countArea(key) {
 export function flushUsage() {
   const areas = counts; counts = {};
   if (!Object.keys(areas).length || !store.me) return;
-  fetch("/api/usage", { method: "POST", keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json", "x-meowfee": "1" }, body: JSON.stringify({ areas }) }).catch(() => {});
+  fetch(backend("/api/usage"), { method: "POST", keepalive: true, credentials: CREDENTIALS, headers: { "content-type": "application/json", "x-meowfee": "1" }, body: JSON.stringify({ areas }) }).catch(() => {});
 }
 addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushUsage(); });

@@ -11,7 +11,7 @@ import { us, forMe } from "./app/solo.js";
 // The two-player engine loads with the first game you open (M once loaded).
 let M = null;
 const matchMod = () => import("./games/match.js").then((m) => (M = m));
-warmLater(matchMod);   // loaded at startup before: kept in the offline copy
+warmLater(new URL("./games/match.js", import.meta.url));   // loaded at startup before: kept in the offline copy
 import { scoreBoard, saveScore } from "./games/scores.js";
 import * as MEM from "./games/logic/memory.js";
 

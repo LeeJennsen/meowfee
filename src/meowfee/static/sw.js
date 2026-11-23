@@ -27,6 +27,45 @@ self.addEventListener("fetch", (e) => {
       || (e.request.mode === "navigate" ? caches.match("/") : Response.error()))
   );
 });
+// The page hands over the screens it hasn't opened yet (core/dom warmLazy): they are saved here,
+// with every module they import, so the offline copy has every screen without the page
+// downloading or running them. Files already saved are only read (for their imports).
+self.addEventListener("message", (e) => {
+  if (e.data?.t === "precache" && Array.isArray(e.data.urls)) e.waitUntil(precache(e.data.urls));
+});
+// import … from "x.js", export … from "x.js", import "x.js", import("x.js"), new URL("x.js", import.meta.url)
+const IMPORTS = /(?:\bimport\s*(?:[\w*{}\s,$]+?\s*from\s*)?|\bexport\s*[\w*{}\s,$]+?\s*from\s*|\bimport\s*\(\s*)["']([^"'\n]+\.m?js)["']|\bnew\s+URL\(\s*["']([^"'\n]+\.m?js)["']\s*,\s*import\.meta\.url/g;
+const ownScript = (u, base) => {
+  try {
+    const x = new URL(u, base);
+    return x.origin === location.origin && x.pathname.startsWith("/static/") ? x.origin + x.pathname : null;
+  } catch { return null; }
+};
+async function precache(urls) {
+  const cache = await caches.open(CACHE);
+  const seen = new Set();
+  let batch = urls.map((u) => ownScript(u, location.origin)).filter(Boolean);
+  while (batch.length) {
+    batch = batch.filter((u) => !seen.has(u) && seen.add(u));
+    const missing = [];
+    for (const u of batch) if (!(await cache.match(u))) missing.push(u);
+    if (missing.length) {
+      // all at once; if one fails (a file renamed by a deploy), the others still go in
+      try { await cache.addAll(missing); } catch { await Promise.all(missing.map((u) => cache.add(u).catch(() => {}))); }
+    }
+    const next = [];
+    for (const u of batch) {
+      const res = await cache.match(u);
+      if (!res) continue;
+      for (const m of (await res.text()).matchAll(IMPORTS)) {
+        const dep = ownScript(m[1] || m[2], u);
+        if (dep && !seen.has(dep)) next.push(dep);
+      }
+    }
+    batch = next;
+  }
+}
+
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   if (e.action === "stop") return;   // alarm stopped

@@ -183,15 +183,15 @@ html.c-noscroll, html.c-noscroll body { overflow: hidden; }
 .c-tstrip::-webkit-scrollbar { display: none; }
 .c-tmedia { flex: 0 0 100%; height: 100%; display: grid; place-items: center; scroll-snap-align: center; }
 .c-tmedia img, .c-tmedia video { max-width: 100%; max-height: 100%; object-fit: contain; }
-.c-tnum { position: absolute; top: calc(env(safe-area-inset-top) + 16px); left: max(16px, env(safe-area-inset-left)); padding: 3px 10px; border-radius: 99px; background: rgb(0 0 0 / .5); font-size: .75rem; font-weight: 700; }
-.c-tx { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 10px); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 50%;
+.c-tnum { position: absolute; top: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 16px); left: max(16px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px))); padding: 3px 10px; border-radius: 99px; background: rgb(0 0 0 / .5); font-size: .75rem; font-weight: 700; }
+.c-tx { position: absolute; z-index: 2; top: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 10px); right: max(12px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px))); width: 44px; height: 44px; border-radius: 50%;
   border: 0; background: rgb(0 0 0 / .45); color: #fff; font-size: 1.05rem; cursor: pointer; }
-.c-tcap { position: absolute; left: max(16px, env(safe-area-inset-left)); right: 84px; bottom: calc(env(safe-area-inset-bottom) + 20px); text-shadow: 0 1px 4px rgb(0 0 0 / .7); pointer-events: none; }
+.c-tcap { position: absolute; left: max(16px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px))); right: 84px; bottom: calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 20px); text-shadow: 0 1px 4px rgb(0 0 0 / .7); pointer-events: none; }
 .c-tcap a { pointer-events: auto; color: #fff; }
 .c-tcap .c-who { flex: none; }
 .c-ttext { margin-top: 6px; max-height: 6.5em; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 .c-ttext a { pointer-events: auto; color: #fff; }
-.c-trail { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 24px); display: flex; flex-direction: column; gap: 14px; }
+.c-trail { position: absolute; right: max(10px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px))); bottom: calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 24px); display: flex; flex-direction: column; gap: 14px; }
 .c-tbtn { display: grid; justify-items: center; gap: 2px; width: 56px; padding: 6px 0; border: 0; border-radius: 16px; background: rgb(0 0 0 / .45); color: #fff; font: inherit; cursor: pointer; }
 .c-tbtn > span { font-size: 1.4rem; line-height: 1.2; }
 .c-tbtn small { font-size: .68rem; font-weight: 700; }
@@ -213,7 +213,7 @@ html.c-noscroll, html.c-noscroll body { overflow: hidden; }
 .c-story-preview { border-radius: 14px; overflow: hidden; background: #000; max-height: 40vh; display: grid; place-items: center; }
 .c-story-preview img, .c-story-preview video { max-width: 100%; max-height: 40vh; }
 .c-sview { position: fixed; inset: 0; z-index: 95; background: #000; color: #fff; display: flex; flex-direction: column; animation: fade .2s; }
-.c-sbars { display: flex; gap: 4px; padding: calc(env(safe-area-inset-top) + 10px) 10px 0; }
+.c-sbars { display: flex; gap: 4px; padding: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 10px) 10px 0; }
 .c-sbars i { flex: 1; height: 3px; border-radius: 2px; background: rgb(255 255 255 / .35); overflow: hidden; }
 .c-sbars b { display: block; height: 100%; background: #fff; width: 0; }
 .c-shead { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
@@ -223,7 +223,7 @@ html.c-noscroll, html.c-noscroll body { overflow: hidden; }
 .c-sstage img, .c-sstage video { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
 .c-scap { text-align: center; padding: 8px 16px; white-space: pre-wrap; text-shadow: 0 1px 3px rgb(0 0 0 / .6); }
 .c-scap:empty { display: none; }
-.c-sfoot { padding: 10px 12px calc(env(safe-area-inset-bottom) + 12px); }
+.c-sfoot { padding: 10px 12px calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 12px); }
 .c-sfoot .row { gap: 8px; }
 .c-sfoot input { flex: 1; background: rgb(255 255 255 / .12); color: #fff; border-color: rgb(255 255 255 / .3); }
 /* buttons on the dark story viewer: see-through dark glass with white text (the light

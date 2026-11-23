@@ -1,0 +1,138 @@
+// app/native — what the Android app adds around the web app. Does nothing in a browser.
+//
+//   · over-the-air updates: the web code on the phone follows the server's (downloaded quietly,
+//     used from the next start); a native app too old for it asks to be updated instead
+//   · the phone's Back button walks back through Meowfee (closes the top sheet/menu first,
+//     core/back), and leaves the app only from the first page
+//   · status bar icons follow light/dark mode; the keyboard; short taps as haptics
+//   · links to meowfee.com opened from elsewhere land on the right page
+import { h } from "../core.js";
+import { isNative, plugin, backend, olderThan } from "../core/native.js";
+
+let started = false;
+export function initNative() {
+  if (!isNative || started) return;
+  started = true;
+  document.documentElement.classList.add("native");
+  // First: this web bundle started fine, so the updater keeps it (otherwise it would roll
+  // back to the last good one after a few seconds).
+  plugin("CapacitorUpdater")?.notifyAppReady().catch(() => {});
+  backButton();
+  statusBar();
+  keyboard();
+  haptics();
+  links();
+  updates();
+}
+
+// ── Back ───────────────────────────────────────────────────────────────────
+function backButton() {
+  const App = plugin("App");
+  // A listener replaces Android's default (which would close the app from any page).
+  App?.addListener("backButton", ({ canGoBack }) => {
+    if (canGoBack) history.back();   // core/back closes the top layer; otherwise the page before
+    else App.minimizeApp().catch(() => {});   // the first page: leave, like any app (it keeps running)
+  });
+}
+
+// ── system bars, keyboard, haptics ──────────────────────────────────────────
+function statusBar() {
+  const bar = plugin("StatusBar");
+  if (!bar) return;
+  const root = document.documentElement;
+  // DARK = light icons, for a dark page
+  const sync = () => bar.setStyle({ style: root.dataset.mode === "dark" ? "DARK" : "LIGHT" }).catch(() => {});
+  sync();
+  new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-mode"] });
+}
+
+function keyboard() {
+  const kb = plugin("Keyboard");
+  if (!kb) return;
+  const root = document.documentElement;
+  // The page itself shrinks above the keyboard (adjustResize); this only marks it, so the bottom
+  // bar can step aside, and nudges layouts that measure on resize (the chat) once it has settled.
+  kb.addListener("keyboardWillShow", () => root.classList.add("keyboard-open"));
+  kb.addListener("keyboardDidShow", () => dispatchEvent(new Event("resize")));
+  kb.addListener("keyboardWillHide", () => root.classList.remove("keyboard-open"));
+  kb.addListener("keyboardDidHide", () => dispatchEvent(new Event("resize")));
+}
+
+function haptics() {
+  const hap = plugin("Haptics");
+  if (!hap) return;
+  // Screens tap with navigator.vibrate(6…30): a real haptic tick in the app. Longer buzzes and
+  // patterns (alarms, calls) still vibrate.
+  const vibrate = navigator.vibrate?.bind(navigator);
+  navigator.vibrate = (p) => {
+    const ms = typeof p === "number" ? p : Array.isArray(p) && p.length === 1 ? p[0] : null;
+    if (ms > 0 && ms <= 30) { hap.impact({ style: ms <= 12 ? "LIGHT" : "MEDIUM" }).catch(() => {}); return true; }
+    return vibrate ? vibrate(p) : false;
+  };
+}
+
+function links() {
+  // https://meowfee.com/#/chat tapped in another app opens here, on that page
+  plugin("App")?.addListener("appUrlOpen", ({ url }) => {
+    try { const u = new URL(url); if (u.hash.startsWith("#/")) location.hash = u.hash; } catch {}
+  });
+}
+
+// ── over-the-air updates ────────────────────────────────────────────────────
+let lastCheck = 0;
+function updates() {
+  checkUpdate();
+  // coming back to the app after a while: check again (at most once an hour)
+  plugin("App")?.addListener("resume", () => { if (Date.now() - lastCheck > 3600e3) checkUpdate(); });
+}
+
+/** The web bundle this app is running: written into it when it was packaged or downloaded. */
+async function runningVersion(U) {
+  try {
+    const r = await fetch("/static/bundle-version.json", { cache: "no-store" });
+    if (r.ok) return (await r.json()).version || null;
+  } catch {}
+  try { return (await U.current()).bundle?.version || null; } catch { return null; }
+}
+
+export async function checkUpdate() {
+  const U = plugin("CapacitorUpdater"), App = plugin("App");
+  if (!U || !App) return;
+  lastCheck = Date.now();
+  try {
+    const r = await fetch(backend("/api/app-bundle"), { credentials: "omit", cache: "no-store" });
+    if (!r.ok) return;
+    const info = await r.json();
+    const native = (await App.getInfo()).version;
+    // This app is older than the server can work with: new web code wouldn't help (it may need
+    // what only a new app has). Ask for the new app; don't download anything.
+    if (olderThan(native, info.min_native_version)) return askForNewApp(info.download_url);
+    if (!info.version || info.version === (await runningVersion(U))) return;
+    // Downloaded already (on an earlier start)? Otherwise fetch it now, quietly.
+    const { bundles = [] } = await U.list();
+    let b = bundles.find((x) => x.version === info.version && ["pending", "success"].includes(x.status));
+    b ||= await U.download({ url: info.bundle_url, version: info.version, checksum: info.checksum });
+    // Used from the next start (or when the app goes to the background): never mid-use.
+    await U.next({ id: b.id });
+  } catch (e) {
+    console.warn("update check failed", e);   // offline, or the server is down: next time
+  }
+}
+
+let asked = false;
+function askForNewApp(url) {
+  if (asked) return;
+  asked = true;
+  const open = () => {
+    const B = plugin("Browser");
+    if (B) B.open({ url }).catch(() => window.open(url, "_blank"));
+    else window.open(url, "_blank");
+  };
+  // Not a sheet: Back can't dismiss it, this app version no longer works with the server.
+  document.body.append(h("div.native-update", { role: "alertdialog", "aria-modal": "true", "aria-labelledby": "native-update-title" },
+    h("div.native-update-card",
+      h("img", { src: "/static/icon.svg", alt: "", width: 64, height: 64 }),
+      h("h2", { id: "native-update-title" }, "Update Meowfee"),
+      h("p", "This version of the app is too old for Meowfee now. Get the new one to keep going: your data is safe on the server."),
+      h("button.btn.block", { onclick: open }, "Get the new version"))));
+}

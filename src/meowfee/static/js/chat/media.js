@@ -1,6 +1,6 @@
 // chat/media — images, uploads with progress, and the full-screen viewer.
 import { checkSize, sizeError } from "../core/limits.js";
-import { h, api, backLayer } from "../core.js";
+import { h, api, backLayer, backend, isNative } from "../core.js";
 
 export async function compressImage(file, max = 1600, quality = 0.85) {
   if (file.type === "image/gif") return file;
@@ -38,7 +38,8 @@ export function uploadChatFile(blob, name = "", onProgress, { private: priv = fa
   if (tooBig) return Promise.reject(new Error(tooBig));
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", priv ? "/api/chat/files?private=1" : "/api/chat/files");
+    xhr.open("POST", backend(priv ? "/api/chat/files?private=1" : "/api/chat/files"));
+    xhr.withCredentials = isNative;
     xhr.setRequestHeader("x-meowfee", "1");
     xhr.setRequestHeader("content-type", typeFor(blob, name));
     xhr.setRequestHeader("x-file-name", encodeURIComponent(name || blob.name || ""));

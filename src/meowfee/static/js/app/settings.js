@@ -24,6 +24,7 @@ import {
   saveItem,
   removeItem,
   dateLabel,
+  isNative,
 } from "../core.js";
 import { lockSupported, lockEnabled, lockAfter, setPin, setLockAfter, clearPin } from "./lock.js";
 import { homeSections, homeHidden, setHomeHidden } from "./home.js";
@@ -267,7 +268,7 @@ async function accountPage(view) {
               if (!(await confirmBox(`Unlink ${pv.name}? You'll sign in with your email or username instead.`, { ok: "Unlink" }))) return;
               try { const r = await del(`/api/oauth/${pv.key}`); store.account = r.account; draw(); } catch (e) { fail(e); }
             } }, "Unlink"))
-          : providerButton(pv, true)))
+          : isNative ? h("small.muted", `Link ${pv.name} from meowfee.com in a browser`) : providerButton(pv, true)))
           : h("p.muted", h("small", "Google and Microsoft sign-in aren't switched on for this server yet. Whoever runs Meowfee can turn them on."))),
       h("div.card", h("h3", "Password"),
         h("button.btn.ghost.block", { onclick: passwordSheet }, acc.has_password === false ? "Set a password" : "Change password")),

@@ -8,6 +8,8 @@ import { logo } from "../ui/brand.js";
 import { themeGet, themeSet } from "./theme.js";
 import { startApp, forgetPages } from "./router.js";
 import { stopDevice } from "./device.js";
+import { initNative } from "./native.js";
+import { isNative } from "../core/native.js";
 
 export const app = document.getElementById("app");
 
@@ -16,7 +18,9 @@ import { stopCats } from "../fx/index.js";
 // ── boot ───────────────────────────────────────────────────────────────────
 export async function boot() {
   themeSet({});
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  initNative();   // the Android app's parts (Back, updates, status bar…); nothing in a browser
+  // The offline copy. Not in the app: its files are on the phone.
+  if ("serviceWorker" in navigator && !isNative) navigator.serviceWorker.register("/sw.js").catch(() => {});
   try {
     await refreshMe();
   } catch (e) {
@@ -193,7 +197,8 @@ export async function authScreen(mode = "login", { keep = {}, problem = null, fo
   const card = h("div.auth-card",
     withEmail && !closed ? h("p.auth-step", "Step 1 of 2") : null,
     closed ? h("p.center.muted", "Sign-up is closed on this server. Ask whoever runs it to let you in.") : form);
-  const social = info.providers.length && !(register && info.mode !== "open")
+  // Google/Microsoft sign-in ends on meowfee's own page, in the browser: not offered in the app.
+  const social = info.providers.length && !isNative && !(register && info.mode !== "open")
     ? [h("div.or-line", h("span", "or")), h("div.stack", info.providers.map((x) => providerButton(x)))] : null;
   // Switching tabs keeps what you typed.
   const carry = () => {
