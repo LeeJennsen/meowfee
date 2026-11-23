@@ -1,4 +1,5 @@
 // core/dom
+import { loop as frameLoop, whileVisible as frameWhileVisible } from "./frame.js";
 
 // The browser's own append()/replaceChildren() print a missing piece as the text "null"
 // (or "false", or "a,b" for a list): `cond ? card : null` then showed "null" on screen.
@@ -64,6 +65,7 @@ export function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&
 // The router gives every page one and ends it when you leave: `render(view, params, s)`.
 //   s.listen(window, "resize", fn)   s.every(1000, tick)   s.after(300, fn)
 //   s.frame(fn)   s.observe(new ResizeObserver(fn))   s.onEnd(fn)   api(path, { signal: s.signal })
+//   s.loop(fn, { fps })   s.whileVisible(el, fn, { fps }): animation on the shared frame (core/frame.js)
 // A scope made from a parent (`scope(parent.signal)`) ends with it, or on its own earlier.
 export function scope(parent) {
   const ctl = new AbortController();
@@ -90,6 +92,8 @@ export function scope(parent) {
     after: (ms, fn) => timer((ran) => setTimeout(() => { ran(); fn(); }, ms), clearTimeout),
     frame: (fn) => timer((ran) => requestAnimationFrame((t) => { ran(); fn(t); }), cancelAnimationFrame),
     observe(obs) { onEnd(() => obs.disconnect()); return obs; },
+    loop(fn, opts) { if (signal.aborted) return () => {}; const stop = frameLoop(fn, opts); onEnd(stop); return stop; },
+    whileVisible(el, fn, opts) { if (signal.aborted) return () => {}; const stop = frameWhileVisible(el, fn, opts); onEnd(stop); return stop; },
   };
 }
 // The page on screen now, for code that runs deep inside a page without the render arguments.

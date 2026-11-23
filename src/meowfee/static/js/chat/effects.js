@@ -1,5 +1,6 @@
 // chat/effects — full-screen "send with effect" particles, keyword auto-effects,
 // and Telegram-style animated big emoji. Self-contained: one canvas overlay, rAF loop.
+import { loop } from "../core/frame.js";
 
 export const EFFECTS = [{ id: "confetti", label: "Confetti", icon: "🎉" }, { id: "hearts", label: "Hearts", icon: "💕" }, { id: "fireworks", label: "Fireworks", icon: "🎆" }, { id: "balloons", label: "Balloons", icon: "🎈" }, { id: "snow", label: "Snow", icon: "❄️" }, { id: "kisses", label: "Kisses", icon: "💋" }, { id: "stars", label: "Shooting stars", icon: "🌠" }, { id: "petals", label: "Petals", icon: "🌸" }];
 
@@ -16,7 +17,7 @@ const FIREWORK = [["#ffb703", "#ffe08a"], ["#ff3d7f", "#ffb3cc"], ["#4f7cff", "#
 const PETALS = ["#ff9fbd", "#ff8ab0", "#f7a1c0", "#ff7aa6", "#ffb3c9"];
 
 // ── overlay + loop ──────────────────────────────────────────────────────────
-let cv = null, ctx = null, W = 0, H = 0, dpr = 1, raf = 0, last = 0, now = 0;
+let cv = null, ctx = null, W = 0, H = 0, dpr = 1, stopFrames = null, now = 0;   // stopFrames: ends the loop on the shared frame
 let parts = [];       // live particles (each knows its own update/draw)
 let bursts = [];      // timed callbacks: { at, fn }
 let flashes = [];     // soft radial glows for fireworks
@@ -49,7 +50,7 @@ function ensureCanvas() {
 }
 
 function teardown() {
-  cancelAnimationFrame(raf); raf = 0;
+  stopFrames?.(); stopFrames = null;
   window.removeEventListener("resize", resize);
   cv?.remove(); cv = ctx = null;
   parts = []; bursts = []; flashes = []; washes = [];
@@ -68,9 +69,8 @@ function wash(dur, top, mid) {
 }
 const DUSK = ["rgba(28,18,58,.62)", "rgba(60,30,80,.28)"];
 
-function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0.016);
-  last = t; now = t;
+function frame(t, dt) {
+  now = t;
   for (let i = bursts.length - 1; i >= 0; i--) if (bursts[i].at <= t) { const b = bursts[i]; bursts.splice(i, 1); b.fn(); }
   ctx.clearRect(0, 0, W, H);
   for (let i = washes.length - 1; i >= 0; i--) {
@@ -103,17 +103,14 @@ function frame(t) {
   if (parts.some((p) => p.dead)) parts = parts.filter((p) => !p.dead);
   // Done, or running far longer than any effect could: take the overlay away.
   if ((!alive && !bursts.length && !flashes.length && !washes.length) || t - sessionStart > 15000) { teardown(); return; }
-  raf = requestAnimationFrame(safeFrame);
 }
 let sessionStart = 0;
-// A frame that fails takes the overlay down: a frozen half-drawn effect must never stay on screen.
-function safeFrame(t) {
-  try { frame(t); } catch (e) { console.error(e); teardown(); }
-}
 
 function start() {
   ensureCanvas();
-  if (!raf) { last = now = sessionStart = performance.now(); raf = requestAnimationFrame(safeFrame); }
+  // On the shared frame (core/frame). A frame that fails takes the overlay down: a frozen
+  // half-drawn effect must never stay on screen.
+  if (!stopFrames) { now = sessionStart = performance.now(); stopFrames = loop(frame, { onError: teardown }); }
 }
 
 // ── shapes ──────────────────────────────────────────────────────────────────

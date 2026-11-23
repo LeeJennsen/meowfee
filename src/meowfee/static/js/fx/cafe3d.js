@@ -5,6 +5,7 @@
 import { catArt } from "../ui/brand.js";
 import { burstAt } from "./particles.js";
 import { fxGet } from "./state.js";
+import { whileVisible, bounds } from "../core/frame.js";
 
 let THREE = null;
 async function three() {
@@ -181,7 +182,7 @@ export async function mountCafe(host) {
   canvas.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); downAt = e.clientX; });
   let downAt = 0;
   canvas.addEventListener("pointermove", (e) => {
-    const r = canvas.getBoundingClientRect();
+    const r = bounds(canvas);   // cached: moving over the cup never makes the page lay itself out
     tiltX = (e.clientX - r.left) / r.width - 0.5; tiltY = (e.clientY - r.top) / r.height - 0.5;
     if (!dragging) return;
     spinV = (e.clientX - lastX) * 0.012; spin += spinV; lastX = e.clientX;
@@ -189,7 +190,7 @@ export async function mountCafe(host) {
   canvas.addEventListener("pointerup", (e) => {
     dragging = false;
     if (Math.abs(e.clientX - downAt) > 6) return;
-    const r = canvas.getBoundingClientRect();
+    const r = bounds(canvas);
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ptr, camera);
     const hit = ray.intersectObjects(floaters, true)[0];
@@ -207,9 +208,10 @@ export async function mountCafe(host) {
   });
 
   // ── render loop, only while on screen ─────────────────────────────────────
-  let visible = true, raf = 0, t0 = performance.now(), alive = true;
-  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); });
-  io.observe(host);
+  // On the shared frame (core/frame), 30 frames a second (plenty for a gently spinning cup),
+  // paused while the cup is off screen or the app is in the background.
+  const t0 = performance.now();
+  let alive = true;
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -218,10 +220,6 @@ export async function mountCafe(host) {
   const ro = new ResizeObserver(resize); ro.observe(host);
 
   function frame(now) {
-    // 30 frames a second is plenty for a gently spinning cup, and halves the work
-    const nowT = performance.now();
-    if (nowT - (frame.last || 0) < 32) { raf = visible && document.visibilityState === "visible" ? requestAnimationFrame(frame) : 0; return; }
-    frame.last = nowT;
     if (!alive) return;
     const t = (now - t0) / 1000;
     if (!dragging) { spinV += (0.12 * 0.016 - spinV) * 0.03; spin += spinV; }
@@ -261,16 +259,11 @@ export async function mountCafe(host) {
     steamGeo.attributes.position.needsUpdate = true;
     steam.material.opacity = 0.5;
     renderer.render(scene, camera);
-    raf = visible && document.visibilityState === "visible" ? requestAnimationFrame(frame) : 0;
   }
-  function start() { if (!raf && alive) raf = requestAnimationFrame(frame); }
-  const onVis = () => document.visibilityState === "visible" && start();
-  document.addEventListener("visibilitychange", onVis);
-  start();
+  const stopFrames = whileVisible(host, frame, { fps: 30 });
 
   return () => {
-    alive = false; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect();
-    document.removeEventListener("visibilitychange", onVis);
+    alive = false; stopFrames(); ro.disconnect();
     scene.traverse((o) => { o.geometry?.dispose(); if (o.material) [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); }); });
     renderer.dispose(); canvas.remove();
   };

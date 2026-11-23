@@ -9,6 +9,7 @@ import { fxGet, fxOn } from "./state.js";
 import { play, petVoice } from "./sound.js";
 import { SPECIES, ACCESSORIES, petSVG, speciesOf, coatOf, firstCoat, validCoat } from "./pets.js";
 import { upgrade3D, full3D } from "./pet3d.js";
+import { loop as onFrame, bounds } from "../core/frame.js";
 
 // Looks, accessories and outfits live in fx/pets.js (8 species, shared skeleton).
 export const COATS = SPECIES.cat.coats;
@@ -20,20 +21,14 @@ const W = 64, H = 56, G = 1500;
 function leftWall() {
   const sb = document.querySelector(".sidebar");
   if (!sb || !matchMedia("(min-width: 900px)").matches) return 0;
-  return Math.max(0, sb.getBoundingClientRect().right);
+  return Math.max(0, bounds(sb).right);
 }
-// Measuring the page every frame (for each pet) was costly: remember it for 200 ms.
-let floorCache = null, floorAt = 0;
+// Asked every frame for each pet: the dock and sidebar are measured through core/frame's
+// cache, which measures again only after a scroll, resize or layout change (the dock sliding
+// away is a transition ending), never on a timer.
 function floor() {
-  const now = performance.now();
-  if (floorCache && now - floorAt < 200) return floorCache;
-  floorAt = now;
-  return (floorCache = measureFloor());
-}
-addEventListener("resize", () => (floorAt = 0));
-function measureFloor() {
   const nav = document.querySelector(".nav");
-  const r = nav?.getBoundingClientRect();
+  const r = nav && bounds(nav);
   // (offsetParent is always null for position:fixed, so measure the box instead)
   // The dock is the floor while it's on screen; when it's hidden (scrolling, wide
   // screens) the cats stand on the bottom of the screen instead.
@@ -382,7 +377,7 @@ const SAYS = {
   owl: ["hoo hoo!", "*head tilt*", "whoo?"], lion: ["ROAR!", "*royal stretch*", "*mane flip*"], unicorn: ["*sparkle*", "neigh~", "✨"], dragon: ["*puff of smoke*", "rawr!", "*flaps*"],
 };
 // ── the two pets ────────────────────────────────────────────────────────────
-let mine = null, theirs = null, raf = 0, last = 0, lastMeet = 0;
+let mine = null, theirs = null, stopFrames = null, lastMeet = 0;
 
 function catFor(user, fallbackCoat) {
   const prof = user?.profile || {};
@@ -396,9 +391,8 @@ function defaultCoat(user) {
   return ids.indexOf(user?.id) === 1 ? "caramel" : "white";
 }
 
-function loop(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0.016);
-  last = t;
+function catFrame(t, dt) {
+  floor();   // measure (if needed) before any cat moves: reads before writes
   for (const c of [mine, theirs]) c?.step(dt, t);
   // When the two cats meet on the floor, they nuzzle.
   if (mine && theirs && !theirs.away && t - lastMeet > 25000 && !["drag", "fall", "climb", "hang"].includes(mine.state) &&
@@ -409,9 +403,10 @@ function loop(t) {
     burstAt((mine.x + theirs.x) / 2 + W / 2, mine.y, { kind: "heart", n: 24, power: 0.7, size: 14 });
     mine.say("♥", 2200); theirs.say("♥", 2200);
   }
-  raf = mine || theirs ? requestAnimationFrame(loop) : 0;
+  if (!mine && !theirs) { stopFrames?.(); stopFrames = null; }
 }
-function run() { if (!raf && (mine || theirs)) { last = performance.now(); raf = requestAnimationFrame(loop); } }
+// On the shared frame (core/frame): paused in the background, fresh clock on return.
+function run() { if (!stopFrames && (mine || theirs)) stopFrames = onFrame(catFrame, { onError: () => { stopFrames = null; } }); }
 
 function syncPartnerCat() {
   const s = fxGet();
@@ -444,7 +439,7 @@ export function startCats() {
 }
 export function stopCats() {
   mine?.remove(); theirs?.remove(); mine = theirs = null;
-  cancelAnimationFrame(raf); raf = 0;
+  stopFrames?.(); stopFrames = null;
 }
 
 export function initCats() {

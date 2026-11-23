@@ -10,6 +10,7 @@
 // front canvas is cleared whenever it stops, and bursts at an impossible spot (an
 // element that has just left the page reads as 0,0) are ignored.
 import { fxGet, fxOn } from "./state.js";
+import { loop } from "../core/frame.js";
 
 const DPR = Math.min(2, window.devicePixelRatio || 1);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -62,7 +63,7 @@ function bokeh(ctx, s, color) {
 const SHAPES = { heart, petal, star, circle, confetti: rect };
 
 // ── state ───────────────────────────────────────────────────────────────────
-let back, bctx, front, fctx, W = 0, H = 0, ambient = [], live = [], running = false, last = 0;
+let back, bctx, front, fctx, W = 0, H = 0, ambient = [], live = [], stop = null;   // stop: ends the loop on the shared frame
 let tiltX = 0, tiltY = 0;
 let S = fxGet();
 const finite = (...v) => v.every((x) => Number.isFinite(x));
@@ -157,9 +158,7 @@ function draw(ctx, p, sx, sy, k, alpha) {
   ctx.restore();
 }
 
-function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0.016);
-  last = t;
+function frame(t, dt) {
   const d3 = S.d3 !== "off";
   bctx.clearRect(0, 0, W, H);
   for (const p of ambient) {
@@ -192,21 +191,17 @@ function frame(t) {
     return true;
   });
   fctx.globalCompositeOperation = "source-over";
-  if (ambient.length || live.length) requestAnimationFrame(safeFrame);
-  else { running = false; fctx.clearRect(0, 0, W, H); bctx.clearRect(0, 0, W, H); }
+  if (!ambient.length && !live.length) { stop?.(); stop = null; fctx.clearRect(0, 0, W, H); bctx.clearRect(0, 0, W, H); }
 }
-// Whatever happens in a frame, the loop goes on (or stops cleanly with clear canvases).
-function safeFrame(t) {
-  try { frame(t); }
-  catch (e) {
-    console.error(e);
-    live = []; running = false;
-    try { fctx.clearRect(0, 0, W, H); } catch {}
-    setTimeout(wake, 500);
-  }
+// A frame that fails stops cleanly with clear canvases, and starts again a moment later.
+function failed() {
+  stop = null; live = [];
+  try { fctx.clearRect(0, 0, W, H); } catch {}
+  setTimeout(wake, 500);
 }
+// On the shared frame (core/frame): paused in the background, fresh clock on return.
 function wake() {
-  if (!running && document.visibilityState === "visible" && (ambient.length || live.length)) { running = true; last = performance.now(); requestAnimationFrame(safeFrame); }
+  if (!stop && (ambient.length || live.length)) stop = loop(frame, { onError: failed });
 }
 
 export function initParticles() {
@@ -214,7 +209,6 @@ export function initParticles() {
   bctx = back.getContext("2d"); fctx = front.getContext("2d");
   resize(); seedAmbient(); wake();
   addEventListener("resize", () => { resize(); seedAmbient(); wake(); });
-  document.addEventListener("visibilitychange", wake);
   fxOn(() => { seedAmbient(); wake(); });
   new MutationObserver(() => seedAmbient()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-mode"] });
   let lastTrail = 0;

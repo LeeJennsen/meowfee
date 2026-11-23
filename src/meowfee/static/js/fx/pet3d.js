@@ -12,11 +12,12 @@
 // only while it's on screen and the app is visible (30 fps in the lighter mode).
 import { coatOf, SPECIES, baseOf, extrasOf } from "./pets.js";
 import { fxGet, fxOn } from "./state.js";
+import { loop as onFrame } from "../core/frame.js";
 
 let T = null, loading = null, R = null, gradient = null;
 const SIZE = 512;
 const live = new Set();
-let raf = 0, lastFrame = 0;
+let stopFrames = null;   // the loop on the shared frame (core/frame), running only while a pet is on screen
 
 const supportsGL = (() => {
   let ok = null;
@@ -356,24 +357,15 @@ function animate(p, t, dt) {
 }
 
 // ── the shared loop ─────────────────────────────────────────────────────────
-function loop(now) {
-  raf = 0;
-  if (!live.size) return;
-  const lite = fxGet().d3 === "lite";
-  if (document.hidden) { raf = requestAnimationFrame(loop); return; }
-  if (lite && now - lastFrame < 31) { raf = requestAnimationFrame(loop); return; }
-  const dt = Math.min(0.05, (now - (lastFrame || now)) / 1000) || 0.016;
-  lastFrame = now;
+// It runs on the shared frame (core/frame) only while at least one pet is on screen, at 30
+// frames a second on "lite". Each canvas's size comes from a ResizeObserver, so drawing never
+// measures the page.
+function petFrame(now, dt) {
   const t = now / 1000;
   for (const p of [...live]) {
-    if (!p.canvas.isConnected) {   // gone from the page: let go of it a moment later
-      if ((p.goneAt ||= now) && now - p.goneAt > 1500) p.destroy();
-      continue;
-    }
-    p.goneAt = 0;
     if (!p.visible) continue;
     try {
-      const w = Math.min(SIZE, Math.round(p.canvas.clientWidth * p.dpr)), hgt = Math.min(SIZE, Math.round(p.canvas.clientHeight * p.dpr));
+      const w = Math.min(SIZE, Math.round(p.cw * p.dpr)), hgt = Math.min(SIZE, Math.round(p.ch * p.dpr));
       if (!w || !hgt) continue;
       if (p.canvas.width !== w || p.canvas.height !== hgt) { p.canvas.width = w; p.canvas.height = hgt; p.camera.aspect = w / hgt; p.camera.updateProjectionMatrix(); }
       animate(p, t, dt);
@@ -384,18 +376,32 @@ function loop(now) {
       if (!p.shown) { p.shown = true; p.host.dataset.has3d = "1"; }   // (a data attribute: the room rewrites the class)
     } catch (e) { console.error(e); p.destroy(); }   // the 2D drawing comes back
   }
-  if (live.size) raf = requestAnimationFrame(loop);
 }
-const wakeLoop = () => { if (!raf && live.size) raf = requestAnimationFrame(loop); };
+function syncLoop() {
+  const any = [...live].some((p) => p.visible);
+  if (any && !stopFrames) stopFrames = onFrame(petFrame, { fps: fxGet().d3 === "lite" ? 32 : 0, onError: () => { stopFrames = null; } });
+  else if (!any && stopFrames) { stopFrames(); stopFrames = null; }
+}
 
 const io = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
   for (const e of entries) { const p = e.target._pet3d; if (p) p.visible = e.isIntersecting; }
+  syncLoop();
 }) : null;
+// Sizes for drawing, and pets taken off the page: let go of one still gone a moment later
+// (a page redrawing itself may put it straight back).
+const sizes = new ResizeObserver((entries) => {
+  for (const e of entries) {
+    const p = e.target._pet3d;
+    if (!p) continue;
+    p.cw = e.contentRect.width; p.ch = e.contentRect.height;
+    if (!p.canvas.isConnected) setTimeout(() => { if (!p.canvas.isConnected) p.destroy(); }, 1500);
+  }
+});
 
 /** Give a pet element a 3D pet. Returns a handle ({ destroy, setLooks }) or null if 3D isn't available. */
 export function upgrade3D(host, looks, { spin = false } = {}) {
   if (!host || !can3D()) return null;
-  const p = { host, looks, state: "sit", stateAt: 0, dir: 1, yaw: 0.5, spin: 0, nextBlink: 0, blinkAt: -1, visible: !io, shown: false, dpr: Math.min(2, devicePixelRatio || 1) };
+  const p = { host, looks, state: "sit", stateAt: 0, dir: 1, yaw: 0.5, spin: 0, nextBlink: 0, blinkAt: -1, visible: !io, shown: false, cw: 0, ch: 0, dpr: Math.min(2, devicePixelRatio || 1) };
   if (fxGet().d3 === "lite") p.dpr = Math.min(1.5, p.dpr);
   p.canvas = document.createElement("canvas");
   p.canvas.className = "pet3d";
@@ -433,8 +439,8 @@ export function upgrade3D(host, looks, { spin = false } = {}) {
     if (!alive) return;
     build();
     host.append(p.canvas);
-    io?.observe(p.canvas);
-    live.add(p); wakeLoop();
+    io?.observe(p.canvas); sizes.observe(p.canvas);
+    live.add(p); syncLoop();
     themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-mode", "data-look"] });
   }).catch(() => { alive = false; });
   if (spin) {
@@ -450,7 +456,7 @@ export function upgrade3D(host, looks, { spin = false } = {}) {
   }
   p.destroy = () => {
     if (!alive && !live.has(p)) return;
-    alive = false; live.delete(p); mo.disconnect(); themeWatch.disconnect(); io?.unobserve(p.canvas);
+    alive = false; live.delete(p); mo.disconnect(); themeWatch.disconnect(); io?.unobserve(p.canvas); sizes.unobserve(p.canvas); syncLoop();
     p.canvas.remove(); delete host.dataset.has3d;
     if (p.model) { p.scene.remove(p.model.root); p.model.dispose(); p.model = null; }
   };
@@ -459,4 +465,7 @@ export function upgrade3D(host, looks, { spin = false } = {}) {
 }
 
 // Turning 3D off puts every pet back to its drawing.
-fxOn((s) => { if (s.d3 === "off") for (const p of [...live]) p.destroy(); });
+fxOn((s) => {
+  if (s.d3 === "off") for (const p of [...live]) p.destroy();
+  else if (stopFrames) { stopFrames(); stopFrames = null; syncLoop(); }   // lite <-> full: the new frame rate
+});
