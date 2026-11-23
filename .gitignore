@@ -22,6 +22,8 @@ wheels/
 *.jks
 *.keystore
 *.p12
+/secrets/
+*firebase-adminsdk*.json
 src/meowfee/static/bundle-version.json
 
 # Capacitor (npm install / npx cap sync)

@@ -55,6 +55,7 @@ services:
       MEOWFEE_TZ_OFFSET_HOURS: ${MEOWFEE_TZ_OFFSET_HOURS:-8}
     volumes:
       - data:/data
+      - ./secrets:/run/secrets/meowfee:ro  # key files named in .env, e.g. MEOWFEE_FCM_CREDENTIALS
     expose:
       - "8000"
     deploy:
