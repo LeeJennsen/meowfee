@@ -24,7 +24,7 @@ public class MainActivity extends BridgeActivity {
         AppWebViewClient client = new AppWebViewClient(bridge);
         bridge.setWebViewClient(client);
 
-        // The page (https://localhost) calls meowfee.com: to the WebView its session cookie is a
+        // The page (https://localhost) calls app.meowfee.com: to the WebView its session cookie is a
         // third-party cookie, which Android refuses unless allowed.
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);

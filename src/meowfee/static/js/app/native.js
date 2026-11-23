@@ -5,7 +5,7 @@
 //   · the phone's Back button walks back through Meowfee (closes the top sheet/menu first,
 //     core/back), and leaves the app only from the first page
 //   · status bar icons follow light/dark mode; the keyboard; short taps as haptics
-//   · links to meowfee.com opened from elsewhere land on the right page
+//   · links to the app (app.meowfee.com) opened from elsewhere land on the right page
 import { h } from "../core.js";
 import { isNative, plugin, backend, olderThan } from "../core/native.js";
 
@@ -72,7 +72,7 @@ function haptics() {
 }
 
 function links() {
-  // https://meowfee.com/#/chat tapped in another app opens here, on that page
+  // https://app.meowfee.com/#/chat tapped in another app opens here, on that page
   plugin("App")?.addListener("appUrlOpen", ({ url }) => {
     try { const u = new URL(url); if (u.hash.startsWith("#/")) location.hash = u.hash; } catch {}
   });

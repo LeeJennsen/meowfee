@@ -1,8 +1,8 @@
 apply plugin: 'com.android.application'
 
-// meowfee.com links open in the app (Android App Links, verified by /.well-known/assetlinks.json).
+// Links to the meowfee app (app.meowfee.com) open in the app (Android App Links, verified by /.well-known/assetlinks.json).
 // Override: -PmeowfeeHost=staging.example
-def meowfeeHost = providers.gradleProperty('meowfeeHost').getOrElse('meowfee.com')
+def meowfeeHost = providers.gradleProperty('meowfeeHost').getOrElse('app.meowfee.com')
 
 android {
     namespace = "com.meowfee.app"

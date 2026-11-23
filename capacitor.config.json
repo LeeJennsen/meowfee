@@ -14,7 +14,7 @@
   },
   "plugins": {
     "Meowfee": {
-      "backend": "https://meowfee.com"
+      "backend": "https://app.meowfee.com"
     },
     "SystemBars": {
       "insetsHandling": "css"

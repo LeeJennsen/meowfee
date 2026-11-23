@@ -10,7 +10,7 @@
 export const CONFIG = {
   // meowfee's server, for the app. Keep it the same as plugins.Meowfee.backend in
   // capacitor.config.json (the app fetches photos and files from there; a test checks they match).
-  backend: "https://meowfee.com",
+  backend: "https://app.meowfee.com",
 };
 
 const cap = globalThis.Capacitor;

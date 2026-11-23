@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * Two things the web app expects from "its" server, answered on the phone:
  *
- * 1. Its files are addressed as /static/… (that's where meowfee.com serves them). Capacitor
+ * 1. Its files are addressed as /static/… (where the server serves them). Capacitor
  *    serves the packaged copy (or an over-the-air update) from the root, so /static/css/app.css
  *    is answered with css/app.css. The web code stays exactly as it is on the web.
  *
@@ -39,7 +39,7 @@ public class AppWebViewClient extends BridgeWebViewClient {
     public AppWebViewClient(Bridge bridge) {
         super(bridge);
         this.bridge = bridge;
-        String b = bridge.getConfig().getPluginConfiguration("Meowfee").getString("backend", "https://meowfee.com");
+        String b = bridge.getConfig().getPluginConfiguration("Meowfee").getString("backend", "https://app.meowfee.com");
         this.backend = b.replaceAll("/+$", "");
     }
 
@@ -49,7 +49,7 @@ public class AppWebViewClient extends BridgeWebViewClient {
             && u.getScheme().equalsIgnoreCase(app.getScheme());
     }
 
-    /** https://localhost/api/x → https://meowfee.com/api/x; anything else unchanged. */
+    /** https://localhost/api/x → https://app.meowfee.com/api/x; anything else unchanged. */
     String toBackend(String url) {
         Uri u = Uri.parse(url);
         if (!isApp(u)) return url;
