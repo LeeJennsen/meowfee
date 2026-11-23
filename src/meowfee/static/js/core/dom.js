@@ -57,3 +57,43 @@ export function fill(el, ...kids) { clear(el); add(el, kids); return el; }
 /** An element from a constant, trusted SVG/HTML string (never pass data in). */
 export function trustedHTML(tag, markup) { const el = document.createElement(tag); el.innerHTML = markup; return el; }
 export function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+
+// ── lifetimes ──────────────────────────────────────────────────────────────
+// A scope is something with a lifetime (a page, a sheet, a game): an AbortSignal plus helpers
+// that tie listeners, timers, frames and observers to it, so ending it undoes them all at once.
+// The router gives every page one and ends it when you leave: `render(view, params, s)`.
+//   s.listen(window, "resize", fn)   s.every(1000, tick)   s.after(300, fn)
+//   s.frame(fn)   s.observe(new ResizeObserver(fn))   s.onEnd(fn)   api(path, { signal: s.signal })
+// A scope made from a parent (`scope(parent.signal)`) ends with it, or on its own earlier.
+export function scope(parent) {
+  const ctl = new AbortController();
+  const { signal } = ctl;
+  if (parent?.aborted) ctl.abort();
+  else parent?.addEventListener("abort", () => ctl.abort(), { once: true, signal });
+  const onEnd = (fn) => { if (signal.aborted) fn(); else signal.addEventListener("abort", fn, { once: true }); };
+  // A timer that ran stops listening for the end, so a long page doesn't pile up dead handlers.
+  const timer = (start, stop) => {
+    if (signal.aborted) return null;
+    let id = null;
+    const cancel = () => stop(id);
+    signal.addEventListener("abort", cancel, { once: true });
+    id = start(() => signal.removeEventListener("abort", cancel));
+    return id;
+  };
+  return {
+    signal,
+    get ended() { return signal.aborted; },
+    end: () => ctl.abort(),
+    onEnd,
+    listen(target, type, fn, opts) { if (!signal.aborted) target.addEventListener(type, fn, { ...(typeof opts === "boolean" ? { capture: opts } : opts), signal }); },
+    every(ms, fn) { if (signal.aborted) return null; const id = setInterval(fn, ms); onEnd(() => clearInterval(id)); return id; },
+    after: (ms, fn) => timer((ran) => setTimeout(() => { ran(); fn(); }, ms), clearTimeout),
+    frame: (fn) => timer((ran) => requestAnimationFrame((t) => { ran(); fn(t); }), cancelAnimationFrame),
+    observe(obs) { onEnd(() => obs.disconnect()); return obs; },
+  };
+}
+// The page on screen now, for code that runs deep inside a page without the render arguments.
+let page = null;
+export const pageScope = () => page;
+export function setPageScope(s) { page = s; }
+export const isAbort = (e) => e?.name === "AbortError";

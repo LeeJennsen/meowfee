@@ -107,7 +107,7 @@ function hostRoute(t, sec) {
     } };
 }
 export const lifeRoutes = {
-  tools: { title: () => "All tools", render: hub },
+  tools: { title: () => "All tools", render: (v, p) => hub(v, p) },
   wellbeing: { title: () => "Wellbeing", render: (v) => hub(v, null, { section: "wellbeing", top: logHistory() }) },
   "wellbeing/log": { title: () => "Daily Log", back: "#/wellbeing", render: logPage },
   plans: { title: () => "Plans & Memories", render: (v) => hub(v, null, { section: "plans" }) },

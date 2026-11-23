@@ -1,5 +1,5 @@
 // app/router
-import { h, $, clear, api, store, bus, connect, fail, loadItems } from "../core.js";
+import { h, $, clear, api, store, bus, connect, fail, loadItems, scope, setPageScope } from "../core.js";
 import { chatRoutes, initCalls, unreadInit } from "../chat.js";
 import { mapRoutes } from "../map.js";
 import { lifeRoutes, toolsIn, SECTION_GROUPS } from "../life.js";
@@ -267,7 +267,7 @@ export function updatePill() {
 
 // keepScroll: the same page drawn again (settings changed): stay where you were.
 // Every page change gets a number; only the newest one may show anything or keep its cleanup.
-let navSeq = 0;
+let navSeq = 0, pageScope = null;
 export function route({ keepScroll = false } = {}) {
   if (needsReload()) { reloadNow(); return; }   // a new version came out: open the page in it
   const seq = ++navSeq;
@@ -285,6 +285,12 @@ export function route({ keepScroll = false } = {}) {
   const r = routes[key] || routes.today;
   if (typeof cleanup === "function") { try { cleanup(); } catch (e) { console.error(e); } }
   cleanup = null;
+  // End the page you left: its listeners, timers, observers and requests made through its
+  // scope stop here, even if it was still loading. The new page gets its own.
+  pageScope?.end();
+  pageScope = scope();
+  setPageScope(pageScope);
+  const s = pageScope;
   // A chat pins itself to the screen with page-wide classes. Let go of them here, on
   // every page change, so a chat that was still loading (its cleanup not handed back
   // yet) or that failed can't leave the next page clipped to the chat's layout.
@@ -318,6 +324,7 @@ export function route({ keepScroll = false } = {}) {
   const latest = () => seq === navSeq;
   // A page that couldn't load says so where it would have been, with a way to try again.
   const broke = (e) => {
+    if (e?.name === "AbortError") return;   // the page was left while loading: nothing broke
     console.error(e);
     if (!latest()) return;
     releaseChat();
@@ -325,7 +332,7 @@ export function route({ keepScroll = false } = {}) {
       h("button.btn", { onclick: () => route() }, "Try again")));
   };
   let result;
-  try { result = r.render(view, params); } catch (e) { broke(e); }
+  try { result = r.render(view, params, s); } catch (e) { broke(e); }
   // A screen may return its cleanup function directly, or a promise of one. If you've
   // already moved on, it's cleaned up straight away instead of lingering.
   const settle = (c) => {

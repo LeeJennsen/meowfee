@@ -31,10 +31,7 @@ function sendWithProgress(path, init, label) {
 }
 
 // ── API ────────────────────────────────────────────────────────────────────
-export async function api(path, opts = {}) {
-  const init = { method: opts.method || "GET", headers: { "x-meowfee": "1" }, credentials: "same-origin" };
-  if (opts.raw) { init.body = opts.raw; init.headers["content-type"] = opts.type; }
-  else if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers["content-type"] = "application/json"; }
+async function send(path, init, opts) {
   const res = opts.raw && opts.label ? await sendWithProgress(path, init, opts.label) : await fetch(path, init);
   if (res.status === 401 && !opts.quiet) { bus.emit("signedout"); }
   if (!res.ok) {
@@ -46,6 +43,66 @@ export async function api(path, opts = {}) {
     throw err;
   }
   return res.headers.get("content-type")?.includes("json") ? res.json() : res;
+}
+
+const aborted = () => new DOMException("Aborted", "AbortError");
+// The same GET asked for again while it's still on its way shares that one request (a page and
+// its badge both loading /api/x). Each caller gets its own copy of the answer, so one changing
+// it can't change another's. The request is cancelled once everyone waiting on it has left.
+const inflight = new Map();
+// opts.ttl (ms): reuse an answer this fresh instead of asking again. Anything that changes data
+// (POST, PATCH, DELETE…) empties it, so a page never shows what you just changed back.
+const cache = new Map();
+let changes = 0;   // an answer that left before a change landed isn't kept
+
+/** Call the server. opts: method, body | raw+type(+label), quiet, signal (cancels: rejects with
+ * an AbortError, which fail() ignores), ttl (GET only, see above), fresh (skip sharing/cache). */
+export async function api(path, opts = {}) {
+  const init = { method: opts.method || "GET", headers: { "x-meowfee": "1" }, credentials: "same-origin" };
+  if (opts.raw) { init.body = opts.raw; init.headers["content-type"] = opts.type; }
+  else if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers["content-type"] = "application/json"; }
+  const mine = opts.signal;
+  if (mine?.aborted) throw aborted();
+  if (init.method !== "GET" || opts.raw || opts.fresh) {
+    if (mine) init.signal = mine;
+    try { return await send(path, init, opts); }
+    finally { if (init.method !== "GET") { changes++; cache.clear(); } }
+  }
+  const key = (opts.quiet ? "q:" : "") + path;
+  const hit = opts.ttl && cache.get(key);
+  if (hit && Date.now() - hit.at < opts.ttl) return structuredClone(hit.data);
+  let job = inflight.get(key);
+  if (job?.at !== changes) job = null;   // it left before something changed: ask again
+  if (!job) {
+    const ctl = new AbortController();
+    const at = changes;
+    job = { ctl, at, users: 0, done: false, copies: [] };
+    init.signal = ctl.signal;
+    job.promise = send(path, init, opts).then((d) => {
+      job.done = true;
+      if (inflight.get(key) === job) inflight.delete(key);
+      // copies made now, before anyone can change the original
+      if (!(d instanceof Response)) {
+        for (let n = 1; n < job.users; n++) job.copies.push(structuredClone(d));
+        if (opts.ttl && at === changes) cache.set(key, { at: Date.now(), data: structuredClone(d) });
+      }
+      return d;
+    }, (e) => { job.done = true; if (inflight.get(key) === job) inflight.delete(key); throw e; });
+    job.promise.catch(() => {});   // everyone left: nobody to hear the cancel
+    inflight.set(key, job);
+  }
+  job.users++;
+  const leave = () => { if (--job.users === 0 && !job.done) { if (inflight.get(key) === job) inflight.delete(key); job.ctl.abort(); } };
+  const data = await new Promise((resolve, reject) => {
+    const quit = () => { leave(); reject(aborted()); };
+    mine?.addEventListener("abort", quit, { once: true });
+    job.promise.then((d) => { mine?.removeEventListener("abort", quit); resolve(d); },
+      (e) => { mine?.removeEventListener("abort", quit); reject(e); });
+  });
+  if (!job.taken) { job.taken = true; return data; }
+  // a file's body can be read only once: the others ask for their own
+  if (data instanceof Response) return api(path, { ...opts, fresh: true });
+  return job.copies.pop() ?? structuredClone(data);
 }
 export const post = (p, body) => api(p, { method: "POST", body });
 export const patch = (p, body) => api(p, { method: "PATCH", body });

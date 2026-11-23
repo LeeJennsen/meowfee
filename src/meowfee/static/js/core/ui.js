@@ -11,7 +11,8 @@ export function toast(text, { big = false, ms = 2600, action } = {}) {
   document.getElementById("toasts").append(t);
   setTimeout(() => t.remove(), action ? Math.max(ms, 6000) : ms);
 }
-export function fail(e) { play("error"); toast("⚠️ " + (e?.message || e)); }
+export function fail(e) { if (e?.name === "AbortError") return;   // cancelled on purpose (you left the page)
+  play("error"); toast("⚠️ " + (e?.message || e)); }
 
 export function sheet(title, build, { onClose } = {}) {
   const box = h("div.sheet", h("div.grab"), title ? h("h2", title) : null);
