@@ -81,8 +81,9 @@ function quoteRow(m, row, onOpen) {
 }
 
 // ── the Live section ───────────────────────────────────────────────────────
-let board = null;   // the board's refresh, ended with the page, the next draw or another Money tab
-export const stopLiveBoard = () => board?.end();
+// The board's refresh, one per page: ended with the page, the next draw or another Money tab.
+const boards = new WeakMap();
+export const stopLiveBoard = () => boards.get(pageScope() || boards)?.end();
 export async function live(m, state, draw, ctx) {
   state.liveTab ||= (myWatch(m)?.symbols?.length ? "watch" : "fx");
   state.liveSort ||= "default";
@@ -106,8 +107,10 @@ export async function live(m, state, draw, ctx) {
   else if (need.length && Date.now() - market.checked > 20_000) loadQuotes(need).then((changed) => { if (changed && state.liveTab === tab) draw(); });
 
   // Keep it live: refresh while this section is open and visible.
-  board?.end();
-  const mine = board = scope(pageScope()?.signal);
+  const page = pageScope();
+  boards.get(page || boards)?.end();
+  const mine = scope(page);
+  boards.set(page || boards, mine);
   mine.every(REFRESH, async () => {
     if (document.hidden || state.livePaused || document.querySelector(".sheet-bg")) return;
     if (await loadQuotes(need)) { if (!mine.ended) draw(); }

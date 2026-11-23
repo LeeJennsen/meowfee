@@ -1,6 +1,6 @@
 // Shared helpers — re-exported from small modules in ./core/.
 export * from "./core/dom.js";
-export { read, write, loop, whileVisible, bounds, remeasure, frameStats } from "./core/frame.js";
+export { read, write, loop, whileVisible, bounds, remeasure, frameStats, holdFrames } from "./core/frame.js";
 export * from "./core/events.js";
 export * from "./core/api.js";
 export * from "./core/transfer.js";

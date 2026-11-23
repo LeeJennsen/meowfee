@@ -379,7 +379,7 @@ function petFrame(now, dt) {
 }
 function syncLoop() {
   const any = [...live].some((p) => p.visible);
-  if (any && !stopFrames) stopFrames = onFrame(petFrame, { fps: fxGet().d3 === "lite" ? 32 : 0, onError: () => { stopFrames = null; } });
+  if (any && !stopFrames) stopFrames = onFrame(petFrame, { fps: fxGet().d3 === "lite" ? 32 : 0, onError: () => { stopFrames = null; }, yieldNav: true });
   else if (!any && stopFrames) { stopFrames(); stopFrames = null; }
 }
 

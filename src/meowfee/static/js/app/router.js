@@ -1,5 +1,7 @@
 // app/router
-import { h, $, clear, api, store, bus, connect, fail, loadItems, scope, setPageScope, warmLazy } from "../core.js";
+import { h, $, clear, api, store, bus, connect, fail, loadItems, scope, setPageScope, warmLazy, holdFrames, dayKey } from "../core.js";
+import { fxGet } from "../fx/state.js";
+import { loadMoney } from "../life/money/shared.js";
 import { chatRoutes, initCalls, unreadInit } from "../chat.js";
 import { mapRoutes } from "../map.js";
 import { lifeRoutes, toolsIn, SECTION_GROUPS } from "../life.js";
@@ -205,6 +207,7 @@ function navBar() {
       onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSidebar(); } } }, placeIcon("more"), "More"));
 }
 export function shell() {
+  forgetPages();   // the frame is rebuilt: kept tabs are drawn again
   document.body.classList.remove("simple");   // simple mode is gone; clear it for anyone who had it on
   clear(app).append(
     sidebar(),
@@ -265,9 +268,81 @@ export function updatePill() {
   const l = $("#loc-btn"); if (l) l.replaceWith(locationBtn());
 }
 
+// ── the main tabs stay alive ───────────────────────────────────────────────
+// Today, Together, Finance, Wellbeing, Plans and Community (their first page, no sub-page) are
+// drawn once and kept: switching tabs hides one and shows the other, with its scroll position,
+// in an instant. A kept tab's scope is paused while it's hidden (its every() and loop() wait)
+// and only ends when the tabs are drawn again (settings changed: rerender), on signing out or
+// on reload. Chat isn't kept: it pins itself to the screen with page-wide classes.
+const KEEP = new Set(["today", "together", "finance", "wellbeing", "plans", "community"]);
+const kept = new Map();   // key -> { key, main, scope, cleanup, y }
+let active = null;        // the page whose scope is current: { main, entry (if kept), scope }
+let pendingMain = null;   // a sub-page drawing out of sight, shown when it's ready
+// Sub-pages are drawn out of sight and shown whole (no cards popping in one by one), except the
+// ones that pin or measure themselves on the screen as they open (chats, maps, rooms).
+const NO_ATOMIC = /^(chat|friends|community|map|rooms)/;
+const keptEntry = (main) => [...kept.values()].find((e) => e.main === main);
+function putOnPage(main) { const nav = app.querySelector(":scope > nav.nav"); app.insertBefore(main, nav || null); }
+function takeOff(main) {
+  if (!main) return;
+  main.removeAttribute("id");
+  if (keptEntry(main)) main.hidden = true; else main.remove();
+}
+// Leave the page whose scope is current: a kept tab pauses (remembering where you were),
+// anything else ends (its cleanup, then its scope).
+function leave() {
+  if (!active) return;
+  const e = active.entry;
+  if (e && kept.get(e.key) === e) { if (e.main.id === "view") e.y = scrollY; e.scope.pause(); }
+  else { if (typeof cleanup === "function") { try { cleanup(); } catch (err) { console.error(err); } } cleanup = null; active.scope.end(); }
+  active = null;
+}
+/** Let go of every kept tab (drawn again next time). */
+export function forgetPages() {
+  for (const e of kept.values()) {
+    try { e.cleanup?.(); } catch (err) { console.error(err); }
+    e.scope.end();
+    if (e.main.id !== "view") e.main.remove();
+  }
+  kept.clear();
+}
+bus.on("signedout", () => { leave(); forgetPages(); });
+
+function chrome(key, params, r, parts) {
+  current = key;
+  countArea(["wellbeing", "plans", "today", "settings"].includes(parts[0]) ? parts.slice(0, 2).join("/") : key);
+  $(".topbar .title").textContent = r.title(params);
+  $(".topbar .title").classList.toggle("brand", key === "today");
+  fitTitle();
+  $(".topbar .back").classList.toggle("hidden", !r.back);
+  document.querySelectorAll(".nav a, .sidebar a[data-k]").forEach((a) => a.classList.toggle("active", topOf(key) === a.dataset.k));
+  document.querySelectorAll(".sidebar a[data-sub]").forEach((a) => a.classList.toggle("active", key === a.dataset.sub));
+  // open the sidebar section of the page you're on
+  const grp = document.querySelector(`.side-group[data-k="${topOf(key)}"]`);
+  if (grp && (key.includes("/") || topOf(key) !== key) && !grp.classList.contains("open")) toggleGroup(grp.dataset.k, grp);
+}
+
+// Once Today is up: while the phone is idle, the other main tabs' first data (so they open with
+// it already there), then the rest of the code (warmLazy: main tabs first).
+let warming = false;
+function afterFirstPage() {
+  if (warming) return;
+  warming = true;
+  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 400));
+  idle(() => {
+    if (navigator.connection?.saveData) return warmLazy();
+    const days = Array.from({ length: 7 }, (_, i) => dayKey(new Date(Date.now() - i * 864e5)));
+    Promise.allSettled([
+      loadMoney(),
+      ...["alarm", "habit", "water", "diary", "list", "memo", "moment", "photo"].map((k) => loadItems(k)),
+      ...days.map((d) => api(`/api/day/${d}`, { swr: true, quiet: true })),
+    ]).finally(warmLazy);
+  });
+}
+
 // keepScroll: the same page drawn again (settings changed): stay where you were.
 // Every page change gets a number; only the newest one may show anything or keep its cleanup.
-let navSeq = 0, pageScope = null, warming = false;
+let navSeq = 0, pageScope = null;
 export function route({ keepScroll = false } = {}) {
   if (needsReload()) { reloadNow(); return; }   // a new version came out: open the page in it
   const seq = ++navSeq;
@@ -283,65 +358,105 @@ export function route({ keepScroll = false } = {}) {
   let key = parts[0], params = parts.slice(1);
   if (parts.length > 1 && routes[`${parts[0]}/${parts[1]}`]) { key = `${parts[0]}/${parts[1]}`; params = parts.slice(2); }
   const r = routes[key] || routes.today;
-  if (typeof cleanup === "function") { try { cleanup(); } catch (e) { console.error(e); } }
-  cleanup = null;
-  // End the page you left: its listeners, timers, observers and requests made through its
-  // scope stop here, even if it was still loading. The new page gets its own.
-  pageScope?.end();
-  pageScope = scope();
-  setPageScope(pageScope);
-  const s = pageScope;
+  const startHash = location.hash;   // (a page that sends you elsewhere changes it)
+  const keepKey = routes[key] && KEEP.has(key) && !params.length && !coupleOnly(key) ? key : null;
+  holdFrames(150);   // the 3D and particles wait a moment while the page changes (core/frame)
+  // Leave the page you were on (a kept tab pauses; anything else ends: listeners, timers,
+  // observers and requests made through its scope stop here, even if it was still loading).
+  leave();
+  if (keepScroll) forgetPages();   // drawn again in place (settings changed): every tab afresh
   // A chat pins itself to the screen with page-wide classes. Let go of them here, on
   // every page change, so a chat that was still loading (its cleanup not handed back
   // yet) or that failed can't leave the next page clipped to the chat's layout.
   releaseChat();
-  const old = $("#view");
-  if (!old) return;
-  // A brand-new screen area for every page: a page you left while it was still loading
-  // (Money waiting on exchange rates…) finishes into the old, discarded one instead of
+  const out = $("#view");   // on screen now: stays until the next page is ready
+  if (pendingMain && pendingMain !== out) pendingMain.remove();   // a sub-page you didn't wait for
+  pendingMain = null;
+  if (!out && !app.querySelector(":scope > nav.nav")) return;   // not signed in (no app frame)
+
+  // A kept tab: show it as you left it.
+  const hit = keepKey && kept.get(keepKey);
+  if (hit) {
+    takeOff(out);
+    hit.main.hidden = false; hit.main.id = "view";
+    active = { main: hit.main, entry: hit, scope: hit.scope };
+    pageScope = hit.scope; setPageScope(hit.scope); hit.scope.resume();
+    chrome(key, params, r, parts);
+    scrollTo(0, hit.y || 0);
+    return;
+  }
+
+  // A new page, in a brand-new screen area: a page you left while it was still loading
+  // (Money waiting on exchange rates…) finishes into its own, discarded one instead of
   // drawing over the page you went to.
-  const view = h("main", { id: "view" });
-  old.replaceWith(view);
-  window.scrollTo(0, 0);
+  pageScope = scope();
+  setPageScope(pageScope);
+  const s = pageScope;
+  const view = h("main");
+  const entry = keepKey ? { key: keepKey, main: view, scope: s, cleanup: null, y: 0 } : null;
+  if (entry) kept.set(keepKey, entry);
+  active = { main: view, entry, scope: s };
+  const atomic = !entry && !keepScroll && !!out && !NO_ATOMIC.test(key) && !coupleOnly(key);
+  // Where it's supported and the 3D entrance is off, the swap is a quick cross-fade instead.
+  const fade = atomic && typeof document.startViewTransition === "function" && fxGet().level === "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let shown = false;
+  const show = () => {
+    if (shown || s.ended || pendingMain !== view) return;
+    shown = true; pendingMain = null;
+    const swap = () => { takeOff($("#view")); view.classList.remove("view-pending"); view.id = "view"; window.scrollTo(0, 0); };
+    if (fade) document.startViewTransition(swap); else swap();
+  };
+  if (atomic) {
+    view.className = "view-pending"; pendingMain = view; putOnPage(view);
+    s.after(250, show);   // a slow page shows what it has after a quarter second
+  } else {
+    takeOff(out); view.id = "view"; putOnPage(view); shown = true;
+    window.scrollTo(0, 0);
+  }
   const backTo = () => {
     if (!y) return;
     let n = 0;
     const tryScroll = () => { if (document.documentElement.scrollHeight - innerHeight >= y - 2 || ++n > 40) scrollTo(0, y); else requestAnimationFrame(tryScroll); };
     requestAnimationFrame(tryScroll);
   };
-  current = key;
-  countArea(["wellbeing", "plans", "today", "settings"].includes(parts[0]) ? parts.slice(0, 2).join("/") : key);
-  $(".topbar .title").textContent = r.title(params);
-  $(".topbar .title").classList.toggle("brand", key === "today");
-  fitTitle();
-  $(".topbar .back").classList.toggle("hidden", !r.back);
-  document.querySelectorAll(".nav a, .sidebar a[data-k]").forEach((a) => a.classList.toggle("active", topOf(key) === a.dataset.k));
-  document.querySelectorAll(".sidebar a[data-sub]").forEach((a) => a.classList.toggle("active", key === a.dataset.sub));
-  // open the sidebar section of the page you're on
-  const grp = document.querySelector(`.side-group[data-k="${topOf(key)}"]`);
-  if (grp && (key.includes("/") || topOf(key) !== key) && !grp.classList.contains("open")) toggleGroup(grp.dataset.k, grp);
+  chrome(key, params, r, parts);
   if (coupleOnly(key)) { forTwo(view, key); enter(view); return; }
   const latest = () => seq === navSeq;
   // A page that couldn't load says so where it would have been, with a way to try again.
   const broke = (e) => {
     if (e?.name === "AbortError") return;   // the page was left while loading: nothing broke
     console.error(e);
+    if (entry && kept.get(entry.key) === entry) kept.delete(entry.key);   // drawn afresh next time
     if (!latest()) return;
     releaseChat();
     view.replaceChildren(h("div.card.center", h("p", "This page didn't load."), h("small.muted", String(e?.message || e || "")), h("div.spacer"),
       h("button.btn", { onclick: () => route() }, "Try again")));
+    show();
   };
   let result;
   try { result = r.render(view, params, s); } catch (e) { broke(e); }
-  // A screen may return its cleanup function directly, or a promise of one. If you've
-  // already moved on, it's cleaned up straight away instead of lingering.
+  // A screen may return its cleanup function directly, or a promise of one. A kept tab keeps
+  // it for when the tabs are let go; anything else you've already moved on from is cleaned up
+  // straight away instead of lingering.
   const settle = (c) => {
-    // No entrance animation for a chat pinned to the screen: the 3D entrance puts a
-    // perspective on the page, which (where :has() isn't supported) makes the page the
-    // frame position: fixed is measured from, squashing the chat until it ends.
-    if (latest()) { if (typeof c === "function") cleanup = c; if (!keepScroll && !document.body.classList.contains("in-chat")) enter(view); backTo();
-      if (!warming) { warming = true; warmLazy(); } }   // the first page is up: load the rest while idle
+    if (entry) {
+      // A tab that sent you elsewhere instead of drawing (Community opening one of its sections):
+      // nothing to keep, or the next visit would show it empty.
+      if (kept.get(entry.key) === entry && (!latest() || location.hash !== startHash) && !view.childElementCount) {
+        kept.delete(entry.key); entry.scope.end(); view.remove();
+      }
+      if (kept.get(entry.key) === entry) { if (typeof c === "function") entry.cleanup = c; }
+      else if (typeof c === "function") { try { c(); } catch (e) { console.error(e); } }
+    } else if (latest()) { if (typeof c === "function") cleanup = c; }
     else if (typeof c === "function") { try { c(); } catch (e) { console.error(e); } }
+    if (!latest()) return;
+    show();
+    // The 3D entrance only for pages you go into, not for switching main tabs (they snap like an
+    // app's), a cross-faded swap, or a chat pinned to the screen (the entrance's perspective
+    // makes the page the frame position: fixed is measured from, squashing the chat).
+    if (!entry && !keepScroll && !fade && !document.body.classList.contains("in-chat")) enter(view);
+    backTo();
+    afterFirstPage();   // the first page is up: get the other tabs ready while idle
   };
   if (typeof result?.then === "function") result.then(settle, broke);
   else settle(result);

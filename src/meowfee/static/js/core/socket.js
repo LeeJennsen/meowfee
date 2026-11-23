@@ -2,6 +2,9 @@
 import { bus } from "./events.js";
 
 // ── live socket ────────────────────────────────────────────────────────────
+// Messages that change no stored data (typing, calls, locations, drawing, game moves, read
+// marks…): they don't empty core/api's cache.
+const EPHEMERAL = new Set(["typing", "rtc", "live", "maploc", "mapshare", "draw", "game", "shutter", "pong", "delivered", "read", "room", "open"]);
 export let sock = null, sockTimer = null, backoff = 1000, queue = [];
 export function connect() {
   if (sock && sock.readyState <= 1) return;
@@ -12,7 +15,13 @@ export function connect() {
     bus.emit("socket", true);
     for (const m of queue.splice(0)) sock.send(JSON.stringify(m));
   };
-  sock.onmessage = (e) => { try { const m = JSON.parse(e.data); bus.emit("ws:" + m.t, m); } catch {} };
+  sock.onmessage = (e) => {
+    try {
+      const m = JSON.parse(e.data);
+      if (!EPHEMERAL.has(m.t)) bus.emit("api:stale");   // data changed somewhere: cached answers are old
+      bus.emit("ws:" + m.t, m);
+    } catch {}
+  };
   sock.onclose = (e) => {
     bus.emit("socket", false);
     if (e.code === 4401) return bus.emit("signedout");

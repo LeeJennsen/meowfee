@@ -10,7 +10,7 @@
 // end with the page.
 
 const loops = new Set();
-let reads = [], writes = [], raf = 0, last = 0, frames = 0;
+let reads = [], writes = [], raf = 0, last = 0, frames = 0, holdUntil = 0;
 
 function schedule() { if (!raf) raf = requestAnimationFrame(tick); }
 function tick(t) {
@@ -22,6 +22,7 @@ function tick(t) {
   for (const fn of r) run(fn);
   for (const l of [...loops]) {
     if (!loops.has(l)) continue;   // stopped by an earlier one this frame
+    if (l.yieldNav && t < holdUntil) { l.at = 0; continue; }   // a page is being swapped in: canvases wait
     if (l.gap && t - l.at < l.gap) continue;
     const ldt = l.gap ? Math.min(0.05, (t - (l.at || t)) / 1000) || l.gap / 1000 : dt;
     l.at = t;
@@ -44,8 +45,8 @@ export function write(fn) { writes.push(fn); schedule(); }
 
 /** Run fn(t, dt) every frame (dt in seconds, at most 0.05) until stop() — or until it throws
  * (then onError(e) runs). fps: at most this many frames a second (a gently moving 3D scene). */
-export function loop(fn, { fps = 0, onError } = {}) {
-  const l = { fn, gap: fps ? 1000 / fps - 2 : 0, at: 0, onError };
+export function loop(fn, { fps = 0, onError, yieldNav = false } = {}) {
+  const l = { fn, gap: fps ? 1000 / fps - 2 : 0, at: 0, onError, yieldNav };
   l.stop = () => { loops.delete(l); };
   loops.add(l); schedule();
   return l.stop;
@@ -90,6 +91,10 @@ export function bounds(el) {
 }
 /** Measure el again next time (it moved in a way none of the above catches). */
 export function remeasure(el) { boxes.delete(el); }
+
+/** Pause the heavy drawing (loops made with yieldNav: particles, 3D) for ms, while the router
+ * swaps pages, so WebGL and canvas redraws don't compete with the new page's layout. */
+export function holdFrames(ms = 150) { holdUntil = Math.max(holdUntil, performance.now() + ms); }
 
 /** For checks: how many loops are running, and frames drawn so far. */
 export const frameStats = () => ({ loops: loops.size, frames, running: !!raf, names: [...loops].map((l) => l.fn.name || "?") });

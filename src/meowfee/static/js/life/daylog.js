@@ -14,6 +14,8 @@ const FLOWS = [["spotting", "Spotting"], ["light", "Light"], ["medium", "Medium"
 export const LOG_KINDS = ["mood", "sleep", "water", "food", "exercise", "weight", "dose", "symptom", "cycle", "diary", "memo", "recording", "habit", "medicine"];
 
 export const getDay = (day) => api(`/api/day/${day}`);
+// The history on Wellbeing: the last answer at once, then the fresh one if it changed.
+const getDaySwr = (day, onFresh) => api(`/api/day/${day}`, { swr: true, onFresh });
 /** Save several check-ins for a day at once; the local lists and everyone listening update. */
 export async function saveDay(day, entries) {
   const r = await post(`/api/day/${day}/batch`, { entries });
@@ -221,7 +223,8 @@ export function logHistory(days = 7) {
   const keys = Array.from({ length: days }, (_, i) => dayKey(new Date(Date.now() - i * 864e5)));
   list.append(...keys.map((k) => {
     const sum = h("small.muted", "…");
-    getDay(k).then((d) => { const s = daySummary(d); sum.textContent = s.length ? s.join("  ") : "Nothing logged"; }).catch(() => { sum.textContent = ""; });
+    const paint = (d) => { const s = daySummary(d); sum.textContent = s.length ? s.join("  ") : "Nothing logged"; };
+    getDaySwr(k, paint).then(paint).catch(() => { sum.textContent = ""; });
     return h("li", h("a.dl-day", { href: `#/wellbeing/log/${k}` }, h("b", niceDay(k)), sum));
   }));
   return box;

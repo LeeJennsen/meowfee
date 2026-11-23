@@ -9,7 +9,7 @@
   position: fixed; z-index: 70; top: 0; bottom: 0; left: 0; width: min(84vw, 280px);
   display: flex; flex-direction: column; gap: 4px;
   padding: calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 14px);
-  background: color-mix(in srgb, var(--raised) 94%, transparent); backdrop-filter: blur(18px) saturate(1.2);
+  background: color-mix(in srgb, var(--raised) 94%, transparent); backdrop-filter: blur(8px) saturate(1.2);   /* nearly opaque: a small blur reads the same */
   border-right: 1px solid var(--rule); overflow-y: auto; overscroll-behavior: contain;
   transform: translateX(-104%); transition: transform .32s cubic-bezier(.2, .8, .2, 1), width .28s ease;
   box-shadow: 8px 0 30px color-mix(in srgb, var(--ink) 10%, transparent);
@@ -101,7 +101,8 @@ html.has-wall body::before {
   background: var(--paper); opacity: var(--wall-dim, .55);
 }
 /* over a photo, surfaces turn into frosted paper */
-html.has-wall :is(.card, .topbar, .nav, .sidebar) { background: color-mix(in srgb, var(--raised) 84%, transparent); backdrop-filter: blur(14px) saturate(1.15); }
+/* (every card over a wallpaper blurs it: kept small, the 84% surface does most of the work) */
+html.has-wall :is(.card, .topbar, .nav, .sidebar) { background: color-mix(in srgb, var(--raised) 84%, transparent); backdrop-filter: blur(6px) saturate(1.15); }
 
 /* ── collapsible sections in the sidebar (Life tools, Play games) ─────────── */
 .side-row { display: flex; align-items: center; }

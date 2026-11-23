@@ -6,7 +6,7 @@ import { apply as applyFx } from "../fx/state.js";
 import { applySound, stopMusic } from "../fx/sound.js";
 import { logo } from "../ui/brand.js";
 import { themeGet, themeSet } from "./theme.js";
-import { startApp } from "./router.js";
+import { startApp, forgetPages } from "./router.js";
 import { stopDevice } from "./device.js";
 
 export const app = document.getElementById("app");
@@ -359,5 +359,6 @@ bus.on("ws:unpaired", async () => { await refreshMe(); toast("You're no longer l
 
 export async function logout() {
   try { await post("/api/logout"); } catch {}
+  forgetPages();   // kept tabs (and their timers) go with you
   forget(); authScreen();
 }

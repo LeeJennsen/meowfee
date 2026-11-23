@@ -4,7 +4,7 @@
 import { h, api, ago, store, pageScope } from "../core.js";
 import { lang } from "../core/i18n.js";
 import { toolPage, sectionKey, keep, list, row, empty, segmented, button, banner } from "../ui/kit.js";
-import { REGIONS, regionName } from "../app/settings.js";
+import { REGIONS, regionName } from "../core/regions.js";   // (a leaf: no import cycle through Settings)
 
 // Your country (a two-letter code from Settings), else Malaysia.
 const home = () => { const c = String(store.me?.profile?.country || "").toUpperCase(); return /^[A-Z]{2}$/.test(c) ? c : "MY"; };

@@ -260,7 +260,7 @@ export async function mountCafe(host) {
     steam.material.opacity = 0.5;
     renderer.render(scene, camera);
   }
-  const stopFrames = whileVisible(host, frame, { fps: 30 });
+  const stopFrames = whileVisible(host, frame, { fps: 30, yieldNav: true });
 
   return () => {
     alive = false; stopFrames(); ro.disconnect();

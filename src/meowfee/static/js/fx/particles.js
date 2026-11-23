@@ -201,7 +201,7 @@ function failed() {
 }
 // On the shared frame (core/frame): paused in the background, fresh clock on return.
 function wake() {
-  if (!stop && (ambient.length || live.length)) stop = loop(frame, { onError: failed });
+  if (!stop && (ambient.length || live.length)) stop = loop(frame, { onError: failed, yieldNav: true });
 }
 
 export function initParticles() {

@@ -106,12 +106,15 @@ async function savePrices(m) {
     await saveItem("holding", hd.id, { price: Math.round(p * 1e6) / 1e6, price_date: today }).catch(() => {});
   }
 }
-// Tied to the page: leaving Money ends it (no checking whether Money is still on screen).
-let liveScope = null;
+// Tied to the page: leaving Money ends it (no checking whether Money is still on screen). One per
+// page: the kept Finance tab and a Finance sub-page each have their own.
+const liveScopes = new WeakMap();
 function keepLive(m, draw, key) {
-  liveScope?.end();
+  const page = pageScope();
+  liveScopes.get(page || keepLive)?.end();
   if (key !== "live") stopLiveBoard();   // the market board refreshes only while it's shown
-  const mine = liveScope = scope(pageScope()?.signal);
+  const mine = scope(page);
+  liveScopes.set(page || keepLive, mine);
   mine.every(90_000, async () => {
     if (document.hidden || key === "live" || document.querySelector(".sheet-bg")) return;
     const [rates, prices] = await Promise.all([loadFx(cfgOf(m), { force: true }), loadQuotes(tickers(m))]);

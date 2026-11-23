@@ -66,10 +66,16 @@ export function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&
 //   s.listen(window, "resize", fn)   s.every(1000, tick)   s.after(300, fn)
 //   s.frame(fn)   s.observe(new ResizeObserver(fn))   s.onEnd(fn)   api(path, { signal: s.signal })
 //   s.loop(fn, { fps })   s.whileVisible(el, fn, { fps }): animation on the shared frame (core/frame.js)
-// A scope made from a parent (`scope(parent.signal)`) ends with it, or on its own earlier.
+// A scope made from a parent (`scope(parentScope)`, or a parent's signal) ends with it, or on its
+// own earlier. A kept page that's hidden is paused (s.pause()): its every() and loop() callbacks
+// skip until s.resume(), and scopes made from it pause with it.
 export function scope(parent) {
   const ctl = new AbortController();
   const { signal } = ctl;
+  const up = parent?.signal ? parent : null;   // a parent scope (not just a signal): pauses with it
+  if (up) parent = up.signal;
+  let paused = false;
+  const isPaused = () => paused || !!up?.paused;
   if (parent?.aborted) ctl.abort();
   else parent?.addEventListener("abort", () => ctl.abort(), { once: true, signal });
   const onEnd = (fn) => { if (signal.aborted) fn(); else signal.addEventListener("abort", fn, { once: true }); };
@@ -85,14 +91,17 @@ export function scope(parent) {
   return {
     signal,
     get ended() { return signal.aborted; },
+    get paused() { return isPaused(); },
+    pause() { paused = true; },
+    resume() { paused = false; },
     end: () => ctl.abort(),
     onEnd,
     listen(target, type, fn, opts) { if (!signal.aborted) target.addEventListener(type, fn, { ...(typeof opts === "boolean" ? { capture: opts } : opts), signal }); },
-    every(ms, fn) { if (signal.aborted) return null; const id = setInterval(fn, ms); onEnd(() => clearInterval(id)); return id; },
+    every(ms, fn) { if (signal.aborted) return null; const id = setInterval(() => { if (!isPaused()) fn(); }, ms); onEnd(() => clearInterval(id)); return id; },
     after: (ms, fn) => timer((ran) => setTimeout(() => { ran(); fn(); }, ms), clearTimeout),
     frame: (fn) => timer((ran) => requestAnimationFrame((t) => { ran(); fn(t); }), cancelAnimationFrame),
     observe(obs) { onEnd(() => obs.disconnect()); return obs; },
-    loop(fn, opts) { if (signal.aborted) return () => {}; const stop = frameLoop(fn, opts); onEnd(stop); return stop; },
+    loop(fn, opts) { if (signal.aborted) return () => {}; const stop = frameLoop((t, dt) => { if (!isPaused()) fn(t, dt); }, opts); onEnd(stop); return stop; },
     whileVisible(el, fn, opts) { if (signal.aborted) return () => {}; const stop = frameWhileVisible(el, fn, opts); onEnd(stop); return stop; },
   };
 }
@@ -125,10 +134,13 @@ const lazies = new Set(), warmed = new Set();
 const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 5000 }) : setTimeout(fn, 300));
 /** Code that isn't a lazy() screen but should also be warmed for offline (games' engine). */
 export const warmLater = (load) => { lazies.add(load); };
+/** Warm this one before the rest (a main tab, like Finance). */
+export const warmFirst = (load) => { firsts.add(load); lazies.add(load); };
+const firsts = new Set();
 export function warmLazy() {
   if (navigator.connection?.saveData) return;
   const next = () => {
-    const f = [...lazies].find((x) => !warmed.has(x));   // (screens loaded meanwhile add their own)
+    const f = [...firsts].find((x) => !warmed.has(x)) || [...lazies].find((x) => !warmed.has(x));   // main tabs first; (screens loaded meanwhile add their own)
     if (!f) return;
     warmed.add(f);
     f().catch(() => {}).finally(() => idle(next));

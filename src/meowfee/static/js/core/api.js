@@ -54,10 +54,25 @@ const inflight = new Map();
 // (POST, PATCH, DELETE…) empties it, so a page never shows what you just changed back.
 const cache = new Map();
 let changes = 0;   // an answer that left before a change landed isn't kept
+// The live connection said something changed (an item, a message, a profile…): forget it all.
+bus.on("api:stale", () => { changes++; cache.clear(); });
 
 /** Call the server. opts: method, body | raw+type(+label), quiet, signal (cancels: rejects with
- * an AbortError, which fail() ignores), ttl (GET only, see above), fresh (skip sharing/cache). */
+ * an AbortError, which fail() ignores), ttl (GET only, see above), fresh (skip sharing/cache),
+ * swr (GET only): answer at once with the last answer if there is one, ask again in the
+ * background, and if the new answer differs call onFresh(data) (a main tab drawing in 0 ms). */
 export async function api(path, opts = {}) {
+  if (opts.swr && !opts.method) {
+    const key = (opts.quiet ? "q:" : "") + path, hit = cache.get(key);
+    if (hit) {
+      const before = JSON.stringify(hit.data);
+      api(path, { ...opts, swr: false, keep: true }).then((d) => {
+        if (JSON.stringify(d) !== before) { opts.onFresh?.(d); bus.emit("api:fresh", { path }); }
+      }).catch(() => {});
+      return structuredClone(hit.data);
+    }
+    opts = { ...opts, keep: true };
+  }
   const init = { method: opts.method || "GET", headers: { "x-meowfee": "1" }, credentials: "same-origin" };
   if (opts.raw) { init.body = opts.raw; init.headers["content-type"] = opts.type; }
   else if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers["content-type"] = "application/json"; }
@@ -84,7 +99,7 @@ export async function api(path, opts = {}) {
       // copies made now, before anyone can change the original
       if (!(d instanceof Response)) {
         for (let n = 1; n < job.users; n++) job.copies.push(structuredClone(d));
-        if (opts.ttl && at === changes) cache.set(key, { at: Date.now(), data: structuredClone(d) });
+        if ((opts.ttl || opts.keep) && at === changes) cache.set(key, { at: Date.now(), data: structuredClone(d) });
       }
       return d;
     }, (e) => { job.done = true; if (inflight.get(key) === job) inflight.delete(key); throw e; });
