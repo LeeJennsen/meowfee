@@ -2,29 +2,33 @@
 // four tabs (Overview · Transactions · Budget · Accounts) and More, a grouped
 // list of every other section, one tap away. Each section has its own URL
 // (#/finance/<key>), so Back and links from Home and search keep working.
-import { h, api, post, loadItems, bus, store, dayKey, saveItem, scope, pageScope } from "../../core.js";
+import { h, api, post, loadItems, bus, store, dayKey, saveItem, scope, pageScope, lazy } from "../../core.js";
 import { mine } from "../common.js";
 import { loadMoney, mySalary, payroll, monthKey, monthLabel, missingRates, view, loadFx, loadQuotes, livePrice, canEdit, cfgOf } from "./shared.js";
 import { toolPage, sectionKey, setToolBase, go as kitGo, keep, banner, segmented, fab } from "../../ui/kit.js";
-import { live, stopLiveBoard } from "./live.js";
 import { cashflow } from "./forecast.js";
-import { envelopes } from "./envelopes.js";
 import { moneyDate, moneyDateDue } from "./moneydate.js";
-import { garden } from "./garden.js";
-import { quickAdd } from "./quickadd.js";
 import { overview } from "./overview.js";
 import { transactions } from "./transactions.js";
 import { plan } from "./plan.js";
-import { salary } from "./salary.js";
-import { goals } from "./goals.js";
-import { accounts } from "./accounts.js";
-import { bills } from "./bills.js";
-import { reports } from "./reports.js";
 import { investments } from "./invest.js";
-import { fees } from "./fees.js";
-import { calculators } from "./calc.js";
 import { debts } from "./debts.js";
 import { settingsSheet } from "./forms.js";
+// Sections whose code loads the first time they're opened. Overview and Activity (the usual
+// first views) and what they use (forecast, plan, debts, investments) load with Money.
+let liveBoard = null;   // the market board's module, once opened (to stop its refresh)
+const live = lazy(() => import("./live.js").then((m) => (liveBoard = m)), "live");
+const stopLiveBoard = () => liveBoard?.stopLiveBoard();
+const envelopes = lazy(() => import("./envelopes.js"), "envelopes");
+const garden = lazy(() => import("./garden.js"), "garden");
+const quickAdd = lazy(() => import("./quickadd.js"), "quickAdd");
+const salary = lazy(() => import("./salary.js"), "salary");
+const goals = lazy(() => import("./goals.js"), "goals");
+const accounts = lazy(() => import("./accounts.js"), "accounts");
+const bills = lazy(() => import("./bills.js"), "bills");
+const reports = lazy(() => import("./reports.js"), "reports");
+const fees = lazy(() => import("./fees.js"), "fees");
+const calculators = lazy(() => import("./calc.js"), "calculators");
 
 // Every section of Money. The first four are the tabs; the rest are listed under
 // More in these groups. Keys are the URLs (#/finance/<key>): keep them stable.

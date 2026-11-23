@@ -1,11 +1,12 @@
 // chat/compose — the composer pieces shared by every chat (your partner, your notes and
 // your friends): the 📎 grid, sending photos & videos (caption, view once, HD, doodle),
 // voice notes (pause, review), "send with effect", your location and dictation.
-import { h, toast, fail, sheet } from "../core.js";
+import { h, toast, fail, sheet, lazy } from "../core.js";
 import { plainIcon } from "../app/icons.js";
 import { startRecording, voicePlayer, waveform } from "./voice.js";
 import { clock } from "./format.js";
-import { openEditor } from "./editor.js";
+// The photo editor (doodles, stickers, edit photo) loads the first time it's opened.
+const openEditor = lazy(() => import("./editor.js"), "openEditor");
 import { EFFECTS, playEffect } from "./effects.js";
 import { setInCall } from "../fx/sound.js";
 

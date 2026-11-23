@@ -1,48 +1,51 @@
 // life/index
-import { h, clear, bus, store, loadItems, dayKey, fromKey, daysBetween, money } from "../core.js";
+import { h, clear, bus, store, loadItems, dayKey, fromKey, daysBetween, money, lazy } from "../core.js";
 import { toolIcon, icon } from "../app/icons.js";
 import { themeSet, lookGet } from "../app/theme.js";
 import { calendar, startsOn } from "./calendar.js";
 import { budget } from "./budget.js";
 import { food } from "./food.js";
-import { exercise } from "./exercise.js";
-import { sleep } from "./sleep.js";
 import { water, waterGoal } from "./water.js";
-import { weight } from "./weight.js";
-import { plan } from "./plan.js";
-import { diary } from "./diary.js";
-import { memos } from "./memos.js";
-import { lists } from "./lists.js";
-import { photos } from "./photos.js";
 import { moods } from "./moods.js";
 import { countdowns } from "./countdowns.js";
-import { letters } from "./letters.js";
-import { habits } from "./habits.js";
-import { wishes } from "./wishes.js";
-import { story } from "./story.js";
-import { insights } from "./insights.js";
 import { monthSpend } from "./budget.js";
 import { todayCalories } from "./food.js";
 import { weather } from "./daily.js";
-import { outfit } from "./outfit.js";
 import { alarms } from "./alarms.js";
-import { health } from "./health.js";
 import { news, newsSummary } from "./news.js";
-import { media } from "./media.js";
 import { facts } from "./facts.js";
-import { learn } from "./learn.js";
-import { voice } from "./voice.js";
-import { library } from "./library.js";
-import { family } from "./family.js";
 import { period, periodMode } from "./period.js";
-import { calc } from "./calc.js";
-import { calm } from "./calm.js";
-import { devices } from "./devices.js";
 import { apps } from "./apps.js";
 import { us, single } from "../app/solo.js";
 import { toolPath, sectionOf, MERGED, HOST_OF, mergedKey } from "../app/sections.js";
-import { notes } from "./notes.js";
 import { logPage, logHistory } from "./daylog.js";
+
+// Tools whose code loads the first time they're opened (not at startup). The ones Today and the
+// daily log use (calendar, food, water, moods, period, news…) are imported above as usual.
+const exercise = lazy(() => import("./exercise.js"), "exercise");
+const sleep = lazy(() => import("./sleep.js"), "sleep");
+const weight = lazy(() => import("./weight.js"), "weight");
+const plan = lazy(() => import("./plan.js"), "plan");
+const diary = lazy(() => import("./diary.js"), "diary");
+const memos = lazy(() => import("./memos.js"), "memos");
+const lists = lazy(() => import("./lists.js"), "lists");
+const photos = lazy(() => import("./photos.js"), "photos");
+const letters = lazy(() => import("./letters.js"), "letters");
+const habits = lazy(() => import("./habits.js"), "habits");
+const wishes = lazy(() => import("./wishes.js"), "wishes");
+const story = lazy(() => import("./story.js"), "story");
+const insights = lazy(() => import("./insights.js"), "insights");
+const outfit = lazy(() => import("./outfit.js"), "outfit");
+const health = lazy(() => import("./health.js"), "health");
+const media = lazy(() => import("./media.js"), "media");
+const learn = lazy(() => import("./learn.js"), "learn");
+const voice = lazy(() => import("./voice.js"), "voice");
+const library = lazy(() => import("./library.js"), "library");
+const family = lazy(() => import("./family.js"), "family");
+const calc = lazy(() => import("./calc.js"), "calc");
+const calm = lazy(() => import("./calm.js"), "calm");
+const devices = lazy(() => import("./devices.js"), "devices");
+const notes = lazy(() => import("./notes.js"), "notes");
 
 export const TOOLS = [
   { key: "notes", icon: "📝", name: "Notes", get desc() { return us("Diary, memos and voice memos: private or shared", "Diary, memos and voice memos"); }, render: notes },

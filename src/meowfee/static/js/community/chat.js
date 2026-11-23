@@ -1,6 +1,6 @@
 // community/chat — your chats and message requests, starting a chat or a group, and
 // a conversation with friends that works like the partner chat (see conversation()).
-import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey, timeOf, backLayer } from "../core.js";
+import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey, timeOf, backLayer, lazy } from "../core.js";
 import { card, list, row, empty, button, choose, glyph, banner } from "../ui/kit.js";
 import { BASE, CHATS, chatHref, dmHref, presenceText, openPerson, sapi, post, del, avatar, nameOf as personName, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
 import { voicePlayer } from "../chat/voice.js";
@@ -13,7 +13,8 @@ import { useEmoji, emojiPicker } from "../chat/emoji.js";
 import { openSearch, markTerm } from "../chat/search.js";
 import { expressionPanel, renderSticker } from "../chat/panel.js";
 import { EFFECTS, playEffect, effectFor, bigEmojiAnim } from "../chat/effects.js";
-import { openEditor } from "../chat/editor.js";
+// The photo editor (doodles, stickers, edit photo) loads the first time it's opened.
+const openEditor = lazy(() => import("../chat/editor.js"), "openEditor");
 import { eventSheet, eventBlock, checklistSheet, checklistBlock, pollSheet, pollBlock, recordVideoNote, downloadIcs } from "../chat/extras.js";
 import { SEND_SVG, MIC_SVG, svgBtn, attachSheet, effectsSheet, mediaSendSheet, recordVoice, voiceFile, shareLocation, dictate, canDictate } from "../chat/compose.js";
 import { play } from "../fx/sound.js";

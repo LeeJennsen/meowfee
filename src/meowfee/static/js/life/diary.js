@@ -7,7 +7,7 @@ import { MOODS } from "../data.js";
 import { uploadPhoto, viewPhoto } from "../chat.js";
 import { forPerson, itemDay, mine, who } from "./common.js";
 import { streak, bestStreak, heatmap, multiChips, monthOf } from "./kit.js";
-import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, segmented, monthSwitch, disclosure, button, glyph } from "../ui/kit.js";
+import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, segmented, monthSwitch, disclosure, button, glyph, incremental } from "../ui/kit.js";
 
 // Entries (write, search) · Streak (your writing streak, month, on this day). See ui/kit.js.
 const SECTIONS = [
@@ -45,13 +45,14 @@ export async function diary(params, state, draw) {
     usedTags.length || usedMoods.length ? h("div.row", { style: { gap: "8px" } },
       usedTags.length ? h("select.grow", { "aria-label": "Tag", onchange: (e) => { state.tag = e.target.value || null; draw(); } }, [["", "Any tag"], ...usedTags.map((t) => [t, `#${t}`])].map(([v, l]) => h("option", { value: v, selected: (state.tag || "") === v }, l))) : null,
       usedMoods.length ? h("select.grow", { "aria-label": "Mood", onchange: (e) => { state.mood = e.target.value || null; draw(); } }, [["", "Any mood"], ...usedMoods.map((m) => [m, m])].map(([v, l]) => h("option", { value: v, selected: (state.mood || "") === v }, l))) : null) : null,
-    shown.length ? shown.map((x) => card({ cls: "diary-entry", title: `${x.mood || ""} ${x.title || dateLabel(x.day)}`.trim(), icon: x.private ? "lock" : "heart", note: x.private ? "Private" : "Shared" },
+    // drawn 15 entries at a time as you scroll
+    shown.length ? incremental(shown, (x) => card({ cls: "diary-entry", title: `${x.mood || ""} ${x.title || dateLabel(x.day)}`.trim(), icon: x.private ? "lock" : "heart", note: x.private ? "Private" : "Shared" },
       h("div", { onclick: () => (mine(x) ? diaryForm(x) : diaryView(x)), style: { cursor: "pointer" } },
         h("small.muted", [who(x), dateLabel(x.day), `${words(x.text)} words`, ...(x.tags || []).map((t) => `#${t}`)].join(" · ")),
         x.prompt ? h("small.muted", h("br"), h("i", x.prompt)) : null,
         h("p", { style: { whiteSpace: "pre-wrap" } }, (x.text || "").length > 260 ? x.text.slice(0, 260) + "…" : x.text),
         x.file ? h("img.thumb", { src: `/media/${x.file}`, alt: "", loading: "lazy" }) : null,
-        Object.keys(x.reactions || {}).length ? h("div.reactions", Object.values(x.reactions).join(" ")) : null)))
+        Object.keys(x.reactions || {}).length ? h("div.reactions", Object.values(x.reactions).join(" ")) : null)), { first: 15, step: 15 })
       : empty({ icon: "diary", title: "No entries yet", text: "Write about your day. Entries are private unless you share them.", action: { label: "Write an entry", onclick: () => diaryForm() } }),
   ];
   const streakPage = () => [

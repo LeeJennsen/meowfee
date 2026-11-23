@@ -1,14 +1,17 @@
 // Play: every game in one place. Two-player games run on games/match.js (vs a bot at
 // three levels, on one phone, or live with your partner or any friend); solo games keep a
 // shared leaderboard (games/scores.js). Game logic lives in games/logic/* as pure functions.
-import { h, clear, store, bus, send, toast, fail, sheet, post, loadItems, addItem, burst } from "./core.js";
+import { h, clear, store, bus, send, toast, fail, sheet, post, loadItems, addItem, burst, pageScope, warmLater } from "./core.js";
 import { toolIcon } from "./app/icons.js";
 import { glyph, empty as kEmpty } from "./ui/kit.js";
 import { MEMORY_EMOJI, WOULD_YOU_RATHER, DAILY_QUESTIONS } from "./data.js";
 import { uploadPhoto } from "./chat.js";
 import { currentRoute } from "./app.js";
 import { us, forMe } from "./app/solo.js";
-import { runMatch, activeMatch, acceptFriendMatch, pickFriend, grid } from "./games/match.js";
+// The two-player engine loads with the first game you open (M once loaded).
+let M = null;
+const matchMod = () => import("./games/match.js").then((m) => (M = m));
+warmLater(matchMod);   // loaded at startup before: kept in the offline copy
 import { scoreBoard, saveScore } from "./games/scores.js";
 import * as MEM from "./games/logic/memory.js";
 
@@ -16,12 +19,23 @@ import * as MEM from "./games/logic/memory.js";
 export const CATS = [["board", "Board"], ["word", "Word"], ["puzzle", "Puzzle"], ["party", "Party & quick"]];
 
 // modes: what each game offers — "bot" (vs a bot), "duo" (partner/friend live), "solo" (on your own)
-const match = (load) => (view, params) => load().then((def) => runMatch(view, def, params));
+// A game's code loads when it's opened; if you've left meanwhile (slow connection) it isn't started.
+const match = (load) => async (view, params) => {
+  const s = pageScope();
+  const [mm, def] = await Promise.all([matchMod(), load()]);
+  if (s?.ended) return;
+  return mm.runMatch(view, def, params);
+};
 const classic = (k) => match(() => import("./games/classic.js").then((m) => m[k]));
 const fromBoard = (k) => match(() => import("./games/board.js").then((m) => m[k]));
 const fromFamily = (k) => match(() => import("./games/family.js").then((m) => m[k]));
 const fromQuiz = (k) => match(() => import("./games/quiz.js").then((m) => m[k]));
-const solo = (k) => (view, params) => import("./games/puzzle.js").then((m) => m[k](view, params));
+const solo = (k) => async (view, params) => {
+  const s = pageScope();
+  const m = await import("./games/puzzle.js");
+  if (s?.ended) return;
+  return m[k](view, params);
+};
 
 export const GAMES = [
   // ── board ──
@@ -105,11 +119,11 @@ bus.on("ws:game", (m) => {
     navigator.vibrate?.(80);
     sheet(`${who} wants to play ${g.name}`, (close) => h("div.grid2",
       h("button.btn.ghost", { type: "button", onclick: () => { send({ t: "game", g: g.key, gid: m.gid, type: "decline" }); close(); } }, "Not now"),
-      h("button.btn", { type: "button", onclick: () => { close(); acceptFriendMatch({ gid: m.gid, g: g.key, peer: m.peer }); location.hash = `#/play/${g.key}/f/${m.gid}`; } }, "Join")));
+      h("button.btn", { type: "button", onclick: () => { close(); matchMod().then((mm) => { mm.acceptFriendMatch({ gid: m.gid, g: g.key, peer: m.peer }); location.hash = `#/play/${g.key}/f/${m.gid}`; }).catch(fail); } }, "Join")));
     return;
   }
   // your partner: skip it if you're already in this game with them
-  if (activeMatch?.g === g.key && activeMatch.mode === "partner") return;
+  if (M?.activeMatch?.g === g.key && M.activeMatch.mode === "partner") return;   // (no engine loaded: no game on)
   if (currentRoute() === `play/${g.key}` && g.key === "draw") return;
   navigator.vibrate?.(80);
   sheet(`${(store.partner?.display_name ?? "your partner")} wants to play ${g.name}`, (close) => h("div.grid2",
@@ -127,7 +141,7 @@ const memoryDef = {
   view(s, ctx) {
     return h("div",
       h("p.center.muted", `${ctx.nameOf(0)} ${s.pairs[0]} – ${s.pairs[1]} ${ctx.nameOf(1)} pairs`),
-      grid(4, 16, (i) => {
+      M.grid(4, 16, (i) => {   // (the engine is loaded: a match is drawing this)
         const up = MEM.faceUp(s, i), mine = s.owner[i];
         return { text: up ? s.cards[i] : "", cls: ["mem", up ? "open" : "", mine !== null ? `done own${mine}` : ""].join(" "),
           label: up ? s.cards[i] : `card ${i + 1}`, disabled: !ctx.canMove || mine !== null || (s.open.length === 1 && s.open[0] === i), onclick: () => ctx.move(i) };
@@ -221,7 +235,7 @@ function drawTogether(view, params = []) {
   const setWho = () => { who.firstChild.textContent = friend ? `Drawing live with ${friend.peer?.name || "your friend"}.` : store.partner ? `Whatever you draw shows up on ${store.partner.display_name}'s screen live.` : "Draw on your own, or invite a friend to draw with you."; };
   setWho();
   const inviteFriend = async () => {
-    const f = await pickFriend("Draw with a friend");
+    const f = await (await matchMod()).pickFriend("Draw with a friend");
     if (!f) return;
     friend = { gid: null, peer: f };
     send({ t: "game", g: "draw", type: "invite", to: f.id });

@@ -5,7 +5,7 @@
 import { h, store, bus, toast, fail, formSheet, confirmBox, loadItems, saveItem, removeItem, dayKey, tsDay, dateLabel, sheet } from "../core.js";
 import { uploadPhoto, viewPhoto } from "../chat.js";
 import { mine, who } from "./common.js";
-import { toolPage, card, stats, stat, empty, fab, segmented, button, glyph } from "../ui/kit.js";
+import { toolPage, card, stats, stat, empty, fab, segmented, button, glyph, incremental } from "../ui/kit.js";
 
 const SECTIONS = [{ key: "all", label: "Album", icon: "photos", cat: "us" }];
 
@@ -74,7 +74,9 @@ export async function photos(_params, state, draw) {
           if (await confirmBox(`Delete ${mineIds.length} photo${mineIds.length > 1 ? "s" : ""}?`, { danger: true, ok: "Delete" })) { for (const id of mineIds) await removeItem("photo", id, { undo: false }).catch(fail); state.picked = new Set(); state.selecting = false; draw(); }
         } }, glyph("delete"), "Delete") : null),
     ] : null,
-    shown.length ? groups.map(([k, list]) => h("section.photo-month", k !== "all" ? h("h3.section-title", monthTitle(k)) : null, h("div.gallery", list.map(tileFor))))
+    // months drawn a few at a time, and each month's photos 48 at a time, as you scroll
+    shown.length ? incremental(groups, ([k, list]) => h("section.photo-month", k !== "all" ? h("h3.section-title", monthTitle(k)) : null,
+      incremental(list, tileFor, { first: 48, step: 48, tag: "div.gallery" })), { first: 3, step: 3 })
       : empty({ icon: "photos", title: q || state.filter !== "all" ? "No photos match" : "No photos yet", text: q || state.filter !== "all" ? "Try another filter." : store.partner ? "Share your first photo together." : "Add your first photo.",
         action: all.length ? null : { label: "Add photos", icon: "photos", onclick: () => fileIn.click() } }),
     fileIn);

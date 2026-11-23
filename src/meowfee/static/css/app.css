@@ -2879,3 +2879,8 @@ body.reading { overflow: hidden; }
 /* A sheet or dialog opened from a full-screen viewer (story, media theater, camera) goes on
    top of it, not hidden underneath until the viewer closes. */
 :is(.c-sview, .c-theater, .cam) ~ .sheet-bg { z-index: 99; }
+
+/* ui/kit incremental(): long lists drawn in batches. The box adds no layout of its own; the
+   marker at the end spans a whole row in a grid (galleries) and takes no space. */
+.inc-list { display: contents; }
+.inc-more { grid-column: 1 / -1; height: 1px; margin-top: -1px; pointer-events: none; }

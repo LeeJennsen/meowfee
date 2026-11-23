@@ -1,5 +1,5 @@
 // app/router
-import { h, $, clear, api, store, bus, connect, fail, loadItems, scope, setPageScope } from "../core.js";
+import { h, $, clear, api, store, bus, connect, fail, loadItems, scope, setPageScope, warmLazy } from "../core.js";
 import { chatRoutes, initCalls, unreadInit } from "../chat.js";
 import { mapRoutes } from "../map.js";
 import { lifeRoutes, toolsIn, SECTION_GROUPS } from "../life.js";
@@ -267,7 +267,7 @@ export function updatePill() {
 
 // keepScroll: the same page drawn again (settings changed): stay where you were.
 // Every page change gets a number; only the newest one may show anything or keep its cleanup.
-let navSeq = 0, pageScope = null;
+let navSeq = 0, pageScope = null, warming = false;
 export function route({ keepScroll = false } = {}) {
   if (needsReload()) { reloadNow(); return; }   // a new version came out: open the page in it
   const seq = ++navSeq;
@@ -339,7 +339,8 @@ export function route({ keepScroll = false } = {}) {
     // No entrance animation for a chat pinned to the screen: the 3D entrance puts a
     // perspective on the page, which (where :has() isn't supported) makes the page the
     // frame position: fixed is measured from, squashing the chat until it ends.
-    if (latest()) { if (typeof c === "function") cleanup = c; if (!keepScroll && !document.body.classList.contains("in-chat")) enter(view); backTo(); }
+    if (latest()) { if (typeof c === "function") cleanup = c; if (!keepScroll && !document.body.classList.contains("in-chat")) enter(view); backTo();
+      if (!warming) { warming = true; warmLazy(); } }   // the first page is up: load the rest while idle
     else if (typeof c === "function") { try { c(); } catch (e) { console.error(e); } }
   };
   if (typeof result?.then === "function") result.then(settle, broke);

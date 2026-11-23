@@ -63,7 +63,7 @@
 //     core/i18n-kit.js.
 //   - Keep data and calculations untouched; the kit is presentation only.
 import { toolPath } from "../app/sections.js";
-import { h, sheet } from "../core.js";
+import { h, sheet, pageScope } from "../core.js";
 import { catArt } from "./brand.js";
 import { toolIcon, hasIcon, currentIconStyle } from "../app/icons.js";
 
@@ -417,4 +417,32 @@ export function button(label, onclick, { icon, kind = "ghost", small = true, blo
 /** A sheet with a list of choices (for "more actions" menus): choose("Add", [{ icon, label, sub, onclick }]). */
 export function choose(title, items) {
   sheet(title, (close) => list(items.map((it) => row({ icon: it.icon, emoji: it.emoji, title: it.label, sub: it.sub, chevron: true, onclick: () => { close(); it.onclick(); } }))));
+}
+
+/** A long list drawn in batches: the first `first` items now, then `step` more each time its end
+ * comes within about two screens of view (an IntersectionObserver tied to the page, so it ends
+ * when you leave). draw(item, i) makes one item's element. `tag`: the box they go in. */
+export function incremental(items, draw, { first = 30, step = 30, tag = "div.inc-list" } = {}) {
+  const box = h(tag);
+  let at = 0, io = null;
+  const end = h("div.inc-more", { "aria-hidden": "true" });
+  const more = (n) => {
+    const frag = document.createDocumentFragment();
+    for (const stop = Math.min(items.length, at + n); at < stop; at++) frag.append(draw(items[at], at));
+    if (end.isConnected) end.before(frag); else box.append(frag);
+    if (at >= items.length) { io?.disconnect(); end.remove(); return; }
+    // still near the screen after this batch (a tall screen): look again
+    if (io) { io.unobserve(end); io.observe(end); }
+  };
+  more(first);
+  if (at < items.length) {
+    box.append(end);
+    io = new IntersectionObserver((es) => {
+      if (!end.isConnected) return;   // not on the page (yet, or redrawn away): the page's end disconnects it
+      if (es.some((e) => e.isIntersecting)) more(step);
+    }, { rootMargin: "1200px 0px" });
+    pageScope()?.observe(io);
+    io.observe(end);
+  }
+  return box;
 }

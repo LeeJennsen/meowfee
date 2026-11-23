@@ -6,7 +6,7 @@ import { txForm } from "./invest.js";
 import { monthNav, txRow } from "./overview.js";
 import { importSheet } from "./import.js";
 import { pasteAlertSheet } from "./autoadd.js";
-import { card, list as kitList, row, empty, segmented, disclosure, button } from "../../ui/kit.js";
+import { card, list as kitList, row, empty, segmented, disclosure, button, incremental } from "../../ui/kit.js";
 import { transactionForm } from "./forms.js";
 
 export function transactions(m, state, draw) {
@@ -78,9 +78,10 @@ export function transactions(m, state, draw) {
         h("button.btn.small.ghost", { onclick: () => { f.all = !f.all; draw(); } }, f.all ? "This month" : "All time"))),
     h("div.tx-summary", h("span", `${list.length} transaction${list.length === 1 ? "" : "s"}`), h("span.in", `+${money(inSum)}`), h("span.out", `−${money(outSum)}`),
       h("a.btn.small.ghost", { href: "/api/export/expense.csv", download: "meowfee-transactions.csv" }, "CSV")),
-    list.length ? Object.entries(byDay).map(([d, xs]) => card({ title: dateLabel(d), cls: "day",
+    // drawn 20 days at a time as you scroll ("All time" can be thousands of transactions)
+    list.length ? incremental(Object.entries(byDay), ([d, xs]) => card({ title: dateLabel(d), cls: "day",
       note: `−${money(xs.filter((x) => !x.inv && isSpend(x)).reduce((s, x) => s + shareFor(x), 0))} ${{ all: "together", me: "yours", ours: "shared", partner: "theirs" }[view.scope]}` },
-    kitList(xs.map((x) => (x.inv ? invRow(x) : txRow(m, x, (mine(x) || !x.private) ? () => transactionForm(m, x) : null))))))
+    kitList(xs.map((x) => (x.inv ? invRow(x) : txRow(m, x, (mine(x) || !x.private) ? () => transactionForm(m, x) : null))))), { first: 20, step: 20 })
       : empty({ icon: "receipt", title: "No transactions match", text: "Try another filter or month.", action: active || f.type !== "all" || f.q ? { label: "Clear filters", icon: "close", onclick: () => { Object.assign(f, { q: "", type: "all", cat: "", account: "", tag: "", all: false }); draw(); } } : null }),
   );
 }

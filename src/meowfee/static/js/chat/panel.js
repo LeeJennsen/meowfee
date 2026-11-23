@@ -2,11 +2,12 @@
 // Emoji · GIFs · Stickers. Stickers are built-in packs, text stickers, and the
 // couple's own library (saved from chat or made from a photo). GIF search runs
 // through the Meowfee server (KLIPY/GIPHY), so phones never contact the provider.
-import { h, api, post, del, toast, fail, sheet, bus } from "../core.js";
+import { h, api, post, del, toast, fail, sheet, bus, lazy } from "../core.js";
 import { emojiPicker } from "./emoji.js";
 import { PACKS, stickerEl, textStickerEl, TEXT_STYLES, findStickers } from "./stickers.js";
 import { uploadChatFile, imageSize } from "./media.js";
-import { openEditor } from "./editor.js";
+// The photo editor (doodles, stickers, edit photo) loads the first time it's opened.
+const openEditor = lazy(() => import("./editor.js"), "openEditor");
 
 const TAB = "meowfee.panel.tab", RECENT = "meowfee.stickers.recent";
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };

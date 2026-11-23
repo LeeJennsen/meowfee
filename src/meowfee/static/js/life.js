@@ -1,21 +1,7 @@
-// Life trackers — one module per tool in ./life/.
+// Life trackers — one module per tool in ./life/. Only what other screens use is re-exported
+// here: re-exporting every tool (export *) loaded them all at startup. Each tool's code now
+// loads the first time it's opened (see life/index.js).
 export * from "./life/index.js";
 export * from "./life/common.js";
-export * from "./life/calendar.js";
-export * from "./life/budget.js";
-export * from "./life/food.js";
-export * from "./life/exercise.js";
-export * from "./life/sleep.js";
-export * from "./life/water.js";
-export * from "./life/weight.js";
-export * from "./life/diary.js";
-export * from "./life/memos.js";
-export * from "./life/lists.js";
-export * from "./life/photos.js";
-export * from "./life/moods.js";
-export * from "./life/countdowns.js";
-export * from "./life/letters.js";
-export * from "./life/habits.js";
-export * from "./life/wishes.js";
-export * from "./life/story.js";
-export * from "./life/insights.js";
+export { monthSpend } from "./life/budget.js";
+export { todayCalories } from "./life/food.js";

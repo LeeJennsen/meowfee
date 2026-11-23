@@ -3,17 +3,6 @@
 // strings for the chosen language as screens appear (text, placeholders, button
 // labels). It never touches what people write: messages, notes, names.
 // Add a string: put its exact English text below with "zh" and "ms".
-import { TEXT as BASE_TEXT, PATTERNS as BASE_PATTERNS } from "./i18n-data.js";
-// Each area keeps its own translations; later files win for the same English text.
-import { TEXT as AUTH_TEXT } from "./i18n-auth.js";
-import { TEXT as LOOK_TEXT } from "./i18n-look.js";
-import { TEXT as PERIOD_TEXT, PATTERNS as PERIOD_PATTERNS } from "./i18n-period.js";
-import { TEXT as SOLO_TEXT } from "./i18n-solo.js";
-import { TEXT as KIT_TEXT, PATTERNS as KIT_PATTERNS } from "./i18n-kit.js";
-import { TEXT as PET_TEXT, PATTERNS as PET_PATTERNS } from "./i18n-pet.js";
-import { TEXT as COMMUNITY_TEXT, PATTERNS as COMMUNITY_PATTERNS } from "./i18n-community.js";
-import { TEXT as TOOLS_TEXT, PATTERNS as TOOLS_PATTERNS } from "./i18n-tools.js";
-import { TEXT as NAV_TEXT, PATTERNS as NAV_PATTERNS } from "./i18n-nav.js";
 // Tool screens dropped the emoji in their headings, buttons and notes (icons follow the
 // chosen icon style now), so each "🎯 Goals" / "All square ✨" also counts without it.
 const EDGE_L = /^[^\p{L}\p{N}{"“‘'(¿¡]+\s*/u, EDGE_R = /\s*[^\p{L}\p{N}}"”’').!?:,…%]+$/u;
@@ -27,12 +16,23 @@ function plainToo(dict) {
   return dict;
 }
 // The kit file only fills gaps: an existing translation of the same text wins.
-const TEXT = plainToo({ ...NAV_TEXT, ...TOOLS_TEXT, ...COMMUNITY_TEXT, ...KIT_TEXT, ...BASE_TEXT, ...AUTH_TEXT, ...LOOK_TEXT, ...PERIOD_TEXT, ...SOLO_TEXT, ...PET_TEXT });
-const GEN_PATTERNS = plainToo({ ...NAV_PATTERNS, ...TOOLS_PATTERNS, ...COMMUNITY_PATTERNS, ...KIT_PATTERNS, ...BASE_PATTERNS, ...PERIOD_PATTERNS, ...PET_PATTERNS });
 import { flushPrefs } from "./prefsync.js";
 const KEY = "meowfee.lang";
 export const LANGS = [["en", "English"], ["zh", "简体中文"], ["ms", "Bahasa Melayu"]];
 export function lang() { try { return localStorage.getItem(KEY) || "en"; } catch { return "en"; } }
+
+// The translation tables (about 600 KB) load only when the app isn't in English, starting the
+// moment this file loads; the app waits for them before its first screen (app.js), so there's
+// no flash of English. Changing the language reloads the page (setLang), so this happens once.
+const PACKS = ["./i18n-nav.js", "./i18n-tools.js", "./i18n-community.js", "./i18n-kit.js", "./i18n-data.js",
+  "./i18n-auth.js", "./i18n-look.js", "./i18n-period.js", "./i18n-solo.js", "./i18n-pet.js"];   // earlier ones lose to later
+let TEXT = {}, GEN_PATTERNS = {};
+export const i18nReady = lang() === "en" ? Promise.resolve() : Promise.all(PACKS.map((p) => import(p))).then((mods) => {
+  // The kit file only fills gaps: an existing translation of the same text wins.
+  TEXT = plainToo(Object.assign({}, ...mods.map((m) => m.TEXT || {})));
+  GEN_PATTERNS = plainToo(Object.assign({}, ...mods.map((m) => m.PATTERNS || {})));
+  build();
+}).catch((e) => { console.error(e); });   // no tables: the app still opens, in English
 
 // [English, 中文, Melayu]
 const T = [
@@ -209,8 +209,19 @@ const T = [
   ["How do I report a problem or suggest something?", "如何报告问题或提出建议？", "Bagaimana melaporkan masalah atau memberi cadangan?"],
   ["Where can I see what's new?", "在哪里查看新内容？", "Di mana boleh lihat yang terkini?"],
 ];
-const DICT = new Map(Object.entries(TEXT).map(([en, [zh, ms]]) => [en, { zh, ms }]));
-for (const [en, zh, ms] of T) DICT.set(en, { zh, ms });   // the hand-written table wins
+let DICT = new Map(), GEN = [];
+function build() {
+  DICT = new Map(Object.entries(TEXT).map(([en, [zh, ms]]) => [en, { zh, ms }]));
+  for (const [en, zh, ms] of T) DICT.set(en, { zh, ms });   // the hand-written table wins
+  GEN = Object.entries(GEN_PATTERNS)
+    .sort((a, b) => b[0].replace(/\{\d+\}/g, "").length - a[0].replace(/\{\d+\}/g, "").length)
+    .map(([en, [zh, ms]]) => {
+      const order = [...en.matchAll(/\{(\d+)\}/g)].map((m) => m[1]);
+      const re = new RegExp("^" + en.split(/\{\d+\}/).map(esc).join("(.+?)") + "$", "s");
+      return [re, order, { zh, ms }];
+    });
+  CACHE.clear();
+}
 // a few patterns with numbers in them
 const PATTERNS = [
   [/^In (\d+) days$/, { zh: "$1 天后", ms: "Dalam $1 hari" }], [/^Tomorrow$/, { zh: "明天", ms: "Esok" }],
@@ -220,13 +231,6 @@ const SKIP = "input, textarea, select option, script, style, code, pre, [content
 
 // Generated patterns: "{1} is feeling {2}" → /^(.+?) is feeling (.+?)$/, longest (most specific) first.
 const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const GEN = Object.entries(GEN_PATTERNS)
-  .sort((a, b) => b[0].replace(/\{\d+\}/g, "").length - a[0].replace(/\{\d+\}/g, "").length)
-  .map(([en, [zh, ms]]) => {
-    const order = [...en.matchAll(/\{(\d+)\}/g)].map((m) => m[1]);
-    const re = new RegExp("^" + en.split(/\{\d+\}/).map(esc).join("(.+?)") + "$", "s");
-    return [re, order, { zh, ms }];
-  });
 function fill(tpl, order, m) { return tpl.replace(/\{(\d+)\}/g, (_, n) => { const i = order.indexOf(n); return i >= 0 ? (tr(m[i + 1], LANG_NOW) || m[i + 1]) : ""; }); }
 let LANG_NOW = "en";
 // Results are cached: the same strings come back all the time (clock ticks, live
@@ -295,6 +299,10 @@ export function startI18n() {
   document.documentElement.lang = l === "zh" ? "zh-Hans" : l;
   observer?.disconnect(); observer = null;
   if (l === "en") return;
+  i18nReady.then(() => watch(l));
+}
+function watch(l) {
+  observer?.disconnect();
   translate(document.body, l);
   let queued = new Set(), raf = 0;
   observer = new MutationObserver((muts) => {

@@ -101,3 +101,37 @@ let page = null;
 export const pageScope = () => page;
 export function setPageScope(s) { page = s; }
 export const isAbort = (e) => e?.name === "AbortError";
+
+/** A screen whose code loads the first time it's opened: lazy(() => import("./x.js"), "x")
+ * stands in for the function x from ./x.js (same arguments, returns a promise of its result).
+ * If you've left the page by the time the code arrives (a slow connection), it does nothing:
+ * nothing late draws over the page you went to. A failed load is tried again next time. */
+export function lazy(load, name) {
+  let mod = null;
+  const fn = async (...args) => {
+    const s = page;   // the page this was opened on
+    const m = await (mod ||= load().catch((e) => { mod = null; throw e; }));
+    if (s?.ended) return undefined;
+    return m[name](...args);
+  };
+  fn.load = () => (mod ||= load().catch((e) => { mod = null; throw e; }));
+  lazies.add(fn.load);
+  return fn;
+}
+// Once the first page is up, the lazy screens load one at a time while the phone is idle, so
+// the offline copy (sw.js keeps every file the app has loaded) still has every screen, as it
+// did when they all loaded at startup. Not when the phone asks to save data.
+const lazies = new Set(), warmed = new Set();
+const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 5000 }) : setTimeout(fn, 300));
+/** Code that isn't a lazy() screen but should also be warmed for offline (games' engine). */
+export const warmLater = (load) => { lazies.add(load); };
+export function warmLazy() {
+  if (navigator.connection?.saveData) return;
+  const next = () => {
+    const f = [...lazies].find((x) => !warmed.has(x));   // (screens loaded meanwhile add their own)
+    if (!f) return;
+    warmed.add(f);
+    f().catch(() => {}).finally(() => idle(next));
+  };
+  idle(next);
+}

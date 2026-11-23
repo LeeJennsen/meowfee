@@ -3,7 +3,7 @@
 // GIFs, stickers (packs, text, your own), effects, polls, events, checklists,
 // view once, pins, stars, reminders, disappearing messages, link previews,
 // formatting, drafts, quick replies, multi-select, offline outbox and send later.
-import { h, clear, api, post, patch, store, bus, send, toast, fail, sheet, confirmBox, timeOf, dateLabel, tsDay, ago, initial, backLayer, pageScope, isAbort } from "../core.js";
+import { h, clear, api, post, patch, store, bus, send, toast, fail, sheet, confirmBox, timeOf, dateLabel, tsDay, ago, initial, backLayer, pageScope, isAbort, lazy } from "../core.js";
 import { currentRoute, updateBadge, rerender } from "../app.js";
 import { inbox } from "./inbox.js";
 import { pinChat, wide, backToChats } from "./pane.js";
@@ -27,7 +27,8 @@ const playable = (body) => (String(body || "").match(/https?:\/\/\S+/g) || []).f
 import { openSearch, markTerm } from "./search.js";
 import { expressionPanel, renderSticker, saveToLibrary } from "./panel.js";
 import { EFFECTS, playEffect, effectFor, bigEmojiAnim } from "./effects.js";
-import { openEditor } from "./editor.js";
+// The photo editor (doodles, stickers, edit photo) loads the first time it's opened.
+const openEditor = lazy(() => import("./editor.js"), "openEditor");
 import { eventSheet, eventBlock, checklistSheet, checklistBlock, pollSheet, pollBlock, remindSheet, recordVideoNote, quickReplies } from "./extras.js";
 import { SEND_SVG, MIC_SVG, svgBtn, attachSheet, effectsSheet, mediaSendSheet, recordVoice, voiceFile, shareLocation, dictate, canDictate } from "./compose.js";
 import { play } from "../fx/sound.js";

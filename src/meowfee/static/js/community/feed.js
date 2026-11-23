@@ -96,6 +96,7 @@ export function hubPage() {
       : empty({ icon: "community", title: "Nothing here yet", text: "Be the first to share something with everyone.", action: { label: "Write a post", onclick: () => composer({ onPosted: reload }) } }));
 
   const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) load(); }, { rootMargin: "800px 0px" });
+  pageScope()?.observe(io);   // ends with the page (the cleanup below also disconnects it)
   io.observe(sentinel);
   drawTabs(); drawFlairs(); load();
 
