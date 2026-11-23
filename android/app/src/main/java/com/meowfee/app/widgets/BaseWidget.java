@@ -15,9 +15,8 @@ import com.meowfee.app.R;
 
 import org.json.JSONObject;
 
-/** Muji card: a pink title, a few lines, maybe a progress bar and one button. */
+/** Muji card: icon, title, subtitle and badge; a row of stat pills; one or two buttons. */
 abstract class BaseWidget extends AppWidgetProvider {
-    private static final int[] SLOTS = {R.id.l1, R.id.l2, R.id.l3, R.id.bar, R.id.btn};
     private static final int FLAGS = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
 
     abstract int layout();
@@ -29,12 +28,16 @@ abstract class BaseWidget extends AppWidgetProvider {
 
     final RemoteViews views(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), layout());
-        for (int id : SLOTS) v.setViewVisibility(id, View.GONE);
         v.setOnClickPendingIntent(R.id.root, open(c, hash()));
         JSONObject s = Widgets.cached(c);
-        if (s == null) {
+        boolean empty = s == null;
+        v.setViewVisibility(R.id.empty, empty ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.rows, empty ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.actions, empty ? View.GONE : View.VISIBLE);
+        if (empty) {
             text(v, R.id.title, "Meowfee");
-            text(v, R.id.l1, "Open the app to sign in");
+            text(v, R.id.badge, "");
+            text(v, R.id.sub, "Not signed in");
         } else {
             bind(c, v, s);
         }
@@ -46,14 +49,21 @@ abstract class BaseWidget extends AppWidgetProvider {
         v.setTextViewText(id, t);
     }
 
-    static JSONObject o(JSONObject j, String k) {
-        JSONObject r = j == null ? null : j.optJSONObject(k);
-        return r == null ? new JSONObject() : r;
+    static void show(RemoteViews v, int id, boolean on) {
+        v.setViewVisibility(id, on ? View.VISIBLE : View.GONE);
     }
 
-    /** The server's text for a value that may be missing or null. */
+    static void bar(RemoteViews v, int id, double value, double max) {
+        show(v, id, max > 0);
+        if (max > 0) v.setProgressBar(id, 1000, (int) Math.max(0, Math.min(1000, Math.round(1000 * value / max))), false);
+    }
+
+    static JSONObject o(JSONObject j, String k) {
+        return Widgets.o(j, k);
+    }
+
     static String s(JSONObject j, String k) {
-        return j.isNull(k) ? "" : j.optString(k);
+        return Widgets.s(j, k);
     }
 
     PendingIntent open(Context c, String hash) {
@@ -63,16 +73,15 @@ abstract class BaseWidget extends AppWidgetProvider {
     }
 
     /** A button that POSTs `path` in the background, then redraws every widget. */
-    void button(Context c, RemoteViews v, String label, String path) {
-        text(v, R.id.btn, label);
-        Intent i = new Intent(c, getClass()).setAction(Widgets.ACT).putExtra("path", path);
-        v.setOnClickPendingIntent(R.id.btn, PendingIntent.getBroadcast(c, (getClass().getSimpleName() + path).hashCode(), i, FLAGS));
+    void button(Context c, RemoteViews v, int id, String label, String path) {
+        text(v, id, label);
+        v.setOnClickPendingIntent(id, Widgets.action(c, getClass(), path));
     }
 
     /** A button that opens the app at #/<hash>. */
-    void link(Context c, RemoteViews v, String label, String hash) {
-        text(v, R.id.btn, label);
-        v.setOnClickPendingIntent(R.id.btn, open(c, hash));
+    void link(Context c, RemoteViews v, int id, String label, String hash) {
+        text(v, id, label);
+        v.setOnClickPendingIntent(id, open(c, hash));
     }
 
     @Override

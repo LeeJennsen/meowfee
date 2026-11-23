@@ -2924,6 +2924,10 @@ main.view-pending { visibility: hidden; pointer-events: none; }
 /* ── the Android app (app/native) ── */
 /* the keyboard is up: the bottom bar steps aside, as it does in a chat */
 .native.keyboard-open .nav { display: none !important; }
+/* feels like an app: a long press never highlights the UI, only what you'd type or copy */
+html.native, html.native body, .native * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.native :is(input, textarea, [contenteditable="true"], .msg-text, .msg .text, .selectable, pre, code),
+.native :is(.msg-text, .msg .text, .selectable, pre) * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 /* this app version is too old for the server: one way forward, nothing behind it is usable */
 .native-update {
   position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;

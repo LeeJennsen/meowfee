@@ -13,26 +13,36 @@ import java.util.Locale;
 
 /** 4x2: next alarm, next medicine with "Take", top countdown. */
 public class ScheduleWidget extends BaseWidget {
+    private static final String ALARMS = "plans/calendar/alarms";
+
     @Override int layout() { return R.layout.widget_schedule; }
 
-    @Override String hash() { return "today"; }
+    @Override String hash() { return ALARMS; }
 
     @Override
     void bind(Context c, RemoteViews v, JSONObject s) {
         JSONObject sc = o(s, "schedule"), al = o(sc, "next_alarm"), med = o(sc, "next_med"), cd = o(sc, "top_countdown");
-        text(v, R.id.title, "🗓 Schedule");
-        text(v, R.id.l1, al.length() == 0 ? "⏰ No alarm set" : "⏰ " + when(s(al, "at")) + " " + s(al, "label"));
-        text(v, R.id.l2, med.length() == 0 ? "💊 No medicine due" : "💊 " + s(med, "name") + " · " + s(med, "time"));
+        text(v, R.id.title, "Schedule");
+        text(v, R.id.sub, med.optBoolean("due") ? "💊 Medicine due now" : "Next up");
         int days = cd.optInt("days");
-        text(v, R.id.l3, cd.length() == 0 ? "⏳ No countdown" : s(cd, "emoji") + " " + s(cd, "title") + " · " + (days == 0 ? "today" : days == 1 ? "tomorrow" : days + " days"));
-        if (med.length() > 0) button(c, v, "Take", "/api/widget/med/" + med.optInt("id") + "/take?slot=" + s(med, "slot"));
+        String left = days == 0 ? "today" : days == 1 ? "tomorrow" : days + " days";
+        text(v, R.id.badge, cd.length() == 0 ? "" : "⏳ " + (days == 0 ? "today" : days + " d"));
+        text(v, R.id.v1, al.length() == 0 ? "—" : when(s(al, "at")));
+        text(v, R.id.k1, al.length() == 0 ? "⏰ No alarm" : "⏰ " + (s(al, "label").isEmpty() ? "Alarm" : s(al, "label")));
+        text(v, R.id.v2, med.length() == 0 ? "—" : s(med, "time"));
+        text(v, R.id.k2, med.length() == 0 ? "💊 Nothing due" : "💊 " + s(med, "name"));
+        text(v, R.id.v3, cd.length() == 0 ? "—" : left);
+        text(v, R.id.k3, cd.length() == 0 ? "⏳ No countdown" : s(cd, "emoji") + " " + s(cd, "title"));
+        if (med.length() > 0) button(c, v, R.id.btn1, "💊 Take", "/api/widget/med/" + med.optInt("id") + "/take?slot=" + s(med, "slot"));
+        else link(c, v, R.id.btn1, "💊 Medicine", "wellbeing");
+        link(c, v, R.id.btn2, "⏰ Alarms", ALARMS);
     }
 
     private static String when(String at) {
         try {
             Date d = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).parse(at);
-            boolean today = new SimpleDateFormat("yyyyMMdd", Locale.US).format(d).equals(new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date()));
-            return new SimpleDateFormat(today ? "HH:mm" : "EEE HH:mm", Locale.getDefault()).format(d);
+            SimpleDateFormat day = new SimpleDateFormat("yyyyMMdd", Locale.US);
+            return new SimpleDateFormat(day.format(d).equals(day.format(new Date())) ? "HH:mm" : "EEE HH:mm", Locale.getDefault()).format(d);
         } catch (Exception e) {
             return at;
         }

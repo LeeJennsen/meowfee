@@ -1,8 +1,10 @@
 package com.meowfee.app.widgets;
 
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
@@ -25,13 +27,18 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
-/** Home-screen widgets: fetches GET /api/widget/summary, caches it, redraws every widget. */
+/**
+ * GET /api/widget/summary, cached: the one snapshot behind every home-screen widget and the
+ * always-on partner notification (MeowfeeLiveService).
+ */
 public final class Widgets {
     private Widgets() {}
 
     static final String ACT = "com.meowfee.app.widget.ACT", EVERY = "meowfee-widgets", NOW = "meowfee-widgets-now";
+    public static final String PING = "/api/widget/ping";
     private static final Class<?>[] ALL = {PartnerWidget.class, DailyWidget.class, ScheduleWidget.class, FinanceWidget.class, PetWidget.class};
 
     public static class Sync extends Worker {
@@ -58,10 +65,8 @@ public final class Widgets {
         WorkManager.getInstance(c).cancelUniqueWork(EVERY);
     }
 
-    /** Now (MeowfeeLiveService just synced): does nothing when no widget is placed. */
     public static void refresh(Context c) {
-        if (!any(c)) return;
-        WorkManager.getInstance(c).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, OneTimeWorkRequest.from(Sync.class));
+        WorkManager.getInstance(c).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, OneTimeWorkRequest.from(Sync.class));
     }
 
     static boolean any(Context c) {
@@ -70,13 +75,18 @@ public final class Widgets {
         return false;
     }
 
-    static void sync(Context c) {
-        String r = http(c, "GET", "/api/widget/summary");
-        if (r != null) c.getSharedPreferences("widgets", Context.MODE_PRIVATE).edit().putString("summary", r).apply();
+    /** Fetches and caches the snapshot, redraws the widgets; the HTTP status (-1: no answer). */
+    public static int sync(Context c) {
+        String[] body = new String[1];
+        int code = http(c, "GET", "/api/widget/summary", body);
+        SharedPreferences.Editor e = c.getSharedPreferences("widgets", Context.MODE_PRIVATE).edit();
+        if (code == 200 && body[0] != null) e.putString("summary", body[0]).apply();
+        else if (code == 401) e.remove("summary").apply();   // signed out
         draw(c);
+        return code;
     }
 
-    static JSONObject cached(Context c) {
+    public static JSONObject cached(Context c) {
         try {
             String s = c.getSharedPreferences("widgets", Context.MODE_PRIVATE).getString("summary", null);
             return s == null ? null : new JSONObject(s);
@@ -100,22 +110,77 @@ public final class Widgets {
         }
     }
 
-    /** A widget button: the 1-tap POST, then fresh data. */
+    /** A 1-tap POST (a widget button, or the notification's "Send heart"), handled by `receiver`. */
+    public static PendingIntent action(Context c, Class<?> receiver, String path) {
+        Intent i = new Intent(c, receiver).setAction(ACT).putExtra("path", path);
+        return PendingIntent.getBroadcast(c, (receiver.getSimpleName() + path).hashCode(), i,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    public static PendingIntent ping(Context c) {
+        return action(c, PartnerWidget.class, PING);
+    }
+
     static void act(Context c, String path) {
-        http(c, "POST", path);
+        if (http(c, "POST", path, null) < 400 && PING.equals(path))
+            c.getSharedPreferences("widgets", Context.MODE_PRIVATE).edit().putLong("pinged", System.currentTimeMillis()).apply();
         sync(c);
     }
 
-    private static String http(Context c, String method, String path) {
+    static boolean pingedRecently(Context c) {
+        return System.currentTimeMillis() - c.getSharedPreferences("widgets", Context.MODE_PRIVATE).getLong("pinged", 0) < 60_000;
+    }
+
+    // ── shared by the widgets and the notification ─────────────────────────────
+    public static JSONObject o(JSONObject j, String k) {
+        JSONObject r = j == null ? null : j.optJSONObject(k);
+        return r == null ? new JSONObject() : r;
+    }
+
+    /** The server's text for a value that may be missing or null. */
+    public static String s(JSONObject j, String k) {
+        return j == null || j.isNull(k) ? "" : j.optString(k);
+    }
+
+    /** "● Online", "Seen 5 min ago", "Offline" or "Status hidden". */
+    public static String status(JSONObject p) {
+        if (p.isNull("online")) return "Status hidden";
+        if (p.optBoolean("online")) return "● Online";
+        String ago = ago(p.optDouble("last_seen", 0));
+        return ago.isEmpty() ? "Offline" : "Seen " + ago;
+    }
+
+    public static String battery(JSONObject p) {
+        return p.isNull("battery") ? "" : p.optInt("battery") + "%" + (p.optBoolean("charging") ? " ⚡" : "");
+    }
+
+    public static String speed(JSONObject p) {
+        if (p.isNull("speed_kmh")) return "";
+        int v = p.optInt("speed_kmh");
+        return v >= 5 ? v + " km/h" : "Still";
+    }
+
+    public static String weather(JSONObject p) {
+        return p.isNull("weather_temp") ? "" : (s(p, "weather_icon") + " " + p.optInt("weather_temp") + "°").trim();
+    }
+
+    static String ago(double seen) {
+        if (seen <= 0) return "";
+        long m = (long) ((System.currentTimeMillis() / 1000.0 - seen) / 60);
+        return m < 1 ? "just now" : m < 60 ? String.format(Locale.US, "%d min ago", m)
+            : m < 1440 ? String.format(Locale.US, "%d h ago", m / 60) : String.format(Locale.US, "%d d ago", m / 1440);
+    }
+
+    private static int http(Context c, String method, String path, String[] out) {
         SharedPreferences p = Capture.prefs(c);
         String base = p.getString("live_url", null), token = p.getString("live_token", null);
-        if (base == null || token == null) return null;
+        if (base == null || token == null) return -1;
         HttpURLConnection h = null;
         try {
             h = (HttpURLConnection) new URL(base + path).openConnection();
             h.setRequestMethod(method);
-            h.setConnectTimeout(4000);
-            h.setReadTimeout(5000);
+            h.setConnectTimeout(6000);
+            h.setReadTimeout(8000);
             h.setRequestProperty("Cookie", "meowfee_session=" + token);
             h.setRequestProperty("x-meowfee", "1");
             if ("POST".equals(method)) {
@@ -125,15 +190,18 @@ public final class Widgets {
                     o.write("{}".getBytes());
                 }
             }
-            if (h.getResponseCode() >= 400) return null;
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            byte[] chunk = new byte[4096];
-            try (InputStream in = h.getInputStream()) {
-                for (int n; (n = in.read(chunk)) > 0; ) buf.write(chunk, 0, n);
+            int code = h.getResponseCode();
+            if (code < 400 && out != null) {
+                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                byte[] chunk = new byte[4096];
+                try (InputStream in = h.getInputStream()) {
+                    for (int n; (n = in.read(chunk)) > 0; ) buf.write(chunk, 0, n);
+                }
+                out[0] = buf.toString("UTF-8");
             }
-            return buf.toString("UTF-8");
+            return code;
         } catch (Exception e) {
-            return null;
+            return -1;
         } finally {
             if (h != null) h.disconnect();
         }

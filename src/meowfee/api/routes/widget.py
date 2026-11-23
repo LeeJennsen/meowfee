@@ -1,4 +1,6 @@
-"""Android home-screen widgets: one snapshot, and one-tap actions (water, medicine, pet)."""
+"""Android home-screen widgets: one snapshot, and one-tap actions (water, medicine, pet, heart)."""
+
+from typing import Literal
 
 from fastapi import APIRouter, Request
 
@@ -27,3 +29,13 @@ async def take_med(item_id: int, request: Request, user: UserDep, ctx: CtxDep, s
 @router.post("/pet/care")
 async def pet_care(user: UserDep, ctx: CtxDep):
     return await widget.care_pet(ctx, user)
+
+
+@router.post("/ping")
+async def ping(user: UserDep, ctx: CtxDep):
+    return await widget.ping(ctx, user)
+
+
+@router.post("/pet/{action}")
+async def pet_act(action: Literal["feed", "pet"], user: UserDep, ctx: CtxDep):
+    return await widget.pet_act(ctx, user, action)

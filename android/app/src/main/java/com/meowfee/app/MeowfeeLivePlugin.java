@@ -16,31 +16,55 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.meowfee.app.widgets.Widgets;
 
 /** app/native.js and the settings toggle talk to MeowfeeLiveService through this. */
 @CapacitorPlugin(name = "MeowfeeLive")
 public class MeowfeeLivePlugin extends Plugin {
-    /** Saves the server and the signed-in session (read from the WebView's httpOnly cookie when JS has none). */
+    private static final String APP = "https://app.meowfee.com";
+
+    /**
+     * Saves the server and the signed-in session (read from the WebView's httpOnly cookie when JS
+     * has none), checks it against /api/widget/summary (which also fills the widgets and the
+     * notification), then (re)starts the live service if it's on. No cookie: what was saved stays.
+     */
     @PluginMethod
     public void configure(PluginCall call) {
-        String url = call.getString("url", MeowfeeFirebaseService.backend(getContext()));
+        String url = call.getString("url", MeowfeeFirebaseService.backend(getContext())).replaceAll("/+$", "");
         String token = call.getString("token");
+        if (token == null) token = sessionCookie(url);
         if (token == null) {
-            String cookies = CookieManager.getInstance().getCookie(url);
-            if (cookies != null) {
+            status(call);
+            return;
+        }
+        Capture.saveLive(getContext(), url, token, call.getString("partner"));
+        android.content.Context ctx = getContext().getApplicationContext();
+        new Thread(() -> {
+            int code = Widgets.sync(ctx);
+            if (code == 401) {
+                Capture.setLive(ctx, false);
+                MeowfeeLiveService.stop(ctx);
+            } else if (Capture.liveOn(ctx)) {
+                MeowfeeLiveService.start(ctx);
+            }
+        }).start();
+        status(call);
+    }
+
+    /** The session cookie, as the WebView keeps it (with or without a trailing slash, old name too). */
+    static String sessionCookie(String url) {
+        CookieManager cm = CookieManager.getInstance();
+        cm.flush();
+        for (String name : new String[] {"meowfee_session=", "voi_session="}) {
+            for (String u : new String[] {url, url + "/", APP, APP + "/"}) {
+                String cookies = cm.getCookie(u);
+                if (cookies == null) continue;
                 for (String c : cookies.split(";\\s*")) {
-                    if (c.startsWith("meowfee_session=")) token = c.substring(16);
+                    if (c.startsWith(name) && c.length() > name.length()) return c.substring(name.length()).replace("\"", "");
                 }
             }
         }
-        if (token == null) {
-            Capture.setLive(getContext(), false);
-            MeowfeeLiveService.stop(getContext());
-        } else {
-            Capture.saveLive(getContext(), url, token, call.getString("partner"));
-            if (Capture.liveOn(getContext())) MeowfeeLiveService.start(getContext());
-        }
-        status(call);
+        return null;
     }
 
     @PluginMethod

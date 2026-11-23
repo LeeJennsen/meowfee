@@ -28,35 +28,34 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 
+import com.meowfee.app.widgets.Widgets;
+
 import org.json.JSONObject;
 
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.Locale;
 
 /**
  * Meowfee, 24/7: while it's on, this foreground service keeps sending the phone's battery, GPS
  * position + speed and screen on/off to the server (POST /api/live/state → services/live.update),
  * even when the app is closed, and keeps one ongoing notification on the shade and lock screen
- * with the partner's status (GET /api/live, GET /api/weather/partner). Sharing switches stay the
+ * with the partner's status from the widgets' snapshot (GET /api/widget/summary). Sharing switches stay the
  * server's call: what a person doesn't share is dropped there.
  */
 public class MeowfeeLiveService extends Service {
     private static final String TAG = "MeowfeeLive", CH = "live", STOP = "meowfee.live.stop";
     private static final int ID = 2;
-    private static final long TICK = 60_000, WEATHER_EVERY = 10 * 60_000;
+    private static final long TICK = 60_000;
 
     private HandlerThread thread;
     private Handler bg;
     private LocationManager lm;
     private boolean moving = true, listening;
     private int still;
-    private Location mine;
-    private long lastLoc, lastWeather;
+    private long lastLoc;
     private int lastLevel = -1;
     private boolean lastCharging;
-    private String partnerLine = "Connecting…", weather = "";
 
     static void start(Context c) {
         ContextCompat.startForegroundService(c, new Intent(c, MeowfeeLiveService.class));
@@ -112,7 +111,7 @@ public class MeowfeeLiveService extends Service {
         }
         bg.post(() -> {
             listen();
-            tick();
+            tick();   // one loop: a restart (the app saved a new session) just runs it now
         });
         return START_STICKY;
     }
@@ -188,7 +187,6 @@ public class MeowfeeLiveService extends Service {
         @Override
         public void onLocationChanged(@NonNull Location l) {
             bg.post(() -> {
-                mine = l;
                 float speed = l.hasSpeed() ? l.getSpeed() : 0;
                 still = speed < 1 ? still + 1 : 0;
                 boolean nowMoving = still < 3;
@@ -224,64 +222,29 @@ public class MeowfeeLiveService extends Service {
                 if (lm.isProviderEnabled(p)) lm.requestLocationUpdates(p, every, metres, gps, thread.getLooper());
             }
             listening = true;
-        } catch (SecurityException e) {
-            Log.w(TAG, "no location permission", e);
+        } catch (RuntimeException e) {   // no permission, or a provider that went away
+            Log.w(TAG, "no location", e);
         }
     }
 
-    // ── partner, for the notification ────────────────────────────────────────
+    // ── partner, for the notification: the widgets' snapshot (GET /api/widget/summary) ──
+    private final Runnable tickR = this::tick;
+
     private void tick() {
+        bg.removeCallbacks(tickR);
         try {
             if (!listening) listen();
             post(new JSONObject());
-            refreshPartner();
-            com.meowfee.app.widgets.Widgets.refresh(this);
+            if (Widgets.sync(this) == 401) {   // signed out or the session was revoked: stop quietly
+                Capture.setLive(this, false);
+                stopSelf();
+                return;
+            }
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(ID, notification());
         } catch (Exception e) {
             Log.w(TAG, "tick failed", e);
         }
-        bg.postDelayed(this::tick, TICK);
-    }
-
-    private void refreshPartner() throws Exception {
-        String r = http("GET", "/api/live", null);
-        if (r == null) return;   // offline: keep what was shown
-        JSONObject p = new JSONObject(r).optJSONObject("partner");
-        if (p == null) {
-            partnerLine = "No partner linked yet";
-            weather = "";
-            return;
-        }
-        StringBuilder s = new StringBuilder();
-        s.append(p.has("online") ? (p.optBoolean("online") ? "🟢 Online" : "⚪ Offline") : "🔒 Status hidden");
-        JSONObject b = p.optJSONObject("battery");
-        if (b != null) s.append("  🔋 ").append(b.optInt("level")).append("%").append(b.optBoolean("charging") ? "⚡" : "");
-        JSONObject l = p.optJSONObject("location");
-        if (l != null) {
-            double v = l.optDouble("speed", 0) * 3.6;
-            s.append(v >= 5 ? String.format(Locale.US, "  🚗 %.0f km/h", v) : "  🧍 Still");
-            String place = p.optString("place", "");
-            if (!place.isEmpty() && !"null".equals(place)) s.append("  📍 ").append(place);
-            if (mine != null) {
-                float[] d = new float[1];
-                Location.distanceBetween(mine.getLatitude(), mine.getLongitude(), l.optDouble("lat"), l.optDouble("lng"), d);
-                s.append(d[0] < 1000 ? String.format(Locale.US, "  · %.0f m away", d[0]) : String.format(Locale.US, "  · %.1f km away", d[0] / 1000));
-            }
-            if (System.currentTimeMillis() - lastWeather > WEATHER_EVERY) {
-                lastWeather = System.currentTimeMillis();
-                String w = http("GET", "/api/weather/partner", null);
-                JSONObject now = w == null ? null : new JSONObject(w).optJSONObject("now");
-                weather = now == null ? "" : now.optString("emoji") + " " + Math.round(now.optDouble("temp")) + "° " + now.optString("words");
-            }
-        } else {
-            weather = "";
-        }
-        partnerLine = s.toString();
-    }
-
-    private String name() {
-        String n = Capture.prefs(this).getString("live_partner", "");
-        return n.isEmpty() ? "Partner" : n;
+        bg.postDelayed(tickR, TICK);
     }
 
     private Notification notification() {
@@ -289,20 +252,45 @@ public class MeowfeeLiveService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent off = PendingIntent.getService(this, 21, new Intent(this, MeowfeeLiveService.class).setAction(STOP),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String text = partnerLine + (weather.isEmpty() ? "" : "\n" + weather);
-        return new NotificationCompat.Builder(this, CH)
+        JSONObject snap = Widgets.cached(this), p = snap == null ? null : snap.optJSONObject("partner");
+        String saved = Capture.prefs(this).getString("live_partner", "");
+        String name = p != null && !Widgets.s(p, "name").isEmpty() ? Widgets.s(p, "name") : saved.isEmpty() ? "Partner" : saved;
+        String title, line;
+        StringBuilder big = new StringBuilder();
+        if (snap == null) {
+            title = "💗 " + name;
+            line = "Connecting…";
+            big.append(line);
+        } else if (p == null) {
+            title = "💗 Meowfee";
+            line = "No partner linked yet";
+            big.append(line);
+        } else {
+            String status = Widgets.status(p), bat = Widgets.battery(p), speed = Widgets.speed(p), wx = Widgets.weather(p), place = Widgets.s(p, "place");
+            title = "💗 " + name + " · " + (status.startsWith("●") ? "🟢 Online" : status);
+            StringBuilder s = new StringBuilder();
+            for (String part : new String[] {bat.isEmpty() ? "" : "🔋 " + bat, speed.isEmpty() ? "" : (speed.equals("Still") ? "🧍 " : "🚗 ") + speed, wx})
+                if (!part.isEmpty()) s.append(s.length() > 0 ? "  ·  " : "").append(part);
+            line = s.length() > 0 ? s.toString() : place.isEmpty() ? status : "📍 " + place;
+            big.append(bat.isEmpty() ? "🔋 Battery hidden" : "🔋 Battery " + bat + (p.optBoolean("charging") ? " charging" : ""));
+            big.append("\n").append(speed.isEmpty() ? "📍 Location off" : (speed.equals("Still") ? "🧍 Not moving" : "🚗 " + speed));
+            if (!place.isEmpty()) big.append("\n📍 ").append(place);
+            if (!wx.isEmpty()) big.append("\n").append(wx).append(" there now");
+        }
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH)
             .setSmallIcon(R.drawable.ic_stat_meowfee)
-            .setContentTitle("💗 " + name())
-            .setContentText(partnerLine)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+            .setColor(0xFFF0679A)
+            .setContentTitle(title)
+            .setContentText(line)
+            .setStyle(new NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(big.toString()))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setContentIntent(open)
-            .addAction(0, "Turn off", off)
-            .build();
+            .setContentIntent(open);
+        if (p != null) b.addAction(0, "💗 Send heart", Widgets.ping(this));
+        return b.addAction(0, "Turn off", off).build();
     }
 
     // ── the server ───────────────────────────────────────────────────────────

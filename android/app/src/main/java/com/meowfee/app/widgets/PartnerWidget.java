@@ -7,9 +7,7 @@ import com.meowfee.app.R;
 
 import org.json.JSONObject;
 
-import java.util.Locale;
-
-/** 4x2: is your partner online, battery, speed, place, weather. Opens the chat. */
+/** 4x2: name, online badge, battery, speed, place, weather; "Send heart" and "Chat". */
 public class PartnerWidget extends BaseWidget {
     @Override int layout() { return R.layout.widget_partner; }
 
@@ -18,24 +16,26 @@ public class PartnerWidget extends BaseWidget {
     @Override
     void bind(Context c, RemoteViews v, JSONObject s) {
         JSONObject p = o(s, "partner");
+        link(c, v, R.id.btn2, "💬 Chat", "chat");
         if (p.length() == 0) {
-            text(v, R.id.title, "💗 Partner");
-            text(v, R.id.l1, "No partner linked yet");
+            text(v, R.id.title, "Partner");
+            text(v, R.id.sub, "No partner linked yet");
+            text(v, R.id.badge, "");
+            show(v, R.id.rows, false);
+            link(c, v, R.id.btn1, "💞 Link up", "together");
             return;
         }
-        text(v, R.id.title, "💗 " + s(p, "name"));
-        String state = p.isNull("online") ? "🔒 Status hidden" : p.optBoolean("online") ? "🟢 Online" : "⚪ Offline" + ago(p.optDouble("last_seen", 0));
-        text(v, R.id.l1, state);
-        String bat = p.isNull("battery") ? "" : "🔋 " + p.optInt("battery") + "%" + (p.optBoolean("charging") ? "⚡" : "");
-        String speed = p.isNull("speed_kmh") ? "" : p.optInt("speed_kmh") >= 5 ? "🚗 " + p.optInt("speed_kmh") + " km/h" : "🧍 Still";
-        text(v, R.id.l2, (bat + "   " + speed).trim());
-        String place = s(p, "place"), wx = p.isNull("weather_temp") ? "" : s(p, "weather_icon") + " " + p.optInt("weather_temp") + "°";
-        text(v, R.id.l3, ((place.isEmpty() ? "" : "📍 " + place + "   ") + wx).trim());
-    }
-
-    private static String ago(double seen) {
-        if (seen <= 0) return "";
-        long m = (long) ((System.currentTimeMillis() / 1000.0 - seen) / 60);
-        return m < 1 ? "" : m < 60 ? String.format(Locale.US, " · %d min ago", m) : m < 1440 ? String.format(Locale.US, " · %d h ago", m / 60) : String.format(Locale.US, " · %d d ago", m / 1440);
+        text(v, R.id.title, s(p, "name"));
+        String place = s(p, "place");
+        text(v, R.id.sub, place.isEmpty() ? (p.isNull("speed_kmh") ? "📍 Location off" : "📍 Somewhere") : "📍 " + place);
+        text(v, R.id.badge, Widgets.status(p));
+        String bat = Widgets.battery(p), speed = Widgets.speed(p), wx = Widgets.weather(p);
+        text(v, R.id.v1, bat.isEmpty() ? "—" : bat);
+        text(v, R.id.v2, speed.isEmpty() ? "—" : speed);
+        text(v, R.id.v3, wx.isEmpty() ? "—" : wx);
+        text(v, R.id.k1, "Battery");
+        text(v, R.id.k2, "Speed");
+        text(v, R.id.k3, "Weather");
+        button(c, v, R.id.btn1, Widgets.pingedRecently(c) ? "💗 Sent!" : "💗 Send heart", Widgets.PING);
     }
 }

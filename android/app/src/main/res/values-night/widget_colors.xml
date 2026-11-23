@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_card">#241B1F</color>
+    <color name="widget_pill">#33272C</color>
+    <color name="widget_accent">#F27BA7</color>
+    <color name="widget_ink">#F5E9EE</color>
+    <color name="widget_muted">#B9A3AB</color>
+    <color name="widget_stroke">#3E2F35</color>
+    <color name="widget_badge">#4A2A36</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+</resources>

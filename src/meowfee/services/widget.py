@@ -10,8 +10,9 @@ from sqlalchemy import select
 from meowfee.core.errors import BadRequest, Conflict
 from meowfee.core.time import utcnow
 from meowfee.db import Item, User
+from meowfee.schemas.api import MessageIn
 
-from . import items, live, pets, weather
+from . import items, live, messages, pets, weather
 from .context import Ctx
 from .people import partner_of
 from .reminders import habit_due_today
@@ -150,15 +151,16 @@ async def _finance(ctx: Ctx, user: User, day: str) -> dict[str, Any]:
         )
     ) if user.couple_id else []  # fmt: skip
     cfg = next((r.data for r in rows if r.kind == "fincfg"), {})
-    spend = sum(
-        float(r.data.get("amount") or 0) for r in rows
+    spent = [
+        (r.data.get("date") or day, float(r.data.get("amount") or 0)) for r in rows
         if r.kind == "expense" and r.user_id == user.id and r.data.get("type", "expense") == "expense"
-        and (r.data.get("date") or day) == day and not r.data.get("currency")
-    )  # fmt: skip
+        and not r.data.get("currency")
+    ]  # fmt: skip
     budget = sum(float(r.data.get("amount") or 0) for r in rows if r.kind == "budget")
     return {
         "currency": cfg.get("base_currency") or "USD",
-        "today_spend": round(spend, 2),
+        "today_spend": round(sum(a for d, a in spent if d == day), 2),
+        "month_spend": round(sum(a for d, a in spent if d[:7] == day[:7]), 2),
         "month_budget": round(budget, 2),
     }
 
@@ -228,4 +230,19 @@ async def care_pet(ctx: Ctx, user: User) -> dict[str, Any]:
         except (Conflict, BadRequest):
             pass
     await pets.act(ctx, user, "pet")
+    return await _pet(ctx, user)
+
+
+async def ping(ctx: Ctx, user: User) -> dict[str, Any]:
+    """A heart for your partner: a chat nudge, pushed like any message."""
+    if not await partner_of(ctx, user):
+        raise BadRequest("Link with your partner first")
+    await messages.send(ctx, user, MessageIn(kind="nudge", body="💗 Thinking of you"))
+    return {"ok": True}
+
+
+async def pet_act(ctx: Ctx, user: User, action: str) -> dict[str, Any]:
+    if not user.couple_id:
+        raise BadRequest("Link with your partner first")
+    await pets.act(ctx, user, action, "kibble" if action == "feed" else None)
     return await _pet(ctx, user)
