@@ -612,7 +612,7 @@ function overlayRow() {
   const row = h("li", { hidden: true },
     h("span", { style: { fontSize: "1.5rem" } }, "📱"),
     h("div.grow", h("b", "Pets over other apps"), h("br"),
-      h("small", "When you leave Meowfee, your pets stay on your phone's screen and do the same things"), h("br"), note),
+      h("small", "When you leave Meowfee, your pets stay on your phone's screen and do the same things. Turn them on or off any time with 🐾 on the Meowfee notification."), h("br"), note),
     h("label.switch", inp, h("span")));
   const show = (s) => {
     inp.checked = !!s.shimeji && !!s.overlay;

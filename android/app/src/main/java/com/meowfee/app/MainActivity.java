@@ -76,11 +76,13 @@ public class MainActivity extends BridgeActivity {
         ProcessLifecycleOwner.get().getLifecycle().addObserver(new DefaultLifecycleObserver() {
             @Override
             public void onStart(@NonNull LifecycleOwner o) {
+                MeowfeeLiveService.appVisible = true;
                 MeowfeeLiveService.pet(app, false);
             }
 
             @Override
             public void onStop(@NonNull LifecycleOwner o) {
+                MeowfeeLiveService.appVisible = false;
                 if (Capture.shimejiOn(app) && ShimejiOverlay.allowed(app)) MeowfeeLiveService.pet(app, true);
             }
         });

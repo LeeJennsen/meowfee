@@ -59,13 +59,14 @@ final class ShimejiOverlay {
     final Floor f = new Floor();
     ShimejiCat mine, theirs;
     private final WebViewAssetLoader assets;
-    private boolean shown, running;
+    private boolean shown, running, ticking;
     private long last, lastMeet;
     private float lastW, lastH;
     private View menu, laser;
 
     static final class Floor {
         float y, left, right, lw, rw, top, sw, sh;
+        int pxW, pxH;   // the whole screen, in pixels (windows stay inside it)
     }
 
     static boolean allowed(Context c) {
@@ -136,14 +137,29 @@ final class ShimejiOverlay {
     private final Runnable slow = this::tick;
 
     void wake() {
-        if (!running) return;
+        if (!running || ticking) return;   // a tick schedules the next one itself
         h.removeCallbacks(slow);
         Choreographer.getInstance().removeFrameCallback(frame);
         Choreographer.getInstance().postFrameCallback(frame);
     }
 
     private void tick() {
+        h.removeCallbacks(slow);
+        Choreographer.getInstance().removeFrameCallback(frame);
         if (!running) return;
+        ticking = true;
+        try {
+            step();
+        } finally {
+            ticking = false;
+        }
+        boolean moving = false;
+        for (ShimejiCat c : cats()) moving |= c.moving();
+        if (moving) Choreographer.getInstance().postFrameCallback(frame);
+        else h.postDelayed(slow, 200);
+    }
+
+    private void step() {
         long now = SystemClock.uptimeMillis();
         float dt = Math.min(0.05f, (now - last) / 1000f);
         last = now;
@@ -153,18 +169,14 @@ final class ShimejiOverlay {
             lastH = f.sh;
             for (ShimejiCat c : cats()) if (!"drag".equals(c.state)) c.set("fall");
         }
-        boolean moving = false;
         for (ShimejiCat c : cats()) {
             try {
                 c.step(dt, now);
             } catch (RuntimeException e) {
                 c.reset();
             }
-            moving |= c.moving();
         }
         meet(now);
-        if (moving) Choreographer.getInstance().postFrameCallback(frame);
-        else h.postDelayed(slow, 200);
     }
 
     /** When the two pets meet on the floor, they nuzzle. */
@@ -189,9 +201,16 @@ final class ShimejiOverlay {
             android.graphics.Insets in = m.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             Rect b = m.getBounds();
             r = new Rect(in.left, in.top, b.width() - in.right, b.height() - in.bottom);
+            f.pxW = b.width();
+            f.pxH = b.height();
         } else {
-            DisplayMetrics d = ctx.getResources().getDisplayMetrics();
-            r = new Rect(0, 0, d.widthPixels, d.heightPixels);
+            DisplayMetrics d = new DisplayMetrics();
+            wm.getDefaultDisplay().getRealMetrics(d);
+            int nav = 0, id = ctx.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+            if (id > 0 && d.heightPixels > d.widthPixels) nav = ctx.getResources().getDimensionPixelSize(id);
+            r = new Rect(0, 0, d.widthPixels, d.heightPixels - nav);
+            f.pxW = d.widthPixels;
+            f.pxH = d.heightPixels;
         }
         f.lw = r.left / dp;
         f.top = r.top / dp;
@@ -247,6 +266,13 @@ final class ShimejiOverlay {
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(w, hh, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | extraFlags, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
+        // Screen coordinates as they are: not pushed below the status bar or above the navigation
+        // bar (that put the pets half off the bottom, away from where they're touched).
+        if (Build.VERSION.SDK_INT >= 30) {
+            lp.setFitInsetsTypes(0);
+            lp.setFitInsetsSides(0);
+        }
+        if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         return lp;
     }
 

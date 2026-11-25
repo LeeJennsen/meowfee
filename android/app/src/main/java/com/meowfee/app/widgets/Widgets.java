@@ -83,6 +83,8 @@ public final class Widgets {
         if (code == 200 && body[0] != null) e.putString("summary", body[0]).apply();
         else if (code == 401) e.remove("summary").apply();   // signed out
         draw(c);
+        if (code == 200) com.meowfee.app.LiveNotice.fetchAvatars(c, o(cached(c), "partner"));
+        com.meowfee.app.LiveNotice.post(c);
         return code;
     }
 
@@ -127,7 +129,7 @@ public final class Widgets {
         sync(c);
     }
 
-    static boolean pingedRecently(Context c) {
+    public static boolean pingedRecently(Context c) {
         return System.currentTimeMillis() - c.getSharedPreferences("widgets", Context.MODE_PRIVATE).getLong("pinged", 0) < 60_000;
     }
 

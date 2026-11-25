@@ -29,7 +29,9 @@ import java.util.Random;
  */
 final class ShimejiCat {
     private static final float W = ShimejiOverlay.W, H = ShimejiOverlay.H, G = 1500;
-    private static final int SMALL_W = 104, SMALL_H = 92, BIG_W = 240, BIG_H = 200;
+    // One fixed window per pet (resizing it made the pet jump): room for its name, a bubble and
+    // a burst of hearts. It stays inside the screen; near an edge the pet moves inside it instead.
+    private static final int WIN_W = 160, WIN_H = 140;
     private static final Random R = new Random();
 
     private final ShimejiOverlay o;
@@ -45,9 +47,10 @@ final class ShimejiCat {
     String state = "sit";
     private String cls = "", pushed = "";
     private float target, speed = 46, climbTo;
-    private long until, hiding, lastPet, bigUntil;
+    private long until, hiding, lastPet;
     private int pets;
-    private boolean ready, big;
+    private boolean ready;
+    private float atX = Float.NaN, atY = Float.NaN;   // the pet in its window (dp), as the page has it
     private Runnable onStop;
     // yarn
     private TextView yarn;
@@ -70,7 +73,9 @@ final class ShimejiCat {
         web = o.page(o.pageConfig("pet", looks), null, () -> {
             ready = true;
             pushed = "";
+            atX = atY = Float.NaN;
             css();
+            place();
             if (partner && !away) say(c.optString("owner", "your partner") + "'s " + name, 2500);
         });
         box = new FrameLayout(o.ctx) {
@@ -87,7 +92,7 @@ final class ShimejiCat {
             }
         };
         box.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        lp = o.params(Math.round(SMALL_W * o.dp), Math.round(SMALL_H * o.dp), 0);
+        lp = o.params(Math.round(WIN_W * o.dp), Math.round(WIN_H * o.dp), 0);
         ShimejiOverlay.Floor f = o.f;
         boolean entering = partner && !away;
         x = entering ? (R.nextBoolean() ? -W : f.sw) : f.left + R.nextFloat() * (f.right - f.left);
@@ -193,45 +198,36 @@ final class ShimejiCat {
     }
 
     void say(String text, int ms) {
-        grow(ms);
         js("pet.say(" + JSONObject.quote(text) + "," + ms + ")");
     }
 
     /** A burst of particles at (ax, ay) on the screen, in dp. */
     void burst(String kind, int n, float power, float size, float ax, float ay) {
-        grow(1800);
-        float wx = (BIG_W - W) / 2f, wy = BIG_H - H;   // the pet's spot in the big window
-        js("pet.burst(" + JSONObject.quote(kind) + "," + n + "," + power + "," + size + "," + (ax - x + wx) + "," + (ay - y + wy) + ")");
+        js("pet.burst(" + JSONObject.quote(kind) + "," + n + "," + power + "," + size + "," + (ax - lp.x / o.dp) + "," + (ay - lp.y / o.dp) + ")");
     }
 
     private void voice(String kind) {
         js("pet.voice(" + JSONObject.quote(kind) + ")");
     }
 
-    // A bubble or a burst needs room around the pet; the rest of the time its window stays small.
-    private void grow(int ms) {
-        bigUntil = Math.max(bigUntil, now() + ms);
-        if (!big) {
-            big = true;
-            place();
-        }
-        o.h.postDelayed(() -> {
-            if (big && now() >= bigUntil) {
-                big = false;
-                place();
-            }
-        }, ms + 60);
-    }
-
+    /** The window follows the pet (centred above it), kept inside the screen; the pet is drawn at its spot in it. */
     private void place() {
-        int w = big ? BIG_W : SMALL_W, hh = big ? BIG_H : SMALL_H;
-        int px = Math.round((x - (w - W) / 2f) * o.dp), py = Math.round((y + H - hh) * o.dp);
-        int pw = Math.round(w * o.dp), ph = Math.round(hh * o.dp);
-        if (lp.x == px && lp.y == py && lp.width == pw && lp.height == ph) return;
+        ShimejiOverlay.Floor f = o.f;
+        int pw = lp.width, ph = lp.height;
+        int px = Math.round((x - (WIN_W - W) / 2f) * o.dp), py = Math.round((y + H) * o.dp) - ph;
+        if (f.pxW > 0) {
+            px = Math.max(0, Math.min(f.pxW - pw, px));
+            py = Math.max(0, Math.min(f.pxH - ph, py));
+        }
+        float ax = x - px / o.dp, ay = y - py / o.dp;
+        if (ready && (Float.isNaN(atX) || Math.abs(ax - atX) > 0.3f || Math.abs(ay - atY) > 0.3f)) {
+            atX = ax;
+            atY = ay;
+            js("pet.at(" + ax + "," + ay + ")");
+        }
+        if (lp.x == px && lp.y == py) return;
         lp.x = px;
         lp.y = py;
-        lp.width = pw;
-        lp.height = ph;
         if (box.isAttachedToWindow()) try {
             o.wm.updateViewLayout(box, lp);
         } catch (RuntimeException ignored) {}
@@ -422,7 +418,6 @@ final class ShimejiCat {
     // ── touch: drag to carry, flick to throw, tap to pet, hold for commands ──
     private boolean down, moved;
     private float sx, sy, ox, oy;
-    private final List<float[]> hist = new ArrayList<>();
     private final Runnable hold = () -> {
         if (down && !moved) {
             down = false;
@@ -430,25 +425,31 @@ final class ShimejiCat {
         }
     };
 
+    private android.view.VelocityTracker vt;
+
     private void touch(MotionEvent e) {
         float rx = e.getRawX() / o.dp, ry = e.getRawY() / o.dp;
-        long t = e.getEventTime();
         switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                if (rx < x - 8 || rx > x + W + 8 || ry < y - 8 || ry > y + H + 8) return;   // only the pet itself
+            case MotionEvent.ACTION_DOWN: {
+                // only on the pet as it's drawn in the window (with a finger's margin)
+                float lx = e.getX() / o.dp, ly = e.getY() / o.dp, ax = Float.isNaN(atX) ? x - lp.x / o.dp : atX, ay = Float.isNaN(atY) ? y - lp.y / o.dp : atY;
+                if (lx < ax - 16 || lx > ax + W + 16 || ly < ay - 20 || ly > ay + H + 12) return;
                 down = true;
                 moved = false;
                 sx = rx;
                 sy = ry;
                 ox = rx - x;
                 oy = ry - y;
-                hist.clear();
-                hist.add(new float[] {rx, ry, t});
+                if (vt != null) vt.recycle();
+                vt = android.view.VelocityTracker.obtain();
+                track(e);
                 o.h.removeCallbacks(hold);
                 o.h.postDelayed(hold, 550);
                 break;
+            }
             case MotionEvent.ACTION_MOVE:
                 if (!down) return;
+                track(e);
                 if (!moved && Math.hypot(rx - sx, ry - sy) > 6) {
                     moved = true;
                     o.h.removeCallbacks(hold);
@@ -457,12 +458,10 @@ final class ShimejiCat {
                     voice("mew");
                 }
                 if (moved) {
+                    if (Math.abs(rx - ox - x) > 0.5f) dir = rx - ox >= x ? 1 : -1;
                     x = rx - ox;
                     y = ry - oy;
-                    dir = rx >= hist.get(hist.size() - 1)[0] ? 1 : -1;
                     css();
-                    hist.add(new float[] {rx, ry, t});
-                    if (hist.size() > 5) hist.remove(0);
                     place();
                 }
                 break;
@@ -471,18 +470,31 @@ final class ShimejiCat {
                 o.h.removeCallbacks(hold);
                 if (!down) return;
                 down = false;
-                if (moved) {   // throw
-                    float[] a = hist.get(0), b = hist.get(hist.size() - 1);
-                    float s = Math.max(16, b[2] - a[2]) / 1000f;
-                    vx = Math.max(-1600, Math.min(1600, (b[0] - a[0]) / s));
-                    vy = Math.max(-1600, Math.min(1600, (b[1] - a[1]) / s));
+                if (moved) {   // throw, as fast as the finger was going
+                    track(e);
+                    vt.computeCurrentVelocity(1000);
+                    vx = Math.max(-1600, Math.min(1600, vt.getXVelocity() / o.dp));
+                    vy = Math.max(-1600, Math.min(1600, vt.getYVelocity() / o.dp));
                     set("fall");
                     if (Math.hypot(vx, vy) > 900) {
                         say("wheee!", 1200);
                         voice("meow");
                     }
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP) pet(rx, ry);
+                if (vt != null) {
+                    vt.recycle();
+                    vt = null;
+                }
         }
+    }
+
+    /** Into the velocity tracker in screen coordinates (the window moves with the finger). */
+    private void track(MotionEvent e) {
+        if (vt == null) return;
+        MotionEvent s = MotionEvent.obtain(e);
+        s.setLocation(e.getRawX(), e.getRawY());
+        vt.addMovement(s);
+        s.recycle();
     }
 
     private void pet(float px, float py) {

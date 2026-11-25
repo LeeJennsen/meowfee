@@ -12,7 +12,8 @@
   <style>
     html, body { background: transparent !important; background-image: none !important; overflow: hidden; height: 100%; }
     body::before, body::after { display: none !important; }
-    .cat { cursor: default; }
+    .cat { cursor: default; transition: none; }
+    .cat-bubble { white-space: normal; width: max-content; max-width: 150px; text-align: center; }
     .pet-menu { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / .28); }
     .pet-menu .card { width: min(560px, 100%); max-height: 80vh; overflow: auto; margin: 0; border-radius: 24px 24px 0 0; padding: 16px 16px 24px; background: var(--paper); box-shadow: 0 -8px 30px rgb(0 0 0 / .18); }
     .pet-menu h3 { margin: 0 0 12px; text-align: center; }

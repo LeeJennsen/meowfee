@@ -123,8 +123,12 @@ public class MeowfeeLivePlugin extends Plugin {
     @PluginMethod
     public void setShimeji(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
-        Capture.setShimeji(getContext(), on);
-        if (!on) MeowfeeLiveService.pet(getContext(), false);
+        android.content.Context ctx = getContext().getApplicationContext();
+        Capture.setShimeji(ctx, on);
+        Capture.setShimejiNotice(ctx, on);
+        if (!on) MeowfeeLiveService.pet(ctx, false);
+        LiveNotice.post(ctx);
+        if (on) new Thread(() -> Widgets.sync(ctx)).start();   // the partner and pictures for the notification
         status(call);
     }
 

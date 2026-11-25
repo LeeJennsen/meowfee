@@ -9,5 +9,6 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context ctx, Intent intent) {
         if (Capture.liveOn(ctx)) MeowfeeLiveService.start(ctx);
+        else LiveNotice.post(ctx);   // the screen pets' notification
     }
 }

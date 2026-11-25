@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -9,7 +10,7 @@ from sqlalchemy import select
 
 from meowfee.core.errors import BadRequest, Conflict
 from meowfee.core.time import utcnow
-from meowfee.db import Item, User
+from meowfee.db import Couple, Item, LiveState, User
 from meowfee.schemas.api import MessageIn
 
 from . import items, live, messages, pets, weather
@@ -40,17 +41,30 @@ def _water_ml(d: dict[str, Any]) -> float:
     return float(d["ml"]) if d.get("ml") is not None else float(d.get("glasses") or 0) * CUP_ML
 
 
+def _avatar(u: User) -> str | None:
+    """The profile picture (/media/<id>.<ext>), if there is one."""
+    v = (u.profile or {}).get("avatar")
+    return v if isinstance(v, str) and re.fullmatch(r"/media/[a-f0-9]{32}\.(jpg|png|webp|gif)", v) else None
+
+
 async def _partner(ctx: Ctx, user: User) -> dict[str, Any] | None:
     p = await partner_of(ctx, user)
     if not p:
         return None
     seen = await live.visible(ctx, p)
     loc, bat = seen.get("location") or {}, seen.get("battery") or {}
+    mine = await ctx.db.get(LiveState, user.id)
+    here = ((mine.data if mine else None) or {}).get("location") or {}
+    couple = await ctx.db.get(Couple, user.couple_id) if user.couple_id else None
     out = {
         "name": p.display_name, "online": seen.get("online"), "last_seen": seen.get("last_seen"),
         "battery": bat.get("level"), "charging": bat.get("charging"),
         "speed_kmh": round((loc.get("speed") or 0) * 3.6) if loc else None,
         "place": seen.get("place") if loc else None, "weather_temp": None, "weather_icon": None,
+        "avatar": _avatar(p), "emoji": (p.profile or {}).get("emoji") or None, "my_avatar": _avatar(user),
+        "distance_m": round(live.distance_m(here["lat"], here["lng"], loc["lat"], loc["lng"]))
+        if loc.get("lat") is not None and here.get("lat") is not None else None,
+        "days": (_local(ctx).date() - couple.anniversary).days + 1 if couple and couple.anniversary else None,
     }  # fmt: skip
     if loc:
         try:

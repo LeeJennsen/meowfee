@@ -23,11 +23,14 @@ function pet(L) {
   cat.append(el("span", "cat-name", L.name || ""));
   document.body.append(cat);
   if (full3D()) upgrade3D(cat, { species: L.species, coat: L.coat, acc: L.acc || "none", outfit: L.outfit || "none" });
-  // bottom centre of the window, wherever native code moves or resizes it
-  const place = () => { cat.style.transform = `translate(${(innerWidth - 64) / 2}px, ${innerHeight - 56}px)`; };
+  // where the pet is in its window: bottom centre, or wherever native code says (near a screen edge
+  // the window stops and the pet moves inside it)
+  let at = null;
+  const place = () => { const [x, y] = at || [(innerWidth - 64) / 2, innerHeight - 56]; cat.style.transform = `translate(${x}px, ${y}px)`; };
   place();
   addEventListener("resize", place);
   window.pet = {
+    at(x, y) { at = [x, y]; place(); },
     state(cls, dir) { cat.className = `cat ${cls}`; cat.style.setProperty("--dir", dir); },
     say(text, ms = 1800) {
       cat.querySelector(".cat-bubble")?.remove();

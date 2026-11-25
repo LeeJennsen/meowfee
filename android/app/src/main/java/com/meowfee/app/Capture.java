@@ -47,6 +47,15 @@ public final class Capture {
         return prefs(c).getBoolean("shimeji_on", false);
     }
 
+    /** Turned on in Settings: the notification (with its 🐾 on/off) stays even while the pets are off. */
+    static void setShimejiNotice(Context c, boolean on) {
+        prefs(c).edit().putBoolean("shimeji_notice", on).apply();
+    }
+
+    static boolean shimejiNotice(Context c) {
+        return prefs(c).getBoolean("shimeji_notice", false);
+    }
+
     static void clear(Context c) {
         prefs(c).edit().remove("url").remove("token").apply();
     }

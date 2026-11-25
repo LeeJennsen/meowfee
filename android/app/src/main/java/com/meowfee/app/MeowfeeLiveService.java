@@ -47,9 +47,11 @@ import java.net.URL;
  * when live status is off (a visible overlay keeps the app in the foreground for Android).
  */
 public class MeowfeeLiveService extends Service {
-    private static final String TAG = "MeowfeeLive", CH = "live", STOP = "meowfee.live.stop",
-        PET_SHOW = "meowfee.pet.show", PET_HIDE = "meowfee.pet.hide";
-    private static final int ID = 2;
+    private static final String TAG = "MeowfeeLive", PET_SHOW = "meowfee.pet.show", PET_HIDE = "meowfee.pet.hide";
+    static final String STOP = "meowfee.live.stop", PET_TOGGLE = "meowfee.pet.toggle";
+    /** Meowfee is on screen (MainActivity): the pets stay in until it goes to the background. */
+    static volatile boolean appVisible = true;
+    private static final int ID = LiveNotice.ID;
     private static final long TICK = 60_000;
 
     private HandlerThread thread;
@@ -91,13 +93,7 @@ public class MeowfeeLiveService extends Service {
         thread.start();
         bg = new Handler(thread.getLooper());
         lm = getSystemService(LocationManager.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel c = new NotificationChannel(CH, "Partner live status", NotificationManager.IMPORTANCE_LOW);
-            c.setDescription("Always-on: your partner's status, and sharing yours");
-            c.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-            c.setShowBadge(false);
-            getSystemService(NotificationManager.class).createNotificationChannel(c);
-        }
+        LiveNotice.channel(this);
         IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_ON);
         screen.addAction(Intent.ACTION_SCREEN_OFF);
         screen.addAction(Intent.ACTION_USER_PRESENT);
@@ -113,6 +109,15 @@ public class MeowfeeLiveService extends Service {
             else hidePet();
             return running ? START_STICKY : START_NOT_STICKY;
         }
+        if (PET_TOGGLE.equals(act)) {   // the notification's 🐾 button
+            boolean on = !Capture.shimejiOn(this);
+            Capture.setShimeji(this, on);
+            LiveNotice.post(this);
+            if (on && !appVisible) showPet();
+            else if (!on) hidePet();
+            else if (!running) stopSelf();
+            return running ? START_STICKY : START_NOT_STICKY;
+        }
         if (STOP.equals(act)) Capture.setLive(this, false);
         if (STOP.equals(act) || !Capture.liveOn(this)) {
             stopLive();
@@ -124,7 +129,7 @@ public class MeowfeeLiveService extends Service {
             if (hasLocation()) types |= ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
         }
         try {
-            ServiceCompat.startForeground(this, ID, notification(), types);
+            ServiceCompat.startForeground(this, ID, LiveNotice.build(this), types);
         } catch (RuntimeException e) {   // not allowed to start from here (Android 14/15 background rules)
             Log.w(TAG, "can't run in the foreground", e);
             stopLive();
@@ -157,6 +162,7 @@ public class MeowfeeLiveService extends Service {
         if (lm != null) lm.removeUpdates(gps);
         listening = false;
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        LiveNotice.post(this);   // the pets' notification stays if they're on
         if (pet == null) stopSelf();
     }
 
@@ -321,57 +327,11 @@ public class MeowfeeLiveService extends Service {
                 return;
             }
             main.post(this::syncPet);
-            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(ID, notification());
+            LiveNotice.post(this);
         } catch (Exception e) {
             Log.w(TAG, "tick failed", e);
         }
         bg.postDelayed(tickR, TICK);
-    }
-
-    private Notification notification() {
-        PendingIntent open = PendingIntent.getActivity(this, 20, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent off = PendingIntent.getService(this, 21, new Intent(this, MeowfeeLiveService.class).setAction(STOP),
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        JSONObject snap = Widgets.cached(this), p = snap == null ? null : snap.optJSONObject("partner");
-        String saved = Capture.prefs(this).getString("live_partner", "");
-        String name = p != null && !Widgets.s(p, "name").isEmpty() ? Widgets.s(p, "name") : saved.isEmpty() ? "Partner" : saved;
-        String title, line;
-        StringBuilder big = new StringBuilder();
-        if (snap == null) {
-            title = "💗 " + name;
-            line = "Connecting…";
-            big.append(line);
-        } else if (p == null) {
-            title = "💗 Meowfee";
-            line = "No partner linked yet";
-            big.append(line);
-        } else {
-            String status = Widgets.status(p), bat = Widgets.battery(p), speed = Widgets.speed(p), wx = Widgets.weather(p), place = Widgets.s(p, "place");
-            title = "💗 " + name + " · " + (status.startsWith("●") ? "🟢 Online" : status);
-            StringBuilder s = new StringBuilder();
-            for (String part : new String[] {bat.isEmpty() ? "" : "🔋 " + bat, speed.isEmpty() ? "" : (speed.equals("Still") ? "🧍 " : "🚗 ") + speed, wx})
-                if (!part.isEmpty()) s.append(s.length() > 0 ? "  ·  " : "").append(part);
-            line = s.length() > 0 ? s.toString() : place.isEmpty() ? status : "📍 " + place;
-            big.append(bat.isEmpty() ? "🔋 Battery hidden" : "🔋 Battery " + bat + (p.optBoolean("charging") ? " charging" : ""));
-            big.append("\n").append(speed.isEmpty() ? "📍 Location off" : (speed.equals("Still") ? "🧍 Not moving" : "🚗 " + speed));
-            if (!place.isEmpty()) big.append("\n📍 ").append(place);
-            if (!wx.isEmpty()) big.append("\n").append(wx).append(" there now");
-        }
-        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH)
-            .setSmallIcon(R.drawable.ic_stat_meowfee)
-            .setColor(0xFFF0679A)
-            .setContentTitle(title)
-            .setContentText(line)
-            .setStyle(new NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(big.toString()))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setContentIntent(open);
-        if (p != null) b.addAction(0, "💗 Send heart", Widgets.ping(this));
-        return b.addAction(0, "Turn off", off).build();
     }
 
     // ── the server ───────────────────────────────────────────────────────────
