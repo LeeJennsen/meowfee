@@ -95,7 +95,7 @@ public final class Widgets {
         }
     }
 
-    static String base(Context c) {
+    public static String base(Context c) {
         return Capture.prefs(c).getString("live_url", "https://app.meowfee.com");
     }
 
