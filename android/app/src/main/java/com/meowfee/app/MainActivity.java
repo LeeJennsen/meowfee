@@ -11,6 +11,11 @@ import android.webkit.URLUtil;
 import android.webkit.WebView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.ProcessLifecycleOwner;
+
 import com.getcapacitor.BridgeActivity;
 
 /**
@@ -18,12 +23,15 @@ import com.getcapacitor.BridgeActivity;
  * https://localhost. Meowfee's server is {@link AppWebViewClient#backend}.
  */
 public class MainActivity extends BridgeActivity {
+    private static boolean watching;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MeowfeeLivePlugin.class);
         registerPlugin(MeowfeePermsPlugin.class);
         super.onCreate(savedInstanceState);
         MeowfeeFirebaseService.channels(this);   // alarms, calls, messages, reminders
+        watchForeground();
         overLockScreen(getIntent());
         if (bridge == null || bridge.getWebView() == null) return;   // this phone has no WebView
         WebView web = bridge.getWebView();
@@ -56,6 +64,24 @@ public class MainActivity extends BridgeActivity {
             if (dm != null) {
                 dm.enqueue(req);
                 Toast.makeText(this, "Downloading " + name, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /** The screen pet comes out when Meowfee goes to the background, and hides when it's back. */
+    private void watchForeground() {
+        if (watching) return;
+        watching = true;
+        android.content.Context app = getApplicationContext();
+        ProcessLifecycleOwner.get().getLifecycle().addObserver(new DefaultLifecycleObserver() {
+            @Override
+            public void onStart(@NonNull LifecycleOwner o) {
+                MeowfeeLiveService.pet(app, false);
+            }
+
+            @Override
+            public void onStop(@NonNull LifecycleOwner o) {
+                if (Capture.shimejiOn(app) && ShimejiOverlay.allowed(app)) MeowfeeLiveService.pet(app, true);
             }
         });
     }

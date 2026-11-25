@@ -59,6 +59,8 @@ dependencies {
     implementation "com.google.firebase:firebase-messaging:$firebaseMessagingVersion"
     // Home-screen widgets refresh (widgets/Widgets.java)
     implementation "androidx.work:work-runtime:2.10.0"
+    // the screen pet comes out when the app goes to the background (MainActivity)
+    implementation "androidx.lifecycle:lifecycle-process:2.8.7"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

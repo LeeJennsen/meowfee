@@ -105,9 +105,35 @@ public class MeowfeeLivePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void canDrawOverlays(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("granted", ShimejiOverlay.allowed(getContext()));
+        call.resolve(r);
+    }
+
+    /** Android's "Display over other apps" page for Meowfee. */
+    @PluginMethod
+    public void requestOverlayPermission(PluginCall call) {
+        if (!ShimejiOverlay.allowed(getContext()))
+            getActivity().startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName())));
+        canDrawOverlays(call);
+    }
+
+    /** The screen pet on or off; it shows while Meowfee is in the background. */
+    @PluginMethod
+    public void setShimeji(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        Capture.setShimeji(getContext(), on);
+        if (!on) MeowfeeLiveService.pet(getContext(), false);
+        status(call);
+    }
+
+    @PluginMethod
     public void status(PluginCall call) {
         JSObject r = new JSObject();
         r.put("on", Capture.liveOn(getContext()));
+        r.put("shimeji", Capture.shimejiOn(getContext()));
+        r.put("overlay", ShimejiOverlay.allowed(getContext()));
         r.put("location", granted(Manifest.permission.ACCESS_FINE_LOCATION));
         r.put("background", Build.VERSION.SDK_INT < 29 || granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION));
         r.put("notifications", Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS));

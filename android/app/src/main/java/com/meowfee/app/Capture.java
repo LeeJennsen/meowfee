@@ -38,6 +38,15 @@ public final class Capture {
         return p.getBoolean("live_on", false) && p.getString("live_token", null) != null;
     }
 
+    /** The screen pet (ShimejiOverlay), shown while Meowfee is in the background. */
+    static void setShimeji(Context c, boolean on) {
+        prefs(c).edit().putBoolean("shimeji_on", on).apply();
+    }
+
+    static boolean shimejiOn(Context c) {
+        return prefs(c).getBoolean("shimeji_on", false);
+    }
+
     static void clear(Context c) {
         prefs(c).edit().remove("url").remove("token").apply();
     }

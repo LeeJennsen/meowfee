@@ -20,6 +20,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -42,14 +43,21 @@ import java.net.URL;
  * even when the app is closed, and keeps one ongoing notification on the shade and lock screen
  * with the partner's status from the widgets' snapshot (GET /api/widget/summary). Sharing switches stay the
  * server's call: what a person doesn't share is dropped there.
+ * It also hosts the screen pet (ShimejiOverlay) while Meowfee is in the background, on its own
+ * when live status is off (a visible overlay keeps the app in the foreground for Android).
  */
 public class MeowfeeLiveService extends Service {
-    private static final String TAG = "MeowfeeLive", CH = "live", STOP = "meowfee.live.stop";
+    private static final String TAG = "MeowfeeLive", CH = "live", STOP = "meowfee.live.stop",
+        PET_SHOW = "meowfee.pet.show", PET_HIDE = "meowfee.pet.hide";
     private static final int ID = 2;
     private static final long TICK = 60_000;
 
     private HandlerThread thread;
     private Handler bg;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private volatile ShimejiOverlay pet;
+    private volatile boolean running;
+    private static volatile boolean petUp;
     private LocationManager lm;
     private boolean moving = true, listening;
     private int still;
@@ -62,7 +70,18 @@ public class MeowfeeLiveService extends Service {
     }
 
     static void stop(Context c) {
-        c.stopService(new Intent(c, MeowfeeLiveService.class));
+        if (petUp) c.startService(new Intent(c, MeowfeeLiveService.class).setAction(STOP));
+        else c.stopService(new Intent(c, MeowfeeLiveService.class));
+    }
+
+    /** Shows or hides the screen pet (the app went to the background, or came back). */
+    static void pet(Context c, boolean show) {
+        if (!show && !petUp) return;
+        try {
+            c.startService(new Intent(c, MeowfeeLiveService.class).setAction(show ? PET_SHOW : PET_HIDE));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "pet not shown", e);
+        }
     }
 
     @Override
@@ -88,13 +107,15 @@ public class MeowfeeLiveService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && STOP.equals(intent.getAction())) {
-            Capture.setLive(this, false);
-            stopSelf();
-            return START_NOT_STICKY;
+        String act = intent == null ? null : intent.getAction();
+        if (PET_SHOW.equals(act) || PET_HIDE.equals(act)) {
+            if (PET_SHOW.equals(act)) showPet();
+            else hidePet();
+            return running ? START_STICKY : START_NOT_STICKY;
         }
-        if (!Capture.liveOn(this)) {
-            stopSelf();
+        if (STOP.equals(act)) Capture.setLive(this, false);
+        if (STOP.equals(act) || !Capture.liveOn(this)) {
+            stopLive();
             return START_NOT_STICKY;
         }
         int types = 0;
@@ -106,9 +127,10 @@ public class MeowfeeLiveService extends Service {
             ServiceCompat.startForeground(this, ID, notification(), types);
         } catch (RuntimeException e) {   // not allowed to start from here (Android 14/15 background rules)
             Log.w(TAG, "can't run in the foreground", e);
-            stopSelf();
+            stopLive();
             return START_NOT_STICKY;
         }
+        running = true;
         bg.post(() -> {
             listen();
             tick();   // one loop: a restart (the app saved a new session) just runs it now
@@ -118,6 +140,7 @@ public class MeowfeeLiveService extends Service {
 
     @Override
     public void onDestroy() {
+        hidePet();
         bg.removeCallbacksAndMessages(null);
         try {
             unregisterReceiver(screenRx);
@@ -126,6 +149,48 @@ public class MeowfeeLiveService extends Service {
         if (lm != null) lm.removeUpdates(gps);
         thread.quitSafely();
         super.onDestroy();
+    }
+
+    private void stopLive() {
+        running = false;
+        bg.removeCallbacks(tickR);
+        if (lm != null) lm.removeUpdates(gps);
+        listening = false;
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        if (pet == null) stopSelf();
+    }
+
+    // ── the screen pet ───────────────────────────────────────────────────────
+    private void showPet() {
+        if (pet == null && Capture.shimejiOn(this) && ShimejiOverlay.allowed(this)) {
+            pet = new ShimejiOverlay(this);
+            pet.show();
+            if (isScreenOn()) pet.resume();
+            else pet.pause();
+            bg.post(() -> {
+                if (!running) Widgets.sync(this);
+                main.post(this::syncPet);
+            });
+        }
+        petUp = pet != null;
+        if (!petUp && !running) stopSelf();
+    }
+
+    private void hidePet() {
+        if (pet != null) pet.hide();
+        pet = null;
+        petUp = false;
+        if (!running) stopSelf();
+    }
+
+    private void syncPet() {
+        ShimejiOverlay p = pet;
+        if (p != null) p.sync();
+    }
+
+    private boolean isScreenOn() {
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        return pm == null || pm.isInteractive();
     }
 
     @Nullable
@@ -139,6 +204,12 @@ public class MeowfeeLiveService extends Service {
         @Override
         public void onReceive(Context c, Intent i) {
             boolean on = !Intent.ACTION_SCREEN_OFF.equals(i.getAction());
+            ShimejiOverlay p = pet;
+            if (p != null) {
+                if (on) p.resume();
+                else p.pause();
+            }
+            if (!running) return;
             JSONObject d = obj("on", on, "at", System.currentTimeMillis() / 1000.0);
             bg.post(() -> post(obj("display", d)));
         }
@@ -149,7 +220,7 @@ public class MeowfeeLiveService extends Service {
         public void onReceive(Context c, Intent i) {
             int level = level(i);
             boolean charging = charging(i);
-            if (level == lastLevel && charging == lastCharging) return;
+            if (!running || (level == lastLevel && charging == lastCharging)) return;
             bg.post(() -> post(new JSONObject()));   // battery goes along with every post
         }
     };
@@ -237,9 +308,10 @@ public class MeowfeeLiveService extends Service {
             post(new JSONObject());
             if (Widgets.sync(this) == 401) {   // signed out or the session was revoked: stop quietly
                 Capture.setLive(this, false);
-                stopSelf();
+                stopLive();
                 return;
             }
+            main.post(this::syncPet);
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(ID, notification());
         } catch (Exception e) {
             Log.w(TAG, "tick failed", e);
@@ -316,7 +388,7 @@ public class MeowfeeLiveService extends Service {
             int code = c.getResponseCode();
             if (code == 401) {   // signed out or the session was revoked: stop quietly
                 Capture.setLive(this, false);
-                stopSelf();
+                stopLive();
                 return null;
             }
             if (code >= 400) return null;
