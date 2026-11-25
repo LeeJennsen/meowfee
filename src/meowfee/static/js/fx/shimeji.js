@@ -416,24 +416,33 @@ function syncPartnerCat() {
   }
   const online = !!store.live.partner?.online;
   if (!theirs) {
-    const c = catFor(store.partner, defaultCoat(store.partner));
-    theirs = new Cat({ id: "partner", ...c, entering: online, away: !online,
-      lines: [`${(store.partner?.display_name ?? "your partner")} is here!`, "♥", "hello~", ...(SAYS[c.species] || SAYS.cat)] });
-    if (online) theirs.say(`${(store.partner?.display_name ?? "your partner")}'s ${c.name}`, 2500);
+    const c = screenPets().theirs;
+    theirs = new Cat({ id: "partner", ...c, entering: online, away: !online });
+    if (online) theirs.say(`${c.owner}'s ${c.name}`, 2500);
     run();
   } else if (theirs.away === online) {
     theirs.setAway(!online);
   }
 }
 
+// The two pets, as both the app and the phone's screen (Android overlay, ShimejiOverlay.java) show them.
+export function screenPets() {
+  if (!store.me) return null;
+  const partner = store.partner?.display_name, owner = partner ?? "your partner";
+  const me = catFor(store.me, defaultCoat(store.me));
+  const out = { mine: { ...me, lines: [...(SAYS[me.species] || SAYS.cat), "♥", "feed me?", partner ? `miss ${partner}?` : "hi!", "pet me more"] } };
+  if (store.partner) {
+    const c = catFor(store.partner, defaultCoat(store.partner));
+    out.theirs = { ...c, owner, lines: [`${owner} is here!`, "♥", "hello~", ...(SAYS[c.species] || SAYS.cat)] };
+  }
+  return out;
+}
+
 export function startCats() {
   const s = fxGet();
   stopCats();
   if (!s.cats || s.level === "off" || !store.me) return;
-  const c = catFor(store.me, defaultCoat(store.me));
-  const partner = store.partner?.display_name;
-  mine = new Cat({ id: "me", ...c,
-    lines: [...(SAYS[c.species] || SAYS.cat), "♥", "feed me?", partner ? `miss ${partner}?` : "hi!", "pet me more"] });
+  mine = new Cat({ id: "me", ...screenPets().mine });
   syncPartnerCat();
   run();
 }

@@ -38,7 +38,7 @@ import { toolIcon } from "./icons.js";
 import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper, safeMedia } from "./layout.js";
 import { devicesCard } from "./devices.js";
 import { plugin } from "../core/native.js";
-import { syncLive } from "./native.js";
+import { syncLive, syncPets } from "./native.js";
 import { mediaPrefs, setMediaPrefs } from "./mediadock.js";
 import { setMyMusic, FX_EVENTS, anyRingTone } from "../fx/sound.js";
 import { uploadChatFile } from "../chat/media.js";
@@ -471,7 +471,6 @@ function lookPage(view) {
           systemReduced ? "Your phone asks apps to reduce motion, so Meowfee does too." : "Fewer animations and no moving effects.", (on) => setMotion(on), systemReduced),
         toggle(o.contrast === "more", "Stronger contrast", "Darker grey text and clearer lines.", (on) => themeSet({ contrast: on ? "more" : "normal" })))),
     effectsCard(view, again),
-    shimejiCard(),
     homeCard(view),
     h("div.card", h("h3", "💱 Money"),
       h("label.field", h("span", "Currency"), (() => {
@@ -603,40 +602,41 @@ export function passwordSheet() {
   ].filter(Boolean), async (d) => { const r = await patch("/api/me", d); store.account = r.account; toast(has ? "Password changed" : "Password set"); });
 }
 
-// Android app only: the pet walks along the bottom of the screen while Meowfee is in the background.
-function shimejiCard() {
+// Android app only: the same pets over other apps while Meowfee is in the background
+// (ShimejiOverlay.java). Needs Android's "Display over other apps".
+function overlayRow() {
   const L = plugin("MeowfeeLive");
   if (!L) return null;
-  const card = h("div.card");
-  const draw = (s) => {
-    const inp = h("input", { type: "checkbox", checked: !!s.shimeji && !!s.overlay, "aria-label": "Floating screen pet" });
-    inp.addEventListener("change", async () => {
-      try {
-        if (inp.checked && !(await L.canDrawOverlays()).granted) {
-          inp.checked = false;
-          toast("Allow “Display over other apps” for Meowfee, then come back", { ms: 6000 });
-          const back = async () => {
-            if (document.visibilityState !== "visible") return;
-            document.removeEventListener("visibilitychange", back);
-            if ((await L.canDrawOverlays()).granted) { draw(await L.setShimeji({ on: true })); toast("Your pet will come out when you leave Meowfee"); }
-          };
-          document.addEventListener("visibilitychange", back);
-          await L.requestOverlayPermission();
-          return;
-        }
-        draw(await L.setShimeji({ on: inp.checked }));
-        if (inp.checked) toast("Your pet will come out when you leave Meowfee");
-      } catch (e) { inp.checked = !inp.checked; fail(e); }
-    });
-    fill(card, h("h3", "🐾 Floating screen pet (Shimeji)"),
-      h("ul.list", h("li",
-        h("div.grow", h("b", "Pet on your phone's screen"), h("br"),
-          h("small", "While Meowfee is in the background your pet walks along the bottom of the screen and naps. Tap for hearts, double-tap to open Today, drag to carry it anywhere.")),
-        h("label.switch", inp, h("span")))),
-      s.shimeji && !s.overlay ? h("small.muted", "Needs “Display over other apps”: turn it on again to allow it.") : null);
+  const inp = h("input", { type: "checkbox", "aria-label": "Pets over other apps" });
+  const note = h("small.muted");
+  const row = h("li", { hidden: true },
+    h("span", { style: { fontSize: "1.5rem" } }, "📱"),
+    h("div.grow", h("b", "Pets over other apps"), h("br"),
+      h("small", "When you leave Meowfee, your pets stay on your phone's screen and do the same things"), h("br"), note),
+    h("label.switch", inp, h("span")));
+  const show = (s) => {
+    inp.checked = !!s.shimeji && !!s.overlay;
+    note.textContent = s.shimeji && !s.overlay ? "Needs “Display over other apps”: turn it on again to allow it." : "";
   };
-  L.status().then((s) => ("shimeji" in s ? draw(s) : card.remove())).catch(() => card.remove());
-  return card;
+  const on = async () => { syncPets(); show(await L.setShimeji({ on: true })); toast("Your pets will come out when you leave Meowfee"); };
+  inp.addEventListener("change", async () => {
+    try {
+      if (!inp.checked) return show(await L.setShimeji({ on: false }));
+      if ((await L.canDrawOverlays()).granted) return on();
+      inp.checked = false;
+      toast("Allow “Display over other apps” for Meowfee, then come back", { ms: 6000 });
+      const back = async () => {
+        if (document.visibilityState !== "visible") return;
+        document.removeEventListener("visibilitychange", back);
+        if ((await L.canDrawOverlays()).granted) on();
+      };
+      document.addEventListener("visibilitychange", back);
+      await L.requestOverlayPermission();
+    } catch (e) { inp.checked = !inp.checked; fail(e); }
+  });
+  // only on app builds that have it
+  L.status().then((s) => { if ("shimeji" in s) { row.hidden = false; show(s); } }).catch(() => {});
+  return row;
 }
 
 function effectsCard(view) {
@@ -661,6 +661,7 @@ function effectsCard(view) {
       h("span", { style: { fontSize: "1.5rem" } }, "🐈"),
       h("div.grow", h("b", "Pets on screen"), h("br"), h("small", "Drag to carry, flick to throw, tap to pet, hold for commands")),
       h("label.switch", cats, h("span"))),
+    overlayRow(),
     h("li",
       h("span", { style: { fontSize: "1.5rem" } }, "🎀"),
       h("div.grow", h("b", "Your pet"), h("br"),

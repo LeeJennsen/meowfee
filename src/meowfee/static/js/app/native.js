@@ -11,11 +11,14 @@
 //     to the phone (syncLive) so it can keep sending battery/GPS/screen and show the partner's
 //     status on the shade with the app closed; turned on in Settings → Sound & notifications
 //   · permissions: all four asked once after sign-in, again when a feature needs one (app/permissions)
+//   · screen pets (ShimejiOverlay): the same pets, theme, effects and sound are handed to the phone
+//     whenever Meowfee goes to the background, where they come out over other apps (Settings → Look)
 //   · notifications: the phone's FCM token goes to POST /api/push/fcm (chat/push), when they're on
 import { h, store } from "../core.js";
 import { isNative, plugin, backend, olderThan, BACKEND } from "../core/native.js";
 import { resumeNativePush } from "../chat/push.js";
 import { guardDevices } from "./permissions.js";
+import { screenPets } from "../fx/shimeji.js";
 
 let started = false;
 export function initNative() {
@@ -33,11 +36,21 @@ export function initNative() {
   links();
   resumeNativePush().catch(() => {});
   updates();
+  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && syncPets());
 }
 
 /** Tell the phone who is signed in (it reads the httpOnly session cookie itself); a no-op in a browser. */
 export function syncLive() {
   plugin("MeowfeeLive")?.configure({ url: BACKEND, partner: store.partner?.display_name || "" }).catch(() => {});
+  syncPets();
+}
+
+/** The screen pets over other apps: exactly the app's (looks, words, theme, effects, sound). */
+export function syncPets() {
+  const L = plugin("MeowfeeLive"), pets = screenPets();
+  if (!L || !pets) return;
+  const ls = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
+  L.setPets({ config: { pets, root: { ...document.documentElement.dataset }, fx: ls("meowfee.fx"), sound: ls("meowfee.sound") } }).catch(() => {});
 }
 
 // ── Back ───────────────────────────────────────────────────────────────────

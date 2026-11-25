@@ -1,368 +1,420 @@
 package com.meowfee.app;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
-import android.graphics.RectF;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.view.GestureDetector;
+import android.util.DisplayMetrics;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import androidx.annotation.NonNull;
+import androidx.webkit.WebViewAssetLoader;
 
 import com.meowfee.app.widgets.Widgets;
 
 import org.json.JSONObject;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.function.Consumer;
 
-/** The screen pet (Shimeji): a chibi cat that walks the bottom of the screen while Meowfee is in the background. */
-final class ShimejiOverlay extends View {
-    private enum S { WALK, IDLE, SLEEP, DRAG, FALL }
+/**
+ * The screen pets (Shimeji) over other apps while Meowfee is in the background: your pet and
+ * your partner's, the same as the in-app ones (fx/shimeji.js). Each pet is a small window drawn by
+ * the app's own pet code (static/pet-overlay.html: the same sprite, 3D model, bubbles, particles
+ * and voice); ShimejiCat is fx/shimeji.js's behaviour, moving the windows. Settings come from the
+ * web app (MeowfeeLivePlugin.setPets): the pets' looks, theme, effects and sound.
+ */
+final class ShimejiOverlay {
+    static final float W = 64, H = 56;
+    private static final String PAGE = "https://appassets.androidplatform.net/static/pet-overlay.html";
 
-    private final WindowManager wm;
-    private final WindowManager.LayoutParams lp;
-    private final Handler h = new Handler(Looper.getMainLooper());
-    private final Random rnd = new Random();
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path path = new Path();
-    private final List<float[]> hearts = new ArrayList<>();   // x, y, age
-    private final GestureDetector taps;
-    private final float dp, slop;
-    private final int size;
+    final Context ctx;
+    final WindowManager wm;
+    final Handler h = new Handler(Looper.getMainLooper());
+    final float dp;
+    final Floor f = new Floor();
+    ShimejiCat mine, theirs;
+    private final WebViewAssetLoader assets;
+    private boolean shown, running;
+    private long last, lastMeet;
+    private float lastW, lastH;
+    private View menu, laser;
 
-    private S s = S.IDLE;
-    private int dir = 1;
-    private float x, y, vy, t, phase, blink, bubble;
-    private float downX, downY, startX, startY;
-    private long last;
-    private boolean attached, running, dragging;
-    private String name = "Mochi", mood = "okay";
-    private int energy = 100;
+    static final class Floor {
+        float y, left, right, lw, rw, top, sw, sh;
+    }
 
     static boolean allowed(Context c) {
         return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c);
     }
 
     ShimejiOverlay(Context c) {
-        super(c);
+        ctx = c;
         wm = c.getSystemService(WindowManager.class);
         dp = c.getResources().getDisplayMetrics().density;
-        slop = ViewConfiguration.get(c).getScaledTouchSlop();
-        size = Math.round(96 * dp);
-        int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
-        lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP | Gravity.START;
-        line.setStyle(Paint.Style.STROKE);
-        line.setStrokeCap(Paint.Cap.ROUND);
-        line.setStrokeJoin(Paint.Join.ROUND);
-        line.setStrokeWidth(2.2f * dp);
-        line.setColor(0xFF5B4A42);
-        text.setTextAlign(Paint.Align.CENTER);
-        text.setTextSize(11 * dp);
-        text.setFakeBoldText(true);
-        taps = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onDown(MotionEvent e) { return true; }
-            @Override public boolean onSingleTapConfirmed(MotionEvent e) { love(); return true; }
-            @Override public boolean onDoubleTap(MotionEvent e) { open(); return true; }
-        });
-        sync();
+        assets = new WebViewAssetLoader.Builder().addPathHandler("/static/", this::file).build();
     }
 
     void show() {
-        if (attached || !allowed(getContext())) return;
-        Rect r = area();
-        x = r.left + rnd.nextInt(Math.max(1, r.width() - size));
-        y = r.bottom - size;
-        place();
-        try {
-            wm.addView(this, lp);
-            attached = true;
-            resume();
-        } catch (RuntimeException ignored) {}
+        if (shown || !allowed(ctx)) return;
+        shown = true;
+        JSONObject pets = cfg().optJSONObject("pets");
+        JSONObject m = pets == null ? null : pets.optJSONObject("mine"), t = pets == null ? null : pets.optJSONObject("theirs");
+        floor();
+        lastW = f.sw;
+        lastH = f.sh;
+        mine = new ShimejiCat(this, m != null ? m : fallback(), false, false);
+        if (t != null) theirs = new ShimejiCat(this, t, true, !partnerOnline());
+        resume();
     }
 
     void hide() {
         pause();
-        if (attached) try { wm.removeView(this); } catch (RuntimeException ignored) {}
-        attached = false;
+        closeMenu();
+        if (mine != null) mine.remove();
+        if (theirs != null) theirs.remove();
+        mine = theirs = null;
+        shown = false;
     }
 
     void pause() {
         running = false;
-        h.removeCallbacks(tick);
+        h.removeCallbacks(slow);
+        Choreographer.getInstance().removeFrameCallback(frame);
+        for (ShimejiCat c : cats()) c.web.onPause();
     }
 
     void resume() {
-        if (!attached || running) return;
+        if (!shown || running) return;
         running = true;
+        for (ShimejiCat c : cats()) c.web.onResume();
         last = SystemClock.uptimeMillis();
-        h.post(tick);
+        tick();
     }
 
-    /** Name and mood from the widgets' snapshot (GET /api/widget/summary). */
+    /** Your partner came online or went offline (the widgets' snapshot). */
     void sync() {
-        JSONObject snap = Widgets.cached(getContext()), p = snap == null ? null : snap.optJSONObject("pet");
-        if (p == null) return;
-        if (!Widgets.s(p, "name").isEmpty()) name = Widgets.s(p, "name");
-        if (!Widgets.s(p, "mood").isEmpty()) mood = Widgets.s(p, "mood");
-        energy = p.optInt("energy", energy);
+        if (theirs == null) return;
+        boolean online = partnerOnline();
+        if (theirs.away == online) theirs.setAway(!online);
     }
 
-    @Override
-    protected void onMeasure(int w, int hh) {
-        setMeasuredDimension(size, size);
+    ShimejiCat[] cats() {
+        return mine == null ? new ShimejiCat[0] : theirs == null ? new ShimejiCat[] {mine} : new ShimejiCat[] {mine, theirs};
     }
 
-    // ── behaviour ──────────────────────────────────────────────────────────
-    private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            if (!running) return;
-            long now = SystemClock.uptimeMillis();
-            step(Math.min(0.1f, (now - last) / 1000f));
-            last = now;
-            invalidate();
-            h.postDelayed(this, s == S.SLEEP && hearts.isEmpty() && bubble <= 0 ? 120 : 33);
+    ShimejiCat other(ShimejiCat c) {
+        return c == mine ? theirs : mine;
+    }
+
+    // ── the frame loop: every vsync while something moves, 5 a second while they sit ──
+    private final Choreographer.FrameCallback frame = n -> tick();
+    private final Runnable slow = this::tick;
+
+    void wake() {
+        if (!running) return;
+        h.removeCallbacks(slow);
+        Choreographer.getInstance().removeFrameCallback(frame);
+        Choreographer.getInstance().postFrameCallback(frame);
+    }
+
+    private void tick() {
+        if (!running) return;
+        long now = SystemClock.uptimeMillis();
+        float dt = Math.min(0.05f, (now - last) / 1000f);
+        last = now;
+        floor();
+        if (f.sw != lastW || f.sh != lastH) {   // turned: everyone falls to the new floor
+            lastW = f.sw;
+            lastH = f.sh;
+            for (ShimejiCat c : cats()) if (!"drag".equals(c.state)) c.set("fall");
         }
-    };
-
-    private void step(float dt) {
-        Rect r = area();
-        float floor = r.bottom - size;
-        phase += dt;
-        t -= dt;
-        bubble -= dt;
-        blink = blink > 0 ? blink - dt : rnd.nextFloat() < dt / 3 ? 0.15f : 0;
-        for (int i = hearts.size() - 1; i >= 0; i--) {
-            float[] o = hearts.get(i);
-            o[2] += dt;
-            o[1] -= 28 * dp * dt;
-            if (o[2] > 1.4f) hearts.remove(i);
+        boolean moving = false;
+        for (ShimejiCat c : cats()) {
+            try {
+                c.step(dt, now);
+            } catch (RuntimeException e) {
+                c.reset();
+            }
+            moving |= c.moving();
         }
-        switch (s) {
-            case DRAG:
-                return;
-            case FALL:
-                vy += 2600 * dp * dt;
-                y += vy * dt;
-                if (y >= floor) {
-                    y = floor;
-                    if (vy > 900 * dp) vy = -vy * 0.25f;   // one small bounce
-                    else next(S.IDLE, 1.5f);
-                }
-                break;
-            case WALK:
-                float speed = ("happy".equals(mood) ? 34 : energy < 30 ? 14 : 24) * dp;
-                x += dir * speed * dt;
-                if (x <= r.left || x >= r.right - size) dir = -dir;
-                y = floor;
-                if (t <= 0) pick();
-                break;
-            default:
-                y = floor;
-                if (t <= 0) pick();
-        }
-        x = Math.max(r.left, Math.min(r.right - size, x));
-        place();
+        meet(now);
+        if (moving) Choreographer.getInstance().postFrameCallback(frame);
+        else h.postDelayed(slow, 200);
     }
 
-    private void pick() {
-        boolean sleepy = energy < 30 || "sad".equals(mood);
-        float roll = rnd.nextFloat();
-        if (s != S.SLEEP && roll < (sleepy ? 0.35f : 0.12f)) next(S.SLEEP, 10 + rnd.nextInt(20));
-        else if (roll < 0.6f) {
-            if (rnd.nextBoolean()) dir = -dir;
-            next(S.WALK, 3 + rnd.nextInt(6));
-        } else next(S.IDLE, 2 + rnd.nextInt(4));
+    /** When the two pets meet on the floor, they nuzzle. */
+    private void meet(long t) {
+        ShimejiCat a = mine, b = theirs;
+        if (a == null || b == null || b.away || t - lastMeet < 25000 || a.flying() || b.flying() || Math.abs(a.x - b.x) >= 60) return;
+        lastMeet = t;
+        a.dir = b.x > a.x ? 1 : -1;
+        b.dir = -a.dir;
+        a.idle("happy", 2.5f);
+        b.idle("happy", 2.5f);
+        a.burst("heart", 24, 0.7f, 14, (a.x + b.x) / 2 + W / 2, a.y);
+        a.say("♥", 2200);
+        b.say("♥", 2200);
     }
 
-    private void next(S n, float secs) {
-        s = n;
-        t = secs;
-        vy = 0;
-    }
-
-    private void love() {
-        if (s == S.SLEEP) next(S.IDLE, 2);
-        float cx = size / 2f;
-        for (int i = 0; i < 5; i++) hearts.add(new float[] {cx + (rnd.nextFloat() - 0.5f) * 44 * dp, size * 0.45f + rnd.nextFloat() * 10 * dp, -i * 0.12f});
-        bubble = 1.8f;
-        resume();
-    }
-
-    private void open() {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(Widgets.base(getContext()) + "/#/today"))
-            .setClass(getContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        try { getContext().startActivity(i); } catch (RuntimeException ignored) {}
-    }
-
-    @Override
-    public boolean onTouchEvent(MotionEvent e) {
-        taps.onTouchEvent(e);
-        switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                downX = e.getRawX();
-                downY = e.getRawY();
-                startX = x;
-                startY = y;
-                dragging = false;
-                return true;
-            case MotionEvent.ACTION_MOVE:
-                float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
-                if (!dragging && Math.hypot(dx, dy) > slop) {
-                    dragging = true;
-                    next(S.DRAG, 0);
-                }
-                if (dragging) {
-                    x = startX + dx;
-                    y = startY + dy;
-                    place();
-                }
-                return true;
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
-                if (dragging) next(S.FALL, 0);
-                dragging = false;
-                return true;
-        }
-        return false;
-    }
-
-    private void place() {
-        lp.x = Math.round(x);
-        lp.y = Math.round(y);
-        if (attached) try { wm.updateViewLayout(this, lp); } catch (RuntimeException ignored) {}
-    }
-
-    /** The screen, less the status and navigation bars. */
-    private Rect area() {
+    /** The screen in dp, less the system bars: the floor is its bottom edge, the walls its sides. */
+    Floor floor() {
+        Rect r;
         if (Build.VERSION.SDK_INT >= 30) {
             android.view.WindowMetrics m = wm.getCurrentWindowMetrics();
             android.graphics.Insets in = m.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             Rect b = m.getBounds();
-            return new Rect(in.left, in.top, b.width() - in.right, b.height() - in.bottom);
-        }
-        android.util.DisplayMetrics d = getResources().getDisplayMetrics();
-        return new Rect(0, 0, d.widthPixels, d.heightPixels);
-    }
-
-    // ── drawing: a round cream cat, outlined, with blush ──────────────────────
-    @Override
-    protected void onDraw(Canvas c) {
-        float u = dp, cx = size / 2f, base = size - 4 * u;
-        boolean walk = s == S.WALK, sleep = s == S.SLEEP, held = s == S.DRAG || s == S.FALL;
-        float bob = walk ? (float) Math.abs(Math.sin(phase * 10)) * 2.5f * u : sleep ? (float) Math.sin(phase * 2) * 1.2f * u : 0;
-
-        c.save();
-        if (dir < 0) c.scale(-1, 1, cx, 0);
-        // tail
-        float wag = (float) Math.sin(phase * (sleep ? 1.5 : 5)) * 6 * u;
-        path.reset();
-        path.moveTo(cx - 16 * u, base - 12 * u);
-        path.quadTo(cx - 32 * u, base - 18 * u, cx - 28 * u + wag * 0.3f, base - 32 * u + wag);
-        line.setStrokeWidth(5.5f * u);
-        c.drawPath(path, line);
-        line.setStrokeWidth(3f * u);
-        line.setColor(0xFFFFF7EE);
-        c.drawPath(path, line);
-        line.setColor(0xFF5B4A42);
-        line.setStrokeWidth(2.2f * u);
-        // feet
-        float leg = walk ? (float) Math.sin(phase * 10) * 4 * u : held ? 4 * u : 0;
-        foot(c, cx - 9 * u + leg, base + (held ? 3 * u : 0));
-        foot(c, cx + 9 * u - leg, base + (held ? 3 * u : 0));
-        // body
-        RectF body = new RectF(cx - 20 * u, base - 26 * u - bob * 0.5f, cx + 20 * u, base);
-        blob(c, body, 0xFFFFF7EE);
-        // head
-        float hy = base - 34 * u - bob;
-        path.reset();
-        path.moveTo(cx - 21 * u, hy - 8 * u);
-        path.lineTo(cx - 17 * u, hy - 27 * u);
-        path.lineTo(cx - 5 * u, hy - 17 * u);
-        path.lineTo(cx + 5 * u, hy - 17 * u);
-        path.lineTo(cx + 17 * u, hy - 27 * u);
-        path.lineTo(cx + 21 * u, hy - 8 * u);
-        path.close();
-        fill.setColor(0xFFFFF7EE);
-        c.drawPath(path, fill);
-        c.drawPath(path, line);
-        blob(c, new RectF(cx - 25 * u, hy - 20 * u, cx + 25 * u, hy + 16 * u), 0xFFFFF7EE);
-        fill.setColor(0xFFF7B7C6);
-        c.drawCircle(cx - 13 * u, hy + 4 * u, 4 * u, fill);
-        c.drawCircle(cx + 13 * u, hy + 4 * u, 4 * u, fill);
-        // face
-        if (sleep || blink > 0) {
-            c.drawLine(cx - 12 * u, hy - 2 * u, cx - 6 * u, hy - 2 * u, line);
-            c.drawLine(cx + 6 * u, hy - 2 * u, cx + 12 * u, hy - 2 * u, line);
+            r = new Rect(in.left, in.top, b.width() - in.right, b.height() - in.bottom);
         } else {
-            fill.setColor(0xFF3D302A);
-            float er = held ? 3.2f * u : 2.6f * u;
-            c.drawCircle(cx - 9 * u, hy - 2 * u, er, fill);
-            c.drawCircle(cx + 9 * u, hy - 2 * u, er, fill);
+            DisplayMetrics d = ctx.getResources().getDisplayMetrics();
+            r = new Rect(0, 0, d.widthPixels, d.heightPixels);
         }
-        RectF m = new RectF();
-        m.set(cx - 4 * u, hy + 1 * u, cx, hy + 5 * u);
-        c.drawArc(m, 0, 180, false, line);
-        m.set(cx, hy + 1 * u, cx + 4 * u, hy + 5 * u);
-        c.drawArc(m, 0, 180, false, line);
-        c.restore();
+        f.lw = r.left / dp;
+        f.top = r.top / dp;
+        f.sw = r.right / dp;
+        f.sh = r.bottom / dp;
+        f.rw = f.sw - W;
+        f.y = f.sh - H - 4;
+        f.left = f.lw + 4;
+        f.right = f.sw - W - 4;
+        return f;
+    }
 
-        if (sleep) {
-            text.setColor(0xFF8A7A90);
-            float z = (phase % 2f) / 2f;
-            text.setAlpha((int) (255 * (1 - z)));
-            c.drawText("z", cx + 22 * u + z * 6 * u, hy - 20 * u - z * 14 * u, text);
-            text.setAlpha(255);
-        }
-        for (float[] o : hearts) {
-            if (o[2] < 0) continue;
-            fill.setColor(0xFFF0679A);
-            fill.setAlpha((int) (255 * Math.max(0, 1 - o[2] / 1.4f)));
-            heart(c, o[0], o[1], 6 * u);
-            fill.setAlpha(255);
-        }
-        if (bubble > 0) {
-            String msg = name + ("happy".equals(mood) ? " ♥" : "sad".equals(mood) ? " …" : " ♪");
-            float w = text.measureText(msg) / 2 + 6 * u, by = 12 * u;
-            fill.setColor(0xF2FFFFFF);
-            c.drawRoundRect(new RectF(cx - w, by - 11 * u, cx + w, by + 5 * u), 8 * u, 8 * u, fill);
-            text.setColor(0xFF5B4A42);
-            c.drawText(msg, cx, by, text);
+    // ── what the web app handed over (MeowfeeLivePlugin.setPets) ─────────────
+    JSONObject cfg() {
+        try {
+            return new JSONObject(Capture.prefs(ctx).getString("shimeji_cfg", "{}"));
+        } catch (Exception e) {
+            return new JSONObject();
         }
     }
 
-    private void blob(Canvas c, RectF r, int color) {
-        fill.setColor(color);
-        c.drawOval(r, fill);
-        c.drawOval(r, line);
+    private JSONObject fallback() {
+        JSONObject snap = Widgets.cached(ctx), p = snap == null ? null : snap.optJSONObject("pet");
+        String name = p == null || Widgets.s(p, "name").isEmpty() ? "Snow" : Widgets.s(p, "name");
+        try {
+            return new JSONObject().put("species", "cat").put("coat", "white").put("name", name)
+                .put("lines", new org.json.JSONArray(new String[] {"nya~", "mrrp?", "purrr…", "meow!", "♥", "feed me?", "hi!", "pet me more"}));
+        } catch (Exception e) {
+            return new JSONObject();
+        }
     }
 
-    private void foot(Canvas c, float fx, float fy) {
-        blob(c, new RectF(fx - 5 * dp, fy - 6 * dp, fx + 5 * dp, fy), 0xFFFFF7EE);
+    private boolean partnerOnline() {
+        JSONObject snap = Widgets.cached(ctx), p = snap == null ? null : snap.optJSONObject("partner");
+        return p != null && p.optBoolean("online");
     }
 
-    private void heart(Canvas c, float hx, float hy, float r) {
-        path.reset();
-        path.moveTo(hx, hy + r);
-        path.cubicTo(hx - 2 * r, hy - 0.2f * r, hx - 0.8f * r, hy - 1.6f * r, hx, hy - 0.5f * r);
-        path.cubicTo(hx + 0.8f * r, hy - 1.6f * r, hx + 2 * r, hy - 0.2f * r, hx, hy + r);
-        c.drawPath(path, fill);
+    /** The page's settings: the app's theme (html data-*), effects and sound, plus `extra`. */
+    String pageConfig(String key, JSONObject extra) {
+        JSONObject c = cfg(), out = new JSONObject();
+        try {
+            out.put("root", c.optJSONObject("root") == null ? new JSONObject() : c.optJSONObject("root"));
+            out.put("fx", c.optString("fx", ""));
+            out.put("sound", c.optString("sound", ""));
+            out.put(key, extra);
+        } catch (Exception ignored) {}
+        return out.toString();
+    }
+
+    // ── windows ──────────────────────────────────────────────────────────────
+    WindowManager.LayoutParams params(int w, int hh, int extraFlags) {
+        int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(w, hh, type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | extraFlags, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        return lp;
+    }
+
+    boolean add(View v, WindowManager.LayoutParams lp) {
+        try {
+            wm.addView(v, lp);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    void remove(View v) {
+        if (v == null) return;
+        try {
+            wm.removeView(v);
+        } catch (RuntimeException ignored) {}
+        if (v instanceof WebView) ((WebView) v).destroy();
+    }
+
+    /** A WebView showing static/pet-overlay.html with `config`; cmd(…) from the page goes to onCmd. */
+    @SuppressLint("SetJavaScriptEnabled")
+    WebView page(String config, Consumer<String> onCmd, Runnable onReady) {
+        WebView w = new WebView(ctx);
+        w.setBackgroundColor(Color.TRANSPARENT);
+        w.setVerticalScrollBarEnabled(false);
+        w.setHorizontalScrollBarEnabled(false);
+        w.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        w.addJavascriptInterface(new Bridge(config, onCmd, onReady), "Native");
+        w.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                return assets.shouldInterceptRequest(r.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return true;
+            }
+        });
+        w.loadUrl(PAGE);
+        return w;
+    }
+
+    final class Bridge {
+        private final String config;
+        private final Consumer<String> onCmd;
+        private final Runnable onReady;
+
+        Bridge(String config, Consumer<String> onCmd, Runnable onReady) {
+            this.config = config;
+            this.onCmd = onCmd;
+            this.onReady = onReady;
+        }
+
+        @JavascriptInterface
+        public String config() {
+            return config;
+        }
+
+        @JavascriptInterface
+        public void cmd(String c) {
+            if (onCmd != null) h.post(() -> onCmd.accept(c));
+        }
+
+        @JavascriptInterface
+        public void ready() {
+            if (onReady != null) h.post(onReady);
+        }
+    }
+
+    /** The app's web files: the over-the-air bundle in use, else the one inside the app. */
+    private WebResourceResponse file(@NonNull String path) {
+        String base = ctx.getSharedPreferences("CapWebViewSettings", Context.MODE_PRIVATE).getString("serverBasePath", null);
+        InputStream in;
+        try {
+            File f = base == null || base.isEmpty() ? null : new File(base, path);
+            in = f != null && f.isFile() ? new FileInputStream(f) : ctx.getAssets().open("public/" + path);
+        } catch (IOException e) {
+            return null;
+        }
+        String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
+        String mime;
+        switch (ext) {
+            case "html": mime = "text/html"; break;
+            case "js": case "mjs": mime = "text/javascript"; break;
+            case "css": mime = "text/css"; break;
+            case "json": mime = "application/json"; break;
+            case "svg": mime = "image/svg+xml"; break;
+            case "png": mime = "image/png"; break;
+            case "woff2": mime = "font/woff2"; break;
+            default:
+                String g = java.net.URLConnection.guessContentTypeFromName(path);
+                mime = g == null ? "application/octet-stream" : g;
+        }
+        return new WebResourceResponse(mime, mime.startsWith("text/") || mime.endsWith("json") ? "UTF-8" : null, in);
+    }
+
+    // ── hold a pet: its commands, as a sheet over the screen (the same as in the app) ──
+    void menu(ShimejiCat c) {
+        closeMenu();
+        ShimejiCat o = other(c);
+        JSONObject m = new JSONObject();
+        try {
+            m.put("name", c.name).put("other", o != null && !o.away).put("partner", c.partner);
+        } catch (Exception ignored) {}
+        WebView w = page(pageConfig("menu", m), cmd -> {
+            closeMenu();
+            if (!"close".equals(cmd)) c.command(cmd);
+        }, null);
+        if (add(w, params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, 0))) menu = w;
+        else w.destroy();
+    }
+
+    void closeMenu() {
+        View m = menu;
+        menu = null;
+        if (m != null) h.post(() -> remove(m));   // not from inside its own callback
+        endLaser();
+    }
+
+    // ── "Chase my finger": a red dot follows your finger for a while ─────────
+    void laser(ShimejiCat c, long ms) {
+        endLaser();
+        Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG), dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        glow.setColor(0x99FF3B5C);
+        dot.setColor(0xFFFF3B5C);
+        float[] at = {(c.x + W / 2 + 60) * dp, (f.y + H - 20) * dp};
+        c.chaseX = at[0] / dp;
+        View v = new View(ctx) {
+            @Override
+            protected void onDraw(Canvas cv) {
+                int[] loc = new int[2];
+                getLocationOnScreen(loc);
+                cv.drawCircle(at[0] - loc[0], at[1] - loc[1], 14 * dp, glow);
+                cv.drawCircle(at[0] - loc[0], at[1] - loc[1], 8 * dp, dot);
+            }
+
+            @SuppressLint("ClickableViewAccessibility")
+            @Override
+            public boolean onTouchEvent(MotionEvent e) {
+                at[0] = e.getRawX();
+                at[1] = e.getRawY();
+                c.chaseX = at[0] / dp;
+                invalidate();
+                return true;
+            }
+        };
+        if (add(v, params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, 0))) laser = v;
+        h.postDelayed(this::endLaser, ms);
+    }
+
+    private void endLaser() {
+        View v = laser;
+        laser = null;
+        remove(v);
+    }
+
+    void open(String hash) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(Widgets.base(ctx) + "/#/" + hash))
+            .setClass(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        try {
+            ctx.startActivity(i);
+        } catch (RuntimeException ignored) {}
     }
 }

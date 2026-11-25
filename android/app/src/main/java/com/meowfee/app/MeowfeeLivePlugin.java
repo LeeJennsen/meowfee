@@ -128,6 +128,14 @@ public class MeowfeeLivePlugin extends Plugin {
         status(call);
     }
 
+    /** The screen pets' looks, words, theme, effects and sound, as the app has them (fx/shimeji screenPets). */
+    @PluginMethod
+    public void setPets(PluginCall call) {
+        JSObject c = call.getObject("config");
+        if (c != null) Capture.prefs(getContext()).edit().putString("shimeji_cfg", c.toString()).apply();
+        call.resolve();
+    }
+
     @PluginMethod
     public void status(PluginCall call) {
         JSObject r = new JSObject();

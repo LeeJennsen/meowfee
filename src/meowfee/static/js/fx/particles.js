@@ -65,7 +65,7 @@ const SHAPES = { heart, petal, star, circle, confetti: rect };
 // ── state ───────────────────────────────────────────────────────────────────
 let back, bctx, front, fctx, W = 0, H = 0, ambient = [], live = [], stop = null;   // stop: ends the loop on the shared frame
 let tiltX = 0, tiltY = 0;
-let S = fxGet();
+let S = fxGet(), ambientOn = true;
 const finite = (...v) => v.every((x) => Number.isFinite(x));
 
 function resize() {
@@ -76,7 +76,7 @@ function resize() {
 
 function seedAmbient() {
   S = fxGet();
-  const n = S.level === "full" ? Math.round(Math.min(S.d3 === "lite" ? 28 : 46, (W * H) / 16000)) : 0;
+  const n = ambientOn && S.level === "full" ? Math.round(Math.min(S.d3 === "lite" ? 28 : 46, (W * H) / 16000)) : 0;
   const pink = css("--me") || "#f0679a", warm = css("--you") || "#e8a25e";
   ambient = Array.from({ length: n }, () => newAmbient(pink, warm, true));
 }
@@ -204,7 +204,8 @@ function wake() {
   if (!stop && (ambient.length || live.length)) stop = loop(frame, { onError: failed, yieldNav: true });
 }
 
-export function initParticles() {
+export function initParticles({ ambient = true } = {}) {
+  ambientOn = ambient;
   back = canvas("back"); front = canvas("front");
   bctx = back.getContext("2d"); fctx = front.getContext("2d");
   resize(); seedAmbient(); wake();

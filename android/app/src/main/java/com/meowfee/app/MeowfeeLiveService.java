@@ -167,16 +167,25 @@ public class MeowfeeLiveService extends Service {
             pet.show();
             if (isScreenOn()) pet.resume();
             else pet.pause();
-            bg.post(() -> {
-                if (!running) Widgets.sync(this);
-                main.post(this::syncPet);
-            });
+            bg.post(petSyncR);
         }
         petUp = pet != null;
         if (!petUp && !running) stopSelf();
     }
 
+    // Without the live service's minute tick, the partner's pet still wakes when they come online.
+    private final Runnable petSyncR = new Runnable() {
+        @Override
+        public void run() {
+            if (pet == null) return;
+            if (!running) Widgets.sync(MeowfeeLiveService.this);
+            main.post(MeowfeeLiveService.this::syncPet);
+            bg.postDelayed(this, 120_000);
+        }
+    };
+
     private void hidePet() {
+        bg.removeCallbacks(petSyncR);
         if (pet != null) pet.hide();
         pet = null;
         petUp = false;
