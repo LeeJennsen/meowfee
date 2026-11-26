@@ -96,29 +96,29 @@ main() {
 # meowfee.apk (the link that never changes) and latest.json (version, size, date, SHA-256), which
 # the site reads to show them. The two newest versions are kept.
 sync_apk() {
-  local dir=$1 rel tag version have apk tmp
+  local dir=$1 repo rel tag version have id name tmp
   mkdir -p "$dir"
-  rel=$(gh release view --json tagName,publishedAt,assets 2>/dev/null) || return 0   # no release yet
-  tag=$(jq -r .tagName <<<"$rel")
+  repo=$(gh repo view --json nameWithOwner -q .nameWithOwner) || { echo "sync_apk: can't read the repo name" >&2; return 1; }
+  # plain API calls: they work with any gh version
+  rel=$(gh api "repos/$repo/releases/latest" 2>/dev/null) || return 0   # no release yet
+  tag=$(jq -r .tag_name <<<"$rel")
   version=${tag#v}
-  apk=$(jq -r '[.assets[].name | select(endswith(".apk") and (contains("debug") | not))][0] // empty' <<<"$rel")
-  [[ -n $apk ]] || return 0
+  id=$(jq -r '[.assets[] | select((.name | endswith(".apk")) and (.name | contains("debug") | not))][0].id // empty' <<<"$rel")
+  [[ -n $id ]] || return 0
   have=$(jq -r '.version // empty' "$dir/latest.json" 2>/dev/null || true)
   [[ $have == "$version" && -f $dir/meowfee.apk ]] && return 0
-  tmp="$dir/.tmp"
-  rm -rf "$tmp"
-  gh release download "$tag" -p "$apk" -D "$tmp" || { rm -rf "$tmp"; return 1; }
-  [[ -s $tmp/$apk ]] || { rm -rf "$tmp"; return 1; }
+  tmp="$dir/.download.apk"
+  gh api -H "Accept: application/octet-stream" "repos/$repo/releases/assets/$id" >"$tmp" || { rm -f "$tmp"; echo "sync_apk: download of $tag failed" >&2; return 1; }
+  [[ -s $tmp ]] || { rm -f "$tmp"; return 1; }
   local size sha
-  size=$(stat -c %s "$tmp/$apk")
-  sha=$(sha256sum "$tmp/$apk" | cut -d' ' -f1)
-  cp "$tmp/$apk" "$dir/meowfee-$version.apk"
-  cp "$tmp/$apk" "$dir/.meowfee.apk.new" && mv -f "$dir/.meowfee.apk.new" "$dir/meowfee.apk"
+  size=$(stat -c %s "$tmp")
+  sha=$(sha256sum "$tmp" | cut -d' ' -f1)
+  cp "$tmp" "$dir/meowfee-$version.apk"
+  mv -f "$tmp" "$dir/meowfee.apk"
   jq -n --arg v "$version" --arg f "meowfee-$version.apk" --argjson s "$size" --arg h "$sha" \
-    --arg d "$(jq -r .publishedAt <<<"$rel")" \
+    --arg d "$(jq -r .published_at <<<"$rel")" \
     '{version: $v, file: $f, url: "/download/meowfee.apk", size: $s, sha256: $h, published: $d}' >"$dir/.latest.json.new"
   mv -f "$dir/.latest.json.new" "$dir/latest.json"
-  rm -rf "$tmp"
   { ls -1t "$dir"/meowfee-*.apk 2>/dev/null | tail -n +3 | xargs -r rm -f; } || true
   echo "website download: Android app $version"
 }
