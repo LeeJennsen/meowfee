@@ -27,6 +27,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./site:/srv/site:ro
+      - ./downloads:/srv/downloads:ro   # the Android app (scripts/autodeploy.sh keeps it current)
       - caddy_data:/data
       - caddy_config:/config
     deploy:

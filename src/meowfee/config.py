@@ -213,7 +213,7 @@ class Settings(BaseSettings):
         description="Oldest Android app version that still works (e.g. 1.20). Older apps ask to be updated",
     )
     native_download_url: str = Field(
-        default="https://play.google.com/store/apps/details?id=com.meowfee.app",
+        default="https://meowfee.com/download/meowfee.apk",
         validation_alias=AliasChoices("MEOWFEE_NATIVE_DOWNLOAD_URL", "NATIVE_DOWNLOAD_URL"),
         description="Where a too-old Android app sends people to get the new one (store page or release)",
     )

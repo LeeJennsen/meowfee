@@ -8,6 +8,8 @@
 #   3. fast-forwards, rebuilds and restarts with compose.small.yaml
 #   4. if the app isn't healthy within 4 minutes, goes back to the previous commit
 #      and remembers the bad one so it isn't retried
+# Every run also keeps the website's Android download current (sync_apk): when a newer GitHub
+# release exists, its APK goes to downloads/ (served at meowfee.com/download/meowfee.apk).
 #
 # Needs: gh logged in (gh auth login), docker, jq, flock. Never touches .env or data.
 # Logs: journalctl -u meowfee-autodeploy -n 50
@@ -28,6 +30,8 @@ main() {
   # One run at a time: a build can take longer than the 2-minute interval.
   exec 9>"$state_dir/autodeploy.lock"
   flock -n 9 || { echo "another run is still going; skipping"; return 0; }
+
+  sync_apk "$repo_dir/downloads" || echo "APK download update failed; trying again next run"
 
   git fetch -q origin master
   local current target
@@ -86,6 +90,37 @@ main() {
     echo "ROLLBACK ALSO UNHEALTHY: check by hand (docker compose -f compose.small.yaml logs app)"
   fi
   return 1
+}
+
+# The newest GitHub release's APK, for the website: downloads/meowfee-<version>.apk, a copy as
+# meowfee.apk (the link that never changes) and latest.json (version, size, date, SHA-256), which
+# the site reads to show them. The two newest versions are kept.
+sync_apk() {
+  local dir=$1 rel tag version have apk tmp
+  mkdir -p "$dir"
+  rel=$(gh release view --json tagName,publishedAt,assets 2>/dev/null) || return 0   # no release yet
+  tag=$(jq -r .tagName <<<"$rel")
+  version=${tag#v}
+  apk=$(jq -r '[.assets[].name | select(endswith(".apk") and (contains("debug") | not))][0] // empty' <<<"$rel")
+  [[ -n $apk ]] || return 0
+  have=$(jq -r '.version // empty' "$dir/latest.json" 2>/dev/null || true)
+  [[ $have == "$version" && -f $dir/meowfee.apk ]] && return 0
+  tmp="$dir/.tmp"
+  rm -rf "$tmp"
+  gh release download "$tag" -p "$apk" -D "$tmp" || { rm -rf "$tmp"; return 1; }
+  [[ -s $tmp/$apk ]] || { rm -rf "$tmp"; return 1; }
+  local size sha
+  size=$(stat -c %s "$tmp/$apk")
+  sha=$(sha256sum "$tmp/$apk" | cut -d' ' -f1)
+  cp "$tmp/$apk" "$dir/meowfee-$version.apk"
+  cp "$tmp/$apk" "$dir/.meowfee.apk.new" && mv -f "$dir/.meowfee.apk.new" "$dir/meowfee.apk"
+  jq -n --arg v "$version" --arg f "meowfee-$version.apk" --argjson s "$size" --arg h "$sha" \
+    --arg d "$(jq -r .publishedAt <<<"$rel")" \
+    '{version: $v, file: $f, url: "/download/meowfee.apk", size: $s, sha256: $h, published: $d}' >"$dir/.latest.json.new"
+  mv -f "$dir/.latest.json.new" "$dir/latest.json"
+  rm -rf "$tmp"
+  { ls -1t "$dir"/meowfee-*.apk 2>/dev/null | tail -n +3 | xargs -r rm -f; } || true
+  echo "website download: Android app $version"
 }
 
 # Build, start, and wait up to 4 minutes for the app's health check.

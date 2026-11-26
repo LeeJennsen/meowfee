@@ -86,7 +86,8 @@
       "url": "https://app.meowfee.com/",
       "applicationCategory": "LifestyleApplication",
       "applicationSubCategory": "Couple planner, daily tracker and personal finance",
-      "operatingSystem": "Web browser; installable PWA on Android, iOS, iPadOS, Windows, macOS and Linux",
+      "operatingSystem": "Android app; web browser (installable PWA on iOS, iPadOS, Windows, macOS and Linux)",
+      "downloadUrl": "https://meowfee.com/download/meowfee.apk",
       "browserRequirements": "Requires a modern browser with JavaScript enabled.",
       "availableOnDevice": "Phone, tablet, desktop",
       "inLanguage": ["en", "zh-Hans", "ms"],
@@ -336,6 +337,10 @@
   .checks { list-style: none; padding: 0; margin: 0; }
   .checks li { display: flex; gap: 16px; padding: 18px 0; border-top: 1px solid var(--rule); }
   .checks li:last-child { border-bottom: 1px solid var(--rule); }
+  .btn .icon { width: 20px; height: 20px; }
+  .apk-meta { margin: 12px 0 0; font-size: .9rem; }
+  .apk-steps { margin: 18px 0 0; padding-left: 1.2em; font-size: .95rem; }
+  .apk-steps li + li { margin-top: 6px; }
   .checks .icon { flex: none; width: 24px; height: 24px; color: var(--green); margin-top: 3px; }
   .checks b { display: block; }
   .checks span { color: var(--ink-soft); font-size: .95rem; }
@@ -432,6 +437,7 @@
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.7"/><path d="M4.5 20c1.2-3.8 4-5.5 7.5-5.5s6.3 1.7 7.5 5.5"/></symbol>
   <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5c1-3.2 3.3-4.8 6.2-4.8s5.2 1.6 6.2 4.8"/><circle cx="16.5" cy="7.5" r="2.7"/><path d="M15.8 13.3c2.7 0 4.6 1.4 5.4 4.2"/></symbol>
   <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="7" r="2"/><circle cx="7.5" cy="14.5" r="2"/><circle cx="16.5" cy="14.5" r="2"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16 9.7"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></symbol>
 </svg>
@@ -440,7 +446,7 @@
   <div class="wrap">
     <a class="brand" href="/" aria-label="Meowfee home"><img src="/icon.svg" alt="Meowfee cat logo" width="32" height="32">Meowfee</a>
     <nav aria-label="Main">
-      <a href="#pillars">Six pillars</a><a href="#solo-or-together">Solo or together</a><a href="#privacy">Privacy</a><a href="#faq">Questions</a>
+      <a href="#pillars">Six pillars</a><a href="#solo-or-together">Solo or together</a><a href="#android">Android app</a><a href="#privacy">Privacy</a><a href="#faq">Questions</a>
       <button class="theme-btn" type="button" id="theme" aria-label="Switch to dark mode" aria-pressed="false" title="Light / dark">
         <svg class="icon sun" aria-hidden="true"><use href="#i-sun"/></svg>
         <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -458,10 +464,10 @@
       <p class="lead">Meowfee brings your day, your conversations, your money, your health, your plans and your downtime into one quiet app. Log your whole day in one tap, share it with your partner, run personal and couple finances side by side, and keep a little cat companion along the way.</p>
       <div class="cta">
         <a class="btn primary" href="https://app.meowfee.com/">Open Meowfee for free</a>
-        <a class="btn ghost" href="#pillars">Explore the six pillars</a>
+        <a class="btn ghost" href="#android">Get the Android app</a>
       </div>
       <ul class="tags" aria-label="At a glance">
-        <li>Free, no ads</li><li>Works in any browser</li><li>Installable on phone &amp; desktop</li><li>English · 中文 · Melayu</li>
+        <li>Free, no ads</li><li>Works in any browser</li><li>Android app</li><li>Installable on phone &amp; desktop</li><li>English · 中文 · Melayu</li>
       </ul>
     </div>
 
@@ -724,6 +730,31 @@
     </div>
   </section>
 
+  <section id="android" aria-labelledby="android-h">
+    <div class="wrap privacy">
+      <div class="reveal">
+        <span class="eyebrow">Android app</span>
+        <h2 id="android-h">Get Meowfee for Android</h2>
+        <p class="soft">Everything in Meowfee, plus what only a phone app can do: home-screen widgets, your partner's live status on your notification bar, and your pets walking on your screen over other apps.</p>
+        <div class="cta">
+          <a class="btn primary" id="apk" href="/download/meowfee.apk" download><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Download for Android</a>
+        </div>
+        <p class="soft apk-meta" id="apk-meta">The newest version, always.</p>
+        <ol class="apk-steps soft">
+          <li>Download the file on your Android phone.</li>
+          <li>Open it. If asked, allow your browser to install apps.</li>
+          <li>Sign in with your Meowfee account. New versions are offered here as soon as they're out.</li>
+        </ol>
+      </div>
+      <ul class="checks reveal">
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><div><b>Home-screen widgets</b><span>Your partner, daily log, schedule, finance and pet, one tap away.</span></div></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><div><b>Always-on partner status</b><span>Their photo, how far apart you are, battery and weather, with a heart to send.</span></div></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><div><b>Pets on your screen</b><span>Your pets keep walking, napping and playing over your other apps.</span></div></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><div><b>Calls, messages and reminders</b><span>Ring and arrive like any phone app, even when Meowfee is closed.</span></div></li>
+      </ul>
+    </div>
+  </section>
+
   <section id="privacy" aria-labelledby="privacy-h">
     <div class="wrap privacy">
       <div class="reveal">
@@ -753,7 +784,7 @@
         <details><summary><h3>Does Meowfee handle both personal and couple finances?</h3></summary><p>Yes. Finance has budgets, accounts, bills and subscriptions, debts, goals, cash flow, envelopes, investments and reports. Switch between Everything, Mine, Ours and your partner's view, and hold a monthly Money date together.</p></details>
         <details><summary><h3>Do I need a partner to use Meowfee?</h3></summary><p>No. Every pillar works on your own, from the Daily Log and Finance to games against a bot. You can link a partner or invite friends into your circle later in Settings.</p></details>
         <details><summary><h3>Does Meowfee cost anything?</h3></summary><p>No. Meowfee is free, with no ads and no selling of data. Anyone can sign up for free.</p></details>
-        <details><summary><h3>How do I install Meowfee on my phone or computer?</h3></summary><p>Open app.meowfee.com in your browser. In Chrome or Edge, choose Install app. In Safari on iPhone or iPad, tap Share, then Add to Home Screen. It then opens like a normal app.</p></details>
+        <details><summary><h3>How do I install Meowfee on my phone or computer?</h3></summary><p>On Android, download the app from the Android app section above and open the file. Or open app.meowfee.com in your browser. In Chrome or Edge, choose Install app. In Safari on iPhone or iPad, tap Share, then Add to Home Screen. It then opens like a normal app.</p></details>
         <details><summary><h3>Which languages does Meowfee support?</h3></summary><p>English, Simplified Chinese (简体中文) and Bahasa Melayu.</p></details>
       </div>
     </div>
@@ -785,6 +816,14 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
   $("#y").textContent = new Date().getFullYear();
+
+  // the Android download: version, size and date of the newest release (scripts/autodeploy.sh)
+  fetch("/download/latest.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((a) => {
+    if (!a?.version) return;
+    const mb = (a.size / 1048576).toFixed(1), day = a.published ? new Date(a.published).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+    $("#apk-meta").textContent = `Version ${a.version} · ${mb} MB${day ? ` · ${day}` : ""}`;
+    $("#apk").setAttribute("aria-label", `Download Meowfee for Android, version ${a.version}`);
+  }).catch(() => {});
 
   // fade sections in as they come into view
   const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 }) : null;

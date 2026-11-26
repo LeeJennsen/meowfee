@@ -41,11 +41,23 @@ www.meowfee.com {
 	# the app moved to its own domain: its addresses here go there
 	@app path /api/* /ws /media/* /static/* /manifest.webmanifest /.well-known/assetlinks.json /hooks/*
 	redir @app https://{$MEOWFEE_DOMAIN}{uri} 308
-	root * /srv/site
-	file_server
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		Cache-Control "no-cache"
 		-Server
+	}
+	# The Android app: the newest release's APK (meowfee.apk) and latest.json, kept by scripts/autodeploy.sh
+	handle_path /download/* {
+		root * /srv/downloads
+		@apk path *.apk
+		header @apk Content-Type application/vnd.android.package-archive
+		header @apk Content-Disposition attachment
+		@hidden path /.*
+		respond @hidden 404
+		file_server
+	}
+	handle {
+		root * /srv/site
+		file_server
 	}
 }

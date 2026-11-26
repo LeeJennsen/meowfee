@@ -5,6 +5,12 @@ has a new commit **and every CI check on it passed**, it pulls, rebuilds and res
 (`compose.small.yaml`). If the new version isn't healthy within 4 minutes it goes back to the
 previous commit and skips the bad one until a newer commit arrives.
 
+Every run also keeps the website's Android download current: when GitHub has a newer release,
+its APK is fetched into `downloads/` and served at `https://meowfee.com/download/meowfee.apk`
+(the link never changes), with `latest.json` (version, size, date, SHA-256) for the site to show.
+So releasing is just pushing a `v*` tag; the site has the new APK about 2 minutes after the
+release build finishes.
+
 It never touches `.env` or your data. It refuses to deploy if tracked files were edited on the
 server, or if the server has commits that aren't on GitHub.
 
