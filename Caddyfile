@@ -43,7 +43,6 @@ www.meowfee.com {
 	redir @app https://{$MEOWFEE_DOMAIN}{uri} 308
 	header {
 		Strict-Transport-Security "max-age=31536000"
-		Cache-Control "no-cache"
 		-Server
 	}
 	# The Android app: the newest release's APK (meowfee.apk) and latest.json, kept by scripts/autodeploy.sh
@@ -59,6 +58,7 @@ www.meowfee.com {
 		file_server
 	}
 	handle {
+		header Cache-Control "no-cache"
 		root * /srv/site
 		file_server
 	}
