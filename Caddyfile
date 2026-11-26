@@ -49,6 +49,8 @@ www.meowfee.com {
 	# The Android app: the newest release's APK (meowfee.apk) and latest.json, kept by scripts/autodeploy.sh
 	handle_path /download/* {
 		root * /srv/downloads
+		# never stored by Cloudflare (it caches .apk by default): a new release shows at once
+		header Cache-Control "no-store"
 		@apk path *.apk
 		header @apk Content-Type application/vnd.android.package-archive
 		header @apk Content-Disposition attachment

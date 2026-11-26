@@ -823,6 +823,7 @@
     const mb = (a.size / 1048576).toFixed(1), day = a.published ? new Date(a.published).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
     $("#apk-meta").textContent = `Version ${a.version} · ${mb} MB${day ? ` · ${day}` : ""}`;
     $("#apk").setAttribute("aria-label", `Download Meowfee for Android, version ${a.version}`);
+    if (a.file) $("#apk").href = `/download/${a.file}`;   // a new address per version: no stale copy in any cache
   }).catch(() => {});
 
   // fade sections in as they come into view

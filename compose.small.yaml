@@ -13,6 +13,7 @@ services:
   caddy:
     <<: *restart
     image: caddy:2.10-alpine
+    command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     depends_on:
       app:
         condition: service_healthy

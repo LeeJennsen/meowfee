@@ -72,8 +72,12 @@ main() {
   fi
 
   echo "deploying ${current:0:7} -> $short: $(git log -1 --format=%s "$target")"
+  local caddy_changed=0
+  git diff --quiet "$current" "$target" -- Caddyfile || caddy_changed=1
   git merge -q --ff-only "$target"
   if up_and_healthy; then
+    # Caddy keeps the Caddyfile it started with (a mounted file is pinned): restart it for a new one
+    (( caddy_changed )) && { "${compose[@]}" restart caddy >/dev/null 2>&1 || echo "caddy restart failed"; }
     echo "$short is live"
     rm -f "$failed_file"
     docker image prune -f >/dev/null || true
