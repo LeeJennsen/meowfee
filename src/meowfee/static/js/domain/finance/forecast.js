@@ -152,8 +152,11 @@ export function makeForecast(engine, ctx) {
     const total = m.budget.reduce((t, b) => t + (b.amount || 0), 0);
     if (!(total > 0)) return null;
     const st = monthStats(m, monthKey(fromKey(ctx.today())), scope);
-    const spentToDate = [...cats].reduce((t, c) => t + (st.byCat[c] || 0), 0);
-    const spentToday = m.expense.filter((x) => isSpend(x) && txDay(x) === today && cats.has(x.cat || "Other")).reduce((t, x) => t + shareFor(x, scope), 0);
+    // (money moved into a pot linked to a budgeted category counts as that budget used)
+    const spentToDate = [...cats].reduce((t, c) => t + ((st.byBudget || st.byCat)[c] || 0), 0);
+    const potCat = new Map((m.goal || []).filter((g) => g.budget_cat && cats.has(g.budget_cat) && inView(g, scope)).map((g) => [g.id, g.budget_cat]));
+    const spentToday = m.expense.filter((x) => isSpend(x) && txDay(x) === today && cats.has(x.cat || "Other")).reduce((t, x) => t + shareFor(x, scope), 0)
+      + st.inMonth.filter((x) => x.type === "transfer" && potCat.has(x.goal) && txDay(x) === today).reduce((t, x) => t + amt(x), 0);
     const bills = m.recurring.filter((r) => isBill(r) && r.active !== false && cats.has(r.cat || "Other") && inView(r, scope))
       .map((r) => ({ type: "expense", amount: toBase(r.amount || 0, r.currency), every: r.every, next: r.next, until: r.until, active: true }));
     return { total, spentToDate, spentToday, bills };

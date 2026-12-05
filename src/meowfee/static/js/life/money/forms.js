@@ -296,6 +296,11 @@ export function goalForm(m, g = {}) {
       const c = h("button.chip" + (sharing === k ? ".on" : ""), { type: "button", disabled: !canShare, onclick: () => { sharing = k; shareRow.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); } }, l);
       return c;
     }));
+    // Count what goes into this pot toward a monthly budget (Budget vs. Actual, Safe-to-Spend).
+    const budgetCats = [...new Set([...(m.budget || []).map((b) => b.cat), ...categories(m, "expense").map((c) => c.name)])];
+    const budgetCat = h("select", { "aria-label": "Counts toward a monthly budget" },
+      h("option", { value: "", selected: !g.budget_cat }, "Not linked to a budget"),
+      budgetCats.map((c) => h("option", { value: c, selected: g.budget_cat === c }, (m.budget || []).some((b) => b.cat === c) ? `${c} (budgeted)` : c)));
     const linked = new Set(g.accounts || []), linkedH = new Set(g.holdings || []);
     // My own and joint money can count towards it.
     const accs = m.account.filter((a) => canEdit(a) && !a.archived && !isLiability(a));
@@ -307,6 +312,8 @@ export function goalForm(m, g = {}) {
       h("div.grid2", h("label.field", h("span", "By when"), deadline), h("label.field", h("span", "Already saved"), saved)),
       h("div.grid2", h("label.field", h("span", "Plan to add a month"), monthly), h("label.field", h("span", "Expected return % a year"), ret)),
       h("small.muted", "Return: 0 for cash, roughly 2–4 for savings accounts and deposits; higher for investments, which can also fall."),
+      h("label.field", h("span", "Count pot contributions toward a monthly budget"), budgetCat),
+      h("small.muted", "Money you move into this pot then shows in that category's Budget vs. Actual and Safe-to-Spend, as if spent from the budget."),
       accs.length || holds.length ? h("h3", "Money already set aside for it") : null,
       accs.length ? h("div.stack", accs.map((a) => check(linked, a.id, `${a.emoji || ACCOUNT_TYPES[a.type][0]} ${a.name} (${curOf(a)})`))) : null,
       holds.length ? h("div.stack", holds.map((x) => check(linkedH, x.id, x.name))) : null,
@@ -315,7 +322,7 @@ export function goalForm(m, g = {}) {
       h("button.btn.block", { onclick: async () => {
         if (!title.value.trim() || !(Number(target.value) > 0)) return toast("Add a name and a target");
         const out = { title: title.value.trim(), target: Number(target.value), currency: cur.value, saved: Number(saved.value) || 0, deadline: deadline.value || null,
-          expected_return: Number(ret.value) || 0, monthly: Number(monthly.value) || 0, emoji: emoji.value || "🎯", template: tpl, accounts: [...linked], holdings: [...linkedH], ...(canShare ? sharingFields(sharing) : {}) };
+          expected_return: Number(ret.value) || 0, monthly: Number(monthly.value) || 0, emoji: emoji.value || "🎯", template: tpl, budget_cat: budgetCat.value || null, accounts: [...linked], holdings: [...linkedH], ...(canShare ? sharingFields(sharing) : {}) };
         try { g.id ? await saveItem("goal", g.id, out) : await addItem("goal", out); close(); } catch (e) { fail(e); }
       } }, g.id ? "Save" : "Create goal"));
   });

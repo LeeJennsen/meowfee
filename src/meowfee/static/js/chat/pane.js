@@ -87,5 +87,6 @@ export function pinChat({ split = false, onResize, el = null } = {}) {
 
 /** Phone only: back to the list of chats. */
 export function backToChats() {
-  return backButton({ cls: "icon-btn chat-back", aria: "All chats", onclick: () => navigate("#/chat") });
+  // Back to Together's inbox (with its Chats · Rooms · Map · Community bar), not the bare list.
+  return backButton({ cls: "icon-btn chat-back", aria: "All chats", onclick: () => navigate("#/together") });
 }

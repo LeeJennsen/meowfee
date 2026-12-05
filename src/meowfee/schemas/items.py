@@ -133,6 +133,7 @@ class Goal(_Doc):
     template: Annotated[str, Field(max_length=20)] = ""  # house, car, wedding, education, retirement, …
     expected_return: Annotated[float, Field(ge=-50, le=50)] = 0  # %/year on money set aside
     monthly: Money = 0  # planned monthly contribution
+    budget_cat: Annotated[str, Field(max_length=60)] | None = None  # money moved in counts toward this budget
     accounts: Annotated[list[int], Field(max_length=20)] = []  # balances that count towards it
     holdings: Annotated[list[int], Field(max_length=50)] = []  # investments that count towards it
     done: bool = False

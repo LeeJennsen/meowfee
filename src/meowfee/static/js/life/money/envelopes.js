@@ -113,10 +113,16 @@ export function envelopes(m, state, draw, ctx) {
   const over = rows.filter((r) => r.available < -0.005);
 
   ctx?.setAction?.({ label: "New envelope", onclick: () => envelopeForm(m) });
-  if (!list.length) return card({},
+  // What this page is, and its tie to Budgets: pots linked to a category count in that budget.
+  const linkedPots = (m.goal || []).filter((g) => !g.done && g.budget_cat && inView(g));
+  const helper = h("div.k-helper.env-helper",
+    h("p", "Ring-fenced cash inside your wallets — linked pots sync with your monthly budget."),
+    h("div.row.wrap", h("a.btn.small.ghost", { href: "#/finance/plan" }, "Monthly budgets ›"), h("a.btn.small.ghost", { href: "#/finance/goals" }, "Savings pots ›")),
+    linkedPots.length ? h("small.muted", `Counting toward budgets: ${linkedPots.map((g) => `${g.emoji || "🐷"} ${g.title} → ${g.budget_cat}`).join(" · ")}`) : null);
+  if (!list.length) return h("div.envelopes", helper, card({},
     empty({ icon: "envelope", title: "Give every ringgit a job",
       text: "Envelopes split the money you have into jobs: rent, food, petrol, the kids, fun. Spending comes out of its envelope; whatever's left rolls into next month. When “ready to assign” is zero, every ringgit has a job.",
-      action: { label: "Start with suggested envelopes", icon: "sparkle", onclick: () => starter(m, draw) } }));
+      action: { label: "Start with suggested envelopes", icon: "sparkle", onclick: () => starter(m, draw) } })));
 
   const assign = (r) => {
     const inp = h("input.num", { type: "number", step: "any", value: r.assigned || "", placeholder: "0", inputmode: "decimal", "aria-label": `Assign to ${r.e.name}`, disabled: !canEdit(r.e) });
@@ -127,6 +133,7 @@ export function envelopes(m, state, draw, ctx) {
     return inp;
   };
   return h("div.envelopes",
+    helper,
     monthSwitch(key, (k) => { state.month = k; draw(); }),
     card({ cls: "rta." + (Math.abs(rta.ready) < 0.005 ? "zero" : rta.ready > 0 ? "pos" : "neg") },
       h("small.muted", `Ready to assign · ${viewLabel()}`),

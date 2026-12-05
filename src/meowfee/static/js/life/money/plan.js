@@ -64,8 +64,9 @@ export function allocationBars(m, st, pays) {
 }
 
 function budgetRow(m, b, st, prevSt) {
-  const spent = st.byCat[b.cat] || 0;
-  const carried = b.rollover ? Math.max(0, b.amount - (prevSt.byCat[b.cat] || 0)) : 0;
+  // spending in the category, plus money moved into savings pots linked to it
+  const spent = st.byBudget[b.cat] || 0;
+  const carried = b.rollover ? Math.max(0, b.amount - (prevSt.byBudget[b.cat] || 0)) : 0;
   const limit = b.amount + carried, used = limit ? spent / limit : 0;
   const isNow = st.key === monthKey();
   const day = new Date().getDate(), dim = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
@@ -149,9 +150,10 @@ export function plan(m, state, draw, ctx) {
       ] : h("p.muted", "Once you've tracked a month of spending and added your accounts, this shows how many months you could cover.")),
 
     card({ title: "Budgets", icon: "target", note: monthLabel(state.month, { month: "long" }), action: { label: "Suggest", icon: "sparkle", onclick: suggestBudgets } },
+      h("p.k-helper", "Monthly spending caps by category. ", h("a", { href: "#/finance/envelopes" }, "Savings pots & envelopes ›")),
       m.budget.length ? [
-        h("div.kpis.two", kpi("Budgeted", money(m.budget.reduce((s, b) => s + b.amount, 0))), kpi("Spent in budgets", money(m.budget.reduce((s, b) => s + (st.byCat[b.cat] || 0), 0)))),
-        ...m.budget.slice().sort((a, b) => ((st.byCat[b.cat] || 0) / b.amount) - ((st.byCat[a.cat] || 0) / a.amount)).map((b) => budgetRow(m, b, st, prev)),
+        h("div.kpis.two", kpi("Budgeted", money(m.budget.reduce((s, b) => s + b.amount, 0))), kpi("Spent in budgets", money(m.budget.reduce((s, b) => s + (st.byBudget[b.cat] || 0), 0)))),
+        ...m.budget.slice().sort((a, b) => ((st.byBudget[b.cat] || 0) / b.amount) - ((st.byBudget[a.cat] || 0) / a.amount)).map((b) => budgetRow(m, b, st, prev)),
       ] : empty({ icon: "target", text: "Set a monthly limit per category, or tap Suggest to start from what you usually spend.", action: { label: "Add budget", onclick: () => budgetForm(m) } })),
   );
 }

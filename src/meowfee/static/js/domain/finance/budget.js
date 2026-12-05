@@ -30,3 +30,29 @@ export function budgetLines(lines) {
   return lines.map((l) => ({ ...l, left: l.budget - l.spent, ratio: l.budget > 0 ? l.spent / l.budget : null, tone: budgetTone(l.spent, l.budget) }))
     .sort((a, b) => b.spent - a.spent || a.cat.localeCompare(b.cat));
 }
+
+/**
+ * Savings pots linked to a budget category: what was moved into them counts against that
+ * category's monthly budget (a "Holiday" pot filled from the Travel budget uses it up).
+ * Money taken back out of a pot gives the budget back. Unlinked pots don't touch budgets.
+ * @param {{ goal?: number, amount?: number, out?: boolean }[]} moves  this month's pot transfers (decimals)
+ * @param {{ id: number, budget_cat?: string | null }[]} pots
+ * @returns {Record<string, number>} category -> amount (decimals)
+ */
+export function potBudgetSpend(moves, pots) {
+  const catOf = new Map((pots || []).filter((p) => p && p.budget_cat).map((p) => [p.id, p.budget_cat]));
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const x of moves || []) {
+    const c = catOf.get(x.goal);
+    if (c) out[c] = (out[c] || 0) + (x.out ? -1 : 1) * (x.amount || 0);
+  }
+  return out;
+}
+
+/** Spending per category plus linked pot contributions: what budgets are measured against. */
+export function withPotSpend(/** @type {Record<string, number>} */ byCat, /** @type {Record<string, number>} */ pots) {
+  const out = { ...byCat };
+  for (const [c, v] of Object.entries(pots || {})) out[c] = Math.max(0, (out[c] || 0) + v);
+  return out;
+}

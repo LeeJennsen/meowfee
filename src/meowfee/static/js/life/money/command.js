@@ -44,7 +44,7 @@ function inputs(m, state) {
   const budgetTotal = (m.budget || []).reduce((t, b) => t + (b.amount || 0), 0);
   const st = monthStats(m, monthKey(), scope);
   const budgeted = new Set((m.budget || []).map((b) => b.cat));
-  const spent = [...budgeted].reduce((t, c) => t + (st.byCat[c] || 0), 0);
+  const spent = [...budgeted].reduce((t, c) => t + (st.byBudget[c] || 0), 0);   // (linked pots count too)
   return {
     currency: fx.base, today: dayKey(), masked: amountsHidden(), wallet: state.wallet ?? null, wallets, pots,
     pace: s.accounts.length || s.budget ? s.pace : null,
@@ -67,7 +67,8 @@ function monthInputs(m, state, c) {
     balance: chosen ? (chosen.liability ? -Math.abs(chosen.baseBalance) : chosen.baseBalance)
       : c.wallets.reduce((t, x) => t + (x.liability ? -Math.abs(x.baseBalance) : x.baseBalance), 0),
     netWorth: nw ? nw.net : null, income: st.income, spent: st.spent,
-    budgets: (m.budget || []).map((b) => ({ cat: b.cat, amount: b.amount || 0 })), byCat: st.byCat,
+    // Budget vs. Actual measures each budget against spending plus money moved into pots linked to it.
+    budgets: (m.budget || []).map((b) => ({ cat: b.cat, amount: b.amount || 0 })), byCat: st.byBudget,
   };
 }
 

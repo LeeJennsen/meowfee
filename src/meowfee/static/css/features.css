@@ -566,6 +566,18 @@ table.slip tr.net-row td { color: var(--good); font-size: 1.05rem; border-bottom
 table.slip tr.head td { font-weight: var(--fw-bold); color: var(--ink-soft); font-size: .8rem; }
 table.slip.report td:not(:first-child) { text-align: right; }
 .relief .grow { min-width: 0; }
+/* Tax reliefs: the title and its notes take the row (1–2 lines across), the tick box, number
+   or amount beside them stays compact; a full-width input never squeezes the text to a column. */
+.list > li.relief { align-items: center; }
+.relief > .grow { flex: 1 1 auto; min-width: 0; white-space: normal; word-break: normal; overflow-wrap: break-word; }
+.relief > input[type="checkbox"] { flex: none; width: 24px; height: 24px; margin: 0 10px; }
+.relief > input.num { flex: none; width: 104px; }
+.relief > b { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {   /* a phone: the amount goes under the title, which then reads across the card */
+  .list > li.relief:has(> input.num) { flex-wrap: wrap; row-gap: var(--sp-2); }
+  .relief:has(> input.num) > .grow { flex-basis: 100%; }
+  .relief > input.num { margin-left: auto; }
+}
 input.num { width: 104px; text-align: right; flex: none; }
 .sim-out { margin-top: 10px; }
 .card input[type=range] { flex: 1; accent-color: var(--me); }
@@ -4059,6 +4071,11 @@ button.c-rsum { border: 0; background: none; padding: 2px 4px; margin-left: -4px
 .bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent-positive); transition: width 280ms var(--ease-pill); }
 .bar.warn > i { background: var(--accent-warning); } .bar.bad > i { background: var(--accent-danger); }
 .cmd { display: grid; gap: var(--sp-4); }
+/* One-line "what this page is" under a Plan heading, with a link to its sibling. */
+.k-helper { margin: 0 0 var(--sp-3); color: var(--ink-secondary); font-size: var(--fs-caption); line-height: 1.4; }
+.k-helper a { color: var(--accent-brand); font-weight: var(--fw-medium); white-space: nowrap; }
+.env-helper { display: grid; gap: var(--sp-2); padding: var(--card-pad); border-radius: var(--radius-card); background: var(--bg-surface); border: 1px solid var(--border-hairline); }
+.env-helper p { margin: 0; color: var(--ink-primary); font-size: var(--fs-body); }
 .cmd-hero { display: grid; gap: 2px; padding: var(--sp-2) 0; }
 .cmd-hero-top { display: flex; align-items: center; justify-content: space-between; color: var(--ink-secondary); }
 .cmd-eye { width: 40px; height: 40px; color: var(--ink-secondary); }
