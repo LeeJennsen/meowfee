@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- same as theme_color / background_color in static/manifest.webmanifest -->
+    <!-- brand: the accent; background: same as theme_color / background_color in static/manifest.webmanifest -->
     <color name="brand">#F0679A</color>
-    <color name="background">#FFF6F8</color>
+    <!-- the page itself (Kinari, tokens.css - -bg-canvas): launch screen and window behind the app -->
+    <color name="background">#F6F3EC</color>
     <color name="colorPrimary">#F0679A</color>
     <color name="colorPrimaryDark">#F0679A</color>
     <color name="colorAccent">#F0679A</color>

@@ -15,12 +15,16 @@
         <item name="android:windowBackground">@color/background</item>
     </style>
 
-    <!-- While it starts: Meowfee's paper colour and the cat. -->
+    <!-- While it starts: one splash only. The system splash (Android 12+, and the compat one
+         before) shows the cat mug on the page colour, with no icon tile; MainActivity keeps it
+         up until the web page has drawn, then hands over to the same colour (no second,
+         white splash). -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/background</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/background</item>
+        <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
-        <item name="android:background">@drawable/splash</item>
     </style>
     <!-- Home-screen widgets (layout/widget_*.xml): colours in values(-night)/widget_colors.xml -->
     <style name="WidgetCard">

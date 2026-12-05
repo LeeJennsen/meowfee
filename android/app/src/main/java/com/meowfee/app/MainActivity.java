@@ -6,12 +6,14 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
 import android.webkit.CookieManager;
 import android.webkit.URLUtil;
 import android.webkit.WebView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.core.splashscreen.SplashScreen;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ProcessLifecycleOwner;
@@ -24,9 +26,17 @@ import com.getcapacitor.BridgeActivity;
  */
 public class MainActivity extends BridgeActivity {
     private static boolean watching;
+    /** The longest the launch screen waits for the page (a slow phone still gets in). */
+    private static final long SPLASH_MAX_MS = 2500;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // One launch screen: the system splash (cat mug on the page colour) stays until the web
+        // page has drawn, then the app appears on the same colour. No second, white splash.
+        SplashScreen splash = SplashScreen.installSplashScreen(this);
+        long started = SystemClock.uptimeMillis();
+        splash.setKeepOnScreenCondition(() -> SystemClock.uptimeMillis() - started < SPLASH_MAX_MS
+                && bridge != null && bridge.getWebView() != null && bridge.getWebView().getProgress() < 100);
         registerPlugin(MeowfeeLivePlugin.class);
         registerPlugin(MeowfeePermsPlugin.class);
         super.onCreate(savedInstanceState);

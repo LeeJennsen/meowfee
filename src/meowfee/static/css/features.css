@@ -4011,6 +4011,7 @@ button.c-rsum { border: 0; background: none; padding: 2px 4px; margin-left: -4px
 /* the Home top bar carries the mark beside the name */
 /* ── loading splash (index.html), replaced when the app draws ─────────────── */
 .splash { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--paper); color: var(--ink); }
+[data-native] .splash > * { visibility: hidden; }   /* the Android launch screen showed the mug already */
 .splash-mark { width: 96px; height: 96px; border-radius: 27px; border: 1px solid var(--rule); }
 .splash-word { font: var(--fw-medium) clamp(2rem, 9vw, 2.6rem)/1.1 var(--display); letter-spacing: .04em; }
 .splash-word em { font-style: normal; color: var(--me-strong); }
