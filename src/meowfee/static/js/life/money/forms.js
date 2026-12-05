@@ -1,5 +1,6 @@
 // life/money/forms — every add/edit sheet for money.
 import { h, store, toast, fail, sheet, formSheet, confirmBox, addItem, saveItem, removeItem, dayKey, dateLabel, burst, money } from "../../core.js";
+import { services } from "../../application/services.js";
 import { mine } from "../common.js";
 import { rulesSheet } from "./rules.js";
 import { segmented, kicon, glyph } from "../../ui/kit.js";
@@ -164,7 +165,8 @@ export function transactionForm(m, x = {}, preset = {}) {
     }
     if (x.id) await saveItem("expense", x.id, out);
     else {
-      await addItem("expense", out);
+      const { type: tt, amount, currency, date, account, to_account, cat, title, split, tags, ...extra } = out;
+      await services.finance.recordTransaction({ type: tt, amount, currency, date, wallet: account, toWallet: to_account, category: cat, title, split, tags, extra });
       if (out.goal) burst("🐷", 8);
     }
     if (note) toast(note);

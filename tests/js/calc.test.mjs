@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const C = await import(new URL("../../src/meowfee/static/js/life/calcmath.js", import.meta.url).href);
+const C = await import(new URL("../../src/meowfee/static/js/domain/calc/calcmath.js", import.meta.url).href);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
 const throws = (f) => assert.throws(f, C.CalcError);
 

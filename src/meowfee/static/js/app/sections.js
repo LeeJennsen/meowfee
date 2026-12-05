@@ -1,5 +1,5 @@
 // app/sections — which main section each tool lives in, and where old addresses go.
-// Pure (no DOM, no imports) so tests/js can run it.
+// Pure (no DOM), so tests/js can run it.
 //
 // Main sections: Today · Together · Finance · Wellbeing · Plans & Memories · Play.
 // Every tool has one address: #/<section>/<tool>[/<page>…]. Tools used to live under
@@ -59,12 +59,6 @@ function mergedRedirect(h) {
   return `${toolPath(m[2])}${m[3] || ""}`;
 }
 
-/** Sidebar groups saved before the new layout ("life", "pet") → their new sections. */
-export function migrateOpenGroups(list) {
-  if (!Array.isArray(list)) return [];
-  const out = new Set();
-  for (const k of list) {
-    if (k === "life") { out.add("wellbeing"); out.add("plans"); } else if (k === "pet") out.add("play"); else out.add(k);
-  }
-  return [...out];
-}
+// Sidebar groups saved before the new layout ("life", "pet") → their new sections: one
+// version, kept with the settings migrations.
+export { migrateOpenGroups } from "../domain/prefs/migrations.js";

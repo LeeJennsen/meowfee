@@ -3,7 +3,8 @@
 // maybank", "rm20 kopi yesterday", "1.2k rent". Meowfee shows what it understood
 // before saving, and "More details" opens the full form already filled in.
 // A receipt photo can fill it too (when the server can read receipts).
-import { h, api, store, sheet, money, addItem, toast, fail, dayKey, dateLabel } from "../../core.js";
+import { h, api, store, sheet, money, toast, fail, dayKey, dateLabel } from "../../core.js";
+import { services } from "../../application/services.js";
 import { mine } from "../common.js";
 import { categories, cfgOf, fx, curOf, canEdit, isLiability } from "./shared.js";
 import { transactionForm } from "./forms.js";
@@ -130,7 +131,11 @@ export function quickAdd(m) {
         date: parsed.date, account: parsed.account, to_account: parsed.to_account, split: parsed.type === "expense" ? parsed.split : "mine", tags: [], fields: {} };
       out.private = false;
       if (out.type === "transfer" && out.account === out.to_account) return toast("Pick two different accounts");
-      try { await addItem("expense", out); toast(`Added ${money(out.amount, out.currency)} · ${out.cat}`); close(); } catch (e) { fail(e); }
+      try {
+        await services.finance.recordTransaction({ type: out.type, amount: out.amount, currency: out.currency || fx.base, date: out.date, wallet: out.account,
+          toWallet: out.to_account, category: out.cat, title: out.title, split: out.split, extra: { private: false, fields: {} } });
+        toast(`Added ${money(out.amount, out.currency)} · ${out.cat}`); close();
+      } catch (e) { fail(e); }
     };
     input.addEventListener("input", show);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });

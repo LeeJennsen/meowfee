@@ -42,6 +42,7 @@ import { single } from "./solo.js";
 import { upTarget } from "./nav.js";
 import { redirectOf, topOf, migrateOpenGroups } from "./sections.js";
 import { renderTogether, playTop, openProfileMenu } from "./hubs.js";
+import { services } from "../application/services.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 // The main sections. Each opens into its tools in the menu (see SUBS).
@@ -104,6 +105,7 @@ export function startApp() {
     setTimeout(askOnce, 1200);   // the Android app: notifications, location, camera, mic (once)
     initMediaDock();
     initOffline();   // a quiet bar while the connection is gone
+    services.sync?.start();   // saves made while offline go out now
     initCommunity();
     initUpdates();
     initSeasons();   // holiday themes (Christmas, CNY, Raya, Deepavali…)

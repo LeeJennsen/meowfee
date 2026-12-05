@@ -4,20 +4,14 @@
 // and "can I afford this?". One engine, used by Overview and Cash flow.
 import { h, store, money, sheet, fromKey, dayKey, dateLabel, daysBetween } from "../../core.js";
 import { mine } from "../common.js";
-import { accountBalance, curOf, toBase, convert, fx, isLiquid, isLiability, inView, view, earnedByMe, setAsideAmount, paydayOf, txDay, amt, isSpend, cfgOf, kpi, debtOwed, ACCOUNT_TYPES, accountIcon } from "./shared.js";
+import { accountBalance, curOf, toBase, convert, fx, isLiquid, isLiability, inView, view, earnedByMe, setAsideAmount, paydayOf, txDay, amt, isSpend, cfgOf, kpi, debtOwed, ACCOUNT_TYPES, accountIcon, monthStats, monthKey, shareFor, isBill } from "./shared.js";
 import { card, kicon, glyph, button, empty } from "../../ui/kit.js";
+import { addPeriod } from "../../domain/finance/recurring.js";
+import { services } from "../../application/services.js";
 
 export const HORIZON = 60;
-const MONTHS = { monthly: 1, quarterly: 3, yearly: 12 };
-
 // The next date in a schedule, keeping the day of the month (31st -> 30th -> 31st).
-function step(key, every, anchor) {
-  const d = fromKey(key);
-  if (every === "weekly") { d.setDate(d.getDate() + 7); return dayKey(d); }
-  const t = new Date(d.getFullYear(), d.getMonth() + (MONTHS[every] || 1), 1);
-  t.setDate(Math.min(anchor || d.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate()));
-  return dayKey(t);
-}
+const step = (key, every, anchor) => addPeriod(key, every, anchor);
 // Dates a repeating item happens on from today to `end`. Anything already due
 // (waiting to be confirmed, delayed, or about to post) is expected today, or
 // on the day it was delayed to.
@@ -144,31 +138,54 @@ export function safeToSpend(m, scope = view.scope, extra = 0) {
   const free = balance - committed - buffer - extra;
   const daily = free / days;
   const dailyStart = (free + spentToday) / days;
-  return { balance, committed, buffer, free, days, daily, dailyStart, spentToday, leftToday: dailyStart - spentToday, until, pay, lines, accounts: spendable, cards };
+  // The pace to show: budget pace when there's a monthly budget, this payday pace otherwise
+  // (application/finance/getSafeToSpend.js does the maths, in whole sen/cents).
+  const budget = budgetInputs(m, scope, today);
+  const pace = services.finance.getSafeToSpend({ currency: fx.base, today, budget,
+    payday: { balance, committed, buffer, extra, spentToday, days } });
+  return { balance, committed, buffer, free, days, daily, dailyStart, spentToday, leftToday: dailyStart - spentToday, until, pay, lines, accounts: spendable, cards, pace, budget };
+}
+
+// Budget pace inputs: the month's category budgets, what's been spent in those categories,
+// and repeating bills in them still to come. null when no budget is set.
+function budgetInputs(m, scope, today) {
+  const cats = new Set(m.budget.map((b) => b.cat));
+  const total = m.budget.reduce((t, b) => t + (b.amount || 0), 0);
+  if (!(total > 0)) return null;
+  const st = monthStats(m, monthKey(), scope);
+  const spentToDate = [...cats].reduce((t, c) => t + (st.byCat[c] || 0), 0);
+  const spentToday = m.expense.filter((x) => isSpend(x) && txDay(x) === today && cats.has(x.cat || "Other")).reduce((t, x) => t + shareFor(x, scope), 0);
+  const bills = m.recurring.filter((r) => isBill(r) && r.active !== false && cats.has(r.cat || "Other") && inView(r, scope))
+    .map((r) => ({ type: "expense", amount: toBase(r.amount || 0, r.currency), every: r.every, next: r.next, until: r.until, active: true }));
+  return { total, spentToDate, spentToday, bills };
 }
 
 // The card at the top of Overview.
 export function safeCard(m, ctx, scope = view.scope) {
   const s = safeToSpend(m, scope);
-  if (!s.accounts.length) return null;
-  const tone = s.free < 0 ? "bad" : s.leftToday < 0 ? "warn" : "good";
+  if (!s.accounts.length && !s.budget) return null;
+  const p = s.pace, byBudget = p.mode === "budget";
+  const tone = p.tone;
   const who = { all: store.partner ? "you two" : "you", me: "you", ours: "the shared accounts", partner: store.partner?.display_name || "your partner" }[scope];
   return h("section.card.safe-card." + tone,
     h("div.row.between",
       h("div", h("small.muted", `Safe to spend · ${who}`),
-        h("div.safe-big", s.free < 0 ? "RM 0" : money(Math.max(0, s.dailyStart)), h("small", " a day")),
-        h("small.muted", s.pay ? `until ${s.pay.title} on ${dateLabel(s.until)} (${s.days} day${s.days > 1 ? "s" : ""})` : `until the end of the month (${s.days} days)`)),
+        h("div.safe-big", p.text.daily, h("small", " a day")),
+        h("small.muted", byBudget ? p.text.period : s.pay ? `until ${s.pay.title} on ${dateLabel(s.until)} (${s.days} day${s.days > 1 ? "s" : ""})` : `until the end of the month (${s.days} days)`)),
       h("div.safe-today",
         h("small.muted", "Left today"),
-        h("b." + (s.leftToday < 0 ? "out" : "in"), s.free < 0 ? "—" : `${s.leftToday < 0 ? "−" : ""}${money(Math.abs(s.leftToday))}`),
-        s.spentToday ? h("small.muted", `spent ${money(s.spentToday)}`) : null)),
-    s.free < 0 ? h("p.warn-text", `Bills and set-asides before payday are ${money(-s.free)} more than the money in your accounts.`) : null,
+        h("b." + (p.leftToday.cents < 0 ? "out" : "in"), p.text.leftToday),
+        s.spentToday || s.budget?.spentToday ? h("small.muted", `spent ${money(byBudget ? s.budget.spentToday : s.spentToday)}`) : null)),
+    p.free.cents < 0 ? h("p.warn-text", byBudget
+      ? `Spending and bills this month come to ${p.text.over} more than your budget. Easy days from here bring it back.`
+      : `Bills and set-asides before payday are ${money(-s.free)} more than the money in your accounts.`) : null,
     h("div.row.wrap", button("Can I afford it?", () => affordSheet(m, scope), { icon: "calculator" }), button("How it's worked out", () => explainSheet(m, scope), { icon: "info" }),
       ctx ? button("Cash flow", () => ctx.go("flow"), { icon: "forecast" }) : null));
 }
 
 function explainSheet(m, scope) {
   const s = safeToSpend(m, scope);
+  if (s.pace.mode === "budget") return explainBudget(s);
   sheet("Safe to spend", () => h("div.stack",
     h("table.slip",
       h("tr", h("td", `In your spendable accounts (${s.accounts.map((a) => a.name).join(", ")})`), h("td", money(s.balance))),
@@ -176,9 +193,23 @@ function explainSheet(m, scope) {
       s.buffer ? h("tr.sub", h("td", "Your safety buffer"), h("td", `−${money(s.buffer)}`)) : null,
       s.spentToday ? h("tr.sub", h("td", "Spent today from these accounts and cards (added back: today has its own allowance)"), h("td", `+${money(s.spentToday)}`)) : null,
       h("tr.total", h("td", "Free to spend until payday, from this morning"), h("td", money(s.free + s.spentToday))),
-      h("tr", h("td", `÷ ${s.days} day${s.days > 1 ? "s" : ""}`), h("td", h("b", `${money(Math.max(0, s.dailyStart))} a day`))),
-      s.spentToday ? h("tr.sub", h("td", "Left today"), h("td", money(s.leftToday))) : null),
+      h("tr", h("td", `÷ ${s.days} day${s.days > 1 ? "s" : ""}`), h("td", h("b", `${s.pace.text.daily} a day`))),
+      s.spentToday ? h("tr.sub", h("td", "Left today"), h("td", s.pace.text.leftToday)) : null),
     h("p.muted", "Real cash: bills, auto-transfers to savings, goals or loans, and card balances (paid from this money) come out first. Shared spending counts in full here, since your bank paid all of it (settle up evens it out). Pay waiting to be confirmed counts on its payday. Change the safety buffer in Settings › Assumptions.")));
+}
+
+function explainBudget(s) {
+  const p = s.pace, b = s.budget;
+  sheet("Safe to spend", () => h("div.stack",
+    h("table.slip",
+      h("tr", h("td", "Your monthly budget (all categories)"), h("td", money(b.total))),
+      h("tr.sub", h("td", "Spent in those categories so far this month"), h("td", `−${money(b.spentToDate)}`)),
+      p.upcomingBills.cents ? h("tr.sub", h("td", "Repeating bills in them still to come this month"), h("td", `−${p.text.upcomingBills}`)) : null,
+      b.spentToday ? h("tr.sub", h("td", "Spent today (added back: today has its own allowance)"), h("td", `+${money(b.spentToday)}`)) : null,
+      h("tr.total", h("td", "Left in your budget, from this morning"), h("td", p.text.fromMorning)),
+      h("tr", h("td", `÷ ${p.days} day${p.days > 1 ? "s" : ""} left this month`), h("td", h("b", `${p.text.daily} a day`))),
+      h("tr.sub", h("td", "Left today"), h("td", p.text.leftToday))),
+    h("p.muted", "With a monthly budget set, the pace follows your budget. Without one, it follows the money in your accounts until payday. Change budgets in Finance › Budget.")));
 }
 
 // What you usually spend a day on day-to-day things (last 60 days, at real

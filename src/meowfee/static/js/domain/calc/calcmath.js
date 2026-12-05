@@ -1,4 +1,4 @@
-// life/calcmath — the Calculator's maths, pure (no DOM): a safe expression parser (no eval,
+// domain/calc/calcmath — the Calculator's maths, pure (no DOM): a safe expression parser (no eval,
 // no Function), number formatting, and step-by-step solvers for everyday maths problems.
 // Tested in tests/js/calc.test.mjs.
 

@@ -1,7 +1,8 @@
 // life/money/bills — what repeats: bills and subscriptions on one side,
 // repeating income on the other, each grouped by whose it is (yours, your
 // partner's, shared) so a couple can see at a glance who carries what.
-import { h, store, money, fromKey, daysBetween, dateLabel, post, loadItems, bus, fail, toast } from "../../core.js";
+import { h, store, money, fromKey, daysBetween, dateLabel, fail, toast } from "../../core.js";
+import { services } from "../../application/services.js";
 import { mine } from "../common.js";
 import { catInfo, monthlyCost, pct, kpi, pill, fx, takeHomeBase, earnedByMe, toBase, hasRate, isBill } from "./shared.js";
 import { setAsideCard } from "./setaside.js";
@@ -44,10 +45,7 @@ export function bills(m, state, draw, ctx) {
   // it to the next date, once, even if both of you tap at the same moment.
   const postNow = async (r) => {
     try {
-      const { posted } = await post(`/api/finance/recurring/${r.id}/received`);
-      await Promise.all([loadItems("expense", true), loadItems("recurring", true)]);
-      bus.emit("items", { kind: "recurring" });
-      const moved = posted.filter((x) => x.type === "transfer").length;
+      const { transfers: moved } = await services.finance.settleRecurringBill(r.id);
       toast(r.type === "income" ? `Recorded ${r.title} as received${moved ? `, and ${moved} auto-transfer${moved > 1 ? "s" : ""} made` : ""}` : `Recorded ${r.title} as paid`);
     } catch (e) { fail(e); }
   };

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import and_, or_, select
@@ -131,6 +132,18 @@ async def _sync_file_privacy(ctx: Ctx, item: Item) -> None:
             m.private = item.private
 
 
+CLIENT_REF_DAYS = 14  # how long a retried offline save is recognised
+
+
+async def _by_client_ref(ctx: Ctx, user: User, kind: str, ref: str) -> Item | None:
+    """An item this person created recently with the same client_ref (offline retries)."""
+    since = utcnow() - timedelta(days=CLIENT_REF_DAYS)
+    rows = await ctx.db.scalars(
+        select(Item).where(Item.user_id == user.id, Item.kind == kind, Item.updated_at >= since)
+    )
+    return next((i for i in rows if (i.data or {}).get("client_ref") == ref), None)
+
+
 async def create(ctx: Ctx, user: User, kind: str, body: dict[str, Any]) -> dict[str, Any]:
     cid = require_couple(user)
     if kind == "cycle" and not (user.profile or {}).get("cycle_consent"):
@@ -138,6 +151,13 @@ async def create(ctx: Ctx, user: User, kind: str, body: dict[str, Any]) -> dict[
     if kind in FILE_KINDS:
         await _own_file(ctx, user, body.get("file"), cid)
     _not_relative(kind)
+    ref = body.get("client_ref")
+    if ref is not None:
+        if not isinstance(ref, str) or not 8 <= len(ref) <= 40:
+            raise BadRequest("client_ref must be 8–40 characters")
+        same = await _by_client_ref(ctx, user, kind, ref)
+        if same is not None:  # a retry of a save that already arrived: the same item, not a copy
+            return item_out(same)
     created = body.get("created_at")
     now = utcnow()
     item = Item(

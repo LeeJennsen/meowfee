@@ -1,9 +1,9 @@
 // life/calc — Calculator: Basic and Scientific (keypad + keyboard, memory, history) and
-// Solve (everyday maths problems worked out step by step). The maths is in calcmath.js
+// Solve (everyday maths problems worked out step by step). The maths is in domain/calc/calcmath.js
 // (a safe parser, no eval); history and memory stay on this device.
 import { h, toast } from "../core.js";
 import { toolPage, sectionKey, keep, card, button, segmented } from "../ui/kit.js";
-import * as M from "./calcmath.js";
+import * as M from "../domain/calc/calcmath.js";
 
 const SECTIONS = [
   { key: "solve", label: "Solve", icon: "sparkle", cat: "day" },   // first: the equation solver (quick sums are in Search)

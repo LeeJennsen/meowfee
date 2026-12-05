@@ -163,6 +163,7 @@ export function renderSettings(view) {
 // ── personal info ──────────────────────────────────────────────────────────
 const GENDERS = [["", "Prefer not to say"], ["male", "Male"], ["female", "Female"], ["other", "Other"]];
 import { REGIONS, regionName } from "../core/regions.js";
+import { services } from "../application/services.js";
 export { REGIONS, regionName };   // (older imports)
 const regionOptions = (blank) => [["", blank], ...REGIONS.map((c) => [c, regionName(c)]).sort((x, y) => x[1].localeCompare(y[1]))];
 const genderLabel = (g) => GENDERS.find((x) => x[0] === g)?.[1] || "";
@@ -581,9 +582,30 @@ function privacyPage(view) {
         })())),
     h("div.card", h("h3", "Your data"),
       h("div.stack",
-        h("a.btn.ghost.block", { href: "/api/export", download: "meowfee-export.json" }, "Download my data"),
+        h("button.btn.ghost.block", { onclick: () => services.data.exportJson().then(({ items }) => toast(`Saved a backup of ${items.toLocaleString()} things`)).catch(fail) }, "Download my data (JSON)"),
+        h("button.btn.ghost.block", { onclick: () => services.data.exportCsv().catch(fail) }, "Download transactions (CSV)"),
+        h("button.btn.ghost.block", { onclick: () => restoreBackup().catch(fail) }, "Restore from a backup"),
         h("div.row", { style: { justifyContent: "center", gap: "6px 14px", flexWrap: "wrap" } }, h("a", { href: "/privacy", target: "_blank" }, "Privacy policy"), h("a", { href: "/terms", target: "_blank" }, "Terms of use"), h("a", { href: "/privasi", target: "_blank", lang: "ms" }, "Dasar privasi"), h("a", { href: "/terma", target: "_blank", lang: "ms" }, "Terma penggunaan")),
         h("button.btn.danger.block", { onclick: async () => { if (await confirmBox("Delete your account and everything you've added? This can't be undone.", { ok: "Delete forever", danger: true })) { try { await api("/api/me", { method: "DELETE" }); disconnect(); stopDevice(); authScreen("register"); } catch (e) { fail(e); } } } }, "Delete account"))));
+}
+
+// Restore: pick the file, see what it would do (nothing is written yet), then confirm.
+async function restoreBackup() {
+  const plan = await services.data.prepareImport();
+  if (!plan) return;
+  const n = plan.summary, plural = (k, one, many = one + "s") => `${k.toLocaleString()} ${k === 1 ? one : many}`;
+  const lines = [
+    n.created ? `bring back ${plural(n.created, "thing")} that aren't here` : null,
+    n.updated ? `update ${plural(n.updated, "thing")} changed later in the file` : null,
+    n.unchanged ? `leave ${plural(n.unchanged, "thing")} that already match` : null,
+    n.kept_newer ? `keep ${plural(n.kept_newer, "thing")} you've changed since (yours are newer)` : null,
+    n.invalid ? `skip ${plural(n.invalid, "thing")} it couldn't read` : null,
+    n.skipped ? `skip ${plural(n.skipped, "photo or voice note", "photos and voice notes")} (backups don't hold files)` : null,
+  ].filter(Boolean);
+  if (!n.created && !n.updated) return toast(lines.length ? "Everything in that backup is already here" : "That backup is empty");
+  if (!await confirmBox(`This backup would ${lines.join(", ")}. Nothing is deleted. Restore it?`, { ok: "Restore" })) return;
+  const done = await plan.apply();
+  toast(`Restored ${plural((done.total?.created || 0) + (done.total?.updated || 0), "thing")}`);
 }
 
 export function coupleSheet() {
