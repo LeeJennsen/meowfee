@@ -10,7 +10,8 @@
 import { h, toast, fail, dayKey, money, sheet } from "../../core.js";
 import { services } from "../../application/services.js";
 import { post } from "../../application/remote.js";
-import { isNative } from "../../core/native.js";
+import { isNative, BACKEND } from "../../core/native.js";
+import { captureStage, testArrived } from "../../application/finance/capture.js";
 import { balanceSyncAdjustment, reconcileDue } from "../../application/finance/balanceSync.js";
 import { card, list, row, button, disclosure, kicon } from "../../ui/kit.js";
 import { addItem, saveItem } from "../../ui/items.js";
@@ -26,12 +27,32 @@ export const ALERT_APPS = [
   ["boost", "Boost"], ["shopeepay", "ShopeePay"],
 ];
 const WALLET_KINDS = ["bank", "ewallet", "card", "cash"];
-const RESULT = { added: "Added", linked: "Matched", duplicate: "Already added", ignored: "Not a payment", confirm: "Email confirmation" };
-const SOURCE = { notification: "Phone", email: "Email", wallet: "Apple Pay", paste: "Pasted", link: "Link" };
+const RESULT = { added: "Added", linked: "Matched", duplicate: "Already added", ignored: "Not a payment", confirm: "Email confirmation", test: "Test alert ✓" };
+const SOURCE = { notification: "Phone", email: "Email", wallet: "Apple Pay", paste: "Pasted", link: "Link", phone: "This phone", web: "This page" };
 const isAndroid = /Android/i.test(navigator.userAgent);
 // One wallet change at a time: two quick saves (app, then balance switch) must not race.
 let queue = Promise.resolve();
 const saveWallet = (id, data) => (queue = queue.catch(() => {}).then(() => saveItem("account", id, data)));
+// Coming back from Android's notification-access screen redraws the page with the new state.
+let redraw = null, watching = false, testNote = "";
+function watchReturn(draw) {
+  redraw = draw;
+  if (watching) return;
+  watching = true;
+  const again = () => { if (redraw && document.visibilityState === "visible" && location.hash.startsWith("#/finance/sync")) redraw(); };
+  services.device.native.onResume?.(again);
+  document.addEventListener("visibilitychange", again);
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Waits (up to 20 s) for the server to see a test alert sent at `sent` (seconds). */
+async function waitForTest(sent) {
+  for (let i = 0; i < 10; i++) {
+    const st = await autoStatus();
+    if (testArrived(st, sent)) return st;
+    await sleep(2000);
+  }
+  return null;
+}
 
 async function copy(text, what) {
   try { await services.device.clipboard.writeText(text); toast(what); } catch { prompt("Copy this:", text); }
@@ -61,14 +82,52 @@ export async function autoSync(m, state, draw, ctx) {
   const wallets = m.account.filter((a) => !a.archived && WALLET_KINDS.includes(a.type));
 
   // ── 1. Android notifications ──
+  watchReturn(draw);
   const listening = perms?.capture === "granted";
-  const status = !isNative
-    ? h("span.mpill.sync-status.t-none", isAndroid ? "Open in the Meowfee app" : "Android app only")
-    : listening ? h("span.mpill.sync-status.t-good", "Connected & Listening") : h("span.mpill.sync-status.t-warn", "Permission Needed");
-  const enable = () => {
-    if (!st?.on) return turnOn().then(() => autoStatus()).then((s) => s?.on && services.device.native.openExternal(androidSetupUrl(s)));
-    if (isNative || isAndroid) location.assign(androidSetupUrl(st));
+  const stage = captureStage({ native: isNative, android: isAndroid, on: !!st?.on, linked: typeof perms?.capture_link === "boolean" ? perms.capture_link : null,
+    listening, phoneAt: st?.phone_at || null, now: Date.now() / 1000 });
+  const status = h(`span.mpill.sync-status.t-${stage.tone}`, { "data-stage": stage.stage }, stage.label);
+  const ensureLink = async () => {
+    if (st?.on) return st;
+    await post("/api/capture/link", { account: null });
+    toast("Auto-Sync is on");
+    return autoStatus();
   };
+  // In the app: the link goes straight to the phone (MeowfeePerms), then Android's access screen.
+  const enable = async () => {
+    try {
+      const s2 = await ensureLink();
+      if (!s2?.on) return;
+      await services.device.permissions.captureSetup(BACKEND || location.origin, s2.token);
+      draw();
+    } catch (e) { fail(e); }
+  };
+  const testing = h("p.small.muted.sync-test-note", { role: "status", "aria-live": "polite" }, testNote);
+  const say = (t) => { testNote = t; testing.textContent = t; };
+  const sendTest = async (btn) => {
+    btn.disabled = true;
+    const sent = Date.now() / 1000;
+    say("Sending a test alert…");
+    try {
+      if (isNative) {
+        const r = await services.device.permissions.captureTest();
+        if (r && !r.ok) { say(r.status === 404 ? "This phone has an old link. Tap Enable again." : `Couldn't reach Meowfee (${r.status || "offline"}).`); return; }
+        if (!r) await post("/api/capture/test");   // an app without the native test: check the server at least
+      } else await post("/api/capture/test");
+      const got = await waitForTest(sent);
+      say(got ? `Test alert received from ${got.tested_from === "phone" ? "this phone" : "this page"} ✓` : "No test arrived yet. Check your connection and try again.");
+      if (got) { toast("Auto-Sync works"); setTimeout(draw, 1200); }
+    } catch (e) { say(""); fail(e); }
+    finally { btn.disabled = false; }
+  };
+  const action = stage.action === "open-app"
+    ? h("a.btn.block", { href: st?.on ? androidSetupUrl(st) : "#/finance/sync", onclick: async (e) => { if (!st?.on) { e.preventDefault(); try { await ensureLink(); draw(); } catch (er) { fail(er); } } } },
+      st?.on ? "Open in the Meowfee app" : "Turn on Auto-Sync")
+    : stage.action === "enable" || stage.action === "allow"
+      ? button(stage.action === "allow" ? "Allow notification access" : "Enable notification access", enable, { icon: "bell", kind: "", small: false, block: true })
+      : stage.action === "test"
+        ? button("Send a test alert", (e) => sendTest(e.currentTarget), { icon: "bell", kind: stage.stage === "live" ? "ghost" : "", small: false, block: true })
+        : h("p.sync-fallback", "Notification capture runs in the Meowfee Android app. In a desktop browser, use email forwarding or statement import below, or open Meowfee on your Android phone.");
   const mapRow = (a) => {
     const sel = h("select.sync-map", { "aria-label": `App that sends ${a.name}'s alerts`, disabled: !canEdit(a),
       onchange: async (e) => { try { await saveWallet(a.id, { inst: e.target.value || null }); toast(`${a.name}: alerts from ${e.target.selectedOptions[0].text}`); } catch (er) { fail(er); } } },
@@ -104,11 +163,12 @@ export async function autoSync(m, state, draw, ctx) {
     h("div.row.between.sync-head", status, st?.on ? h("small.muted", `${st.count || 0} added`) : null),
     h("p.muted", "Real time: each payment notification from your bank or e-wallet app becomes a transaction on the right wallet. Chats and codes are never read."),
     h("div.sync-apps", { "aria-label": "Supported apps" }, ALERT_APPS.slice(0, 9).map(([, l]) => h("span.chip.sync-app", l))),
-    isNative || isAndroid
-      ? button(listening ? "Notification access is on" : "Enable Notification Access", enable, { icon: "bell", kind: listening ? "ghost" : "", small: false, block: true })
-      : h("p.sync-fallback", "Notification capture runs in the Meowfee Android app. In a desktop browser, use email forwarding or statement import below, or open Meowfee on your Android phone."),
+    action,
+    st?.on && !isNative ? h("div.row.wrap", button("Check the server link", (e) => sendTest(e.currentTarget), { icon: "live" })) : null,
+    testing,
     h("ol.import-help.sync-steps",
-      h("li", "Tap Enable Notification Access, then switch Meowfee on in the list."),
+      h("li", "Tap Enable notification access, then switch Meowfee on."),
+      h("li", "Back here, tap Send a test alert: the status turns Connected."),
       h("li", "Below, pick which app sends each wallet's alerts."),
       h("li", "Make a payment: it appears in Activity within seconds.")),
     wallets.length ? h("ul.sync-wallets", wallets.map(mapRow)) : h("p.muted", "Add a wallet in Wealth first."),
@@ -116,7 +176,7 @@ export async function autoSync(m, state, draw, ctx) {
     events.length ? list(events.map((e) => row({ title: e.text || "—", cls: "no-i18n",
       sub: `${SOURCE[e.source] || e.source} · ${RESULT[e.result] || e.result} · ${new Date(e.at * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}`,
       tone: e.result === "added" ? "in" : null,
-      trailing: h("button.btn.small.ghost", { type: "button", onclick: (ev) => { ev.stopPropagation(); ruleFor(e); } }, "Rule") })))
+      trailing: e.result === "test" ? null : h("button.btn.small.ghost", { type: "button", onclick: (ev) => { ev.stopPropagation(); ruleFor(e); } }, "Rule") })))
       : h("p.muted", st?.on ? "No alerts yet. They show here as they arrive." : "Turn on Auto-Sync and alerts show here."));
 
   // ── 2. Email forwarding ──

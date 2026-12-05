@@ -81,6 +81,7 @@ public class MeowfeePermsPlugin extends Plugin {
         String flat = Settings.Secure.getString(getContext().getContentResolver(), "enabled_notification_listeners");
         String me = new android.content.ComponentName(getContext(), AlertListener.class).flattenToString();
         r.put("capture", flat != null && flat.contains(me) ? "granted" : "prompt");
+        r.put("capture_link", Capture.endpoint(getContext()) != null);   // this phone holds the link
         call.resolve(r);
     }
 
@@ -114,6 +115,48 @@ public class MeowfeePermsPlugin extends Plugin {
     @PermissionCallback
     private void asked(PluginCall call) {
         resolveStates(call);
+    }
+
+    /**
+     * {url, token}: saves the capture link on this phone (what meowfee://capture used to do through a
+     * custom-scheme hop that the in-app browser can't open), then opens Android's notification-access
+     * screen for Meowfee when it's still off. Resolves with the same states as state().
+     */
+    @PluginMethod
+    public void captureSetup(PluginCall call) {
+        String url = call.getString("url"), token = call.getString("token");
+        if (url == null || !url.startsWith("https://") || token == null || !token.matches("[a-z0-9]{16,40}")) {
+            call.reject("bad link");
+            return;
+        }
+        Capture.save(getContext(), url, token);
+        if (!Capture.listening(getContext())) Capture.openAccess(getActivity() != null ? getActivity() : getContext());
+        else Capture.rebind(getContext());
+        resolveStates(call);
+    }
+
+    @PluginMethod
+    public void captureClear(PluginCall call) {
+        Capture.clear(getContext());
+        resolveStates(call);
+    }
+
+    /** Sends a test alert from this phone to the saved link: {ok, status}. Nothing is added. */
+    @PluginMethod
+    public void captureTest(PluginCall call) {
+        String endpoint = Capture.endpoint(getContext());
+        if (endpoint == null) {
+            call.reject("not set up on this phone");
+            return;
+        }
+        String pkg = getContext().getPackageName();
+        new Thread(() -> {
+            int status = AlertListener.post(endpoint, "{\"test\":true,\"source\":\"phone\",\"app\":\"" + pkg + "\"}");
+            JSObject r = new JSObject();
+            r.put("ok", status >= 200 && status < 300);
+            r.put("status", status);
+            call.resolve(r);
+        }).start();
     }
 
     @PluginMethod

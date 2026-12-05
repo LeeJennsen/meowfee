@@ -36,6 +36,21 @@ export function guardDevices(need) {
   geo.clearWatch = (id) => { const real = ids.get(id); ids.delete(id); if (real != null) clear(real); };
 }
 
+/**
+ * Auto-Sync on this phone: hand the capture link to the app and open notification access. Apps
+ * from before MeowfeePerms.captureSetup get the meowfee://capture link instead, which their setup
+ * screen reads (navigating the WebView itself: the in-app browser can't open a custom scheme).
+ */
+async function captureSetup(url, token) {
+  if (!P()) return null;
+  try { return await P().captureSetup({ url, token }); }
+  catch (e) {
+    if (/bad link/i.test(String(e?.message || e))) throw e;
+    location.assign(`meowfee://capture?url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`);
+    return null;
+  }
+}
+
 /** @returns {import("../../application/ports.js").PermissionsPort} */
 export function nativePermissions() {
   return {
@@ -43,5 +58,7 @@ export function nativePermissions() {
     state: () => (P() ? P().state().catch(() => null) : Promise.resolve(null)),
     ask: (names) => (P() ? P().ask({ permissions: names }).catch(() => null) : Promise.resolve(null)),
     openSettings: () => P()?.openSettings().catch(() => {}),
+    captureSetup,
+    captureTest: () => (P() ? P().captureTest().catch(() => null) : Promise.resolve(null)),
   };
 }
