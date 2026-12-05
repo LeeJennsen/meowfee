@@ -637,3 +637,31 @@ def test_friends_see_online_and_last_seen_if_shared():
             "/api/me", json={"sharing": {"last_seen": True, "paused_until": time.time() + 600}}, headers=H
         )
         assert b[0].get(f"/api/social/presence?ids={a[1]}").json() == {}
+
+
+def test_community_photos_and_videos_play_in_the_app_and_in_browsers(client):
+    """Photos and videos render: the right type, a Range request for a video gets 206 (players
+    seek with it), and the /api/ copy of the address (the Android app passes only /api/… on to
+    the server) serves the same file under the same rules."""
+    a, b = member("smva"), member("smvb")
+    befriend(a, b)
+    photo = upload(a[0])
+    video = upload(a[0], body=WEBM, headers={**H, "content-type": "video/webm"})
+    assert photo["url"] == f"/social/media/{photo['id']}" and video["type"] == "video/webm"
+    p = post(a[0], "clip", files=[{"id": photo["id"]}, {"id": video["id"]}])
+    img_url, vid_url = (f["url"] for f in p["files"])
+
+    for url in (img_url, "/api" + img_url):
+        r = b[0].get(url)
+        assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content == PNG
+        assert "attachment" not in r.headers.get("content-disposition", "")
+    for url in (vid_url, "/api" + vid_url):
+        r = b[0].get(url, headers={"range": "bytes=0-99"})
+        assert r.status_code == 206 and r.headers["content-type"] == "video/webm"
+        assert r.headers["content-range"].startswith("bytes 0-99/") and len(r.content) == 100
+        assert r.headers.get("accept-ranges") == "bytes"
+    # the /api/ copy keeps the rules: signed out, or a file nobody shared, is not found
+    client.cookies.clear()
+    assert client.get("/api" + img_url).status_code == 404
+    loose = upload(a[0])
+    assert b[0].get(f"/api/social/media/{loose['id']}").status_code == 404

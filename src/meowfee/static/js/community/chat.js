@@ -2,7 +2,7 @@
 // a conversation with friends that works like the partner chat (see conversation()).
 import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey, timeOf, lazy } from "../core.js";
 import { card, list, row, empty, button, choose, glyph, banner } from "../ui/kit.js";
-import { BASE, CHATS, chatHref, dmHref, presenceText, openPerson, sapi, post, del, avatar, nameOf as personName, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
+import { socialSrc, BASE, CHATS, chatHref, dmHref, presenceText, openPerson, sapi, post, del, avatar, nameOf as personName, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
 import { voicePlayer } from "../chat/voice.js";
 import { clock, fileSize, fileIcon, rich, plain, emojiCount, callLine } from "../chat/format.js";
 import { startCall } from "../chat/calls.js";
@@ -239,7 +239,7 @@ export async function conversation(view, chatId, setTitle, { fit, hook } = {}) {
   }
 
   function content(m) {
-    const meta = m.meta || {}, url = typeof meta.url === "string" && meta.url.startsWith("/social/media/") ? meta.url : null;
+    const meta = m.meta || {}, url = socialSrc(meta.url);
     const ratio = meta.w && meta.h ? `${meta.w} / ${meta.h}` : null;
     if (m.deleted) return h("span.deleted", m.user === me ? "🚫 You unsent a message" : "🚫 This message was unsent");
     switch (m.kind) {
@@ -341,11 +341,11 @@ export async function conversation(view, chatId, setTitle, { fit, hook } = {}) {
   // Several photos/videos sent together show as one album grid.
   function albumBubble(group) {
     const firstM = group[0], last = group[group.length - 1], mine = firstM.user === me;
-    const items = group.map((m) => ({ src: m.meta.url, caption: m.body, video: m.kind === "video", id: m.id }));
+    const items = group.map((m) => ({ src: socialSrc(m.meta.url), caption: m.body, video: m.kind === "video", id: m.id }));
     const extra = group.length - 4;
     const grid = h("div.album" + (group.length === 2 ? ".two" : group.length === 3 ? ".three" : ""), group.slice(0, 4).map((m, i) =>
       h("button.album-tile", { type: "button", "data-id": m.id, "aria-label": `Open ${i + 1} of ${group.length}`, onclick: (e) => { e.stopPropagation(); viewGallery(items, i); } },
-        m.kind === "video" ? h("video", { src: `${m.meta.url}#t=0.1`, preload: "metadata", muted: true, playsinline: true }) : h("img", { src: m.meta.url, alt: m.body || "Photo", loading: "lazy" }),
+        m.kind === "video" ? h("video", { src: `${socialSrc(m.meta.url)}#t=0.1`, preload: "metadata", muted: true, playsinline: true }) : h("img", { src: socialSrc(m.meta.url), alt: m.body || "Photo", loading: "lazy" }),
         m.kind === "video" ? h("span.play", "▶") : null, i === 3 && extra > 0 ? h("span.more", `+${extra}`) : null)));
     group.forEach((m) => seen.add(m.id));
     const cap = group.find((m) => m.body)?.body;

@@ -1,6 +1,6 @@
 // Meowfee service worker: caches the app shell so it opens offline and installs as an app.
 // API calls always go to the network.
-const CACHE = "meowfee-v11";   // v11: the MUJI stylesheets (Milestone 3)
+const CACHE = "meowfee-v12";   // v12: media never cached (drops copies v11 kept)
 // The minimum to open offline. Every other file is cached the first time it loads.
 const SHELL = ["/", "/static/css/tokens.css", "/static/css/features.css", "/static/css/games.css", "/static/css/primitives.css", "/static/css/shell.css", "/static/css/ambient.css",
   "/static/icon.svg", "/static/manifest.webmanifest",
@@ -16,12 +16,18 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  if (url.pathname.startsWith("/api") || url.pathname.startsWith("/ws") || url.pathname.startsWith("/media")) return;
+  // Server data and people's photos, videos and voice notes go straight to the network: never
+  // kept in this cache (they're private, some are view-once), and a video's Range requests
+  // (206 responses, which a cache can't hold) must reach the server as they are.
+  if (/^\/(api|ws|media|social)(\/|$)/.test(url.pathname) || e.request.headers.has("range")) return;
   // Network first, fall back to cache — so updates show up immediately when online.
   e.respondWith(
     fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy));
+      // Only whole, cacheable answers are kept (not errors, partial content or no-store).
+      if (res.status === 200 && res.type === "basic" && !/no-store/i.test(res.headers.get("cache-control") || "")) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+      }
       return res;
     }).catch(async () => (await caches.match(e.request))
       // offline and never saved: open the app (it shows what it has) instead of the browser's error page
