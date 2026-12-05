@@ -48,7 +48,7 @@ function head(s) {
     coinsPill(s));
 }
 function tabs(active) {
-  const list = [["", "room", "Room"], ["shop", "shop", "Shop"], ["style", "style", "Style"], ["visit", "visit", "Visit"], ["games", "games", "Games"]]
+  const list = [["", "room", "Room"], ["talk", "talk", "Talk"], ["shop", "shop", "Shop"], ["style", "style", "Style"], ["visit", "visit", "Visit"], ["games", "games", "Games"]]
     .filter(([k]) => k !== "visit" || !single());
   return h("nav.pet-tabs", { "aria-label": "Pet" }, list.map(([k, ic, l]) => h("a" + (active === k ? ".on" : ""), { href: k ? `#/pet/${k}` : "#/pet", "aria-current": active === k ? "page" : null }, petIcon(ic, "", { tile: true }), h("span", l))));
 }
@@ -81,7 +81,8 @@ async function renderRoom(view) {
     label: `${looks.name}'s room`, onStroke: strokeLater });
   const tools = h("div.room-tools",
     h("button.room-tool", { type: "button", onclick: () => doSleep(), "aria-label": s.asleep ? "Lights on" : "Lights off", title: "Lights" }, petIcon("bulb", "💡")),
-    h("button.room-tool", { type: "button", onclick: startEdit, "aria-label": "Decorate the room", title: "Decorate" }, petIcon("decorate", "🖌️")));
+    h("button.room-tool", { type: "button", onclick: startEdit, "aria-label": "Decorate the room", title: "Decorate" }, petIcon("decorate", "🖌️")),
+    h("a.room-tool.room-talk", { href: "#/pet/talk", "aria-label": `Talk to ${looks.name}`, title: "Talk" }, "🎤"));
   room.el.append(tools);
 
   let lastStroke = 0;

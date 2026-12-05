@@ -10,6 +10,7 @@ import { coatOf, accSVG, outfitSVG, baseOf, extrasOf } from "../fx/pets.js";
 import { upgrade3D, full3D } from "../fx/pet3d.js";
 import { catSound } from "../fx/sound.js";
 import { devicePrefs } from "../application/prefs.js";
+import { shiftVoice, envelope } from "../fx/voiceshift.js";
 
 const PREF = "meowfee.talk";
 const prefs = () => { try { return { listen: true, pitches: {}, ...(JSON.parse(devicePrefs.getItem(PREF)) || {}) }; } catch { return { listen: true, pitches: {} }; } };
@@ -38,7 +39,14 @@ const KIND = {
   unicorn: { rate: 1.45, peak: [2200, 5], speech: 1.1, word: "Neigh", hi: ["Neigh?", "✨ Sparkle!"], food: ["🌈", "Rainbow", "Yum, sparkly!"], drink: ["🥛", "Moon milk", "Slurp!"], toy: ["⭐", "Star"] },
   dragon: { rate: 0.88, peak: [420, 7], lp: 2100, speech: 0.88, word: "Rawr", hi: ["Rawr?", "*puff of smoke*"], food: ["🌶️", "Chilli", "Fire breath!"], drink: ["🔥", "Lava tea", "Sizzle!"], toy: ["💎", "Gem"] },
 };
-const kindOf = (sp) => KIND[sp] || KIND.cat;
+// How each voice is played back: tempo (small animals chatter a little faster, big ones take
+// their time), sub (an octave-down layer under the voice: a dragon's rumble), growl (a soft
+// saturation for the big cats and the dragon).
+const VOICE = { cat: { tempo: 1.08 }, dog: { tempo: 1.04 }, bear: { tempo: 0.94, sub: 0.25 }, bunny: { tempo: 1.14 }, panda: { tempo: 0.98, sub: 0.12 },
+  fox: { tempo: 1.08 }, hamster: { tempo: 1.18 }, penguin: { tempo: 1.02 }, mouse: { tempo: 1.2 }, pig: { tempo: 1, growl: 0.2 }, frog: { tempo: 0.96, sub: 0.2, growl: 0.25 },
+  tiger: { tempo: 0.95, sub: 0.25, growl: 0.35 }, raccoon: { tempo: 1.1 }, koala: { tempo: 0.92, sub: 0.15 }, owl: { tempo: 0.98 }, lion: { tempo: 0.93, sub: 0.32, growl: 0.4 },
+  unicorn: { tempo: 1.06 }, dragon: { tempo: 0.92, sub: 0.4, growl: 0.45 } };
+const kindOf = (sp) => ({ ...(KIND[sp] || KIND.cat), ...(VOICE[sp] || VOICE.cat) });
 
 // ── the pet, facing you ────────────────────────────────────────────────────
 // A front view of the same pet the room shows: its coat's colours and markings, its
@@ -240,15 +248,15 @@ export function renderTalk(view) {
     say.value = ""; speak(t, 3000);
     if (!("speechSynthesis" in window)) { sound("meow"); return; }
     const u = new SpeechSynthesisUtterance(t); u.pitch = Math.max(0.1, Math.min(2, rate() * 1.15)); u.rate = K.speech;
-    let on = true; const flap = () => { if (!on) return; mouth.style.setProperty("--open", String(0.35 + Math.random() * 0.75)); setTimeout(flap, 90); };
+    let on = true; const flap = () => { if (!on) return; const v = 0.3 + Math.random() * 0.7; mouth.style.setProperty("--open", String(v * 1.1)); p3?.setTalk(v); setTimeout(flap, 90); };
     u.onstart = () => { cat.classList.add("talking"); flap(); };
-    u.onend = u.onerror = () => { on = false; cat.classList.remove("talking"); mouth.style.setProperty("--open", "0"); };
+    u.onend = u.onerror = () => { on = false; cat.classList.remove("talking"); mouth.style.setProperty("--open", "0"); p3?.setTalk(0); };
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   };
   say.addEventListener("keydown", (e) => { if (e.key === "Enter") sayIt(); });
 
   // ── listen and repeat ──
-  const L = { ctx: null, stream: null, proc: null, on: false, speaking: false, playing: false, chunks: [], pre: [], quietSince: 0, floor: 0.01, startedAt: 0 };
+  const L = { ctx: null, stream: null, proc: null, on: false, speaking: false, playing: false, chunks: [], pre: [], quietSince: 0, floor: 0.01, startedAt: 0, held: false, released: false };
   async function startListening() {
     if (!navigator.mediaDevices?.getUserMedia) { toast("This browser can't use the microphone"); return; }
     try { L.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -267,17 +275,19 @@ export function renderTalk(view) {
       if (!L.speaking) {
         L.floor = L.floor * 0.97 + Math.min(rms, 0.05) * 0.03;
         L.pre.push(copy); if (L.pre.length > 6) L.pre.shift();   // keep ~0.25 s before you start
-        if (rms > Math.max(0.02, L.floor * 3.2)) { L.speaking = true; L.chunks = [...L.pre]; L.startedAt = performance.now(); L.quietSince = 0; cat.classList.add("listening"); status.textContent = "Listening…"; }
+        if (L.held || rms > Math.max(0.02, L.floor * 3.2)) { L.speaking = true; L.chunks = [...L.pre]; L.startedAt = performance.now(); L.quietSince = 0; cat.classList.add("listening"); p3?.setListening(true); status.textContent = "Listening…"; }
       } else {
         L.chunks.push(copy);
         const loud = rms > Math.max(0.015, L.floor * 2.2);
         if (loud) L.quietSince = 0; else if (!L.quietSince) L.quietSince = performance.now();
         const long = performance.now() - L.startedAt > 12000;
-        if ((L.quietSince && performance.now() - L.quietSince > 650) || long) { L.speaking = false; cat.classList.remove("listening"); repeat(L.chunks, L.ctx.sampleRate); L.chunks = []; }
+        // done: a pause (unless the talk button is held down), or 12 s, or the button let go
+        if ((!L.held && L.quietSince && performance.now() - L.quietSince > 650) || long || L.released) { L.speaking = false; L.released = false; cat.classList.remove("listening"); p3?.setListening(false); repeat(L.chunks, L.ctx.sampleRate); L.chunks = []; }
       }
     };
     L.on = true; paintListen();
     status.textContent = idleText();
+    if (L.ctx.state === "suspended") L.ctx.resume().catch(() => {});
   }
   function stopListening() {
     L.on = false; L.speaking = false;
@@ -285,7 +295,7 @@ export function renderTalk(view) {
     L.stream?.getTracks().forEach((t) => t.stop());
     L.ctx?.close().catch(() => {});
     Object.assign(L, { ctx: null, stream: null, proc: null });
-    cat?.classList.remove("listening"); paintListen(); status.textContent = idleText();
+    cat?.classList.remove("listening"); p3?.setListening(false); paintListen(); status.textContent = idleText();
   }
   // Your voice, shifted and filtered to sound like this animal.
   function voiceChain(ctx) {
@@ -293,26 +303,55 @@ export function renderTalk(view) {
     if (K.hp) { const f = ctx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = K.hp; nodes.push(f); }
     if (K.peak) { const f = ctx.createBiquadFilter(); f.type = "peaking"; f.frequency.value = K.peak[0]; f.Q.value = 1.2; f.gain.value = K.peak[1]; nodes.push(f); }
     if (K.lp) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = K.lp; nodes.push(f); }
-    nodes.reduce((a, b) => (a.connect(b), b));
+    if (nodes.length) nodes.reduce((a, b) => (a.connect(b), b));
     return nodes;
   }
+  // Your voice in the pet's: pitch moved without the tape speed-up (fx/voiceshift), an octave-down
+  // layer and a little growl for the big ones, the species' filters, and the mouth (2D and 3D)
+  // following how loud it is, slice by slice.
   function repeat(chunks, sr) {
-    const n = chunks.reduce((s, c) => s + c.length, 0);
+    const n = chunks.reduce((s2, c) => s2 + c.length, 0);
     if (n < sr * 0.35) { status.textContent = "Say something!"; return; }
-    const buf = L.ctx.createBuffer(1, n, sr), ch = buf.getChannelData(0);
-    let o = 0; for (const c of chunks) { ch.set(c, o); o += c.length; }
-    const srcNode = L.ctx.createBufferSource(); srcNode.buffer = buf; srcNode.playbackRate.value = rate();
-    const an = L.ctx.createAnalyser(); an.fftSize = 512; const data = new Uint8Array(an.fftSize);
-    const gain = L.ctx.createGain(); gain.gain.value = 1.4;
+    const x = new Float32Array(n);
+    let o = 0; for (const c of chunks) { x.set(c, o); o += c.length; }
+    L.playing = true; status.textContent = `${looks.name} is thinking…`;
+    setTimeout(() => play(x, sr), 30);   // let the status paint before the (short) number crunching
+  }
+  function play(x, sr) {
+    if (!L.ctx) { L.playing = false; return; }
+    const pitchR = rate();
+    let voice = shiftVoice(x, sr, { pitch: pitchR, tempo: K.tempo || 1 });
+    if (K.sub) {
+      const low = shiftVoice(x, sr, { pitch: pitchR * 0.5, tempo: K.tempo || 1 }), mixd = new Float32Array(voice.length);
+      for (let i = 0; i < voice.length; i++) mixd[i] = voice[i] * (1 - K.sub * 0.4) + (low[i] || 0) * K.sub;
+      voice = mixd;
+    }
+    const env = envelope(voice, sr, 60);
+    const buf = L.ctx.createBuffer(1, voice.length, sr); buf.getChannelData(0).set(voice);
+    const srcNode = L.ctx.createBufferSource(); srcNode.buffer = buf;
+    const gain = L.ctx.createGain(); gain.gain.value = 1.5;
     const chain = voiceChain(L.ctx);
+    if (K.growl) {
+      const sh = L.ctx.createWaveShaper(), curve = new Float32Array(1024), k = K.growl * 12;
+      for (let i = 0; i < 1024; i++) { const v = (i / 1023) * 2 - 1; curve[i] = ((1 + k) * v) / (1 + k * Math.abs(v)); }
+      sh.curve = curve; sh.oversample = "2x"; chain.push(sh);
+      if (chain.length > 1) chain[chain.length - 2].connect(sh);
+    }
     if (chain.length) { srcNode.connect(chain[0]); chain[chain.length - 1].connect(gain); } else srcNode.connect(gain);
-    gain.connect(an).connect(L.ctx.destination);
-    L.playing = true; cat.classList.add("talking"); status.textContent = `${looks.name} is talking…`;
+    gain.connect(L.ctx.destination);
+    cat.classList.add("talking"); status.textContent = `${looks.name} is talking…`;
+    p3?.setListening(false);
     let raf = 0;
-    const move = () => { an.getByteTimeDomainData(data); let m = 0; for (const x of data) m = Math.max(m, Math.abs(x - 128)); mouth.style.setProperty("--open", String(Math.min(1.2, m / 50))); raf = requestAnimationFrame(move); };
+    const start = L.ctx.currentTime;
+    const move = () => {
+      const v = env[Math.min(env.length - 1, Math.floor((L.ctx.currentTime - start) * 60))] || 0;
+      const open = v < 0.08 ? 0 : Math.min(1, v * 1.25);
+      mouth.style.setProperty("--open", String(open * 1.2)); p3?.setTalk(open);
+      raf = requestAnimationFrame(move);
+    };
     move();
     srcNode.onended = () => {
-      cancelAnimationFrame(raf); mouth.style.setProperty("--open", "0"); cat.classList.remove("talking");
+      cancelAnimationFrame(raf); mouth.style.setProperty("--open", "0"); p3?.setTalk(0); cat.classList.remove("talking");
       if (Math.random() < 0.4) sound("mew");   // and a little woof / squeak / meow of its own
       setTimeout(() => { L.playing = false; if (L.on) status.textContent = "Say something!"; }, 450);
     };
@@ -320,6 +359,19 @@ export function renderTalk(view) {
   }
   const paintListen = () => { listenBtn.textContent = L.on ? "🎤 Listening: on" : "🎤 Talk to me"; listenBtn.classList.toggle("ghost", !L.on); };
   listenBtn.addEventListener("click", () => { if (L.on) { stopListening(); P.listen = false; } else { startListening(); P.listen = true; } savePrefs(P); });
+  // Hold to talk: everything said while it's held is repeated when you let go (no waiting
+  // for a pause; handy in a noisy room). Tap "Talk to me" instead for hands-free.
+  const holdBtn = h("button.btn.tc-hold", { type: "button", "aria-label": "Hold to talk" }, "🎙️ Hold to talk");
+  const press = async (e) => {
+    e.preventDefault(); holdBtn.setPointerCapture?.(e.pointerId);
+    if (!L.on) await startListening();
+    if (!L.on || L.playing) return;
+    L.held = true; L.released = false; holdBtn.classList.add("on"); navigator.vibrate?.(10);
+  };
+  const letGo = () => { if (!L.held) return; L.held = false; holdBtn.classList.remove("on"); if (L.speaking) L.released = true; };
+  holdBtn.addEventListener("pointerdown", press);
+  holdBtn.addEventListener("pointerup", letGo); holdBtn.addEventListener("pointercancel", letGo); holdBtn.addEventListener("lostpointercapture", letGo);
+  holdBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 
   // ── draw (and redraw whenever you change your pet) ──
   function paint() {
@@ -333,7 +385,7 @@ export function renderTalk(view) {
       moodWatch?.disconnect();
       moodWatch = new MutationObserver(() => {
         const cl = cat.classList, st = cl.contains("sleep") ? "sleep" : cl.contains("chew") ? "eat" : ["happy", "bounce", "jump", "puff"].some((k) => cl.contains(k)) ? "happy"
-          : cl.contains("talking") ? "dance" : cl.contains("listening") || cl.contains("tilt") ? "groom" : "sit";
+          : cl.contains("talking") || cl.contains("listening") ? "sit" : cl.contains("tilt") ? "groom" : "sit";
         host3d.className = `tc-3d ${st}`;
       });
       moodWatch.observe(cat, { attributes: true, attributeFilter: ["class"] });
@@ -344,7 +396,7 @@ export function renderTalk(view) {
     pitch.value = String(rate());
     choose.classList.toggle("hidden", chosen());
     hint.textContent = `Tap ${looks.name}'s head, tummy, tail or paws. Drag to stroke. What you say is played back on this phone only, never saved or sent.`;
-    acts.replaceChildren(listenBtn,
+    acts.replaceChildren(listenBtn, holdBtn,
       h("button.tc-act", { type: "button", onclick: feed }, K.food[0], h("small", K.food[1])),
       h("button.tc-act", { type: "button", onclick: drink }, K.drink[0], h("small", K.drink[1])),
       h("button.tc-act", { type: "button", onclick: toy }, K.toy[0], h("small", K.toy[1])),
