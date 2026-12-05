@@ -34,6 +34,7 @@ import { chatInfo, WALLPAPERS } from "./info.js";
 import { startCall, canShareScreen } from "./calls.js";
 import { plainIcon } from "../ui/primitives/icons.js";
 import { avatarFill } from "../app/layout.js";
+import { togetherNav } from "../app/hubs.js";
 import { tapProfile } from "../app/profile.js";
 import { playLink } from "../app/mediadock.js";
 import { parseLink } from "../players.js";
@@ -113,7 +114,8 @@ async function chatScreen(view, params = []) {
 
 function listScreen(view) {
   const box = inbox();
-  view.append(h("div.inbox-page", box.el));
+  // the same page as #/together: an old #/chat link, or a phone going back, keeps the Together bar
+  view.append(togetherNav("together"), h("div.inbox-page.together-inbox", box.el));
   const mq = matchMedia("(min-width: 900px)");
   const relayout = () => { if (currentRoute() === "chat") rerender(); };
   mq.addEventListener("change", relayout);
