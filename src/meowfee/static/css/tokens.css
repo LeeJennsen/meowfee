@@ -24,13 +24,15 @@
   --accent-danger: #9E2A2B;           /* crimson stamp */
   --accent-danger-soft: rgba(158, 42, 43, 0.10);
   --on-accent: #FCFBF7;               /* text on a filled accent */
+  --avatar-ink: #26221E;              /* an initial on its (light, tinted) avatar colour */
   --scrim: rgba(38, 34, 30, 0.32);    /* behind sheets */
   --media-black: #0E0C0A;             /* behind photos, video, camera, calls: dark in both themes */
   --media-ink: #F6F3EC;               /* text and icons drawn on media */
 
   /* ── type ── */
   --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "Noto Sans SC", "Noto Sans Tamil", sans-serif;
-  --fs-hero: 32px;   --fw-hero: 700;  --ls-hero: -0.03em;
+  --fs-hero: 32px;   --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;  /* the font ships 400–700: nothing heavier */
+  --fw-hero: 700;  --ls-hero: -0.03em;
   --fs-title: 22px;  --fw-title: 600; --ls-title: -0.02em;
   --fs-section: 13px; --fw-section: 600; --ls-section: 0.04em;
   --fs-body: 15px;   --lh-body: 1.45;
@@ -39,15 +41,30 @@
   /* ── space (4px grid) ── */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
   --gutter: 16px;
-  --tap: 48px;                        /* smallest tap target */
+  --tap: 48px;                        /* a comfortable tap target */
+  --tap-min: 44px;                    /* the smallest any control may be under a finger */
 
   /* ── shape ── */
+  --card-pad: 16px; --card-gap: 12px;
   --radius-card: 16px; --radius-ctl: 12px; --radius-pill: 999px; --radius-sheet: 20px;
   --stroke-icon: 1.6;
 
   /* ── depth: flat, except what floats ── */
   --shadow-float: 0 8px 24px rgba(38, 34, 30, 0.08);
-  --z-base: 1; --z-sticky: 20; --z-nav: 40; --z-ambient: 45; --z-overlay: 60; --z-sheet: 70; --z-popover: 80; --z-toast: 90; --z-lock: 100;
+  /* ── layers: the one z-index ladder. Nothing uses a raw z-index; each layer is one of these.
+     Page level (stacks against the whole screen):
+       base 1 · sticky header 20 · bottom nav / rail 30 · fab 35
+       holiday ambient + the wandering pet 40 (pointer-events: none on everything it draws but the pet)
+       full-screen pages that cover the bars but stay under sheets (map navigation, reader, players) 45
+       sheet backdrop 50 · sheet 60 · modal (call, photo viewer, camera, editor) 70
+       toast + celebrations 80 (pointer-events: none) · lock screen 100
+     Local (inside a component; only order matters there): below -1, flat 0, base 1 + n,
+       map overlays 500 (inside a map: above Leaflet's panes 400, under its controls 1000),
+       scene 800 (inside an isolated scene, e.g. the pet room: above its furniture). */
+  --z-below: -1; --z-flat: 0; --z-base: 1;
+  --z-sticky-header: 20; --z-bottom-nav: 30; --z-fab: 35; --z-holiday-ambient: 40; --z-fullscreen: 45;
+  --z-sheet-backdrop: 50; --z-sheet: 60; --z-modal: 70; --z-toast: 80; --z-lock-screen: 100;
+  --z-map-overlay: 500; --z-scene: 800;
 
   /* ── motion ── */
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
@@ -84,6 +101,7 @@
   --accent-danger: #CC8584;
   --accent-danger-soft: rgba(204, 133, 132, 0.14);
   --on-accent: #181512;
+  --avatar-ink: #181512;
   --scrim: rgba(0, 0, 0, 0.5);
   --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.35);
   color-scheme: dark;

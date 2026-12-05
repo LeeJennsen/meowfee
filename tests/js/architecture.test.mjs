@@ -134,8 +134,44 @@ export const tests = {
     const out = execFileSync(process.execPath, ["--experimental-vm-modules", "--no-warnings", "-e", script, JSON.stringify(list)], { encoding: "utf8", maxBuffer: 1 << 24 });
     assert.deepEqual(JSON.parse(out).map((x) => x.replace(ROOT + sep, "")), []);
   },
+  "architecture: a module never uses a name it only re-exports (export { X } from … makes no local X)"() {
+    // The "CURRENCIES is not defined" crash: shared.js passed CURRENCIES on with `export { … } from`
+    // and also used it itself, which throws a ReferenceError only when that line runs.
+    const bad = [];
+    for (const f of files.filter((x) => !rel(x).startsWith("vendor/"))) {
+      const src = code(readFileSync(f, "utf8"));
+      const reexported = new Set();
+      for (const m of src.matchAll(/\bexport\s*\{([^}]*)\}\s*from\s*["'][^"']+["']/g))
+        for (const part of m[1].split(",")) { const name = part.trim().split(/\s+as\s+/)[0].trim(); if (name && name !== "default") reexported.add(name); }
+      if (!reexported.size) continue;
+      const local = new Set();
+      for (const m of src.matchAll(/\bimport\s*\{([^}]*)\}\s*from/g)) for (const p of m[1].split(",")) { const n = p.trim().split(/\s+as\s+/).pop().trim(); if (n) local.add(n); }
+      for (const m of src.matchAll(/\bimport\s+(?:\*\s+as\s+)?([\w$]+)\s*(?:,|from)/g)) local.add(m[1]);
+      for (const m of src.matchAll(/\b(?:const|let|var|function\*?|class)\s+([\w$]+)/g)) local.add(m[1]);
+      const body = src.replace(/\bexport\s*\{[^}]*\}\s*from\s*["'][^"']+["'];?/g, "").replace(/\bimport\s*\{[^}]*\}\s*from\s*["'][^"']+["'];?/g, "")
+        .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""');
+      for (const name of reexported) {
+        if (local.has(name)) continue;
+        if (new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$]|\\s*:(?!:))`).test(body)) bad.push(`${rel(f)} uses ${name} without importing it`);
+      }
+    }
+    assert.deepEqual(bad, []);
+  },
   "architecture: every import resolves to a file"() {
     const missing = files.flatMap((f) => importsOf(f, { types: false }).filter((to) => !to.startsWith("..") && !files.some((x) => rel(x) === to)).map((to) => `${rel(f)} → ${to}`));
     assert.deepEqual(missing, []);
+  },
+  "architecture: only ui/shell/history moves between pages (screens never touch history or the address)"() {
+    // One navigation controller: navigate()/back()/backLayer() in ui/shell/history.js. The native
+    // adapters (push notifications, the Android back button) are the platform's edge and may too.
+    const bad = [];
+    for (const f of files) {
+      const r = rel(f);
+      if (r === "ui/shell/history.js" || r.startsWith("adapters/")) continue;
+      const src = code(readFileSync(f, "utf8"));
+      for (const [name, re] of [["location.hash =", /(?<![\w.])location\.hash\s*=(?!=)/], ["location.replace(", /\blocation\.replace\(/],
+        ["history.pushState/replaceState/back/go", /\bhistory\.(pushState|replaceState|back|go)\(/]]) if (re.test(src)) bad.push(`${r} uses ${name}`);
+    }
+    assert.deepEqual(bad, []);
   },
 };

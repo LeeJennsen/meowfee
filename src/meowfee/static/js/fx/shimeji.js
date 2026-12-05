@@ -10,6 +10,7 @@ import { play, petVoice } from "./sound.js";
 import { SPECIES, ACCESSORIES, petSVG, speciesOf, coatOf, firstCoat, validCoat } from "./pets.js";
 import { upgrade3D, full3D } from "./pet3d.js";
 import { loop as onFrame, bounds } from "../core/frame.js";
+import { navigate } from "../ui/shell/history.js";
 
 // Looks, accessories and outfits live in fx/pets.js (8 species, shared skeleton).
 export const COATS = SPECIES.cat.coats;
@@ -19,8 +20,8 @@ const W = 64, H = 56, G = 1500;
 // ── the world: the dock is the floor, screen sides are walls ───────────────
 // The left wall is the sidebar's edge on wide screens (it stays visible there).
 function leftWall() {
-  const sb = document.querySelector(".sidebar");
-  if (!sb || !matchMedia("(min-width: 900px)").matches) return 0;
+  const sb = document.querySelector(".rail");
+  if (!sb || !matchMedia("(min-width: 768px)").matches) return 0;
   return Math.max(0, bounds(sb).right);
 }
 // Asked every frame for each pet: the dock and sidebar are measured through core/frame's
@@ -194,6 +195,10 @@ class Cat {
     // Never lost off-screen or at an impossible spot: back on the floor, sitting.
     if (!Number.isFinite(this.x) || !Number.isFinite(this.y)) { this.x = f.left + Math.random() * Math.max(1, f.right - f.left); this.y = f.y; this.vx = this.vy = 0; this.idle("sit", 1.5); }
     this.el.style.transform = `translate(${this.x.toFixed(1)}px, ${this.y.toFixed(1)}px)`;
+    // Walking past the page's + button, it lets taps through and fades (it never blocks a button).
+    const fab = document.querySelector("#fab-layer .fab:not([hidden])"), fr = fab && bounds(fab);
+    const ghost = !!fr && fr.width > 0 && this.x < fr.right && this.x + W > fr.left && this.y < fr.bottom && this.y + H > fr.top;
+    if (ghost !== this.ghost) { this.ghost = ghost; this.el.classList.toggle("ghost", ghost); }
     if (this.state === "walk" && this.speed > 130 && Math.random() < 0.35) burstAt(this.x + W / 2 - this.dir * 20, this.y + H - 6, { kind: "star", n: 1, power: 0.15, size: 6 });
   }
 
@@ -284,7 +289,7 @@ class Cat {
       close = c;
       return h("div",
         h("div.cat-cmds",
-          cmd("🏡", "Its room", () => (location.hash = this === mine ? "#/pet" : "#/pet/visit")),
+          cmd("🏡", "Its room", () => (navigate(this === mine ? "#/pet" : "#/pet/visit"))),
           cmd("🍽️", "Feed", () => this.feedMenu()),
           cmd("🪑", "Sit", () => { this.idle("sit", 6); this.say("sitting~"); this.voice("mew"); }),
           cmd("💤", "Nap", () => { this.idle("sleep", 25); this.say("z z z", 1500); this.voice("purr"); }),

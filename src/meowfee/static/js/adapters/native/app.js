@@ -5,7 +5,7 @@
 //   · over-the-air updates: the web code on the phone follows the server's (downloaded quietly,
 //     used from the next start); a native app too old for it asks to be updated instead
 //   · the phone's Back button walks back through Meowfee (closes the top sheet/menu first,
-//     core/back), and leaves the app only from the first page
+//     ui/shell/history), and leaves the app only from the first page
 //   · status bar icons follow light/dark mode; the keyboard; short taps as haptics
 //   · links to the app (app.meowfee.com) opened from elsewhere land on the right page, and so do
 //     taps on notifications (MeowfeeFirebaseService opens the app with such a link)
@@ -59,7 +59,7 @@ function backButton() {
   const App = plugin("App");
   // A listener replaces Android's default (which would close the app from any page).
   App?.addListener("backButton", ({ canGoBack }) => {
-    if (canGoBack) history.back();   // core/back closes the top layer; otherwise the page before
+    if (canGoBack) history.back();   // ui/shell/history closes the top layer; otherwise the page before
     else App.minimizeApp().catch(() => {});   // the first page: leave, like any app (it keeps running)
   });
 }

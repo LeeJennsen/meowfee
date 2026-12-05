@@ -21,11 +21,12 @@ import { dailyLog } from "../life/daylog.js";
 import { weatherWidget } from "../life/daily.js";
 import { factOfTheDay } from "../life/facts.js";
 import { newsSummary } from "../life/news.js";
-import { toolPath } from "./sections.js";
+import { toolPath } from "../ui/shell/sections.js";
 import { addItem, loadItems, saveItem } from "../ui/items.js";
 import { devicePrefs } from "../application/prefs.js";
 import { services } from "../application/services.js";
 import { skeleton } from "../ui/primitives/states.js";
+import { navigate } from "../ui/shell/history.js";
 
 // Sections people can hide from Home (Settings → Home screen). Saved to the account.
 export const HOME_SECTIONS = [
@@ -174,7 +175,7 @@ export function partnerCard(keepMap = null) {
       const mm = h("div.mini-map", { role: "link", "aria-label": "Open the map" });
       card.append(mm);
       requestAnimationFrame(() => miniMap(mm));
-      mm.addEventListener("click", () => (location.hash = "#/map"));
+      mm.addEventListener("click", () => (navigate("#/map")));
     }
   }
   return card;
@@ -243,7 +244,7 @@ export async function renderHome(view) {
       show("nudges") && store.partner ? [h("h2.section-title", `Send ${name} something`), stamps()] : null,
 
       show("news") && news.length ? [h("div.row.between", h("h2.section-title", "What's new"), h("button.btn.small.ghost", { onclick: openActivity }, "See all")),
-        h("ul.list.card.news", news.map((x) => activityRow(x, (href) => (location.hash = href))))] : null,
+        h("ul.list.card.news", news.map((x) => activityRow(x, (href) => (navigate(href)))))] : null,
 
       show("today") ? [h("h2.section-title", us("You, today", "How are you today?")),
       h("div.card",
@@ -322,11 +323,31 @@ async function briefingCard() {
     if (b.empty && !b.alarms.length) return null;
     const line = (href, ic, label, value, tone = "") => h("a.brief-row", { href },
       h("span.brief-i", icon(ic)), h("span.grow", label), h("b" + (tone ? "." + tone : ""), { "data-sensitive": ic === "budget" || ic === "bills" ? "" : null }, value));
+    // A row with its own one-tap action: the label opens the item, the button does it here.
+    const actRow = (href, ic, label, value, act, tone = "") => h("div.brief-row.has-act",
+      h("a.brief-link", { href }, h("span.brief-i", icon(ic)), h("span.grow", label),
+        value ? h("b" + (tone ? "." + tone : ""), { "data-sensitive": ic === "bills" ? "" : null }, value) : null),
+      act);
+    const paidBtn = (x) => h("button.btn.small.ghost.brief-act", { type: "button", "aria-label": `Mark ${x.title} paid`,
+      onclick: async (e) => {
+        const btn = e.currentTarget; btn.disabled = true;
+        const { markPaid } = await import("../life/money/bills.js");
+        if (!(await markPaid({ id: x.id, title: x.title, type: "expense" }))) btn.disabled = false;
+      } }, "Paid");
+    const tick = (r) => {
+      const hb = habits.find((x) => x.id === r.id);
+      return h("button.brief-tick" + (r.done ? ".on" : ""), { type: "button", "aria-pressed": String(r.done), "aria-label": `${r.name}: ${r.done ? "done (tap to undo)" : "mark done"}`,
+        onclick: async (e) => {
+          const btn = e.currentTarget; btn.disabled = true;
+          try { await services.life.toggleDailyRoutine(hb, store.me.id, dayKey()); } catch (err) { fail(err); btn.disabled = false; }
+        } }, icon("check"));
+    };
     return [h("h2.section-title", "Today's briefing"),
       h("div.card.briefing",
         b.money ? line("#/finance", "budget", "Safe to spend", b.money.text, b.money.tone === "good" ? "" : b.money.tone) : null,
-        ...b.bills.map((x) => line("#/finance", "bills", `${x.title} · ${x.when}`, x.amount, x.overdue ? "warn" : "")),
+        ...b.bills.map((x) => actRow("#/finance/bills", "bills", [h("span.brief-t", x.title), h("small.brief-when" + (x.overdue ? ".warn" : ""), x.when)], x.amount, paidBtn(x))),
         b.routineText ? line(toolPath("habits"), "habits", "Habits", b.routineText) : null,
+        ...b.routines.map((r) => actRow(toolPath("habits"), "habits", `${r.emoji} ${r.name}`, null, tick(r))),
         ...b.alarms.map((a) => line(toolPath("alarms"), "alarms", a.label, a.time)))];
   } catch { return null; }
 }

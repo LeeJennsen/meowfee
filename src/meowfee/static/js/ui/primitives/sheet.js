@@ -1,10 +1,10 @@
 // ui/primitives/sheet — the bottom sheet every screen opens (sheet(), formSheet(), confirmBox()).
 // Springs up (280ms) and away (220ms); swipe down to dismiss (velocity-aware), tap the backdrop,
-// press Escape, or the phone's Back button (each open sheet is one history entry, core/back.js).
+// press Escape, or the phone's Back button (each open sheet is one history entry, ui/shell/history.js).
 // Heights snap to "auto", 75% or 92% of the screen; drag up on a 75% sheet to open it fully.
 // The on-screen keyboard never covers the field you're typing in (visualViewport).
 import { add, h } from "../../core/dom.js";
-import { backLayer } from "../../core/back.js";
+import { backLayer } from "../shell/history.js";
 import { dragCloses } from "./gestures.js";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduce";
@@ -85,7 +85,8 @@ export function sheet(title, build, { onClose, detent = "auto", label } = {}) {
   add(box, [content]);
   // Opened from something full-screen (a photo, a call): on top of it, not behind.
   const over = [...document.querySelectorAll(".viewer, .call, .sheet-bg")].map((e) => Number(getComputedStyle(e).zIndex) || 0);
-  if (over.length) bg.style.zIndex = String(Math.max(70, ...over) + 1);
+  const sheetZ = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--z-sheet"), 10) || 60;
+  if (over.length) bg.style.zIndex = String(Math.max(sheetZ, ...over) + 1);
   document.body.append(bg);
   requestAnimationFrame(() => requestAnimationFrame(() => bg.classList.add("open")));
   setTimeout(() => box.querySelector("input:not([type=hidden]):not([readonly]),textarea")?.focus({ preventScroll: true }), reduced() ? 0 : 280);

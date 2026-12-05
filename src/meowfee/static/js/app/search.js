@@ -4,8 +4,9 @@ import { toolIcon } from "../ui/primitives/icons.js";
 import { TOOLS, toolHref } from "../life/index.js";
 import { metaOf, titleOf } from "./kinds.js";
 import { calc, fmt } from "../application/tools/calculator.js";
-import { toolPath } from "./sections.js";
+import { toolPath } from "../ui/shell/sections.js";
 import { api } from "../application/remote.js";
+import { navigate } from "../ui/shell/history.js";
 
 // Quick sums right in the search box ("12*7.5", "(250+90)/3", "15% of 80" is for Solve):
 // the answer shows on top, with the full solver one tap away.
@@ -32,7 +33,7 @@ export function openSearch() {
     const input = h("input.search-input", { type: "search", placeholder: "Search plans, notes, messages…", "aria-label": "Search everything", autocomplete: "off" });
     const out = h("div.search-results", { "aria-live": "polite" }, hint());
     let timer = null, seq = 0;
-    const go = (href) => { close(); location.hash = href; };
+    const go = (href) => { close(); navigate(href); };
 
     input.addEventListener("input", () => {
       clearTimeout(timer);

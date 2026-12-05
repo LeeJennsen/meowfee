@@ -2,7 +2,7 @@
 import { h, store, dayKey, money, defaultCurrency } from "../../core.js";
 import { mine } from "../common.js";
 import { kicon, glyph } from "../../ui/kit.js";
-import { makeFinanceEngine, CFG_DEFAULTS } from "../../application/finance/model.js";
+import { makeFinanceEngine, CFG_DEFAULTS, ASSETS, CURRENCIES } from "../../application/finance/model.js";
 import { addItem, loadItems, saveItem } from "../../ui/items.js";
 import { api } from "../../application/remote.js";
 export { CURRENCIES, MANUAL_ONLY, DEFAULT_CATS, DEFAULT_INCOME, FEE_TYPES, ACCOUNT_TYPES, ASSETS, ASSET_TYPES } from "../../application/finance/model.js";

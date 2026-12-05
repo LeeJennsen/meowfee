@@ -17,6 +17,7 @@ import * as MEM from "./games/logic/memory.js";
 import { addItem, loadItems } from "./ui/items.js";
 import { post, sendLive as send } from "./application/remote.js";
 import { sessionPrefs } from "./application/prefs.js";
+import { navigate } from "./ui/shell/history.js";
 
 // Categories, in the order the hub shows them.
 export const CATS = [["board", "Board"], ["word", "Word"], ["puzzle", "Puzzle"], ["party", "Party & quick"]];
@@ -122,7 +123,7 @@ bus.on("ws:game", (m) => {
     navigator.vibrate?.(80);
     sheet(`${who} wants to play ${g.name}`, (close) => h("div.grid2",
       h("button.btn.ghost", { type: "button", onclick: () => { send({ t: "game", g: g.key, gid: m.gid, type: "decline" }); close(); } }, "Not now"),
-      h("button.btn", { type: "button", onclick: () => { close(); matchMod().then((mm) => { mm.acceptFriendMatch({ gid: m.gid, g: g.key, peer: m.peer }); location.hash = `#/play/${g.key}/f/${m.gid}`; }).catch(fail); } }, "Join")));
+      h("button.btn", { type: "button", onclick: () => { close(); matchMod().then((mm) => { mm.acceptFriendMatch({ gid: m.gid, g: g.key, peer: m.peer }); navigate(`#/play/${g.key}/f/${m.gid}`); }).catch(fail); } }, "Join")));
     return;
   }
   // your partner: skip it if you're already in this game with them
@@ -131,7 +132,7 @@ bus.on("ws:game", (m) => {
   navigator.vibrate?.(80);
   sheet(`${(store.partner?.display_name ?? "your partner")} wants to play ${g.name}`, (close) => h("div.grid2",
     h("button.btn.ghost", { type: "button", onclick: close }, "Not now"),
-    h("button.btn", { type: "button", onclick: () => { close(); location.hash = g.key === "draw" ? "#/play/draw" : `#/play/${g.key}/p`; } }, "Join")));
+    h("button.btn", { type: "button", onclick: () => { close(); navigate(g.key === "draw" ? "#/play/draw" : `#/play/${g.key}/p`); } }, "Join")));
 });
 
 // ── memory: solo time trial + a duel (vs bot / partner / friend) ───────────

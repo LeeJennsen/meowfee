@@ -17,6 +17,7 @@ import { S, BASE, CHATS, chatHref, dmHref, sapi, post, del, patchSocial, loadMe,
 import { postCard, composer, postPage, theater } from "./posts.js";
 import { hubPage } from "./feed.js";
 import { highlightsRow } from "./stories.js";
+import { navigate } from "../ui/shell/history.js";
 
 const TOOL = "community";
 setToolBase(TOOL, BASE);
@@ -60,7 +61,7 @@ export function initCommunity() {
 async function renderCommunity(view, params = []) {
   // Switched off (or an old link to a chat): friends and their chats are in Chat → Friends.
   const chatId = params[0] === "chat" && Number(params[1]) ? Number(params[1]) : 0;
-  if (!store.features?.community || chatId) { location.replace(chatId ? chatHref(chatId) : CHATS); return; }
+  if (!store.features?.community || chatId) { navigate(chatId ? chatHref(chatId) : CHATS, { replace: true }); return; }
   let state = { params };
   let seq = 0, running = null, again = false, cleanup = null;
   // Same rules as the rest of the app: only the newest drawing is shown.
@@ -99,16 +100,16 @@ async function page(state, redraw, setCleanup) {
   const key = sub === "chat" ? "chats" : ownProfile ? "me" : sub ? sub : params[0] === "more" ? "more" : sectionKey(params, SECTIONS);
   let body, action = null;
   if (sub === "chat") {   // chats with friends open in Chat, with everything the partner chat has
-    location.replace(chatHref(Number(params[1])));
+    navigate(chatHref(Number(params[1])), { replace: true });
     return h("div");
   }
   // Old pages: search and topics are in the hub; reels are posts now; friends live in Together.
   if (sub === "explore" || sub === "topic" || sub === "reels") {
     const q = sub === "topic" ? `#${decodeURIComponent(params[1] || "")}` : new URLSearchParams(location.hash.split("?")[1] || "").get("q") || "";
-    location.replace(q ? `${BASE}/feed?q=${encodeURIComponent(q)}` : BASE);
+    navigate(q ? `${BASE}/feed?q=${encodeURIComponent(q)}` : BASE, { replace: true });
     return h("div");
   }
-  if (sub === "friends" || key === "chats") { location.replace(CHATS); return h("div"); }
+  if (sub === "friends" || key === "chats") { navigate(CHATS, { replace: true }); return h("div"); }
   if (sub === "u") body = await profilePage(decodeURIComponent(params[1] || ""), redraw);
   else if (sub === "post") body = await postPage(Number(params[1]));
   else if (key === "feed") { const [b, c] = hubPage(); body = b; setCleanup(c); action = { label: "Post", onclick: () => composer({ onPosted: redraw }) }; }
@@ -136,7 +137,7 @@ function joinPage(redraw) {
       h("label.row.c-agree", agree, h("span", "I'll be kind: no harassment, hate, scams, spam, sexual content involving anyone without consent, or anything illegal. Posts that break these rules can be removed and accounts suspended.")),
       button("Join", async () => {
         if (!agree.checked) return toast("Agree to the community rules first");
-        try { await post("/join", { accept: true, bio: bio.value }); toast("Welcome to the community!"); location.hash = BASE; redraw(); } catch (e) { fail(e); }
+        try { await post("/join", { accept: true, bio: bio.value }); toast("Welcome to the community!"); navigate(BASE); redraw(); } catch (e) { fail(e); }
       }, { kind: "", small: false, block: true, icon: "check" })));
 }
 
@@ -158,7 +159,7 @@ async function alertsPage(redraw) {
       title: h("span", nameOf(n.actor), " ", NOTE[n.kind] || "did something"),
       sub: h("span", when(n.at), n.post?.text ? h("span.no-i18n", ` · “${n.post.text}”`) : ""),
       trailing: n.post?.thumb ? h("img.c-nthumb", { src: n.post.thumb, alt: "" }) : null,
-      onclick: () => (location.hash = n.target === "post" ? `${BASE}/post/${n.target_id}` : `${BASE}/u/${n.actor.username}`),
+      onclick: () => (navigate(n.target === "post" ? `${BASE}/post/${n.target_id}` : `${BASE}/u/${n.actor.username}`)),
     })))) : (followReqs.length ? null : empty({ icon: "bell", title: "No notifications yet", text: "Likes, comments, follows and requests show up here." })),
   ];
 }
@@ -176,7 +177,7 @@ async function profilePage(username, redraw) {
       rel.following === "accepted" ? button("Following", act(`/follow/${p.id}/unfollow`), { icon: "check" })
         : rel.following === "pending" ? button("Requested", act(`/follow/${p.id}/unfollow`), { icon: "clock" })
         : button(rel.follows_you === "accepted" ? "Follow back" : "Follow", act(`/follow/${p.id}/follow`), { icon: "add" }),
-      button("Message", async () => { try { const ch = await post(`/chats/dm/${p.id}`); location.hash = dmHref(ch); } catch (e) { fail(e); } }, { icon: "chat" }),
+      button("Message", async () => { try { const ch = await post(`/chats/dm/${p.id}`); navigate(dmHref(ch)); } catch (e) { fail(e); } }, { icon: "chat" }),
       h("button.icon-btn", { type: "button", "aria-label": "More", onclick: () => personMenu(p, rel, redraw) }, glyph("more")),
     ];
   const list_ = (which, title) => async () => {
@@ -268,7 +269,7 @@ async function settingsPage(redraw) {
       h("p.muted", "Deletes your community profile, posts, comments, reactions, saved posts and follows. Your couple space isn't touched."),
       button("Leave and delete my community data", async () => {
         if (!(await confirmBox("Leave the community and delete everything you shared here? This can't be undone.", { ok: "Leave and delete", danger: true }))) return;
-        try { await post("/leave"); await loadMe(true); setUnread({ notifications: 0, chats: 0, requests: 0 }); toast("You've left the community"); location.hash = BASE; redraw(); } catch (e) { fail(e); }
+        try { await post("/leave"); await loadMe(true); setUnread({ notifications: 0, chats: 0, requests: 0 }); toast("You've left the community"); navigate(BASE); redraw(); } catch (e) { fail(e); }
       }, { icon: "delete", kind: "danger" })),
   ];
 }

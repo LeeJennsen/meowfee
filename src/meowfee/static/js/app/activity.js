@@ -4,6 +4,7 @@ import { h, store, bus, sheet, ago, initial } from "../core.js";
 import { metaOf, titleOf } from "./kinds.js";
 import { api } from "../application/remote.js";
 import { devicePrefs } from "../application/prefs.js";
+import { navigate } from "../ui/shell/history.js";
 
 const SEEN_KEY = "meowfee.activity.seen";
 const QUIET = new Set(["score", "place", "water", "budget", "fincfg", "account", "salary", "watch", "gift"]);
@@ -45,7 +46,7 @@ export function activityRow(x, onGo) {
 
 export function openActivity() {
   sheet(`What ${store.partner?.display_name || "your partner"} has been up to`, (close) => {
-    const go = (href) => { close(); location.hash = href; };
+    const go = (href) => { close(); navigate(href); };
     const now = Date.now() / 1000;
     const today = feed.filter((x) => now - x.updated_at < 86400), earlier = feed.filter((x) => now - x.updated_at >= 86400);
     const box = h("div.activity",

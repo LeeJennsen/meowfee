@@ -18,6 +18,7 @@ import { sapi, post as socialPost, chatHref, avatar as friendAvatar } from "../c
 import { W, HGT, VGAP, graph, relationsTo, relText, layout, around } from "./familytree.js";
 import { api, del, patch, post } from "../application/remote.js";
 import { devicePrefs } from "../application/prefs.js";
+import { navigate } from "../ui/shell/history.js";
 
 // A branch picked from Everyone, carried to the tree page (each page starts with fresh state).
 let pendingBranch = null;
@@ -581,7 +582,7 @@ function personSheet(p, ctx) {
     const branchBtn = ctx.state ? button("Show their branch", () => {
       ctx.state.focus = p.id; ctx.state.hl = p.id; ctx.state.view = null; close();
       // from Everyone, switch to the tree so the branch is actually shown
-      if (/^#\/plans\/family\/(list|everyone)/.test(location.hash)) { pendingBranch = p.id; location.hash = "#/life/family"; } else ctx.draw();
+      if (/^#\/plans\/family\/(list|everyone)/.test(location.hash)) { pendingBranch = p.id; navigate("#/life/family"); } else ctx.draw();
     }, { icon: "tree" }) : null;
     const status = isDead(p) ? "Deceased" : p.living === "living" || (!p.living && !p.died) ? "" : "Not known if living";
     const about = (p.about || "").split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);
@@ -751,7 +752,7 @@ async function paintFriend(p, box, save, closeSheet) {
   const unlink = !canEdit() ? null : button("Unlink", async () => { if (await confirmBox("Unlink this friend from them?", { ok: "Unlink" })) save({ friend: null }); }, { icon: "close" });
   if (!info) { box.replaceChildren(h("div.row.between.wrap", h("small.muted", "Linked to someone who isn't on the friends list any more."), unlink || "")); return; }
   const message = info.chat ? button("Message", async () => {
-    try { const c = await socialPost(`/chats/dm/${info.id}`); closeSheet(); location.hash = c.partner ? c.href || "#/chat/partner" : chatHref(c.id); } catch (e) { fail(e); }
+    try { const c = await socialPost(`/chats/dm/${info.id}`); closeSheet(); navigate(c.partner ? c.href || "#/chat/partner" : chatHref(c.id)); } catch (e) { fail(e); }
   }, { icon: "chat", kind: "" }) : null;
   box.replaceChildren(h("div.ft-friend", friendAvatar(info), h("div.grow", h("b.no-i18n", info.name), h("small.muted.no-i18n", ` @${info.username}`)), h("div.row", message, unlink)));
 }
@@ -762,7 +763,7 @@ function pickFriend(onPick) {
     sapi("/friends").then((fr) => {
       if (!fr.friends.length) {
         body.replaceChildren(h("p.muted", "No friends yet. Add them in Friends; once they accept, you can link them here."),
-          button("Go to Friends", () => { close(); location.hash = "#/friends/add"; }, { icon: "users", kind: "" }));
+          button("Go to Friends", () => { close(); navigate("#/friends/add"); }, { icon: "users", kind: "" }));
         return;
       }
       body.replaceChildren(h("small.muted", "Pick who this is. Only your accepted friends are listed."),

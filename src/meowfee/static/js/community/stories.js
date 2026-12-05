@@ -5,7 +5,7 @@ import { h, toast, fail, sheet, confirmBox } from "../core.js";
 import { list, button, segmented, glyph, choose } from "../ui/kit.js";
 import { cameraCapture } from "../ui/camera.js";
 import { likersSheet } from "./posts.js";
-import { backLayer } from "../core/back.js";
+import { backLayer } from "../ui/shell/history.js";
 import { S, sapi, post, del, patchSocial, avatar, nameOf, profileUrl, when, pickFile, upload } from "./shared.js";
 import { api } from "../application/remote.js";
 

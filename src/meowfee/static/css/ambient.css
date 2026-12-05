@@ -4,7 +4,7 @@
    paper stays calm and every text stays legible. */
 
 #ambient {
-  position: fixed; inset: 0; z-index: -1; pointer-events: none;   /* behind the content: it drifts on the paper, between the cards */
+  position: fixed; inset: 0; z-index: var(--z-below); pointer-events: none;   /* behind the content: it drifts on the paper, between the cards */
   width: 100vw; height: 100dvh; opacity: 0.5; mix-blend-mode: normal;
 }
 :root[data-mode="dark"] #ambient { opacity: 0.4; }

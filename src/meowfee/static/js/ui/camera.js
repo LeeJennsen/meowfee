@@ -2,7 +2,7 @@
 // video, with front/back flip. Used by Story and by the remote shutter's recording helpers.
 //   const file = await cameraCapture({ video: true });   // File, or null if closed
 import { h, toast } from "../core.js";
-import { backLayer } from "../core/back.js";
+import { backLayer } from "../ui/shell/history.js";
 
 /** The best recording type this browser offers ("" if none). */
 export const recType = () => ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]

@@ -4,6 +4,8 @@
 // never touches the photo) + floating items (text / emoji stickers). Every change is a snapshot
 // on an undo stack. The DOM never receives user text via innerHTML.
 
+import { backLayer } from "../ui/shell/history.js";
+
 const PALETTE = [
   ["#ffffff", "White"], ["#1d1418", "Black"], ["#f0679a", "Pink"], ["#e8a25e", "Caramel"], ["#8cc9a0", "Matcha"],
   ["#7cc4f0", "Sky"], ["#e0466b", "Cherry"], ["#ffd166", "Lemon"], ["#b28ee0", "Lavender"], ["#5b2c3f", "Berry"],
@@ -254,11 +256,8 @@ async function start(image, title, resolve) {
   document.body.append(root);
 
   // back button closes the editor
-  let pushed = false;
-  try { history_push(); } catch {}
-  function history_push() { window.history.pushState({ ...(window.history.state || {}), vedEditor: true }, ""); pushed = true; }
-  const onPop = () => { pushed = false; close(null); };
-  window.addEventListener("popstate", onPop);
+  // Back closes the editor (one history entry, like any sheet: ui/shell/history).
+  let releaseBack = backLayer(() => { releaseBack = null; close(null); });
 
   // geometry -------------------------------------------------------------------
   function layout() {
@@ -633,8 +632,7 @@ async function start(image, title, resolve) {
     if (rq) cancelAnimationFrame(rq);
     ro.disconnect();
     document.removeEventListener("keydown", onKey, true);
-    window.removeEventListener("popstate", onPop);
-    if (pushed && window.history.state?.vedEditor) { pushed = false; window.history.back(); }
+    if (releaseBack) { const r = releaseBack; releaseBack = null; r(); }
     root.classList.add("closing");
     document.documentElement.style.overflow = prevOverflow;
     setTimeout(() => root.remove(), 160);

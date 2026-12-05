@@ -8,6 +8,7 @@ import { h, bus, store, toast, fail, ago, sheet, confirmBox } from "../core.js";
 import { row, choose } from "../ui/kit.js";
 import { checkSize } from "../core/limits.js";
 import { api } from "../application/remote.js";
+import { navigate } from "../ui/shell/history.js";
 
 export const BASE = "#/community";
 // Friend chats live in Chat (next to your partner), whether or not the community is on.
@@ -84,7 +85,7 @@ bus.on("chat:friends-badge", paintFriendsBadge);
 /** Someone's profile: their community page, or (friends only) a sheet. */
 export function openPerson(p) {
   if (!p?.username) return;
-  if (communityOn()) { location.hash = profileUrl(p); return; }
+  if (communityOn()) { navigate(profileUrl(p)); return; }
   personSheet(p.username);
 }
 export async function personSheet(username, after) {
@@ -93,7 +94,7 @@ export async function personSheet(username, after) {
   const p = r.person, rel = r.relation || {};
   sheet(null, (close) => {
     const act = async (action, msg) => { try { await post(`/friends/${p.id}/${action}`); if (msg) toast(msg); close(); after?.(); } catch (e) { fail(e); } };
-    const message = async () => { try { const c = await post(`/chats/dm/${p.id}`); close(); location.hash = dmHref(c); } catch (e) { fail(e); } };
+    const message = async () => { try { const c = await post(`/chats/dm/${p.id}`); close(); navigate(dmHref(c)); } catch (e) { fail(e); } };
     const friendBtn = r.me ? null
       : rel.friend === "friends" ? h("button.btn.ghost.block", { onclick: async () => { if (await confirmBox(`Remove ${p.name} as a friend?`)) act("remove", "Removed"); } }, "Unfriend")
       : rel.friend === "sent" ? h("button.btn.ghost.block", { onclick: () => act("cancel", "Request cancelled") }, "Cancel friend request")

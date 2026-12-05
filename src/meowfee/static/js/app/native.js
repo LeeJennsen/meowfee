@@ -8,6 +8,7 @@ import { post } from "../application/remote.js";
 import { devicePrefs } from "../application/prefs.js";
 import { screenPets } from "../fx/shimeji.js";
 import { need } from "./permissions.js";
+import { navigate } from "../ui/shell/history.js";
 
 export function initNative() {
   services.device.native.init({ resumePush: () => services.device.push.resumeNative(), needsNewApp: askForNewApp, petsConfig, need });
@@ -32,7 +33,7 @@ function notificationAction(actionId, x) {
   if (actionId === "stop") return;
   if (actionId === "taken" && x.medicine) return post(`/api/medicines/${x.medicine}/dose`, { slot: x.slot || "" }).then(() => toast("Marked as taken")).catch(() => {});
   if (actionId === "msnooze" && x.medicine) return post(`/api/medicines/${x.medicine}/snooze?minutes=10&slot=${encodeURIComponent(x.slot || "")}`).then(() => toast("Reminding you in 10 min")).catch(() => {});
-  if (x.url?.startsWith("/#/")) location.hash = x.url.slice(2);
+  if (x.url?.startsWith("/#/")) navigate(x.url.slice(2));
 }
 
 // Not a sheet: Back can't dismiss it, this app version no longer works with the server.

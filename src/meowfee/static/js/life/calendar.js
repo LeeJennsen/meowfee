@@ -13,6 +13,7 @@ import { toolPage, card, list, row, fab, segmented, monthSwitch, disclosure, but
 import { addItem, loadItems, saveItem } from "../ui/items.js";
 import { api, patch } from "../application/remote.js";
 import { devicePrefs } from "../application/prefs.js";
+import { navigate } from "../ui/shell/history.js";
 
 const SECTIONS = [{ key: "plans", label: "Calendar", icon: "calendar", cat: "us" }];
 // ‹ label › for a week (monthSwitch is for whole months).
@@ -225,7 +226,7 @@ async function dueDates() {
 // Tapping an automatic entry opens where it came from.
 const SOURCE = { period: "#/life/period", memo: "#/life/notes/memos", list: "#/life/lists", goal: "#/finance/goals", letter: "#/life/memories/letters",
   countdown: "#/life/calendar/countdowns", money: "#/finance/bills" };
-function openSource(e) { if (SOURCE[e.src]) location.hash = SOURCE[e.src]; }
+function openSource(e) { if (SOURCE[e.src]) navigate(SOURCE[e.src]); }
 // The next few things after the chosen day (up to 60 days ahead), one row each;
 // a multi-day entry (a period, a trip) shows once, on its first day.
 function comingUp(on, from) {

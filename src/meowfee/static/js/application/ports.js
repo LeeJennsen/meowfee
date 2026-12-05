@@ -35,7 +35,8 @@
  * @property {(path: string, body: Object) => void} beacon   a small POST that survives the page closing
  *
  * @typedef {Object} RecurringRepository
- * @property {(id: any) => Promise<{ posted: any[] }>} settle    record this occurrence and move to the next date (server-side, once)
+ * @property {(id: any) => Promise<{ posted: any[], was: Object }>} settle    record this occurrence and move to the next date (server-side, once); `was` is the schedule before
+ * @property {(id: any, was: Object, postedIds: any[]) => Promise<void>} unsettle    undo a settle: remove what it posted, put the schedule back
  *
  * @typedef {Object} BackupRepository
  * @property {() => Promise<Object>} exportAll
@@ -111,7 +112,7 @@
 
 export const PORTS = {
   TransactionRepository: ["create", "update", "remove", "restore", "list"],
-  RecurringRepository: ["settle"],
+  RecurringRepository: ["settle", "unsettle"],
   BackupRepository: ["exportAll", "importAll", "csvUrl"],
   ItemRepository: ["list", "cached", "create", "update", "remove", "restore"],
   RemotePort: ["request", "upload", "blob", "live", "beacon"],

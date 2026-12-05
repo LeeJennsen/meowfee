@@ -10,6 +10,7 @@ import { sapi, loadMe, avatar, S as SS } from "../community/shared.js";
 import { newChat, newGroup } from "../community/chat.js";
 import { plain, callIcon, callText } from "./format.js";
 import { api } from "../application/remote.js";
+import { navigate } from "../ui/shell/history.js";
 
 const LABEL = { photo: "📷 Photo", video: "🎥 Video", voice: "🎤 Voice message", file: "📄 Document", poll: "📊 Poll", location: "📍 Location", gif: "GIF", sticker: "Sticker", event: "📅 Event", checklist: "📝 List", post: "↗ Shared a post" };
 const mine = (uid) => uid === store.me?.id;
@@ -74,7 +75,7 @@ export function inbox({ current = null, side = false } = {}) {
       d.requests.length ? [h("div.inbox-h", `Message requests (${d.requests.length})`), h("div.inbox-group", d.requests.map(friend))] : null,
       d.chats.length ? [h("div.inbox-h", "Friends & groups"), h("div.inbox-group", d.chats.map(friend))]
         : h("div.inbox-empty", h("p.muted", "Chat with friends here too."),
-          h("div.row.wrap", button("Find friends", () => { location.hash = "#/friends/add"; }, { icon: "add", kind: "" }), button("New group", () => newGroup(), { icon: "users" }))),
+          h("div.row.wrap", button("Find friends", () => { navigate("#/friends/add"); }, { icon: "add", kind: "" }), button("New group", () => newGroup(), { icon: "users" }))),
       h("p.inbox-none.muted.hidden", "No chats match"));
     filter();
   };

@@ -62,7 +62,8 @@
 //   - Strings are plain English; add 中文 / Melayu for each new one to
 //     core/i18n-kit.js.
 //   - Keep data and calculations untouched; the kit is presentation only.
-import { toolPath } from "../app/sections.js";
+import { toolPath } from "./shell/sections.js";
+import { navigate as shellNavigate, back as shellBack } from "./shell/history.js";
 import { h, sheet, pageScope } from "../core.js";
 import { catArt } from "./brand.js";
 import { kicon, glyph } from "./primitives/icons.js";
@@ -80,7 +81,7 @@ function leadOf({ icon, emoji, lead, cat }) {
 
 // ── navigation ────────────────────────────────────────────────────────────────
 const MAX_TABS = 4;            // + More = 5, the most a phone row holds comfortably
-// Tools live under #/<section>/<tool> (app/sections.js); a place of its own (the community) can set its own address.
+// Tools live under #/<section>/<tool> (ui/shell/sections.js); a place of its own (the community) can set its own address.
 const BASES = {};
 export const setToolBase = (tool, url) => { BASES[tool] = url; };
 const base = (tool) => BASES[tool] || toolPath(tool);
@@ -115,20 +116,9 @@ const upOf = () => history.state?.kitUp;
 function navigate(url, mode, up = upOf()) {
   if (url === location.hash && mode !== "back") return;
   positions.set(location.hash, scrollY);
-  const run = () => {
-    if (mode === "back") return history.back();
-    restore = null;
-    const old = location.href, st = { kitUp: up };
-    if (mode === "replace") history.replaceState(st, "", url); else history.pushState(st, "", url);
-    dispatchEvent(new HashChangeEvent("hashchange", { oldURL: old, newURL: location.href }));
-  };
-  // A sheet that is closing still owns a history entry for a moment; go after it.
-  if (history.state?.meowfeeLayer) {
-    let done = false;
-    const once = () => { if (done) return; done = true; removeEventListener("popstate", once); setTimeout(run, 0); };
-    addEventListener("popstate", once);
-    setTimeout(once, 350);
-  } else run();
+  if (mode === "back") return shellBack();
+  restore = null;
+  shellNavigate(url, { replace: mode === "replace", state: { kitUp: up } });
 }
 
 /**
@@ -164,11 +154,13 @@ function tabBar(tool, items, current, home) {
     tabs.forEach((x) => x.setAttribute("tabindex", x === t ? "0" : "-1"));
     t.focus();
   };
-  const bar = h("nav.k-tabs" + (items.length > 5 ? ".scroll" : ""), { "aria-label": "Sections" },
-    h("div.k-tabs-row", { role: "tablist", onkeydown: onKey },
+  // The same pill bar as every main section (ui/primitives/subnav), as tabs: arrow keys move
+  // between them and each one controls the panel below.
+  const bar = h("nav.k-tabs.subnav", { "aria-label": "Sections" },
+    h("div.k-tabs-row.subnav-row", { role: "tablist", onkeydown: onKey },
       items.map((s) => {
         const on = s.key === current;
-        return h("button.k-tab", {
+        return h("button.k-tab.subnav-pill", {
           type: "button", role: "tab", id: `k-tab-${tool}-${s.key}`, "aria-selected": String(on), "aria-controls": "k-panel", tabindex: on ? "0" : "-1",
           onclick: () => {
             if (on && !(s.key === "more" && !location.hash.endsWith("/more"))) return;
@@ -178,11 +170,12 @@ function tabBar(tool, items, current, home) {
             else if (current === home) navigate(urlOf(tool, s.key, home), "push", true);
             else navigate(urlOf(tool, s.key, home), "replace");
           },
-        }, h("span.k-tab-i", kicon(s.icon, { emoji: s.emoji, cat: s.cat })), h("span.k-tab-l", s.tab || s.label));
+        }, h("span.k-tab-l", s.tab || s.label));
       })));
   requestAnimationFrame(() => {
     const on = bar.querySelector("[aria-selected=true]");
-    if (bar.classList.contains("scroll") && on) bar.querySelector(".k-tabs-row").scrollLeft = on.offsetLeft - 24;
+    const row = bar.querySelector(".k-tabs-row");
+    if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
     if (tabFocus && on) { tabFocus = false; on.focus({ preventScroll: true }); }
   });
   return bar;

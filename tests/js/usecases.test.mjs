@@ -87,6 +87,16 @@ export const tests = {
     const settle = makeSettleRecurringBill({ recurring: { settle: async () => ({ posted: [{ type: "income" }, { type: "transfer" }, { type: "transfer" }] }) } });
     assert.equal((await settle(4)).transfers, 2);
   },
+  async "SettleRecurringBill: Undo removes what was posted and puts the schedule back"() {
+    const calls = [];
+    const recurring = {
+      settle: async (id) => ({ posted: [{ id: 91, type: "expense" }], was: { next: "2026-12-06", active: true } }),
+      unsettle: async (id, was, ids) => calls.push([id, was, ids]),
+    };
+    const r = await makeSettleRecurringBill({ recurring })(4);
+    await r.undo();
+    assert.deepEqual(calls, [[4, { next: "2026-12-06", active: true }, [91]]]);
+  },
   async "Backup: export names the file by date; import is counted before anything is written"() {
     const calls = [];
     const backup = { exportAll: async () => ({ items: [1, 2, 3] }), csvUrl: () => "/api/export/expense.csv",

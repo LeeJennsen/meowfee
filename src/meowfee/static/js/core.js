@@ -10,6 +10,5 @@ export * from "./core/ui.js";
 export * from "./core/format.js";
 export * from "./core/effects.js";
 export * from "./core/charts.js";
-export * from "./core/back.js";
 export { isNative, backend, CREDENTIALS } from "./core/native.js";
 export * from "./core/i18n.js";

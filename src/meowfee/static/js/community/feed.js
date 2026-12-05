@@ -9,6 +9,7 @@ import { empty, glyph, segmented } from "../ui/kit.js";
 import { S, BASE, FLAIRS, sapi, avatar } from "./shared.js";
 import { postCard, composer, theater, feedHref } from "./posts.js";
 import { storiesRow } from "./stories.js";
+import { setAddress } from "../ui/shell/history.js";
 
 const TABS = [["latest", "Latest"], ["trending", "Trending"], ["saved", "Saved"]];   // newest first by default
 
@@ -45,7 +46,7 @@ export function hubPage() {
 
   const syncUrl = () => {
     const url = feedHref({ tab: st.tab === "latest" ? "" : st.tab, flair: st.flair, q: st.q });
-    if (location.hash !== url) history.replaceState(null, "", url);
+    if (location.hash !== url) setAddress(url, null);
   };
   const drawTabs = () => tabsBox.replaceChildren(segmented(TABS, st.tab, (k) => { st.tab = k; syncUrl(); drawTabs(); reload(); }, { label: "Feed" }));
   const drawFlairs = () => flairs.replaceChildren(

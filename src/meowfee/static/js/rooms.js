@@ -14,6 +14,7 @@ import { plainIcon } from "./ui/primitives/icons.js";
 import { mediaPlaying } from "./fx/sound.js";
 import { api, del, patch, post, sendLive as send } from "./application/remote.js";
 import { devicePrefs } from "./application/prefs.js";
+import { navigate } from "./ui/shell/history.js";
 
 const VIS = {
   public: ["globe", "🌐", "Public", "Your friends see it and can join"],
@@ -40,16 +41,16 @@ const clock = (s) => { if (!s) return ""; s = Math.round(s); const hh = Math.flo
 bus.on("ws:room", (m) => {
   if (m.type !== "invite" || !m.room || location.hash === `#/rooms/${m.room}`) return;
   const text = m.partner ? `💞 ${m.name || "Your partner"} is in your room` : `🍿 ${m.name || "A friend"} invited you to watch together`;
-  toast(text, { big: true, action: { label: "Join", fn: () => { location.hash = `#/rooms/${m.room}`; } } });
+  toast(text, { big: true, action: { label: "Join", fn: () => { navigate(`#/rooms/${m.room}`); } } });
 });
 
 /** Open (making it the first time) your room with your partner. */
 export async function openPartnerRoom() {
-  try { const r = await post("/api/rooms/partner"); location.hash = `#/rooms/${r.id}`; } catch (e) { fail(e); }
+  try { const r = await post("/api/rooms/partner"); navigate(`#/rooms/${r.id}`); } catch (e) { fail(e); }
 }
 /** Start a private watch-together room with a friend and invite them. */
 export async function openFriendRoom(friendId) {
-  try { const r = await post(`/api/rooms/friend/${friendId}`); location.hash = `#/rooms/${r.id}`; } catch (e) { fail(e); }
+  try { const r = await post(`/api/rooms/friend/${friendId}`); navigate(`#/rooms/${r.id}`); } catch (e) { fail(e); }
 }
 
 export const roomsRoutes = { rooms: { title: (p) => (p?.[0] ? "Room" : "Rooms"), render: (view, p) => (p?.[0] ? roomScreen(view, Number(p[0])) : listScreen(view)) } };
@@ -61,7 +62,7 @@ async function share(r) {
 
 async function joinWithCode(code) {
   if ((code || "").trim().length < 4) return toast("Type the room's code");
-  try { const r = await post("/api/rooms/join", { code }); location.hash = `#/rooms/${r.id}`; } catch (e) { fail(e); }
+  try { const r = await post("/api/rooms/join", { code }); navigate(`#/rooms/${r.id}`); } catch (e) { fail(e); }
 }
 function codeSheet(title) {
   sheet(title, (close) => {
@@ -103,9 +104,9 @@ async function listScreen(view) {
 
 function roomCard(r) {
   const open = async () => {
-    if (r.joined) { location.hash = `#/rooms/${r.id}`; return; }
+    if (r.joined) { navigate(`#/rooms/${r.id}`); return; }
     if (r.visibility === "private") return codeSheet(`“${r.name}” is private`);
-    try { await post("/api/rooms/join", { room: r.id }); location.hash = `#/rooms/${r.id}`; } catch (e) { fail(e); }
+    try { await post("/api/rooms/join", { room: r.id }); navigate(`#/rooms/${r.id}`); } catch (e) { fail(e); }
   };
   const cta = r.joined ? "Open" : r.visibility === "private" ? "Join with code" : "Join";
   return h("button.wr-card" + (r.here ? ".live" : ""), { type: "button", onclick: open },
@@ -133,7 +134,7 @@ function createSheet() {
     return h("div.stack", name, emojis, h("b", "Who can come in"), visBox,
       h("button.btn.block", { type: "button", onclick: async () => {
         if (!name.value.trim()) return toast("Name the room");
-        try { const r = await post("/api/rooms", { name: name.value.trim(), visibility: vis, emoji }); close(); location.hash = `#/rooms/${r.id}`; } catch (e) { fail(e); }
+        try { const r = await post("/api/rooms", { name: name.value.trim(), visibility: vis, emoji }); close(); navigate(`#/rooms/${r.id}`); } catch (e) { fail(e); }
       } }, "Make room"));
   });
 }
@@ -142,7 +143,7 @@ function createSheet() {
 async function roomScreen(view, id) {
   let room;
   try { room = await api(`/api/rooms/${id}`); } catch (e) {
-    view.append(empty({ icon: "rooms", title: "Can't open this room", text: e.message, action: { label: "All rooms", onclick: () => { location.hash = "#/rooms"; } } }));
+    view.append(empty({ icon: "rooms", title: "Can't open this room", text: e.message, action: { label: "All rooms", onclick: () => { navigate("#/rooms"); } } }));
     return;
   }
   document.querySelector(".appbar .title").textContent = room.name;
@@ -199,7 +200,7 @@ async function roomScreen(view, id) {
       if (!(await confirmBox(text, { ok: "Leave" }))) return;
     }
     R.gone = true;   // from here on, nothing from the room matters to this page
-    try { await post(`/api/rooms/${id}/leave`); location.hash = "#/rooms"; } catch (e) { R.gone = false; fail(e); }
+    try { await post(`/api/rooms/${id}/leave`); navigate("#/rooms"); } catch (e) { R.gone = false; fail(e); }
   }
   function peopleSheet() {
     sheet(`In the room (${R.people.length})`, () => h("div.wr-people", R.people.map((p) => h("div.wr-person" + (p.here ? ".here" : ""), avatar(p, "sm"),
@@ -509,8 +510,8 @@ async function roomScreen(view, id) {
   // ── messages ──
   const offs = [bus.on("ws:room", (m) => {
     if (m.room !== id || R.gone) return;
-    if (m.type === "closed") { toast("The room was closed"); location.hash = "#/rooms"; return; }
-    if (m.type === "kicked") { toast("You were removed from the room"); location.hash = "#/rooms"; return; }
+    if (m.type === "closed") { toast("The room was closed"); navigate("#/rooms"); return; }
+    if (m.type === "kicked") { toast("You were removed from the room"); navigate("#/rooms"); return; }
     if (m.type === "members") { refreshPeople(); return; }
     if (m.type === "hello") {
       refreshPeople();
@@ -565,7 +566,7 @@ function settingsSheet(room) {
       h("button.btn", { type: "button", onclick: async () => { try { await patch(`/api/rooms/${room.id}`, { name: name.value.trim(), visibility: vis }); close(); toast("Saved"); location.reload(); } catch (e) { fail(e); } } }, "Save"),
       button("Share the code", () => share(room), { icon: "share" }),
       button("Make a new code (the old one stops working)", async () => { try { const r = await patch(`/api/rooms/${room.id}`, { new_code: true }); room.code = r.code; toast(`New code: ${r.code}`); close(); } catch (e) { fail(e); } }),
-      h("button.btn.line", { type: "button", onclick: async () => { if (await confirmBox("Delete this room for everyone?", { danger: true, ok: "Delete" })) { try { await del(`/api/rooms/${room.id}`); close(); location.hash = "#/rooms"; } catch (e) { fail(e); } } } }, "Delete room"),
+      h("button.btn.line", { type: "button", onclick: async () => { if (await confirmBox("Delete this room for everyone?", { danger: true, ok: "Delete" })) { try { await del(`/api/rooms/${room.id}`); close(); navigate("#/rooms"); } catch (e) { fail(e); } } } }, "Delete room"),
       leave);
   });
 }

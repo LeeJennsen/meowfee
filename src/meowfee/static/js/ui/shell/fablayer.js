@@ -1,9 +1,9 @@
-// app/fablayer — the round "+" buttons live in their own layer on <body>.
+// ui/shell/fablayer — the round "+" buttons live in their own layer on <body>.
 // A position:fixed button inside a page that's animating in (transform) is placed
 // relative to that page, so it showed up mid-screen and then jumped to the corner.
 // Any .fab rendered into the app is moved here at once (before it's painted) and
 // goes away when the page that made it does.
-import { h } from "../core.js";
+import { h } from "../../core.js";
 
 let layer = null;
 export function initFabLayer(root) {

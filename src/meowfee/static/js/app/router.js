@@ -16,7 +16,7 @@ import { friendsUnread, paintFriendsBadge } from "../community/shared.js";
 
 import { app } from "./session.js";
 import { startDevice } from "./device.js";
-import { icon, toolIcon, placeIcon, plainIcon } from "../ui/primitives/icons.js";
+import { icon, toolIcon, plainIcon } from "../ui/primitives/icons.js";
 import { startCats } from "../fx/index.js";
 import { renderHome } from "./home.js";
 import { feedbackRoutes } from "./feedback.js";
@@ -25,7 +25,6 @@ import { renderSettings, sharingSheet, toggleLocation, settingsRoutes, linkPartn
 import { openSearch } from "./search.js";
 import { loadActivity, openActivity, unseenCount } from "./activity.js";
 import { showLock, watchLock } from "./lock.js";
-import { wordmark } from "../ui/brand.js";
 import { logout } from "./session.js";
 import { initLayout, toggleSidebar, avatarFill } from "./layout.js";
 
@@ -34,18 +33,20 @@ import { initSeasons, applySeason } from "./seasons.js";
 import { updatesRoutes, initAnnouncements, paintBadge as paintUpdates, countArea } from "./updates.js";
 import { startI18n } from "../core/i18n.js";
 import { initSleepDetect } from "../life/sleepdetect.js";
-import { initFabLayer } from "./fablayer.js";
+import { initFabLayer } from "../ui/shell/fablayer.js";
 import { askOnce } from "./permissions.js";
 import { watchAlarms } from "../life/alarms.js";
 import { initMediaDock } from "./mediadock.js";
 
-import { upTarget } from "./nav.js";
-import { redirectOf, topOf } from "./sections.js";
-import { renderTogether, playTop, openProfileMenu } from "./hubs.js";
+import { upTarget } from "../ui/shell/nav.js";
+import { redirectOf, tabOf } from "../ui/shell/sections.js";
+import { tabBar, rail, setActiveTab } from "../ui/shell/tabs.js";
+import { renderTogether, playTop, openProfileMenu, togetherNav } from "./hubs.js";
 import { services } from "../application/services.js";
 import { initKeys } from "../ui/shell/keys.js";
 import { loadItems } from "../ui/items.js";
 import { api } from "../application/remote.js";
+import { navigate, back, setAddress } from "../ui/shell/history.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 // The five tabs, by how often they're used in a day. Phones: a bar at the bottom (thumb
@@ -55,7 +56,13 @@ const playRoute = playRoutes.play;
 export const routes = { today: { title: () => "Today", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/today" },
   together: { title: () => "Together", render: renderTogether },
   ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes, ...feedbackRoutes, ...faqRoutes, ...communityRoutes, ...friendsRoutes, ...updatesRoutes, ...roomsRoutes,
-  play: { ...playRoute, render: (v, p) => { playTop(v); return playRoute.render(v, p); } } };
+  play: { ...playRoute, render: (v, p) => { const stop = playTop(v); const r = playRoute.render(v, p); return () => { stop?.(); if (typeof r === "function") r(); }; } } };
+// Together's other pages (their own first page, not a room, a profile or a sub-tab) open under
+// the same pill bar as Together itself.
+for (const k of ["rooms", "map", "friends", "community"]) {
+  const r = routes[k];
+  routes[k] = { ...r, render: (v, p, s) => { if (!p?.length) v.append(togetherNav(k)); return r.render(v, p, s); } };
+}
 
 // Live 2-player games need someone on the other side. Nothing else is locked:
 // on your own, Chat is your notes and the Map shows your places.
@@ -85,11 +92,11 @@ async function quickAdd() {
   transactionSheet(m);
 }
 export let cleanup = null, started = false, current = null;
-// The page before this one (for ‹, see app/nav.js).
+// The page before this one (for ‹, see ui/shell/nav.js).
 let shownHash = null, cameFrom = null;
 function goUp() {
   const to = upTarget(routes, location.hash, cameFrom);
-  if (to) location.replace(to); else history.back();
+  if (to) navigate(to, { replace: true }); else back();
 }
 
 export function startApp() {
@@ -99,7 +106,7 @@ export function startApp() {
   if (!started) {
     started = true;
     addEventListener("hashchange", route);
-    initKeys({ tabs: NAV.map(([k]) => k), openSearch, quickAdd });   // 1–5, Ctrl/⌘+K, N or +, pull-down search
+    initKeys({ tabs: NAV.map(([k]) => k), openSearch, quickAdd, go: navigate });   // 1–5, Ctrl/⌘+K, N or +, pull-down search
     initCalls();
     unreadInit();
     watchLock({ onForgot: logout });
@@ -132,38 +139,7 @@ export function startApp() {
 }
 
 // ── the frame ──────────────────────────────────────────────────────────────
-// Rail (wide screens): the five tabs with their 1–5 shortcuts, search, quick add, you.
-function rail() {
-  const me = store.me;
-  return h("aside.rail", { "aria-label": "Main" },
-    h("div.rail-head",
-      h("a.rail-brand", { href: "#/today" }, h("img.rail-icon", { src: "/static/icon.svg", alt: "" }), h("span.rail-word", wordmark())),
-      h("button.icon-btn.rail-collapse", { onclick: toggleSidebar, "aria-label": "Collapse or expand the menu", title: "Collapse menu" }, icon("menu"))),
-    h("button.rail-search", { onclick: openSearch, "aria-label": "Search everything", title: "Search (Ctrl or ⌘ + K)" },
-      icon("search"), h("span.l", "Search"), h("kbd", navigator.platform?.startsWith("Mac") ? "⌘K" : "Ctrl K")),
-    h("nav.rail-nav", NAV.map(([k, l], i) => h("a.rail-link", { href: `#/${k}`, "data-k": k, title: `${l} (${i + 1})` },
-      placeIcon(k), h("span.l", l), k === "together" ? h("span.badge.hidden", { id: "side-chat-badge" }) : h("kbd.rail-key", String(i + 1))))),
-    h("div.rail-foot",
-      h("a.rail-link", { href: "#/tools", "data-k": "tools" }, placeIcon("tools"), h("span.l", "Tools")),
-      h("button.rail-link.rail-me", { onclick: openProfileMenu, "aria-label": "You: settings, tools, updates, help" },
-        h("span.avatar.sm", avatarFill(me)), h("span.l", me?.display_name || "You"), h("span.badge.hidden", { id: "rail-updates-badge" }))));
-}
-// Tab bar (phones): five tabs in the thumb zone, a pill that slides to the one you're on.
-function tabBar() {
-  const pillEl = h("span.tab-pill", { "aria-hidden": "true" });
-  return h("nav.tabbar", { "aria-label": "Main" }, pillEl,
-    NAV.map(([k, l]) => h("a.tab", { href: `#/${k}`, "data-k": k }, placeIcon(k), h("span.l", l),
-      k === "together" ? h("span.badge.hidden", { id: "chat-badge" }) : null)));
-}
-function movePill() {
-  const bar = document.querySelector(".tabbar"), on = bar?.querySelector(".tab.active"), pillEl = bar?.querySelector(".tab-pill");
-  if (!pillEl) return;
-  if (!on) { pillEl.style.opacity = "0"; return; }
-  pillEl.style.opacity = "1";
-  pillEl.style.width = `${on.offsetWidth - 16}px`;
-  pillEl.style.transform = `translateX(${on.offsetLeft + 8}px)`;
-}
-addEventListener("resize", () => movePill());
+// The rail and the tab bar live in ui/shell/tabs.js.
 // Long titles ("Appearance") shrink step by step until they fit beside the top-bar
 // buttons, instead of being cut off; short ones keep the full size. Refit when the
 // text is translated or the window changes size.
@@ -191,7 +167,7 @@ document.fonts?.ready.then(() => fitTitle());
 export function shell() {
   forgetPages();   // the frame is rebuilt: kept tabs are drawn again
   clear(app).append(
-    rail(),
+    rail({ nav: NAV, me: store.me, avatar: avatarFill(store.me), openSearch, toggleSidebar, openProfileMenu }),
     h("header.appbar",
       h("button.icon-btn.back.hidden", { onclick: goUp, "aria-label": "Back" }, icon("back")),
       h("div.title", "Today"),
@@ -202,7 +178,7 @@ export function shell() {
         h("button.icon-btn.me-btn", { onclick: openProfileMenu, title: "You: settings, tools, updates, help", "aria-label": "Profile menu" },
           h("span.avatar.sm", avatarFill(store.me)), h("span.badge.hidden", { id: "side-updates-badge" })))),
     h("main", { id: "view" }),
-    tabBar(),
+    tabBar(NAV),
   );
   updateBadge();
   paintFriendsBadge();
@@ -294,13 +270,7 @@ function chrome(key, params, r, parts) {
   $(".appbar .title").textContent = r.title(params);
   fitTitle();
   $(".appbar .back").classList.toggle("hidden", !r.back);
-  const top = topOf(key);
-  document.querySelectorAll(".tabbar .tab, .rail a[data-k]").forEach((a) => {
-    const on = top === a.dataset.k;
-    a.classList.toggle("active", on);
-    if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-  });
-  movePill();
+  setActiveTab(tabOf(key));
 }
 
 // Once Today is up: while the phone is idle, the other main tabs' first data (so they open with
@@ -329,11 +299,11 @@ export function route({ keepScroll = false } = {}) {
   const seq = ++navSeq;
   const y = keepScroll ? scrollY : 0;
   // The old "Watch & listen" page became Rooms: old links and bookmarks land there.
-  if (/^#\/play\/watch(\/|$)/.test(location.hash)) { location.replace("#/rooms"); return; }
+  if (/^#\/play\/watch(\/|$)/.test(location.hash)) { navigate("#/rooms", { replace: true }); return; }
   // Old addresses (Home, Life's tools, Finance under Life) land on their new place:
   // bookmarks, emails and notifications keep working.
   const moved = redirectOf(location.hash);
-  if (moved) history.replaceState(history.state, "", moved);
+  if (moved) setAddress(moved);
   if (location.hash !== shownHash) { cameFrom = shownHash; shownHash = location.hash; }
   const parts = (location.hash.slice(2) || "today").split("/");
   let key = parts[0], params = parts.slice(1);
@@ -385,7 +355,9 @@ export function route({ keepScroll = false } = {}) {
     if (shown || s.ended || pendingMain !== view) return;
     shown = true; pendingMain = null;
     const swap = () => { takeOff($("#view")); view.classList.remove("view-pending"); view.id = "view"; window.scrollTo(0, 0); };
-    if (fade) document.startViewTransition(swap); else swap();
+    // A transition is skipped (the screen turned, the keyboard opened mid-swap) by rejecting its
+    // promises; the swap itself still runs. Nothing to report then.
+    if (fade) { const t = document.startViewTransition(swap); for (const p of [t.ready, t.finished, t.updateCallbackDone]) p?.catch(() => {}); } else swap();
   };
   if (atomic) {
     view.className = "view-pending"; pendingMain = view; putOnPage(view);

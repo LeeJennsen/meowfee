@@ -154,6 +154,7 @@ import { REGIONS, regionName } from "../core/regions.js";
 import { services } from "../application/services.js";
 import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 import { api, del, patch, post } from "../application/remote.js";
+import { navigate } from "../ui/shell/history.js";
 
 export { REGIONS, regionName };   // (older imports)
 const regionOptions = (blank) => [["", blank], ...REGIONS.map((c) => [c, regionName(c)]).sort((x, y) => x[1].localeCompare(y[1]))];
@@ -294,7 +295,7 @@ export function linkPartnerBox() {
     h("div.or-line", h("span", "or type theirs")),
     code,
     h("button.btn.block", { onclick: async () => {
-      try { await post("/api/couple/join", { code: code.value }); await refreshMe(); confetti(80); toast("💞 You're linked!", { big: true }); location.hash = "#/today"; startApp(); }
+      try { await post("/api/couple/join", { code: code.value }); await refreshMe(); confetti(80); toast("💞 You're linked!", { big: true }); navigate("#/today"); startApp(); }
       catch (e) { fail(e); }
     } }, "Link with my partner"),
     h("small.muted", "What you added on your own comes with you. Your notes to self stay private."));
@@ -318,7 +319,7 @@ function partnerPage(view) {
       h("p.muted", h("small", "You both go back to using Meowfee on your own. Your personal trackers (sleep, water, weight, food, diary…) and private things come with you; shared history stays with the space. You can link again any time.")),
       h("button.btn.line.block", { onclick: async () => {
         if (!(await confirmBox(`Uncouple from ${p.display_name}? Live sharing stops right away.`, { ok: "Uncouple", danger: true }))) return;
-        try { await post("/api/couple/leave"); await refreshMe(); stopDevice(); toast("You're on your own now. Link again any time."); location.hash = "#/today"; startApp(); } catch (e) { fail(e); }
+        try { await post("/api/couple/leave"); await refreshMe(); stopDevice(); toast("You're on your own now. Link again any time."); navigate("#/today"); startApp(); } catch (e) { fail(e); }
       } }, "Uncouple")));
 }
 
@@ -722,7 +723,7 @@ async function changePicture(kind, view) {
   } catch (e) { fail(e); }
 }
 
-export function catSheet() { location.hash = "#/pet/style"; }
+export function catSheet() { navigate("#/pet/style"); }
 
 // ── app lock ───────────────────────────────────────────────────────────────
 function askPin(title) {

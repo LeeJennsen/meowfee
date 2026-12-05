@@ -4,9 +4,10 @@
 import { h, store, ago } from "../core.js";
 import { diaryForm, diaryView } from "./diary.js";
 import { memoForm } from "./memos.js";
-import { toolPath } from "../app/sections.js";
+import { toolPath } from "../ui/shell/sections.js";
 import { us } from "../app/solo.js";
 import { loadItems } from "../ui/items.js";
+import { navigate } from "../ui/shell/history.js";
 
 const TYPES = [["all", "All"], ["text", "Text"], ["checklist", "Checklist"], ["voice", "Voice"]];
 // A memo with "- [ ]" lines is a checklist (Memos draws them as checkboxes).
@@ -29,7 +30,7 @@ export async function notes(_params, state, draw) {
   const open = (x) => {
     if (x.kind === "diary") return diaryView(x);
     if (x.kind === "memo") return memoForm(x);
-    location.hash = toolPath("voice");
+    navigate(toolPath("voice"));
   };
   const title = (x) => x.title || (x.kind === "recording" ? "Voice memo" : (x.text || "").split("\n")[0].slice(0, 80) || "Untitled");
   return h("div.notes-hub",

@@ -6,10 +6,11 @@
 import { h, bus, store, toast, fail, confirmBox, dayKey } from "../core.js";
 import { card, button, segmented, banner } from "../ui/kit.js";
 import { uploadPhoto } from "../chat/media.js";
-import { toolPath } from "../app/sections.js";
+import { toolPath } from "../ui/shell/sections.js";
 import { recType, clock } from "../ui/camera.js";
 import { addItem } from "../ui/items.js";
 import { api } from "../application/remote.js";
+import { navigate } from "../ui/shell/history.js";
 
 const hasBT = () => !!navigator.bluetooth;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -213,7 +214,7 @@ bus.on("ws:shutter", async (m) => {
     if (!go) return api("/api/devices/shutter/consent", { method: "POST", body: { controller: m.from, allow: false } }).catch(() => {});
     pending = m; openTab = "shutter";
     if (location.hash.split("?")[0] === toolPath("devices") && redrawDevices) redrawDevices();
-    else location.hash = toolPath("devices");
+    else navigate(toolPath("devices"));
   } else if (m.what === "fire") shoot();
   else if (m.what === "ready" && cam.remote) cam.remote(m.from, m.mode);
   else if (m.what === "declined") toast("They didn't allow it this time");

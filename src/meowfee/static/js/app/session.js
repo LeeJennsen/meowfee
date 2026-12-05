@@ -16,6 +16,7 @@ export const app = document.getElementById("app");
 import { stopCats } from "../fx/index.js";
 import { api, post } from "../application/remote.js";
 import { devicePrefs, sessionPrefs } from "../application/prefs.js";
+import { setAddress } from "../ui/shell/history.js";
 
 // ── boot ───────────────────────────────────────────────────────────────────
 export async function boot() {
@@ -88,7 +89,7 @@ export function providerButton(p, link = false) {
 function signinError() {
   const q = new URLSearchParams(location.search || location.hash.split("?")[1] || "");
   const msg = q.get("signin_error");
-  if (msg) history.replaceState(null, "", location.pathname + location.hash.split("?")[0]);
+  if (msg) setAddress(location.pathname + location.hash.split("?")[0], null);
   return msg || "";
 }
 
