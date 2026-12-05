@@ -20,7 +20,7 @@ import {
   txDay,
 } from "./shared.js";
 import { describe, setAsideForm } from "./setaside.js";
-import { txRow } from "./overview.js";
+import { txRow } from "./rows.js";
 import { transactionForm } from "./forms.js";
 import { goalForm, contributeForm, GOAL_TEMPLATES } from "./forms.js";
 import { card, list as klist, row as krow, kicon, button } from "../../ui/kit.js";

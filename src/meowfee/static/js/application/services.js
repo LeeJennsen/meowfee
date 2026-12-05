@@ -16,7 +16,7 @@
  *   device: { haptics: import("./ports.js").HapticsPort, clipboard: import("./ports.js").ClipboardPort,
  *     security: import("./ports.js").SecurityPort, notifications: import("./ports.js").NotificationPort,
  *     clock: import("./ports.js").ClockPort, native: import("./ports.js").NativeAppPort,
- *     permissions: import("./ports.js").PermissionsPort },
+ *     permissions: import("./ports.js").PermissionsPort, push: import("./ports.js").PushPort },
  *   sync: { start: () => void },
  * }}
  */

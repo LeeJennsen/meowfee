@@ -2,7 +2,7 @@
 // you add, and the milestones Meowfee counts for you (day 100, 1 year, …).
 // On your own it's "My story": your milestones and memories, no anniversary.
 import { h, store, fail, toast, formSheet, confirmBox, dayKey, fromKey, daysBetween, burst } from "../core.js";
-import { uploadPhoto, viewPhoto } from "../chat.js";
+import { uploadPhoto, viewPhoto } from "../chat/media.js";
 import { coupleSheet } from "../app.js";
 import { who } from "./common.js";
 import {

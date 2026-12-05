@@ -1,22 +1,6 @@
 // Map: both of you live, partner's trail, saved places (arrive/leave alerts).
 // On your own it's "My places": where you are and the places you save.
-import {
-  h,
-  clear,
-  api,
-  store,
-  bus,
-  toast,
-  fail,
-  formSheet,
-  sheet,
-  confirmBox,
-  loadItems,
-  addItem,
-  removeItem,
-  ago,
-  initial,
-} from "./core.js";
+import { h, clear, store, bus, toast, fail, formSheet, sheet, confirmBox, ago } from "./core.js";
 import { avatarHTML } from "./app/layout.js";
 import { single } from "./app/solo.js";
 import { createNav } from "./map/nav.js";
@@ -25,10 +9,13 @@ import { syncGeo } from "./app/device.js";
 import { loadMapbox, createGlMap, GL, GL_STYLES, glStyle } from "./map/gl.js";
 import { speedWidget } from "./map/speed.js";
 import { TRAFFIC_COLORS } from "./map/nav.js";
+import { addItem, loadItems, removeItem } from "./ui/items.js";
+import { api } from "./application/remote.js";
+import { devicePrefs } from "./application/prefs.js";
 
 const divIcon = (o) => (window.L ? window.L.divIcon(o) : o);   // the Mapbox map takes the plain options too
 const SPEED_KEY = "meowfee.speedwidget";
-const speedOn = () => { try { return localStorage.getItem(SPEED_KEY) !== "0"; } catch { return true; } };
+const speedOn = () => { try { return devicePrefs.getItem(SPEED_KEY) !== "0"; } catch { return true; } };
 
 export const mapRoutes = { map: { title: () => (single() ? "My places" : "Map"), render: renderMap } };
 
@@ -65,7 +52,7 @@ const MAP_SOURCES = {
   backup: () => [esri("World_Street_Map", { maxNativeZoom: 18 })],
 };
 const SRC_KEY = "meowfee.mapstyle";
-const mapStyle = () => { try { const v = localStorage.getItem(SRC_KEY); return MAP_STYLES.some((x) => x[0] === v) ? v : "auto"; } catch { return "auto"; } };
+const mapStyle = () => { try { const v = devicePrefs.getItem(SRC_KEY); return MAP_STYLES.some((x) => x[0] === v) ? v : "auto"; } catch { return "auto"; } };
 const resolve = (style) => (style === "auto" ? (isDark() ? "dark" : "streets") : style);
 // The tile layers for `map`; if a source keeps failing, fall back to Esri's street map by itself.
 function tiles(map, src = resolve(mapStyle())) {
@@ -79,7 +66,7 @@ function tiles(map, src = resolve(mapStyle())) {
   return group;
 }
 function setTiles(map, style) {
-  try { localStorage.setItem(SRC_KEY, style); } catch {}
+  try { devicePrefs.setItem(SRC_KEY, style); } catch {}
   map.eachLayer((l) => l instanceof L.TileLayer && map.removeLayer(l));
   tiles(map).addTo(map);
 }
@@ -177,7 +164,7 @@ async function renderMap(view) {
       store.partner ? h("button.chip", { onclick: () => focus("both") }, glyph("users"), "Both") : null,
       store.partner ? h("button.chip", { id: "trail-chip", onclick: async (e) => { showTrail = !showTrail; e.currentTarget.classList.toggle("on", showTrail); await drawTrail(); } }, glyph("clock"), "Their day") : null,
       h("button.chip", { onclick: () => addPlace() }, glyph("add"), "Save place"),
-      h("button.chip" + (speedOn() ? ".on" : ""), { title: "Live speed", onclick: (e) => { const on = !speedOn(); try { localStorage.setItem(SPEED_KEY, on ? "1" : "0"); } catch {} e.currentTarget.classList.toggle("on", on); toggleSpeed(on); } }, glyph("navigate"), "Speed"),
+      h("button.chip" + (speedOn() ? ".on" : ""), { title: "Live speed", onclick: (e) => { const on = !speedOn(); try { devicePrefs.setItem(SPEED_KEY, on ? "1" : "0"); } catch {} e.currentTarget.classList.toggle("on", on); toggleSpeed(on); } }, glyph("navigate"), "Speed"),
       store.features?.traffic ? h("button.chip", { id: "traffic-chip", onclick: (e) => { showTraffic = !showTraffic; e.currentTarget.classList.toggle("on", showTraffic); drawIncidents(); } }, glyph("alert"), "Traffic") : null,
       h("button.chip", { title: "Change the map style", onclick: () => sheet("Map style", (close) => h("ul.list", (gl ? GL_STYLES : MAP_STYLES).map(([k, l, d]) =>
         h("li", { style: { cursor: "pointer" }, onclick: () => { if (gl) map.setStyle(k); else setTiles(map, k); close(); } }, h("div.grow", h("b", l), h("br"), h("small", d)), (gl ? glStyle() : mapStyle()) === k ? h("span", "✓") : null)))) }, glyph("grid"), "Map style")),
@@ -319,7 +306,7 @@ async function renderMap(view) {
     } catch {}
   }
   async function stopSharing() {
-    try { await api("/api/map/shares", { method: "DELETE" }); store.sharing = { ...store.sharing, friends_location: false }; try { localStorage.removeItem("meowfee.liveshare.until"); } catch {} syncGeo(); toast("Stopped sharing your location"); loadFriends(); } catch (e) { fail(e); }
+    try { await api("/api/map/shares", { method: "DELETE" }); store.sharing = { ...store.sharing, friends_location: false }; try { devicePrefs.removeItem("meowfee.liveshare.until"); } catch {} syncGeo(); toast("Stopped sharing your location"); loadFriends(); } catch (e) { fail(e); }
   }
   const currentSpot = () => here || store.live.me?.location || new Promise((ok, no) => navigator.geolocation
     ? navigator.geolocation.getCurrentPosition((pos) => ok({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }), () => no(new Error("Allow location in your browser to share it")), { enableHighAccuracy: true, timeout: 15000 })
@@ -352,7 +339,7 @@ async function renderMap(view) {
             if (mode === "live" && minutes === 0 && to === "friends") store.sharing = { ...store.sharing, friends_location: true };
             if (mode === "live") {
               const until = minutes === 0 ? Date.now() / 1000 + 3650 * 86400 : Date.now() / 1000 + minutes * 60;
-              try { localStorage.setItem("meowfee.liveshare.until", String(Math.max(until, Number(localStorage.getItem("meowfee.liveshare.until")) || 0))); } catch {}
+              try { devicePrefs.setItem("meowfee.liveshare.until", String(Math.max(until, Number(devicePrefs.getItem("meowfee.liveshare.until")) || 0))); } catch {}
               syncGeo(); if (minutes) setTimeout(syncGeo, minutes * 60000 + 2000);
             }
             toast(mode === "live" ? "Sharing your live location" : "Location sent");

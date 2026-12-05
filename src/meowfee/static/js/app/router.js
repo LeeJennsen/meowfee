@@ -2,9 +2,10 @@
 import { h, $, clear, store, bus, connect, scope, setPageScope, warmLazy, holdFrames, dayKey } from "../core.js";
 import { initOffline } from "../ui/offline.js";
 import { loadMoney } from "../life/money/shared.js";
-import { chatRoutes, initCalls, unreadInit } from "../chat.js";
+import { chatRoutes, unreadInit } from "../chat/index.js";
+import { initCalls } from "../chat/calls.js";
 import { mapRoutes } from "../map.js";
-import { lifeRoutes } from "../life.js";
+import { lifeRoutes } from "../life/index.js";
 import { playRoutes, GAMES } from "../games.js";
 import { petRoutes } from "../pet/index.js";
 import { communityRoutes, initCommunity } from "../community/index.js";
@@ -76,12 +77,12 @@ function forTwo(view, key) {
     h("h3", "Play now, on your own"),
     h("div.tool-grid", GAMES.filter((x) => x.solo).map((x) => h("div.tool-tile", h("a", { href: `#/play/${x.key}` }, h("span.ti", toolIcon(x.key, x.icon)), h("b", x.name), h("small.sum", x.desc)))))));
 }
-// N or +: the page's own "+" (its primary action) if it has one, else a quick transaction.
+// N or +: the page's own "+" (its primary action) if it has one, else the transaction sheet.
 async function quickAdd() {
-  const own = document.querySelector("#fab-layer .fab");
+  const own = document.querySelector("#fab-layer .fab:not([hidden])");
   if (own) { own.click(); return; }
-  const [{ quickAdd: open }, m] = await Promise.all([import("../life/money/quickadd.js"), loadMoney()]);
-  open(m);
+  const [{ transactionSheet }, m] = await Promise.all([import("../life/money/txsheet.js"), loadMoney()]);
+  transactionSheet(m);
 }
 export let cleanup = null, started = false, current = null;
 // The page before this one (for ‹, see app/nav.js).
@@ -109,6 +110,9 @@ export function startApp() {
     initMediaDock();
     initOffline();   // a quiet bar while the connection is gone
     services.sync?.start();   // saves made while offline go out now
+    // Amounts (anything marked data-sensitive) blur while the app is in the background, so the
+    // phone's app switcher never shows balances.
+    services.device.security.onBackground((hidden) => document.documentElement.classList.toggle("app-hidden", hidden));
     initCommunity();
     initUpdates();
     initSeasons();   // holiday themes (Christmas, CNY, Raya, Deepavali…)

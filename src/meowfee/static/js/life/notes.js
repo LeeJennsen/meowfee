@@ -34,9 +34,9 @@ export async function notes(_params, state, draw) {
   const title = (x) => x.title || (x.kind === "recording" ? "Voice memo" : (x.text || "").split("\n")[0].slice(0, 80) || "Untitled");
   return h("div.notes-hub",
     h("div.row.wrap.notes-new",
-      h("button.btn.small", { type: "button", onclick: () => diaryForm() }, "📔 Diary entry"),
-      h("button.btn.small.ghost", { type: "button", onclick: () => memoForm() }, "🗒️ Memo"),
-      h("a.btn.small.ghost", { href: toolPath("voice") }, "🎙️ Voice memo"),
+      h("button.btn.small", { type: "button", onclick: () => diaryForm() }, "Diary entry"),
+      h("button.btn.small.ghost", { type: "button", onclick: () => memoForm() }, "Memo"),
+      h("a.btn.small.ghost", { href: toolPath("voice") }, "Voice memo"),
       h("button.btn.small.ghost", { type: "button", onclick: () => memoForm({ text: "- [ ] " }) }, "✅ Checklist")),
     chips(TYPES, "type"),
     store.partner ? chips(SEEN, "seen") : null,

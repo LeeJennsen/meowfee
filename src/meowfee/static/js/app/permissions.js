@@ -4,7 +4,6 @@
 // (and in an older app without the MeowfeePerms plugin). The asking itself is
 // adapters/native/permissions.js (services.device.permissions); this is what people see.
 import { h, sheet, toast } from "../core.js";
-import { enablePush, pushOn } from "../chat/push.js";
 import { services } from "../application/services.js";
 import { devicePrefs } from "../application/prefs.js";
 import { icon } from "../ui/primitives/icons.js";
@@ -33,7 +32,7 @@ export async function askOnce() {
     h("button.btn.block", { onclick: async () => {
       close();
       const r = await p.ask(missing);
-      if (r?.notifications === "granted" && !pushOn()) enablePush().catch(() => {});
+      if (r?.notifications === "granted" && !services.device.push.on()) services.device.push.enable().catch(() => {});
     } }, "Continue"),
     h("button.btn.ghost.block", { onclick: () => close() }, "Not now")), { onClose: done });
 }

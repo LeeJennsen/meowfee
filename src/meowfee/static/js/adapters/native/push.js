@@ -1,15 +1,18 @@
-// chat/push — notifications while Meowfee is closed.
+// adapters/native/push — notifications from the server: Web Push in a browser (service worker),
+// Firebase Cloud Messaging in the Android app. Screens use it through services.device.push.
 //   · in a browser: Web Push through the service worker (unchanged)
 //   · in the Android app: Firebase Cloud Messaging; the app's token goes to POST /api/push/fcm
 //     and MeowfeeFirebaseService shows what the server sends (lock screen, full-screen calls)
-import { api, post } from "../core.js";
-import { isNative, plugin } from "../core/native.js";
+
+import { isNative, plugin } from "../../core/native.js";
+import { api, post } from "../../core/api.js";
+const devicePrefs = globalThis.localStorage;   // this device's "push is on" flag
 
 const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
 const nativePush = () => (isNative ? plugin("PushNotifications") : null);
 export const pushSupported = () => isNative ? !!nativePush()
   : "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-export const pushOn = () => { try { return localStorage.getItem("meowfee.push") === "1"; } catch { return false; } };
+export const pushOn = () => { try { return devicePrefs.getItem("meowfee.push") === "1"; } catch { return false; } };
 
 export async function enablePush() {
   if (isNative) return enableNative();
@@ -21,7 +24,7 @@ export async function enablePush() {
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
   const j = sub.toJSON();
   await post("/api/chat/push/subscribe", { endpoint: j.endpoint, keys: j.keys });
-  try { localStorage.setItem("meowfee.push", "1"); } catch {}
+  try { devicePrefs.setItem("meowfee.push", "1"); } catch {}
 }
 
 export async function disablePush() {
@@ -30,7 +33,7 @@ export async function disablePush() {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (sub) { const j = sub.toJSON(); await post("/api/chat/push/unsubscribe", { endpoint: j.endpoint, keys: j.keys || {} }).catch(() => {}); await sub.unsubscribe(); }
-  } finally { try { localStorage.removeItem("meowfee.push"); } catch {} }
+  } finally { try { devicePrefs.removeItem("meowfee.push"); } catch {} }
 }
 
 // ── the Android app (FCM) ───────────────────────────────────────────────────
@@ -51,7 +54,7 @@ function listen(P) {
 const tokenWaiters = [];
 
 async function sendToken(token) {
-  try { await post("/api/push/fcm", { token }); try { localStorage.setItem(TOKEN_KEY, token); } catch {} }
+  try { await post("/api/push/fcm", { token }); try { devicePrefs.setItem(TOKEN_KEY, token); } catch {} }
   catch (e) { console.warn("couldn't register for notifications", e); }
 }
 
@@ -72,17 +75,17 @@ async function enableNative() {
   if (perm.receive !== "granted") throw new Error("Notifications are off for Meowfee. Turn them on in Android Settings, Apps, Meowfee, Notifications.");
   const token = await register(P);
   await post("/api/push/fcm", { token });
-  try { localStorage.setItem(TOKEN_KEY, token); localStorage.setItem("meowfee.push", "1"); } catch {}
+  try { devicePrefs.setItem(TOKEN_KEY, token); devicePrefs.setItem("meowfee.push", "1"); } catch {}
 }
 
 async function disableNative() {
   const P = nativePush();
   let token = null;
-  try { token = localStorage.getItem(TOKEN_KEY); } catch {}
+  try { token = devicePrefs.getItem(TOKEN_KEY); } catch {}
   try {
     if (token) await post("/api/push/fcm/remove", { token }).catch(() => {});
     await P?.unregister().catch(() => {});
-  } finally { try { localStorage.removeItem("meowfee.push"); localStorage.removeItem(TOKEN_KEY); } catch {} }
+  } finally { try { devicePrefs.removeItem("meowfee.push"); devicePrefs.removeItem(TOKEN_KEY); } catch {} }
 }
 
 /** App start (app/native.js): notifications on → keep the server's copy of the token fresh. */
@@ -99,3 +102,6 @@ export async function resumeNativePush() {
   if (perm.receive !== "granted") return;
   try { await sendToken(await register(P)); } catch (e) { console.warn("notifications unavailable", e); }
 }
+
+/** @returns {import("../../application/ports.js").PushPort} */
+export const nativePushPort = () => ({ supported: pushSupported, on: pushOn, enable: enablePush, disable: disablePush, resumeNative: resumeNativePush });

@@ -137,7 +137,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); }
 }
 
 /* ── toast (and the Undo toast) ── */
-#toasts { position: fixed; left: 0; right: 0; z-index: var(--z-toast); display: grid; justify-items: center; gap: var(--sp-2);
+#toasts { position: fixed; top: auto; left: 0; right: 0; z-index: var(--z-toast); display: grid; justify-items: center; gap: var(--sp-2);
   bottom: calc(var(--bar-h) + var(--safe-bottom) + var(--sp-4)); pointer-events: none; }
 @media (min-width: 768px) { #toasts { bottom: var(--sp-6); } }
 .toast {
@@ -192,6 +192,9 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); }
 .np-key:hover { background: var(--bg-pressed); } .np-key.eq:hover { filter: brightness(1.06); background: var(--accent-brand); }
 
 /* ── icons: one set, 1.6px strokes, round caps and joins ── */
+/* An icon is 1em square unless its place sizes it: it follows the surrounding font-size. */
+.i, .ticon, .pi { display: inline-grid; place-items: center; width: 1em; height: 1em; line-height: 0; flex: none; }
+.i svg, .ticon svg, .pi svg { width: 100%; height: 100%; display: block; }
 .i svg, .ticon svg, .pi svg, .k-lead svg, .glyph svg { stroke-width: var(--stroke-icon); }
 .ticon, .ticon-line, .ticon-soft { background: none; border: 0; box-shadow: none; }
 

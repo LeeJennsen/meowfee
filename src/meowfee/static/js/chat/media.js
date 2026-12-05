@@ -1,6 +1,8 @@
 // chat/media — images, uploads with progress, and the full-screen viewer.
 import { checkSize, sizeError } from "../core/limits.js";
-import { h, api, backLayer, backend, isNative } from "../core.js";
+import { h, backLayer } from "../core.js";
+import { api } from "../application/remote.js";
+import { upload } from "../application/remote.js";
 
 export async function compressImage(file, max = 1600, quality = 0.85) {
   if (file.type === "image/gif") return file;
@@ -36,22 +38,9 @@ function typeFor(blob, name) {
 export function uploadChatFile(blob, name = "", onProgress, { private: priv = false } = {}) {
   const tooBig = sizeError({ size: blob.size, type: typeFor(blob, name) }, "file");
   if (tooBig) return Promise.reject(new Error(tooBig));
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", backend(priv ? "/api/chat/files?private=1" : "/api/chat/files"));
-    xhr.withCredentials = isNative;
-    xhr.setRequestHeader("x-meowfee", "1");
-    xhr.setRequestHeader("content-type", typeFor(blob, name));
-    xhr.setRequestHeader("x-file-name", encodeURIComponent(name || blob.name || ""));
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
-    xhr.onload = () => {
-      let body = {};
-      try { body = JSON.parse(xhr.responseText); } catch {}
-      if (xhr.status >= 200 && xhr.status < 300) resolve(body);
-      else reject(Object.assign(new Error(body.detail || `Upload failed (${xhr.status})`), { status: xhr.status }));
-    };
-    xhr.onerror = () => reject(Object.assign(new Error("Upload failed: no connection"), { status: 0 }));
-    xhr.send(blob);
+  return upload(priv ? "/api/chat/files?private=1" : "/api/chat/files", blob, {
+    headers: { "content-type": typeFor(blob, name), "x-file-name": encodeURIComponent(name || blob.name || "") },
+    onProgress: (loaded, total) => onProgress?.(loaded / total),
   });
 }
 

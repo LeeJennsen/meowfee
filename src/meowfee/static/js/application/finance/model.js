@@ -4,3 +4,4 @@
 export { makeFinanceEngine, CFG_DEFAULTS } from "../../domain/finance/engine.js";
 export { makeForecast } from "../../domain/finance/forecast.js";
 export * from "../../domain/finance/catalog.js";
+export { smartDefaults, noteSuggestions } from "../../domain/finance/defaults.js";

@@ -6,12 +6,11 @@ import { h, store, toast } from "../core.js";
 import { services } from "../application/services.js";
 import { post } from "../application/remote.js";
 import { devicePrefs } from "../application/prefs.js";
-import { resumeNativePush } from "../chat/push.js";
 import { screenPets } from "../fx/shimeji.js";
 import { need } from "./permissions.js";
 
 export function initNative() {
-  services.device.native.init({ resumePush: resumeNativePush, needsNewApp: askForNewApp, petsConfig, need });
+  services.device.native.init({ resumePush: () => services.device.push.resumeNative(), needsNewApp: askForNewApp, petsConfig, need });
   services.device.notifications.onAction(notificationAction);
 }
 export const syncLive = () => services.device.native.syncLive(store.partner?.display_name || "");

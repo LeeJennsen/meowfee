@@ -1,5 +1,6 @@
 // chat/emoji — a full emoji picker (no external service), with recents.
 import { h } from "../core.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const CATS = [
   ["🕘", "Recent", null],
@@ -14,10 +15,10 @@ const CATS = [
   ["✅", "Symbols", "✅ ☑️ ✔️ ❌ ❎ ➕ ➖ ➗ ✖️ 🟰 ♾️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️ 💯 🔅 🔆 ⚠️ 🚸 🔱 ⚜️ 🔰 ♻️ 🈯 💹 ❇️ ✳️ 🌐 💠 Ⓜ️ 🌀 💤 🏧 🚾 ♿ 🅿️ 🛗 🚹 🚺 🚼 🚻 🚮 🎦 📶 🆗 🆙 🆒 🆕 🆓 🆖 🆘 🔟 🔢 #️⃣ *️⃣ ▶️ ⏸️ ⏯️ ⏹️ ⏺️ ⏭️ ⏮️ ⏩ ⏪ 🔀 🔁 🔂 ◀️ 🔼 🔽 ➡️ ⬅️ ⬆️ ⬇️ ↗️ ↘️ ↙️ ↖️ ↕️ ↔️ ↪️ ↩️ 🔄 🎵 🎶 💲 💱 ©️ ®️ ™️ 🔚 🔙 🔛 🔝 🔜 ☮️ ✝️ ☪️ 🕉️ ☸️ ✡️ 🔯 🕎 ☯️ ☦️ 🛐 ⛎ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ 🆔 ⚛️ 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ 🔶 🔷 🔸 🔹 🔺 🔻 💭 🗯️ 💬 🗨️ 🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🇲🇾 🇸🇬 🇮🇩 🇯🇵 🇰🇷 🇹🇭 🇵🇭 🇻🇳 🇨🇳 🇬🇧 🇺🇸 🇦🇺"],
 ];
 const KEY = "meowfee.emoji.recent";
-export function recentEmoji() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
+export function recentEmoji() { try { return JSON.parse(devicePrefs.getItem(KEY)) || []; } catch { return []; } }
 export function useEmoji(e) {
   const r = [e, ...recentEmoji().filter((x) => x !== e)].slice(0, 32);
-  try { localStorage.setItem(KEY, JSON.stringify(r)); } catch {}
+  try { devicePrefs.setItem(KEY, JSON.stringify(r)); } catch {}
 }
 
 // A picker element; `onPick(emoji)` for each tap.

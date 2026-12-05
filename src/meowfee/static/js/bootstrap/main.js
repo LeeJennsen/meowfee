@@ -6,6 +6,8 @@ import { makeRecordTransaction, makeTransferBetweenWallets, makeUpdateOrDeleteTr
 import { makeSettleRecurringBill } from "../application/finance/settleRecurringBill.js";
 import { getSafeToSpend } from "../application/finance/getSafeToSpend.js";
 import { canIAfford } from "../application/finance/canIAfford.js";
+import { getFinancialCommandCenter } from "../application/finance/commandCenter.js";
+import { makeGetLedger, makeGetFinancialInsights } from "../application/finance/ledger.js";
 import { makeBackup } from "../application/data/backup.js";
 import { makeMigratePrefs } from "../application/settings/migratePrefs.js";
 import { restTransactions } from "../adapters/persistence/transactions.js";
@@ -27,6 +29,7 @@ import { browserSecurity } from "../adapters/native/security.js";
 import { nativeNotifications } from "../adapters/native/notifications.js";
 import { nativeApp } from "../adapters/native/app.js";
 import { nativePermissions } from "../adapters/native/permissions.js";
+import { nativePushPort } from "../adapters/native/push.js";
 import { store } from "../core/store.js";
 import { defaultCurrency } from "../core/format.js";
 
@@ -45,6 +48,7 @@ export function bootstrap() {
   const notifications = assertPort("NotificationPort", nativeNotifications());
   const native = assertPort("NativeAppPort", nativeApp());
   const permissions = assertPort("PermissionsPort", nativePermissions());
+  const push = assertPort("PushPort", nativePushPort());
   const settings = assertPort("SettingsRepository", localSettings());
   const session = assertPort("SettingsRepository", localSettings(globalThis.sessionStorage));
   const transactions = assertPort("TransactionRepository", restTransactions({ baseCurrency: () => store.baseCurrency || defaultCurrency() }));
@@ -64,6 +68,9 @@ export function bootstrap() {
       settleRecurringBill: makeSettleRecurringBill({ recurring, haptics }),
       getSafeToSpend,
       canIAfford,
+      getFinancialCommandCenter,
+      getLedger: makeGetLedger({ transactions }),
+      getFinancialInsights: makeGetFinancialInsights({ transactions }),
     },
     items: makeItems({ items, haptics }),
     life: { toggleDailyRoutine: makeToggleDailyRoutine({ items, clock, haptics }) },
@@ -72,7 +79,7 @@ export function bootstrap() {
     session: { get: session.get, set: session.set, remove: session.remove },
     data: makeBackup({ backup, files, clock }),
     settings: { migratePrefs: makeMigratePrefs({ settings, clock, logger }), get: settings.get, set: settings.set, remove: settings.remove },
-    device: { haptics, clipboard, security, notifications, clock, native, permissions },
+    device: { haptics, clipboard, security, notifications, clock, native, permissions, push },
     // After sign-in: send saves made offline (the server needs the session for them).
     sync: { start: startOutbox },
   });

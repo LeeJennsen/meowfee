@@ -106,7 +106,7 @@ async function renderAll(view) {
         h("small.muted", `${l} · ${t.user.display_name} (@${t.user.username}) · ${ago(t.created_at)}`),
         h("p.fb-body", t.body),
         ctx.screen || ctx.device ? h("small.muted.fb-ctx", [ctx.screen && `from ${ctx.screen}`, ctx.lang, ctx.device].filter(Boolean).join(" · ")) : null,
-        ctx.issue ? h("a.fb-issue", { href: ctx.issue, target: "_blank", rel: "noopener" }, "🤖 Claude is on it: view the GitHub issue") : null,
+        ctx.issue ? h("a.fb-issue", { href: ctx.issue, target: "_blank", rel: "noopener" }, "Claude is on it: view the GitHub issue") : null,
         h("div.fb-admin", sel, reply, h("div.row", save, ctx.issue ? null : claude))));
   }
   // Every open ticket not sent yet goes to Claude: one GitHub issue and pull request each.

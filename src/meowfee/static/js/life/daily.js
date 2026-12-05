@@ -35,7 +35,7 @@ function tip(w) {
  *  on its own: until you've allowed it, it waits for a tap. */
 export function weatherWidget() {
   const box = h("div.card.wx-widget", { "aria-label": "Weather and what to wear" });
-  const links = () => h("div.row.wrap.wx-links", h("a.btn.small.ghost", { href: toolPath("weather") }, "Forecast ›"), h("a.btn.small.ghost", { href: toolPath("outfit") }, "👗 What to wear ›"));
+  const links = () => h("div.row.wrap.wx-links", h("a.btn.small.ghost", { href: toolPath("weather") }, "Forecast ›"), h("a.btn.small.ghost", { href: toolPath("outfit") }, "What to wear ›"));
   const show = () => {
     box.replaceChildren(h("small.muted", "Checking the weather…"));
     myWeather().then((w) => {
@@ -46,7 +46,7 @@ export function weatherWidget() {
         h("p.wx-tip", tip(w).join(" · ")), links());
     }).catch((e) => box.replaceChildren(h("small.muted", e.message || "No weather right now."), links()));
   };
-  const ask = () => box.replaceChildren(h("div.row.between", h("span", "🌤️ Weather and what to wear"), h("button.btn.small", { type: "button", onclick: show }, "Show")));
+  const ask = () => box.replaceChildren(h("div.row.between", h("span", "Weather and what to wear"), h("button.btn.small", { type: "button", onclick: show }, "Show")));
   if (navigator.permissions?.query) navigator.permissions.query({ name: "geolocation" }).then((p) => (p.state === "granted" ? show() : ask())).catch(ask);
   else ask();
   return box;

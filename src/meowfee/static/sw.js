@@ -4,7 +4,7 @@ const CACHE = "meowfee-v11";   // v11: the MUJI stylesheets (Milestone 3)
 // The minimum to open offline. Every other file is cached the first time it loads.
 const SHELL = ["/", "/static/css/tokens.css", "/static/css/features.css", "/static/css/games.css", "/static/css/primitives.css", "/static/css/shell.css", "/static/css/ambient.css",
   "/static/icon.svg", "/static/manifest.webmanifest",
-  "/static/js/theme-boot.js", "/static/js/app.js", "/static/vendor/leaflet/leaflet.js", "/static/vendor/leaflet/leaflet.css"];
+  "/static/js/bootstrap/theme-boot.js", "/static/js/app.js", "/static/vendor/leaflet/leaflet.js", "/static/vendor/leaflet/leaflet.css"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

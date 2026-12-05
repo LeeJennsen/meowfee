@@ -15,10 +15,15 @@ export function initFabLayer(root) {
       f._anchor = anchor;
       layer.append(f);
     }
-    for (const f of [...layer.children]) if (!f._anchor || !root.contains(f._anchor)) f.remove();
+    for (const f of [...layer.children]) {
+      if (!f._anchor || !root.contains(f._anchor)) { f.remove(); continue; }
+      // A kept tab that's hidden (you switched tabs) keeps its button, out of sight.
+      f.hidden = !!f._anchor.parentElement?.closest("main[hidden], .view-pending");
+    }
   };
-  // Only look again when elements were added or removed (not for text changes).
-  new MutationObserver((muts) => { if (muts.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1))) sweep(); })
-    .observe(root, { childList: true, subtree: true });
+  // Look again when elements are added or removed, or a page is hidden or shown (not for text changes).
+  new MutationObserver((muts) => {
+    if (muts.some((m) => m.type === "attributes" || [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1))) sweep();
+  }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "id"] });   // a page is shown by un-hiding it or making it #view
   sweep();
 }

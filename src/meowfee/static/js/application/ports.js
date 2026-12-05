@@ -29,7 +29,8 @@
  *
  * @typedef {Object} RemotePort   the server, for requests no specific port covers yet
  * @property {(path: string, opts?: { method?: string, body?: any, quiet?: boolean, swr?: boolean, ttl?: number, signal?: AbortSignal }) => Promise<any>} request
- * @property {(path: string, form: FormData, opts?: { onProgress?: (loaded: number, total: number) => void, onUploaded?: () => void }) => Promise<any>} upload
+ * @property {(path: string, body: FormData|Blob, opts?: { onProgress?: (loaded: number, total: number) => void, onUploaded?: () => void, headers?: Object<string,string> }) => Promise<any>} upload
+ * @property {(path: string, opts?: { cache?: string }) => Promise<Blob>} blob   a file from the server (view-once media)
  * @property {(msg: Object, opts?: { queueIfDown?: boolean }) => void} live   a message on the live connection
  * @property {(path: string, body: Object) => void} beacon   a small POST that survives the page closing
  *
@@ -74,6 +75,13 @@
  * @property {(fn: () => void) => void} onResume
  * @property {() => Object|null} live   the always-on status / screen pets service, if this build has it
  *
+ * @typedef {Object} PushPort   notifications from the server (Web Push / Firebase in the app)
+ * @property {() => boolean} supported
+ * @property {() => boolean} on
+ * @property {() => Promise<void>} enable
+ * @property {() => Promise<void>} disable
+ * @property {() => Promise<void>} resumeNative
+ *
  * @typedef {Object} PermissionsPort
  * @property {() => boolean} available
  * @property {() => Promise<Object|null>} state
@@ -106,13 +114,14 @@ export const PORTS = {
   RecurringRepository: ["settle"],
   BackupRepository: ["exportAll", "importAll", "csvUrl"],
   ItemRepository: ["list", "cached", "create", "update", "remove", "restore"],
-  RemotePort: ["request", "upload", "live", "beacon"],
+  RemotePort: ["request", "upload", "blob", "live", "beacon"],
   SettingsRepository: ["get", "readAll", "writeAll", "set", "remove"],
   ClockPort: ["now", "today", "hour"],
   HapticsPort: ["impactLight", "impactMedium", "notifySuccess"],
   NotificationPort: ["schedule", "syncLocal", "onAction", "cancel", "requestPermission"],
   NativeAppPort: ["init", "syncLive", "syncPets", "checkUpdate", "openExternal", "onResume", "live"],
   PermissionsPort: ["available", "state", "ask", "openSettings"],
+  PushPort: ["supported", "on", "enable", "disable", "resumeNative"],
   FilePort: ["saveJson", "download", "pickText"],
   ClipboardPort: ["readText", "writeText"],
   SecurityPort: ["onBackground", "isLocked"],

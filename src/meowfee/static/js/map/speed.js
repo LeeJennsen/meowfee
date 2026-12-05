@@ -3,6 +3,7 @@
 // one, otherwise works it out from successive fixes (smoothed), and compares with the
 // speed limit when TomTom routing provides one ("speedlimit" on the bus).
 import { h, bus } from "../core.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const POS_KEY = "meowfee.speedpos";
 const MPH_REGIONS = new Set(["US", "GB", "LR", "MM"]);
@@ -45,7 +46,7 @@ export function speedWidget(parent) {
   const num = h("b.spw-num", "—"), lim = h("span.spw-limit", { hidden: true });
   const el = h("div.spw", { role: "status", "aria-label": "Your speed", title: "Drag to move" }, lim, num, h("small", unit));
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(POS_KEY)); } catch {}
+  try { saved = JSON.parse(devicePrefs.getItem(POS_KEY)); } catch {}
   if (saved && Number.isFinite(saved.x)) Object.assign(el.style, { left: `${saved.x}px`, top: `${saved.y}px`, right: "auto", bottom: "auto" });
   parent.append(el);
 
@@ -80,7 +81,7 @@ export function speedWidget(parent) {
     };
     const up = () => {
       el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up);
-      try { localStorage.setItem(POS_KEY, JSON.stringify({ x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || 0 })); } catch {}
+      try { devicePrefs.setItem(POS_KEY, JSON.stringify({ x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || 0 })); } catch {}
     };
     el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
   });

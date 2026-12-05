@@ -8,7 +8,7 @@
 //                 bootstrap/: they reach use cases through application/services.js
 //                 (app.js, the entry point, is the one module that starts bootstrap), and never
 //                 import domain/ directly either: application/ is their way in
-//   app/, life/, ui/ never call the server, write items, touch device storage or call a
+//   screens (all of them) never call the server, write items, touch device storage or call a
 //                 Capacitor plugin themselves: application/remote.js, ui/items.js,
 //                 application/prefs.js, services.device.* (adapters/native)
 import assert from "node:assert/strict";
@@ -93,12 +93,12 @@ export const tests = {
   "architecture: screens reach domain/ only through application/"() {
     assert.deepEqual(violations((from, to) => layerOf(from) === "screens" && to.startsWith("domain/")), []);
   },
-  "architecture: Today, Life, the shell and the primitives do no I/O of their own (server, item writes, storage, fetch, native plugins) — no exceptions"() {
+  "architecture: no screen does I/O of its own (server, item writes, storage, fetch, native plugins) — no exceptions"() {
     const IO = new Set(["api", "post", "patch", "del", "addItem", "saveItem", "removeItem", "restoreItem", "loadItems", "send"]);
     const bad = [];
     for (const f of files) {
       const r = rel(f);
-      if (!/^(app|life|ui)\//.test(r)) continue;
+      if (layerOf(r) !== "screens") continue;   // every screen: Today, Finance, Life, Together, Play, the shell
       const raw = readFileSync(f, "utf8"), src = code(raw);
       for (const m of raw.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
         const to = rel(resolve(dirname(f), m[2]));
@@ -116,7 +116,7 @@ export const tests = {
   },
   "architecture: every module parses and links as an ES module (duplicate names, imports of names that don't exist)"() {
     // Parse only, never run: one child process with vm.SourceTextModule over every file.
-    const list = files.filter((f) => !rel(f).startsWith("vendor/") && rel(f) !== "theme-boot.js");
+    const list = files.filter((f) => !rel(f).startsWith("vendor/") && rel(f) !== "bootstrap/theme-boot.js");
     // Then link them all (still without running): every named import must exist in the module it names.
     const script = `const vm = require("node:vm"), fs = require("node:fs"), path = require("node:path"); const bad = [], mods = new Map();
       const ctx = vm.createContext({});

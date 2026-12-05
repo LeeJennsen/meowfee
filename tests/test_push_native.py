@@ -268,11 +268,12 @@ def test_local_notification_ids_match_between_js_and_java():
 
 def test_web_code_wiring():
     js = ROOT / "src/meowfee/static/js"
-    pushjs = (js / "chat/push.js").read_text()
+    pushjs = (js / "adapters/native/push.js").read_text()  # screens use it as services.device.push
     assert '"/api/push/fcm"' in pushjs
     assert "pushManager.subscribe(" in pushjs  # browsers keep Web Push
     assert re.search(r"if \(isNative\) return enableNative\(\);", pushjs)
-    assert "resumeNativePush" in (js / "app/native.js").read_text()
+    assert "services.device.push.resumeNative()" in (js / "app/native.js").read_text()
+    assert "resumeNative: resumeNativePush" in pushjs
     for f in ("life/alarms.js", "life/health.js"):
         src = (js / f).read_text()
         # the screens schedule through the NotificationPort (adapters/native/localnotify.js)

@@ -21,8 +21,10 @@ import {
 import { toolPage, sectionKey, setToolBase, go as kitGo, keep, banner, segmented, fab } from "../../ui/kit.js";
 import { cashflow } from "./forecast.js";
 import { moneyDate, moneyDateDue } from "./moneydate.js";
-import { overview } from "./overview.js";
-import { transactions } from "./transactions.js";
+import { commandCenter } from "./command.js";
+import { ledger } from "./ledger.js";
+import { insights } from "./insights.js";
+
 import { plan } from "./plan.js";
 import { investments } from "./invest.js";
 import { debts } from "./debts.js";
@@ -37,7 +39,6 @@ const live = lazy(() => import("./live.js").then((m) => (liveBoard = m)), "live"
 const stopLiveBoard = () => liveBoard?.stopLiveBoard();
 const envelopes = lazy(new URL("./envelopes.js", import.meta.url), "envelopes");
 const garden = lazy(new URL("./garden.js", import.meta.url), "garden");
-const quickAdd = lazy(new URL("./quickadd.js", import.meta.url), "quickAdd");
 const salary = lazy(new URL("./salary.js", import.meta.url), "salary");
 const goals = lazy(new URL("./goals.js", import.meta.url), "goals");
 const accounts = lazy(new URL("./accounts.js", import.meta.url), "accounts");
@@ -51,10 +52,11 @@ const calculators = lazy(new URL("./calc.js", import.meta.url), "calculators");
 const G_DAY = "Everyday", G_PLAN = "Plan ahead", G_GROW = "Grow", G_TOOLS = "Tools";
 let settingsOpen = null;   // set per render: the Settings "section" is a sheet
 export const SECTIONS = [
-  { key: "overview", label: "Overview", icon: "overview", desc: "This month and what to do next", render: overview },
-  { key: "tx", label: "Transactions", tab: "Activity", icon: "receipt", desc: "Everything in and out", render: transactions },
-  { key: "plan", label: "Budget", icon: "compass", desc: "Split your pay, set limits", render: plan },
+  { key: "overview", label: "Overview", icon: "overview", desc: "What you have, what's safe to spend, what's due", render: commandCenter },
+  { key: "tx", label: "Activity", icon: "receipt", desc: "Everything in and out, searchable", render: ledger },
+  { key: "insights", label: "Insights", icon: "insights", desc: "The month: in vs. out, by category, commitments", render: insights },
   { key: "accounts", label: "Accounts", icon: "bank", desc: "Balances & net worth", render: accounts },
+  { key: "plan", label: "Budget", icon: "compass", group: G_DAY, desc: "Split your pay, set limits", render: plan },
   { key: "bills", label: "Bills & subscriptions", tab: "Bills & subs", icon: "bills", group: G_DAY, desc: "Repeating bills, subscriptions & income", render: bills },
   { key: "debts", label: "Debts", icon: "chain", group: G_DAY, desc: "Loans, cards, DSR, payoff plan", render: debts },
   { key: "goals", label: "Goals", icon: "target", group: G_PLAN, desc: "House, car, wedding, retirement", render: goals },
@@ -146,7 +148,7 @@ async function rulesUpdate(m) {
 }
 
 // Sections where "whose money" makes sense (Pay & tax has its own person switch).
-const SCOPED = new Set(["overview", "tx", "accounts", "debts", "plan", "goals", "fees", "invest", "reports", "flow", "envelopes"]);
+const SCOPED = new Set(["overview", "tx", "insights", "accounts", "debts", "plan", "goals", "fees", "invest", "reports", "flow", "envelopes"]);
 const VIEW_KEY = "meowfee.money.view";
 function viewSwitch(state, draw) {
   const p = store.partner?.display_name || "Partner";
@@ -155,7 +157,7 @@ function viewSwitch(state, draw) {
 }
 
 export async function money(params, state, draw) {
-  keep(TOOL, state, ["month", "scope", "f", "liveTab", "dateMonth", "reportSpan", "feeSpan", "ovMore"]);
+  keep(TOOL, state, ["month", "scope", "f", "lf", "im", "wallet", "liveTab", "dateMonth", "reportSpan", "feeSpan", "ovMore"]);
   await runRecurring();
   const m = await loadMoney();
   const key = params?.[0] === "more" ? "more" : sectionKey(params, SECTIONS);
@@ -187,7 +189,6 @@ export async function money(params, state, draw) {
   if (syms.length) { await loadQuotes(syms); savePrices(m); }
   keepLive(m, draw, key);
   const newRules = await rulesUpdate(m);
-  if (key === "overview" || key === "tx") action = { label: "Add", onclick: () => quickAdd(m) };
   const body = sec ? await sec.render(m, state, draw, ctx) : null;
   const missing = missingRates(m);
   const due = key === "overview" ? moneyDateDue(m) : null;

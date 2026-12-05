@@ -4,7 +4,7 @@
 // heatmap; "on this day"; search and filters by tag and mood; word counts.
 import { h, store, fail, sheet, confirmBox, dayKey, dateLabel, toast } from "../core.js";
 import { MOODS } from "../data.js";
-import { uploadPhoto, viewPhoto } from "../chat.js";
+import { uploadPhoto, viewPhoto } from "../chat/media.js";
 import { forPerson, itemDay, mine, who } from "./common.js";
 import { streak, bestStreak, heatmap, multiChips, monthOf } from "./kit.js";
 import {

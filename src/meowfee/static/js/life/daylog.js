@@ -11,6 +11,7 @@ import { toolPath } from "../app/sections.js";
 import { loadItems } from "../ui/items.js";
 import { api, post } from "../application/remote.js";
 
+import { kicon, hasIcon } from "../ui/primitives/icons.js";
 const SYMPTOMS = ["Headache", "Tiredness", "Cough", "Sore throat", "Runny nose", "Fever", "Stomach ache", "Nausea", "Body aches", "Dizziness"];
 const FLOWS = [["spotting", "Spotting"], ["light", "Light"], ["medium", "Medium"], ["heavy", "Heavy"]];
 export const LOG_KINDS = ["mood", "sleep", "water", "food", "exercise", "weight", "dose", "symptom", "cycle", "diary", "memo", "recording", "habit", "medicine"];
@@ -67,7 +68,7 @@ export function dailyLog(day = dayKey(), { compact = false } = {}) {
     try { await saveDay(day, entries); if (msg) toast(msg); await load(); } catch (e) { fail(e); } finally { busy = false; }
   };
   const card = (key, icon, title, tool, ...body) => h("div.card.dl-card", { "data-k": key },
-    h("div.dl-head", h("span.dl-i", { "aria-hidden": "true" }, icon), h("b", title), tool ? h("a.dl-more", { href: toolPath(tool), title: `Open ${title}` }, "More ›") : null),
+    h("div.dl-head", h("span.dl-i", { "aria-hidden": "true" }, hasIcon(tool || key) ? kicon(tool || key) : icon), h("b", title), tool ? h("a.dl-more", { href: toolPath(tool), title: `Open ${title}` }, "More ›") : null),
     ...body);
   const num = (value, { step = 0.5, min = 0, max = 24, unit = "", label }) => {
     const el = h("input.dl-num", { type: "number", inputmode: "decimal", step, min, max, value: value ?? "", "aria-label": label, placeholder: unit });
@@ -187,7 +188,7 @@ export function dailyLog(day = dayKey(), { compact = false } = {}) {
         if (!note.value.trim()) { note.focus(); return; }
         save([{ kind: "memo", data: { text: note.value.trim(), private: true } }], "Noted");
       } }, "Save")),
-      h("a.btn.small.ghost", { href: toolPath("voice") }, "🎙️ Voice note"));
+      h("a.btn.small.ghost", { href: toolPath("voice") }, "Voice note"));
 
     const count = daySummary(d).length;
     box.replaceChildren(

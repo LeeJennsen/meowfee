@@ -11,3 +11,5 @@ export const del = (path) => api(path, { method: "DELETE" });
 export const upload = (path, form, opts) => services.remote.upload(path, form, opts);
 /** A message on the live connection (location, typing, presence…). */
 export const sendLive = (msg, opts) => services.remote.live(msg, opts);
+/** A file from the server as a Blob (view-once photos and voice notes). */
+export const blob = (path, opts) => services.remote.blob(path, opts);

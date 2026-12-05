@@ -1,3 +1,4 @@
+import { devicePrefs } from "../application/prefs.js";
 // fx/sound — gentle sound effects and optional ambient music, made live with the
 // Web Audio API (no audio files to download, nothing copyrighted). Soft, rounded
 // tones in a pentatonic scale to match Meowfee's calm notebook look.
@@ -7,12 +8,12 @@ const KEY = "meowfee.sound";
 const DEFAULTS = { effects: true, music: true, volume: 0.7, style: "lofi", pack: "chimes",
   fx_vol: 0.8, pet_vol: 0.8, music_vol: 0.6, ring_vol: 0.9, call_vol: 1.5, ringtone: "classic", ringback: "soft" };
 export function soundPrefs() {
-  try { return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; }
+  try { return { ...DEFAULTS, ...(JSON.parse(devicePrefs.getItem(KEY)) || {}) }; }
   catch { return { ...DEFAULTS }; }
 }
 export function setSound(p) {
   const next = { ...soundPrefs(), ...p };
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
+  try { devicePrefs.setItem(KEY, JSON.stringify(next)); } catch {}
   applyLevels(next);
   if ("music" in p) next.music ? startMusic() : stopMusic();
   return next;

@@ -5,7 +5,7 @@ import { h, store, sheet } from "../core.js";
 import { inbox } from "../chat/inbox.js";
 import { toolIcon, placeIcon, icon } from "../ui/primitives/icons.js";
 import { petCard } from "../pet/index.js";
-import { TOOLS, SECTION_GROUPS, toolsIn, toolHref } from "../life.js";
+import { TOOLS, SECTION_GROUPS, toolsIn, toolHref } from "../life/index.js";
 import { avatarFill } from "./layout.js";
 import { single } from "./solo.js";
 import { paintBadge as paintUpdates } from "./updates.js";

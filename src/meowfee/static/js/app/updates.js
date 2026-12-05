@@ -55,7 +55,7 @@ async function renderUpdates(view) {
 function post_(x, before, admin, draw) {
   const [emoji, label] = KIND[x.kind] || KIND.notice;
   return h("article.card.update" + (x.pinned ? ".pinned" : "") + (x.at > before ? ".fresh" : ""),
-    h("div.update-top", h("span.update-kind.k-" + x.kind, emoji, " ", label), x.pinned ? h("span.update-pin", "📌 Pinned") : null, x.at > before ? h("span.update-new", "NEW") : null,
+    h("div.update-top", h("span.update-kind.k-" + x.kind, emoji, " ", label), x.pinned ? h("span.update-pin", "Pinned") : null, x.at > before ? h("span.update-new", "NEW") : null,
       h("span.grow"), h("small.muted", new Date(x.at * 1000).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })),
       admin ? h("button.icon-btn", { type: "button", "aria-label": "Edit", onclick: () => editor(x, draw) }, "✎") : null),
     h("h3.no-i18n", x.title), x.body ? h("p.update-body.no-i18n", x.body) : null);

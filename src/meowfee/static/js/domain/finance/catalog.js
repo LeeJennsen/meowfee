@@ -51,3 +51,14 @@ export const ASSET_TYPES = {
   home: ["🏡", "Home / property", 3], car: ["🚗", "Car", -15], motorbike: ["🏍️", "Motorbike", -15], land: ["🌳", "Land", 4],
   jewellery: ["💍", "Jewellery / watches", 0], electronics: ["💻", "Electronics / gadgets", -25], other: ["📦", "Something else", 0],
 };
+
+// Drawn icons for the categories (custom categories without one use their own emoji).
+export const CATEGORY_ICON = {
+  Groceries: "shop", Rent: "home", Bills: "bulb", Transport: "car", Health: "health", Insurance: "shield", Loan: "bank",
+  Education: "school", Kids: "family", "Fees & charges": "fees", Tax: "receipt", Food: "food", Fun: "film", Shopping: "shop",
+  Travel: "globe", Gifts: "gift", Dates: "heart", Subscriptions: "repeat", "Charity & zakat": "care", "Family support": "family",
+  Savings: "coins", Investment: "trending", Transfer: "swap", Other: "more",
+  Salary: "briefcase", Bonus: "sparkle", "Side income": "coin", Rental: "home", "Other income": "income", Refund: "undo", Dividends: "trending",
+};
+// Which accounts are "wallets" on the command header (everyday money and cards), in order.
+export const WALLET_TYPES = ["cash", "bank", "ewallet", "card"];

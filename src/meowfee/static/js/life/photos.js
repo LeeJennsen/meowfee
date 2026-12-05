@@ -3,7 +3,7 @@
 // photos grouped by month; edit captions and albums; select several to move
 // or delete; a slideshow; and "on this day".
 import { h, store, bus, toast, fail, formSheet, confirmBox, dayKey, tsDay, dateLabel, sheet } from "../core.js";
-import { uploadPhoto, viewPhoto } from "../chat.js";
+import { uploadPhoto, viewPhoto } from "../chat/media.js";
 import { mine, who } from "./common.js";
 import { toolPage, card, stats, stat, empty, fab, segmented, button, glyph, incremental } from "../ui/kit.js";
 import { loadItems, removeItem, saveItem } from "../ui/items.js";

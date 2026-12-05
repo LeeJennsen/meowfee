@@ -251,7 +251,7 @@ async function accountPage(view) {
         h("ul.list",
           line("✉️", acc.email ? (acc.email_verified ? "Email ✓ verified" : "Email · not verified") : "Email", acc.email, () => edit("email", "Email", "email", acc.email, "you@example.com"), async () => { await patch("/api/me", { email: "" }).then((r) => { store.account = r.account; draw(); }).catch(fail); }),
           line("👤", "Username", `@${me.username}`, () => edit("username", "Username", "text", me.username, "letters, numbers, . and _")))),
-      acc.email && !acc.email_verified ? h("div.card", h("h3", "✉️ Verify your email"),
+      acc.email && !acc.email_verified ? h("div.card", h("h3", "Verify your email"),
         h("p.muted", h("small", "So you can reset a forgotten password and get alerts about new sign-ins. We'll send a 6-digit code.")),
         h("button.btn.block", { onclick: verifyEmail }, `Send a code to ${acc.email}`)) : null,
       h("div.card", h("h3", "Linked accounts"),
@@ -303,7 +303,7 @@ export function linkPartnerBox() {
 function partnerPage(view) {
   const p = store.partner, c = store.couple || {};
   if (!p) {
-    fill(view, h("div.card", h("h3", "💞 Link a partner"),
+    fill(view, h("div.card", h("h3", "Link a partner"),
       h("p.muted", "Everything in Meowfee works on your own. If you like, link with your partner to chat and call, see each other on the map, play live games and share plans and money."),
       linkPartnerBox()));
     return;
@@ -313,7 +313,7 @@ function partnerPage(view) {
     h("div.card", h("h3", "Us"),
       kv([["Couple name", c.name], ["Anniversary", c.anniversary]]),
       h("div.spacer"), h("button.btn.ghost.block", { onclick: coupleSheet }, "Couple name & anniversary")),
-    h("div.card", h("h3", "🔒 What you share"), h("p.muted", `Choose exactly what ${p.display_name} can see.`), h("button.btn.ghost.block", { onclick: sharingSheet }, "Manage sharing")),
+    h("div.card", h("h3", "What you share"), h("p.muted", `Choose exactly what ${p.display_name} can see.`), h("button.btn.ghost.block", { onclick: sharingSheet }, "Manage sharing")),
     h("div.card", h("h3", "Uncouple"),
       h("p.muted", h("small", "You both go back to using Meowfee on your own. Your personal trackers (sleep, water, weight, food, diary…) and private things come with you; shared history stays with the space. You can link again any time.")),
       h("button.btn.line.block", { onclick: async () => {
@@ -400,7 +400,7 @@ function lookPage(view) {
 function soundPage(view) {
   const notifState = !("Notification" in window) ? "Not supported on this browser" : Notification.permission;
   fill(view,
-    h("div.card", h("h3", "🔔 Notifications"), h("p.muted", `Status: ${notifState}. Messages, calls, reminders, alarms and medicine times arrive even when Meowfee is closed.`),
+    h("div.card", h("h3", "Notifications"), h("p.muted", `Status: ${notifState}. Messages, calls, reminders, alarms and medicine times arrive even when Meowfee is closed.`),
       "Notification" in window && Notification.permission !== "granted"
         ? h("button.btn.ghost.block", { onclick: () => Notification.requestPermission().then(() => soundPage(clear(view))) }, "Turn on notifications") : null),
     emailsCard(),
@@ -413,12 +413,12 @@ function soundPage(view) {
 function liveCard(view) {
   const L = services.device.native.live();
   if (!L) return null;
-  const card = h("div.card", h("h3", "💗 Always-on partner status"), h("p.muted", "Loading…"));
+  const card = h("div.card", h("h3", "Always-on partner status"), h("p.muted", "Loading…"));
   const redraw = () => soundPage(clear(view));
   L.status().then((s) => {
     const note = !s.location || !s.notifications ? "Needs location and notification permission."
       : !s.background ? "Set location to “Allow all the time” so it keeps working with the app closed." : "";
-    fill(card, h("h3", "💗 Always-on partner status"),
+    fill(card, h("h3", "Always-on partner status"),
       h("p.muted", "Keeps a notification on your shade and lock screen with your partner's status, battery, speed, place and weather, and keeps sending yours (what you share in Privacy) even when Meowfee is closed."),
       note && s.on ? h("p.muted", note) : null,
       h("button.btn.block" + (s.on ? ".ghost" : ""), { onclick: async () => {
@@ -443,7 +443,7 @@ function emailsCard() {
   inp.addEventListener("change", async () => {
     try { await saveProfile({ emails_off: !inp.checked }); toast(inp.checked ? "Emails on" : "Emails off"); } catch (e) { inp.checked = !inp.checked; fail(e); }
   });
-  return h("div.card", h("h3", "✉️ Emails"),
+  return h("div.card", h("h3", "Emails"),
     h("p.muted", h("small", "A welcome, a few tips, and a nudge after a week away. Sent to your verified email only.")),
     h("label.row", h("div.grow", h("b", "Send me emails")), h("label.switch", inp, h("span"))));
 }
@@ -485,8 +485,8 @@ let adminTab = "dash";
 // ── privacy & data ─────────────────────────────────────────────────────────
 function privacyPage(view) {
   fill(view,
-    store.partner ? h("div.card", h("h3", "🔒 Sharing"), h("p.muted", "Choose exactly what your partner can see."), h("button.btn.ghost.block", { onclick: sharingSheet }, "Manage sharing")) : null,
-    h("div.card", h("h3", "📍 Location history"),
+    store.partner ? h("div.card", h("h3", "Sharing"), h("p.muted", "Choose exactly what your partner can see."), h("button.btn.ghost.block", { onclick: sharingSheet }, "Manage sharing")) : null,
+    h("div.card", h("h3", "Location history"),
       h("label.field", h("span", "Keep my location history for"),
         (() => {
           const sel = h("select", [0, 1, 3, 7, 14, 30, 90].map((d) => h("option", { value: d, selected: store.sharing.history_days === d }, d ? `${d} day${d > 1 ? "s" : ""}` : "Don't keep history")));
@@ -609,7 +609,7 @@ function soundCard() {
   let preview = null;
   const tryTone = (k) => { preview?.(); preview = ringTone(k, { ramp: false, seconds: 2.6 }); setTimeout(() => { preview?.(); preview = null; }, 3000); };
   const toneChips = (key, list) => { const box = h("div.chips"); const draw = () => box.replaceChildren(...list.map(([k, l]) => h("button.chip" + ((soundPrefs()[key] || list[0][0]) === k ? ".on" : ""), { onclick: () => { setSound({ [key]: k }); if (k !== "none") tryTone(k); draw(); } }, l))); draw(); return box; };
-  return h("div.card", h("h3", "🎵 Sound"),
+  return h("div.card", h("h3", "Sound"),
     h("ul.list",
       h("li", h("span", { style: { fontSize: "1.4rem" } }, "🔔"), h("div.grow", h("b", "Sound effects"), h("br"), h("small", "Taps, messages, sending, celebrations")), sw("effects", p.effects, (on) => on && play("success"))),
       h("li", h("span", { style: { fontSize: "1.4rem" } }, "🐾"), h("div.grow", h("b", "Pet sounds"), h("br"), h("small", "Meows, barks, purrs and squeaks")), sw("pets", p.pets !== false)),
@@ -668,7 +668,7 @@ function mySoundsCard() {
         h("button.btn.small.ghost", { onclick: () => useMenu(x) }, "Use as…"),
         h("button.icon-btn", { "aria-label": "Remove", onclick: async () => { if (await confirmBox(`Remove ${x.name}?`)) { await removeItem("sound", x.id).catch(fail); syncMyMusic(); draw(); } } }, "🗑")))) :
         h("p.muted", h("small", "Add your own audio (MP3, M4A, OGG, WAV, up to 25 MB) to use as a ringtone, alarm, background music or sound effect. Only you can hear them.")),
-      h("button.btn.ghost.block", { onclick: () => input.click() }, "➕ Add audio files"));
+      h("button.btn.ghost.block", { onclick: () => input.click() }, "Add audio files"));
   };
   input.addEventListener("change", async () => {
     for (const f of input.files) {
@@ -737,12 +737,12 @@ function askPin(title) {
 }
 
 function lockCard(view) {
-  if (!lockSupported()) return h("div.card", h("h3", "🔐 App lock"), h("p.muted", "App lock needs a secure (https) connection."));
+  if (!lockSupported()) return h("div.card", h("h3", "App lock"), h("p.muted", "App lock needs a secure (https) connection."));
   const on = lockEnabled();
   const afterSel = h("select", [[0, "Right away"], [60, "After 1 minute"], [300, "After 5 minutes"], [900, "After 15 minutes"]]
     .map(([v, l]) => h("option", { value: v, selected: lockAfter() === v }, l)));
   afterSel.addEventListener("change", () => { setLockAfter(Number(afterSel.value)); toast("Saved"); });
-  return h("div.card", h("h3", "🔐 App lock"),
+  return h("div.card", h("h3", "App lock"),
     h("p.muted", "Ask for a PIN when Meowfee opens or comes back from the background, so someone borrowing this phone can't peek. It applies to this device only."),
     on ? h("div.stack",
       h("label.field", h("span", "Lock"), afterSel),
@@ -759,7 +759,7 @@ function lockCard(view) {
 // ── home layout ────────────────────────────────────────────────────────────
 function homeCard(view) {
   const hidden = homeHidden();
-  return h("div.card", h("h3", "☀️ Today screen"), h("p.muted", "Choose what shows on Today."),
+  return h("div.card", h("h3", "Today screen"), h("p.muted", "Choose what shows on Today."),
     h("ul.list", homeSections().map(([k, label]) => {
       const inp = h("input", { type: "checkbox", checked: !hidden.includes(k) });
       inp.addEventListener("change", () => {
@@ -799,5 +799,5 @@ function sessionsCard() {
     } catch (e) { list.replaceChildren(h("li", h("small.muted", e.message))); }
   };
   load();
-  return h("div.card", h("h3", "📱 Signed-in devices"), h("p.muted", "Changing your password also signs out every other device."), list);
+  return h("div.card", h("h3", "Signed-in devices"), h("p.muted", "Changing your password also signs out every other device."), list);
 }

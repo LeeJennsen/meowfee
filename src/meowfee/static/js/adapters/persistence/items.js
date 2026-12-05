@@ -30,6 +30,11 @@ export function restRemote() {
   return {
     request: (path, opts) => api(path, opts),
     live: (msg, opts) => send(msg, opts),
+    async blob(path, { cache = "default" } = {}) {
+      const r = await fetch(backend(path), { credentials: isNative ? "include" : "same-origin", cache });
+      if (!r.ok) throw Object.assign(new Error(r.status === 410 ? "Already opened" : "Couldn't open it"), { status: r.status });
+      return r.blob();
+    },
     // A small POST that still goes out while the page is closing (usage counts).
     beacon(path, body) {
       try {
@@ -38,12 +43,13 @@ export function restRemote() {
       } catch {}
     },
     // A form upload with progress (XMLHttpRequest: fetch can't report upload progress).
-    upload(path, form, { onProgress, onUploaded } = {}) {
+    upload(path, form, { onProgress, onUploaded, headers = {} } = {}) {
       return new Promise((resolve, reject) => {
         const x = new XMLHttpRequest();
         x.open("POST", backend(path));
         x.withCredentials = isNative;
         x.setRequestHeader("x-meowfee", "1");
+        for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
         x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded, e.total); };
         x.upload.onload = () => onUploaded?.();
         x.onerror = x.onabort = x.ontimeout = () => { const e = new Error("Can't reach the server. Check your connection and try again."); e.status = 0; reject(e); };
@@ -51,7 +57,7 @@ export function restRemote() {
           let b = {};
           try { b = JSON.parse(x.responseText); } catch {}
           if (x.status >= 200 && x.status < 300) return resolve(b);
-          const e = new Error(typeof b.detail === "string" ? b.detail : "That didn't work. Try again.");
+          const e = new Error(typeof b.detail === "string" ? b.detail : `That didn't work (${x.status}). Try again.`);
           e.status = x.status; e.field = b.field || null;
           reject(e);
         };

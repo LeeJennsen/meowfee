@@ -1,3 +1,4 @@
+import { devicePrefs } from "../application/prefs.js";
 // map/gl — Mapbox GL JS as the map, behind the small part of Leaflet's API that map.js and
 // map/nav.js use (layer groups, polylines, circles, div-icon markers with pop-ups, fitBounds…),
 // so the same code draws partner, places, trail, routes and navigation on either map.
@@ -37,7 +38,7 @@ const STYLE_URL = {
   nav: () => (isDark() ? "navigation-night-v1" : "navigation-day-v1"),
 };
 const KEY = "meowfee.glstyle";
-export const glStyle = () => { try { const v = localStorage.getItem(KEY); return GL_STYLES.some((x) => x[0] === v) ? v : "auto"; } catch { return "auto"; } };
+export const glStyle = () => { try { const v = devicePrefs.getItem(KEY); return GL_STYLES.some((x) => x[0] === v) ? v : "auto"; } catch { return "auto"; } };
 function styleUrl(k = glStyle()) {
   const v = k === "auto" ? (isDark() ? "dark-v11" : "streets-v12") : STYLE_URL[k];
   return `mapbox://styles/mapbox/${typeof v === "function" ? v() : v}`;
@@ -99,7 +100,7 @@ export function createGlMap(box, { token, center = [20, 0], zoom = 2 } = {}) {
     getContainer() { return box; },
     removeLayer(x) { x?.remove?.(); return api; },
     closePopup() { document.querySelectorAll(".mapboxgl-popup").forEach((p) => p.remove()); },
-    setStyle(k) { try { localStorage.setItem(KEY, k); } catch {} gl.setStyle(styleUrl(k)); },
+    setStyle(k) { try { devicePrefs.setItem(KEY, k); } catch {} gl.setStyle(styleUrl(k)); },
     remove() { live.clear(); gl.remove(); },
     _live: live, _whenReady: whenReady,
   };

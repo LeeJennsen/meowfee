@@ -1,15 +1,18 @@
 // chat/info — everything about the conversation: shared media, docs, links,
 // starred and pinned messages, disappearing timer, wallpaper, receipts,
 // notifications, scheduled messages, call history and export.
-import { h, api, patch, del, store, toast, fail, sheet, initial, timeOf, bus } from "../core.js";
+import { h, store, toast, fail, sheet, timeOf, bus } from "../core.js";
 import { fileSize, fileIcon, firstUrl, clock, callIcon, callText } from "./format.js";
 import { viewPhoto, uploadChatFile, compressImage } from "./media.js";
-import { pushSupported, pushOn, enablePush, disablePush } from "./push.js";
+import { services } from "../application/services.js";
+const pushSupported = () => services.device.push.supported(), pushOn = () => services.device.push.on();
+const enablePush = () => services.device.push.enable(), disablePush = () => services.device.push.disable();
 import { emojiPicker } from "./emoji.js";
 import { avatarFill } from "../app/layout.js";
 import { tapProfile } from "../app/profile.js";
 import { quickRepliesEditor, insightsSheet } from "./extras.js";
 import { notesMode, threadQs } from "./thread.js";
+import { api, del, patch } from "../application/remote.js";
 
 // [key, label, bubble colour] — Messenger-style chat themes
 export const THEMES = [["", "Strawberry", "#f0679a"], ["berry", "Berry", "#b0306a"], ["ocean", "Ocean", "#2f7fd8"], ["matcha", "Matcha", "#3f9e6c"],
@@ -65,7 +68,7 @@ export function chatInfo(ctx) {
     });
     const wallChips = h("div.wall-row", WALLPAPERS.map(([k, l, cls]) => h("button.wall" + (s.wallpaper === k ? ".on" : ""), { class: cls, "aria-label": `Wallpaper: ${l}`, onclick: async (e) => {
       try { await patch("/api/chat/settings", { wallpaper: k }); wallChips.querySelectorAll(".wall").forEach((w) => w.classList.remove("on")); e.currentTarget?.classList.add("on"); } catch (err) { fail(err); }
-    } }, h("small", l))), h("button.wall.wall-photo" + (s.wallpaper?.startsWith("img:") ? ".on" : ""), { "aria-label": "Use your own photo", style: s.wallpaper?.startsWith("img:") ? { backgroundImage: `url(/media/${s.wallpaper.slice(4)})` } : {}, onclick: () => wallIn.click() }, h("small", "📷 Photo")), wallIn);
+    } }, h("small", l))), h("button.wall.wall-photo" + (s.wallpaper?.startsWith("img:") ? ".on" : ""), { "aria-label": "Use your own photo", style: s.wallpaper?.startsWith("img:") ? { backgroundImage: `url(/media/${s.wallpaper.slice(4)})` } : {}, onclick: () => wallIn.click() }, h("small", "Photo")), wallIn);
     const dim = h("input", { type: "range", min: 0, max: 80, step: 5, value: s.dim || 0, "aria-label": "Dim wallpaper" });
     dim.addEventListener("change", () => patch("/api/chat/settings", { dim: Number(dim.value) }).catch(fail));
     const themeRow = h("div.theme-row", THEMES.map(([k, l, c]) => h("button.theme-dot" + ((s.theme || "") === k ? ".on" : ""), { style: { "--c": c }, "aria-label": `Theme: ${l}`, title: l, onclick: async (e) => {
@@ -98,13 +101,13 @@ export function chatInfo(ctx) {
       p ? h("div.center", tapProfile(h("div.avatar.lg.you", { style: { margin: "0 auto" } }, avatarFill(p)), "partner"), h("h2", p.display_name), h("small.muted", `@${p.username}`))
         : h("div.center", h("div.avatar.lg", { style: { margin: "0 auto" } }, "🔖"), h("h2", "Notes to self"), h("small.muted", "Only you can see these")),
       tabs, body,
-      h("h3", "⏱ Disappearing messages"), h("small.muted", p ? "New messages vanish for both of you after this time. Tap 🔖 Keep in chat on any message to save it." : "New notes vanish after this time. Tap 🔖 Keep in chat on any note to save it."), timerChips,
-      h("h3", "📊 Insights"),
+      h("h3", "Disappearing messages"), h("small.muted", p ? "New messages vanish for both of you after this time. Tap 🔖 Keep in chat on any message to save it." : "New notes vanish after this time. Tap 🔖 Keep in chat on any note to save it."), timerChips,
+      h("h3", "Insights"),
       h("button.btn.ghost.block", { onclick: () => insightsSheet() }, "See your chat stats, streaks and favourite emoji"),
-      h("h3", "🎨 Theme"), p ? h("small.muted", "Bubble colours for both of you.") : null, themeRow,
-      h("h3", "🖼️ Wallpaper"), wallChips,
+      h("h3", "Theme"), p ? h("small.muted", "Bubble colours for both of you.") : null, themeRow,
+      h("h3", "Wallpaper"), wallChips,
       h("label.field", h("span", "Dim wallpaper"), dim),
-      h("h3", "💬 Chat preferences"),
+      h("h3", "Chat preferences"),
       h("label.field", h("span", "Text size"), fontChips),
       h("ul.list",
         h("li", h("div.grow", h("b", "Enter key sends"), h("br"), h("small.muted", "Off: Enter adds a new line (Shift+Enter always does).")),
@@ -114,20 +117,20 @@ export function chatInfo(ctx) {
         h("li", h("div.grow", h("b", "Send photos in HD"), h("br"), h("small.muted", "Sharper photos, bigger files. You can change it per send.")),
           toggle(!!prof.hd_photos, (i) => saveProfile({ hd_photos: i.checked }).catch(fail)))),
       h("label.field", h("span", "Quick reactions (double-tap uses the first)"), reactRow),
-      h("button.btn.ghost.block", { onclick: () => quickRepliesEditor() }, "⚡ Quick replies (type / to use)"),
-      p ? h("h3", "🔒 Privacy") : null,
+      h("button.btn.ghost.block", { onclick: () => quickRepliesEditor() }, "Quick replies (type / to use)"),
+      p ? h("h3", "Privacy") : null,
       !p ? null : h("ul.list",
         h("li", h("div.grow", h("b", "Read receipts"), h("br"), h("small.muted", "If off, neither of you sees when messages are read; delivered ticks still show.")),
           toggle(prof.read_receipts !== false, (i) => saveProfile({ read_receipts: i.checked }).then(() => toast("Saved")).catch(fail)))),
-      h("h3", "🔔 Notifications"),
+      h("h3", "Notifications"),
       h("ul.list",
         h("li", h("div.grow", h("b", "When Meowfee is closed"), h("br"), h("small.muted", pushSupported() ? "Get a notification for new messages, even with the app closed." : "Not supported here. On iPhone, add Meowfee to your Home Screen first.")),
           pushSupported() ? toggle(pushOn(), async (i) => { try { if (i.checked) { await enablePush(); toast("Notifications on 🔔"); } else { await disablePush(); toast("Notifications off"); } } catch (e) { i.checked = !i.checked; fail(e); } }) : null),
         h("li", h("div.grow", h("b", "Show message text"), h("br"), h("small.muted", "Off shows just “New message” on your lock screen.")),
           toggle(prof.push_preview !== false, (i) => saveProfile({ push_preview: i.checked }).then(() => toast("Saved")).catch(fail)))),
-      h("h3", "🕓 Scheduled messages & reminders"), schedBox,
-      p ? [h("h3", "📞 Calls"), callsBox] : null,
-      h("h3", "📤 Export"),
+      h("h3", "Scheduled messages & reminders"), schedBox,
+      p ? [h("h3", "Calls"), callsBox] : null,
+      h("h3", "Export"),
       h("a.btn.ghost.block", { href: "/api/chat/export", download: "meowfee-chat.txt" }, "Download the whole chat (.txt)"),
       h("a.btn.ghost.block", { href: "/api/chat/export.zip", download: "meowfee-chat.zip", style: { marginTop: "8px" } }, "Download chat with photos & files (.zip)"),
       h("small.muted.center", { style: { display: "block", marginTop: "10px" } }, "Messages are sent over HTTPS and stored only on your own Meowfee server."));

@@ -184,12 +184,12 @@ export function snapMeal(meal, day) {
     for (const inp of [take, pick]) inp.addEventListener("change", () => { const f = inp.files?.[0]; inp.value = ""; if (f) analyse(f); });
     const start = () => body.replaceChildren(
       h("p.muted", h("small", "Take a photo of your plate (from above works best). Claude estimates each food's portion, calories and nutrients, and you can fix anything before it's added. The photo isn't kept.")),
-      h("div.grid2", h("button.btn", { type: "button", onclick: () => take.click() }, "📷 Take a photo"), h("button.btn.ghost", { type: "button", onclick: () => pick.click() }, "🖼️ Choose a photo")));
+      h("div.grid2", h("button.btn", { type: "button", onclick: () => take.click() }, "Take a photo"), h("button.btn.ghost", { type: "button", onclick: () => pick.click() }, "Choose a photo")));
     const off = () => body.replaceChildren(empty({ icon: "food", title: "Not set up on this server", text: "Photo calorie estimates need a Claude API key on the server (MEOWFEE_ANTHROPIC_API_KEY). You can still search or add food by hand." }));
     (visionOn === null ? api("/api/vision").then((r) => (visionOn = !!r.enabled)).catch(() => (visionOn = false)) : Promise.resolve(visionOn))
       .then((on) => (on ? start() : off()));
     async function analyse(file) {
-      body.replaceChildren(h("p.center", "🔎 Looking at your meal…"), h("small.muted.center", "This can take a little while."));
+      body.replaceChildren(h("p.center", "Looking at your meal…"), h("small.muted.center", "This can take a little while."));
       try {
         const blob = await compressImage(file, 1280, 0.85);
         const r = await api("/api/food/photo", { method: "POST", raw: blob, type: "image/jpeg", label: "Meal photo" });

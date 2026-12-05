@@ -273,6 +273,8 @@ PATHS.finance = PATHS.budget;   // Finance in the menu uses the tool's drawing
 export const ICON_NAMES = Object.keys(PATHS);
 // The main sections reuse existing drawings.
 Object.assign(PATHS, {
+  eye: '<path class="f" d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  "eye-off": '<path d="M4.5 7.2C3.2 8.7 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1M9.5 5.9c.8-.2 1.6-.4 2.5-.4 6 0 9.5 6.5 9.5 6.5s-.7 1.3-2 2.8M3.5 3.5l17 17"/><path d="M10 10.2a3 3 0 0 0 4 4"/>',
   send: '<path class="f" d="M4 11.6 20 4.5l-5.8 15-3.1-6.4z"/><path d="m11.1 13.1 4-4"/>',
   trash: '<path d="M4.5 6.5h15M9.5 6.5V4.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.7"/><path class="f" d="M6.5 6.5l.9 12.2a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5l.9-12.2"/><path d="M10.2 10.5v6M13.8 10.5v6"/>',
   profile: '<circle class="f" cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.9-3.7 3.9-6 7.5-6s6.6 2.3 7.5 6"/>',
@@ -354,3 +356,6 @@ export function petIcon(name, emoji = "") {
   el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">${PET[name]}</svg>`;
   return el;
 }
+
+// Drawings shared by the pet area and the rest of the app (categories, rows).
+for (const k of ["shop", "gift", "care", "coin"]) if (!Object.hasOwn(PATHS, k) && PET[k]) PATHS[k] = PET[k];

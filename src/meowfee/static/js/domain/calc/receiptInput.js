@@ -39,3 +39,17 @@ export function numpadKey(expr, key, { currency = "MYR", maxLen = 40 } = {}) {
   return s;
 }
 
+
+/** An amount someone copied: "RM 12.50", "12,50", "Total: 1,234.00" → a positive decimal, or null. */
+export function amountIn(text) {
+  const t = String(text || "").trim();
+  if (t.length > 200) return null;
+  const m = t.replace(/(\d),(\d{3})\b/g, "$1$2").match(/(\d+(?:[.,]\d{1,2})?)/);
+  if (!m) return null;
+  // Only when it looks like money: a currency word or sign, cents, or nothing but the number.
+  const money = /\b(rm|myr|sgd|s\$|usd|idr|rp|total|amount|paid|jumlah)\b|[$€£¥]/i.test(t) || /[.,]\d{1,2}\b/.test(m[1]) || /^[\d.,\s]+$/.test(t);
+  if (!money) return null;
+  const v = Number(m[1].replace(",", "."));
+  return v > 0 && v < 1e9 ? v : null;
+}
+

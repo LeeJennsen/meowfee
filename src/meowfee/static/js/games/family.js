@@ -51,7 +51,7 @@ export const battleship = {
   view(s, ctx) {
     const me = ctx.mode === "local" ? (B.turn(s) ?? (s.ships[0] === null ? 0 : 1)) : ctx.me;
     if (B.phase(s) === "place") {
-      if (s.ships[me] !== null || !ctx.canMove) return h("div.bs-wait", h("p.center.muted", "⚓ Fleet hidden. Waiting for the other side…"), s.ships[me] ? waters(s.ships[me], s.shots[1 - me], { own: true }) : null);
+      if (s.ships[me] !== null || !ctx.canMove) return h("div.bs-wait", h("p.center.muted", "Fleet hidden. Waiting for the other side…"), s.ships[me] ? waters(s.ships[me], s.shots[1 - me], { own: true }) : null);
       return placer(ctx, me);
     }
     const know = B.intel(s, me);

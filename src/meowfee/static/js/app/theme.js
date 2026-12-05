@@ -1,6 +1,6 @@
 // app/theme — light or dark, and personal appearance (text size, an easier-reading font,
 // motion, contrast, how the tool lists show). Everything lives in one synced setting,
-// meowfee.theme, and lands as data-* on <html>. theme-boot.js applies the same attributes
+// meowfee.theme, and lands as data-* on <html>. bootstrap/theme-boot.js applies the same attributes
 // before first paint; keep the two in step. Colours come from css/tokens.css: Kinari by
 // day, Evening Kissaten at night. (The old colour themes, café look, icon styles, corners,
 // spacing and background patterns were retired in Milestone 3; settings migration v2

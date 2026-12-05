@@ -1,9 +1,10 @@
 // pet/state — your pet's state from the server, kept fresh, plus the needs maths.
 // The server (services/pets.py) is in charge of coins, what you own and the
 // needs; this file mirrors its drift maths so the meters move live on screen.
-import { api, post, store, bus, dayKey, fail, toast } from "../core.js";
+import { store, bus, dayKey, fail, toast } from "../core.js";
 import { coatOf, SPECIES, firstCoat, validCoat } from "../fx/pets.js";
 import { item } from "./catalog.js";
+import { api, post } from "../application/remote.js";
 
 export const NEEDS = [
   ["hunger", "Food", "🍚"], ["fun", "Fun", "🧶"], ["energy", "Energy", "⚡"], ["clean", "Clean", "🫧"], ["love", "Love", "💗"],

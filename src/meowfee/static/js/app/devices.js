@@ -45,10 +45,10 @@ export function devicesCard() {
       canPickSpeaker ? pick("audiooutput", "speaker", "Speaker") : h("small.muted", "This browser picks the speaker itself (phones do); use your phone's audio menu during a call."),
       h("div.row.wrap",
         named ? null : h("button.btn.small", { onclick: () => fill(true) }, "Show device names"),
-        h("button.btn.small.ghost", { onclick: testSpeaker }, "🔊 Test speaker")));
+        h("button.btn.small.ghost", { onclick: testSpeaker }, "Test speaker")));
   }
   fill(false);
-  return h("div.card", h("h3", "🎧 Calls: camera, microphone, speaker"), h("p.muted", h("small", "Saved on this device. If one is unplugged, calls use the default.")), box);
+  return h("div.card", h("h3", "Calls: camera, microphone, speaker"), h("p.muted", h("small", "Saved on this device. If one is unplugged, calls use the default.")), box);
 }
 
 async function testSpeaker() {

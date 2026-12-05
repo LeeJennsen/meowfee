@@ -1,5 +1,5 @@
 // app/home — your day at a glance (and your person's, when you have one).
-import { toolIcon } from "../ui/primitives/icons.js";
+import { toolIcon, icon } from "../ui/primitives/icons.js";
 import { h, fill, store, bus, toast, fail, sheet, formSheet, ago, dayKey, fromKey, daysBetween, money, tsDay } from "../core.js";
 import { NUDGES, STATUSES, MOODS, DAILY_QUESTIONS, DATE_IDEAS } from "../data.js";
 import { startsOn } from "../life/calendar.js";
@@ -7,7 +7,9 @@ import { nextCountdownDate } from "../life/countdowns.js";
 import { miniMap, updateMiniMap, distanceKm } from "../map.js";
 import { pinnedApps } from "../life/apps.js";
 import { partnerCycleCard } from "../life/period.js";
-import { topTools, todayCalories, monthSpend, toolHref } from "../life.js";
+import { topTools, toolHref } from "../life/index.js";
+import { todayCalories } from "../life/food.js";
+import { monthSpend } from "../life/budget.js";
 import { single, us, inviteHidden, hideInvite, forMe } from "./solo.js";
 import { rerender } from "./router.js";
 import { avatarFill } from "./layout.js";
@@ -138,7 +140,7 @@ function cycleSlot() {
 export function linkCard(after = () => {}) {
   if (inviteHidden()) return null;
   return h("section.card.link-card",
-    h("div.row", h("div.avatar", "💌"),
+    h("div.row", h("div.avatar.share-ic", icon("letters")),
       h("div.grow", h("b", "Share Meowfee with someone?"), h("br"),
         h("small.muted", "Optional. Link your partner to chat, plan and play together."))),
     h("div.row.end",
@@ -198,7 +200,7 @@ function dateBox(key) {
 function headlines() {
   const line = h("p", h("small.muted", "Loading the news…"));
   newsSummary().then((t) => { line.textContent = t || "No headlines right now."; }).catch(() => { line.textContent = "No headlines right now."; });
-  return h("a.card.news-widget", { href: toolPath("news") }, h("small.muted", "📰 News"), line);
+  return h("a.card.news-widget", { href: toolPath("news") }, h("small.muted", "News"), line);
 }
 
 export async function renderHome(view) {
@@ -279,7 +281,7 @@ export async function renderHome(view) {
       show("numbers") ? await todayCard() : null,
 
       // Shortcuts to your own tools only (the full list is one tap away in Life).
-      show("fact") ? (() => { const f = factOfTheDay(); return f ? h("a.card.fact-widget", { href: toolPath("facts") }, h("small.muted", "💡 Fun fact"), h("p", f.text)) : null; })() : null,
+      show("fact") ? (() => { const f = factOfTheDay(); return f ? h("a.card.fact-widget", { href: toolPath("facts") }, h("small.muted", "Fun fact"), h("p", f.text)) : null; })() : null,
       show("headlines") ? (newsBox ||= headlines()) : null,
 
       show("tools") ? [h("div.row.between", h("h2.section-title", "Your tools"), h("a.btn.small.ghost", { href: "#/tools" }, "All tools")),
@@ -318,13 +320,14 @@ async function briefingCard() {
     const b = services.today.getTodayBriefing({ today: dayKey(), now: new Date(), currency: fx.base, myId: store.me.id,
       pace: s.accounts.length || s.budget ? s.pace : null, recurring: m.recurring, habits, alarms });
     if (b.empty && !b.alarms.length) return null;
-    const line = (href, label, value, tone = "") => h("a.brief-row", { href }, h("span.grow", label), h("b" + (tone ? "." + tone : ""), value));
+    const line = (href, ic, label, value, tone = "") => h("a.brief-row", { href },
+      h("span.brief-i", icon(ic)), h("span.grow", label), h("b" + (tone ? "." + tone : ""), { "data-sensitive": ic === "budget" || ic === "bills" ? "" : null }, value));
     return [h("h2.section-title", "Today's briefing"),
       h("div.card.briefing",
-        b.money ? line("#/finance", "Safe to spend", b.money.text, b.money.tone === "good" ? "" : b.money.tone) : null,
-        ...b.bills.map((x) => line("#/finance/bills", `${x.title} · ${x.when}`, x.amount, x.overdue ? "warn" : "")),
-        b.routineText ? line(toolPath("habits"), "Habits", b.routineText) : null,
-        ...b.alarms.map((a) => line(toolPath("alarms"), `⏰ ${a.label}`, a.time)))];
+        b.money ? line("#/finance", "budget", "Safe to spend", b.money.text, b.money.tone === "good" ? "" : b.money.tone) : null,
+        ...b.bills.map((x) => line("#/finance", "bills", `${x.title} · ${x.when}`, x.amount, x.overdue ? "warn" : "")),
+        b.routineText ? line(toolPath("habits"), "habits", "Habits", b.routineText) : null,
+        ...b.alarms.map((a) => line(toolPath("alarms"), "alarms", a.label, a.time)))];
   } catch { return null; }
 }
 

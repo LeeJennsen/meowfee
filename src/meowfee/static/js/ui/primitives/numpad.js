@@ -35,6 +35,7 @@ export function numpad({ currency = "MYR", value = "", onChange, onDone } = {}) 
       if (/^[\d.+−×÷=⌫C]$/.test(k)) { e.preventDefault(); press(k); }
     } }, h("div.np-display", exprEl, valEl), grid);
   el.value = () => tryReceipt(expr, currency);
+  el.setExpr = (v) => { expr = String(v ?? ""); paint(); };
   el.expr = () => expr;
   paint();
   return el;

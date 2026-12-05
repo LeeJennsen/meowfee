@@ -291,7 +291,7 @@ export async function devices(params, state, redraw) {
     };
     if (m === "video") {
       status.textContent = `${who} allowed one video. Start within a minute.`;
-      const b = h("button.btn.block.dev-fire", { type: "button" }, "⏺ Start recording");
+      const b = h("button.btn.block.dev-fire", { type: "button" }, "Start recording");
       b.onclick = async () => {
         const r = await press(b, "⏹ Stop recording");
         if (!r) return;
@@ -300,7 +300,7 @@ export async function devices(params, state, redraw) {
       fireBox.replaceChildren(b);
     } else {
       status.textContent = `${who} allowed one photo (for a minute).`;
-      const b = h("button.btn.block.dev-fire", { type: "button" }, "📸 Take the photo");
+      const b = h("button.btn.block.dev-fire", { type: "button" }, "Take the photo");
       b.onclick = async () => { if (await press(b, "📸 Take the photo")) { toast("📸 Snap!"); fireBox.replaceChildren(); status.textContent = "Ask again for another photo."; } };
       fireBox.replaceChildren(b);
     }
