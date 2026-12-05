@@ -2,60 +2,26 @@
 // number of times a week; together or just you. Streaks that respect the
 // schedule, best streak, 30-day completion, a month heatmap you can tap to
 // fix a missed day, a daily reminder, and pause.
-import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, fromKey, burst, toast } from "../core.js";
+import { h, store, fail, formSheet, confirmBox, dayKey, fromKey, burst, toast } from "../core.js";
 import { mine } from "./common.js";
 import { addDays, daysBack, heatmap, monthOf } from "./kit.js";
-import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, monthSwitch, disclosure, button, glyph, go } from "../ui/kit.js";
+import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, monthSwitch, disclosure, button, go } from "../ui/kit.js";
 import { GOOD_HABITS, BAD_HABITS } from "./suggest.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { habitStreak as streakOn, bestRun as bestRunOn, completion as completionOn, isDue, mondayOf } from "../application/life/model.js";
+import { services } from "../application/services.js";
 
-// Today (tick off, week at a glance) · Ideas (one tap to start one). A habit opens at #/wellbeing/habits/<id>.
+// Today (tick off, week at a glance) · Ideas (one tap to start one). A habit opens at #/life/habits/<id>.
 const SECTIONS = [
   { key: "today", label: "Today", icon: "habits", cat: "together" },
   { key: "ideas", label: "Ideas", icon: "bulb", cat: "together" },
 ];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const wd = (k) => (fromKey(k).getDay() + 6) % 7; // 0 = Monday
-const monday = (k) => addDays(k, -wd(k));
-const due = (hb, k) => (hb.schedule === "days" ? (hb.days || []).includes(wd(k)) : true);
-
-// Streak in the habit's own unit: days (daily / weekdays) or weeks (N a week).
-export function habitStreak(hb, done) {
-  const set = new Set(done), today = dayKey();
-  if (hb.schedule === "weekly") {
-    const need = hb.times || 3, count = (wk) => daysBack(7, addDays(wk, 6)).filter((k) => set.has(k)).length;
-    let n = 0, wk = monday(today);
-    if (count(wk) >= need) n++;
-    wk = addDays(wk, -7);
-    while (count(wk) >= need && n < 520) { n++; wk = addDays(wk, -7); }
-    return { n, unit: "week" };
-  }
-  let n = 0, k = today, guard = 0;
-  if (due(hb, k) && !set.has(k)) k = addDays(k, -1); // today not done yet doesn't break it
-  while (guard++ < 1000) {
-    if (!due(hb, k)) { k = addDays(k, -1); continue; }
-    if (!set.has(k)) break;
-    n++; k = addDays(k, -1);
-  }
-  return { n, unit: "day" };
-}
-function bestRun(hb, done) {
-  const set = new Set(done);
-  if (!done.length) return 0;
-  let best = 0, run = 0;
-  const first = [...done].sort()[0];
-  for (let k = hb.schedule === "weekly" ? monday(first) : first; k <= dayKey(); k = addDays(k, hb.schedule === "weekly" ? 7 : 1)) {
-    if (hb.schedule === "weekly") { const c = daysBack(7, addDays(k, 6)).filter((d) => set.has(d)).length; run = c >= (hb.times || 3) ? run + 1 : 0; }
-    else if (due(hb, k)) run = set.has(k) ? run + 1 : 0;
-    best = Math.max(best, run);
-  }
-  return best;
-}
-function completion(hb, done) {
-  const set = new Set(done), days = daysBack(30);
-  if (hb.schedule === "weekly") { const weeks = [0, 1, 2, 3].map((i) => addDays(monday(dayKey()), -7 * (i + 1))); const met = weeks.filter((w) => daysBack(7, addDays(w, 6)).filter((k) => set.has(k)).length >= (hb.times || 3)).length; return met / weeks.length; }
-  const sched = days.filter((k) => due(hb, k) && k < dayKey());
-  return sched.length ? sched.filter((k) => set.has(k)).length / sched.length : 0;
-}
+// Schedules, streaks and completion: domain/life/habits.js (through application/life/model.js).
+const due = isDue, monday = mondayOf;
+export const habitStreak = (hb, done) => streakOn(hb, done, dayKey());
+const bestRun = (hb, done) => bestRunOn(hb, done, dayKey());
+const completion = (hb, done) => completionOn(hb, done, dayKey());
 const plan = (hb) => (hb.schedule === "days" ? (hb.days || []).map((d) => WEEKDAYS[d]).join(", ") : hb.schedule === "weekly" ? `${hb.times || 3}× a week` : "every day");
 
 export async function habits(params, state, draw) {
@@ -66,10 +32,10 @@ export async function habits(params, state, draw) {
   const live = all.filter((x) => !x.paused), paused = all.filter((x) => x.paused);
   const doneOf = (hb, uid) => hb.done?.[uid] || [];
   const toggle = async (hb, k = today) => {
-    const set = new Set(doneOf(hb, store.me.id)), on = !set.has(k);
-    on ? set.add(k) : set.delete(k);
-    await saveItem("habit", hb.id, { done: { ...(hb.done || {}), [store.me.id]: [...set].sort().slice(-800) } }).catch(fail);
-    if (on && k === today) burst(hb.emoji || "🔥", 6);
+    try {
+      const { on } = await services.life.toggleDailyRoutine(hb, store.me.id, k);
+      if (on && k === today) burst(hb.emoji || "🔥", 6);
+    } catch (e) { fail(e); }
   };
   const dueToday = live.filter((hb) => due(hb, today) && (hb.together !== false || mine(hb)));
   const doneToday = dueToday.filter((hb) => doneOf(hb, store.me.id).includes(today)).length;

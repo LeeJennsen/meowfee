@@ -1,9 +1,10 @@
 // life/memos — sticky notes for both of you: colours, pins, checklists you
 // tick right on the note (with progress), a due date, search, filters
 // (pinned, checklists, yours, theirs, due), archive and duplicate.
-import { h, fail, formSheet, loadItems, addItem, saveItem, removeItem, ago, dayKey, dateLabel, confirmBox, store } from "../core.js";
+import { h, fail, formSheet, ago, dayKey, dateLabel, confirmBox, store } from "../core.js";
 import { mine, who } from "./common.js";
 import { toolPage, list, row, empty, fab, banner, disclosure, button, glyph } from "../ui/kit.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 
 const SECTIONS = [{ key: "all", label: "Memos", icon: "memos", cat: "words" }];
 

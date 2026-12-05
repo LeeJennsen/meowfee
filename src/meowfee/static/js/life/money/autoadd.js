@@ -6,10 +6,11 @@
 //   • anything else (SMS forwarders, Tasker, MacroDroid): POST the alert text to the link
 // The server reads each alert, picks the account (card digits, bank, the app it came
 // from), categorises it and skips duplicates. See services/capture.py.
-import { h, api, post, patch, del, sheet, toast, fail, money, dateLabel } from "../../core.js";
+import { h, sheet, toast, fail, money, dateLabel } from "../../core.js";
 import { isNative, BACKEND } from "../../core/native.js";
 import { button, disclosure, list, row } from "../../ui/kit.js";
 import { canEdit } from "./shared.js";
+import { api, del, patch, post } from "../../application/remote.js";
 
 const isAndroid = /Android/i.test(navigator.userAgent);
 const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

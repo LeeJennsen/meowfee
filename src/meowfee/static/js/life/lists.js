@@ -3,9 +3,10 @@
 // it, when it's due, how urgent), bucket lists (ticking one adds it to your
 // story), packing, places to eat, things to watch. Templates, reorder, edit,
 // filter, and who ticked what.
-import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem, toast, money, dayKey, dateLabel, burst } from "../core.js";
+import { h, store, fail, formSheet, confirmBox, toast, money, dayKey, dateLabel, burst } from "../core.js";
 import { DATE_IDEAS } from "../data.js";
 import { toolPage, card, list as klist, row, empty, fab, segmented, disclosure, button, glyph, go } from "../ui/kit.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 
 const SECTIONS = [{ key: "all", label: "Lists", icon: "lists", cat: "together" }];
 
@@ -139,5 +140,4 @@ function toMoney(list) {
     toast("Added to Money and cleared the ticked items");
   }, { submit: "Add" });
 }
-
 

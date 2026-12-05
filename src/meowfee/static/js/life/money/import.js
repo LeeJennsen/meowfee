@@ -3,10 +3,12 @@
 // shows every line with a suggested type and category, spots ones you
 // already typed in (so nothing is counted twice), skips lines imported
 // before, and checks the balance against the statement's closing balance.
-import { h, api, store, sheet, money, toast, fail, loadItems, bus, addItem, dateLabel } from "../../core.js";
+import { h, store, sheet, money, toast, fail, bus, dateLabel } from "../../core.js";
 import { mine } from "../common.js";
 import { logo, relinkPrompt } from "./institutions.js";
-import { ACCOUNT_TYPES, categories, canEdit, isLiability, accountBalance, curOf, linkPrivate, loadMoney } from "./shared.js";
+import { categories, canEdit, isLiability, accountBalance, curOf, linkPrivate, loadMoney } from "./shared.js";
+import { addItem, loadItems } from "../../ui/items.js";
+import { api } from "../../application/remote.js";
 
 const ROLES = [["date", "Date"], ["desc", "Description"], ["desc2", "More description"], ["amount", "Amount (+/−)"], ["debit", "Money out (debit)"], ["credit", "Money in (credit)"], ["balance", "Balance"], ["sign", "DR / CR or type column"], ["status", "Status (failed lines skipped)"]];
 const TYPES = [["expense", "Spending"], ["income", "Income"], ["transfer", "Transfer"]];

@@ -2,13 +2,16 @@
 // (mood, water, sleep, food, exercise, weight, medicines, symptoms, period, habits, a
 // note). It reads the day from GET /api/day/<date> and saves through
 // POST /api/day/<date>/batch; each card links to its full tool for more.
-import { h, api, post, store, bus, fail, toast, dayKey, fromKey, upsertItem, loadItems } from "../core.js";
+import { h, store, bus, fail, toast, dayKey, fromKey, upsertItem } from "../core.js";
 import { MOODS } from "../data.js";
 import { FACTORS } from "./moods.js";
 import { GLASS, mlOf, waterGoal } from "./water.js";
 import { trackState } from "./period.js";
 import { toolPath } from "../app/sections.js";
+import { loadItems } from "../ui/items.js";
+import { api, post } from "../application/remote.js";
 
+import { kicon, hasIcon } from "../ui/primitives/icons.js";
 const SYMPTOMS = ["Headache", "Tiredness", "Cough", "Sore throat", "Runny nose", "Fever", "Stomach ache", "Nausea", "Body aches", "Dizziness"];
 const FLOWS = [["spotting", "Spotting"], ["light", "Light"], ["medium", "Medium"], ["heavy", "Heavy"]];
 export const LOG_KINDS = ["mood", "sleep", "water", "food", "exercise", "weight", "dose", "symptom", "cycle", "diary", "memo", "recording", "habit", "medicine"];
@@ -65,7 +68,7 @@ export function dailyLog(day = dayKey(), { compact = false } = {}) {
     try { await saveDay(day, entries); if (msg) toast(msg); await load(); } catch (e) { fail(e); } finally { busy = false; }
   };
   const card = (key, icon, title, tool, ...body) => h("div.card.dl-card", { "data-k": key },
-    h("div.dl-head", h("span.dl-i", { "aria-hidden": "true" }, icon), h("b", title), tool ? h("a.dl-more", { href: toolPath(tool), title: `Open ${title}` }, "More ›") : null),
+    h("div.dl-head", h("span.dl-i", { "aria-hidden": "true" }, hasIcon(tool || key) ? kicon(tool || key) : icon), h("b", title), tool ? h("a.dl-more", { href: toolPath(tool), title: `Open ${title}` }, "More ›") : null),
     ...body);
   const num = (value, { step = 0.5, min = 0, max = 24, unit = "", label }) => {
     const el = h("input.dl-num", { type: "number", inputmode: "decimal", step, min, max, value: value ?? "", "aria-label": label, placeholder: unit });
@@ -185,7 +188,7 @@ export function dailyLog(day = dayKey(), { compact = false } = {}) {
         if (!note.value.trim()) { note.focus(); return; }
         save([{ kind: "memo", data: { text: note.value.trim(), private: true } }], "Noted");
       } }, "Save")),
-      h("a.btn.small.ghost", { href: toolPath("voice") }, "🎙️ Voice note"));
+      h("a.btn.small.ghost", { href: toolPath("voice") }, "Voice note"));
 
     const count = daySummary(d).length;
     box.replaceChildren(
@@ -210,22 +213,22 @@ export function logPage(view, params = []) {
   const isToday = day >= dayKey();
   view.append(
     h("div.row.between.dl-nav",
-      h("a.btn.small.ghost", { href: `#/wellbeing/log/${shift(-1)}`, "aria-label": "The day before" }, "‹"),
+      h("a.btn.small.ghost", { href: `#/life/log/${shift(-1)}`, "aria-label": "The day before" }, "‹"),
       h("h2.section-title", niceDay(day)),
-      isToday ? h("span.btn.small.ghost", { "aria-hidden": "true", style: { visibility: "hidden" } }, "›") : h("a.btn.small.ghost", { href: `#/wellbeing/log/${shift(1)}`, "aria-label": "The day after" }, "›")),
+      isToday ? h("span.btn.small.ghost", { "aria-hidden": "true", style: { visibility: "hidden" } }, "›") : h("a.btn.small.ghost", { href: `#/life/log/${shift(1)}`, "aria-label": "The day after" }, "›")),
     dailyLog(day));
 }
 
 /** The last days at a glance, for Wellbeing: tap one to open it. */
 export function logHistory(days = 7) {
   const list = h("ul.list.card.dl-history");
-  const box = h("section", h("div.row.between", h("h2.section-title", "Daily Log"), h("a.btn.small", { href: "#/wellbeing/log" }, "Log today")), list);
+  const box = h("section", h("div.row.between", h("h2.section-title", "Daily Log"), h("a.btn.small", { href: "#/life/log" }, "Log today")), list);
   const keys = Array.from({ length: days }, (_, i) => dayKey(new Date(Date.now() - i * 864e5)));
   list.append(...keys.map((k) => {
     const sum = h("small.muted", "…");
     const paint = (d) => { const s = daySummary(d); sum.textContent = s.length ? s.join("  ") : "Nothing logged"; };
     getDaySwr(k, paint).then(paint).catch(() => { sum.textContent = ""; });
-    return h("li", h("a.dl-day", { href: `#/wellbeing/log/${k}` }, h("b", niceDay(k)), sum));
+    return h("li", h("a.dl-day", { href: `#/life/log/${k}` }, h("b", niceDay(k)), sum));
   }));
   return box;
 }

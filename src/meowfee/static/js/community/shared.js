@@ -4,9 +4,10 @@
 //
 // Everything people write (names, bios, posts, comments, messages) is shown with
 // the no-i18n class, so the app's translation never rewrites it.
-import { h, api, bus, store, toast, fail, ago, sheet, confirmBox } from "../core.js";
+import { h, bus, store, toast, fail, ago, sheet, confirmBox } from "../core.js";
 import { row, choose } from "../ui/kit.js";
 import { checkSize } from "../core/limits.js";
+import { api } from "../application/remote.js";
 
 export const BASE = "#/community";
 // Friend chats live in Chat (next to your partner), whether or not the community is on.

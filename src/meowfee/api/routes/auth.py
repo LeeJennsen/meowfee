@@ -2,8 +2,9 @@ import hmac
 import html
 import logging
 import urllib.parse
+from typing import Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Body, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
@@ -19,7 +20,7 @@ from meowfee.api.deps import (
 from meowfee.core.errors import AppError, BadRequest, Forbidden, TooMany
 from meowfee.db import User
 from meowfee.schemas.api import LoginIn, MePatch, RegisterIn
-from meowfee.services import accounts, lifecycle, mail, oauth
+from meowfee.services import accounts, backup, lifecycle, mail, oauth
 
 router = APIRouter(prefix="/api", tags=["auth"])
 log = logging.getLogger("meowfee.auth")
@@ -249,6 +250,12 @@ async def export(user: UserDep, ctx: CtxDep):
         await accounts.export(ctx, user),
         headers={"Content-Disposition": 'attachment; filename="meowfee-export.json"'},
     )
+
+
+@router.post("/import")
+async def import_data(user: UserDep, ctx: CtxDep, body: dict[str, Any] = Body(...), dry_run: bool = True):
+    """Restore items from a "Download my data" file. A dry run (the default) only counts."""
+    return await backup.import_items(ctx, user, body, dry_run=dry_run)
 
 
 # ── email: verify, forgot password ──────────────────────────────────────────

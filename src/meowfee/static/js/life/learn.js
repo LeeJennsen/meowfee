@@ -2,9 +2,12 @@
 // to use), quizzes in two dozen subjects (Open Trivia DB, through the server), your own
 // flashcard decks with spaced review (like Anki: cards you know come back less often),
 // and a focus timer for study sessions.
-import { h, api, toast, fail, store, loadItems, addItem, saveItem, removeItem, sheet, confirmBox, dayKey } from "../core.js";
+import { h, toast, fail, store, sheet, confirmBox, dayKey } from "../core.js";
 import { toolPage, sectionKey, card, list as klist, row, empty, button, segmented, fab } from "../ui/kit.js";
 import { startTimer } from "./clock.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { api } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const SECTIONS = [
   { key: "learn", label: "Learn", icon: "school", cat: "mind" },
@@ -109,7 +112,7 @@ function learnPage(state, draw) {
 
 // ── Quiz ──────────────────────────────────────────────────────────────────────
 const BEST = "meowfee.quiz.best";
-const best = () => { try { return JSON.parse(localStorage.getItem(BEST)) || {}; } catch { return {}; } };
+const best = () => { try { return JSON.parse(devicePrefs.getItem(BEST)) || {}; } catch { return {}; } };
 const CATS = [[0, "Anything"], [9, "General knowledge"], [17, "Science & nature"], [27, "Animals"], [22, "Geography"], [23, "History"], [19, "Mathematics"], [18, "Computers"], [10, "Books"], [11, "Film"], [12, "Music"], [25, "Art"], [20, "Mythology"], [21, "Sports"], [15, "Video games"], [31, "Anime & manga"], [32, "Cartoons"], [14, "Television"], [28, "Vehicles"], [30, "Gadgets"], [16, "Board games"]];
 
 function quizPage(state, draw) {
@@ -135,7 +138,7 @@ function quizRun(state, draw) {
   const z = state.quiz;
   if (z.i >= z.qs.length) {
     const key = `${z.id}:${state.diff || ""}`, b = best(), prev = b[key];
-    if (prev == null || z.score > prev) { b[key] = z.score; try { localStorage.setItem(BEST, JSON.stringify(b)); } catch {} }
+    if (prev == null || z.score > prev) { b[key] = z.score; try { devicePrefs.setItem(BEST, JSON.stringify(b)); } catch {} }
     const msg = z.score === 10 ? "Perfect! 🏆" : z.score >= 7 ? "Great job! 🎉" : z.score >= 4 ? "Not bad! 👍" : "Keep learning! 📚";
     return card({ cls: "center quiz-end", title: z.name },
       h("div.quiz-score", `${z.score}/${z.qs.length}`), h("p", msg), prev != null && z.score > prev ? h("p.muted", "New best!") : null,
@@ -232,12 +235,12 @@ async function sampleDeck(draw) {
 const SESS = "meowfee.focus.sessions";
 function focusPage(state, draw) {
   const today = dayKey();
-  let s = {}; try { s = JSON.parse(localStorage.getItem(SESS)) || {}; } catch {}
+  let s = {}; try { s = JSON.parse(devicePrefs.getItem(SESS)) || {}; } catch {}
   const n = s[today] || 0;
   const go = (min, label, count) => {
     startTimer(min * 60000, label);
-    if (count) { s[today] = n + 1; try { localStorage.setItem(SESS, JSON.stringify(s)); } catch {} }
-    toast(`${label}: ${min} minutes. It rings when time's up.`); location.hash = "#/plans/calendar/alarms/timer";
+    if (count) { s[today] = n + 1; try { devicePrefs.setItem(SESS, JSON.stringify(s)); } catch {} }
+    toast(`${label}: ${min} minutes. It rings when time's up.`); location.hash = "#/life/calendar/alarms/timer";
   };
   return h("div.stack",
     card({ title: "Focus timer", icon: "focus", cls: "center" },

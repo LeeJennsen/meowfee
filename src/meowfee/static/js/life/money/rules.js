@@ -1,9 +1,10 @@
 // life/money/rules — see and change the official numbers behind the pay & tax
 // maths: tax bands, contribution rates, ceilings, relief limits. Changes are
 // stored as overrides on top of the official set and can be reset any time.
-import { h, api, toast, fail, sheet, money } from "../../core.js";
+import { h, toast, fail, sheet, money } from "../../core.js";
 import { cfgOf, saveCfg, ruleState, deepMerge, pill } from "./shared.js";
 import { disclosure } from "../../ui/kit.js";
+import { api } from "../../application/remote.js";
 
 const NAMES = {
   rebate: "Tax rebate", "rebate.limit": "Rebate: chargeable income up to", "rebate.amount": "Rebate amount", "rebate.rate": "Rebate (% of tax)", "rebate.cap": "Rebate cap",

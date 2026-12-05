@@ -2,7 +2,7 @@
 // your friends): the 📎 grid, sending photos & videos (caption, view once, HD, doodle),
 // voice notes (pause, review), "send with effect", your location and dictation.
 import { h, toast, fail, sheet, lazy } from "../core.js";
-import { plainIcon } from "../app/icons.js";
+import { plainIcon } from "../ui/primitives/icons.js";
 import { startRecording, voicePlayer, waveform } from "./voice.js";
 import { clock } from "./format.js";
 // The photo editor (doodles, stickers, edit photo) loads the first time it's opened.
@@ -32,7 +32,7 @@ export function effectsSheet({ onPick, onLater = null, note = "Effects play full
   navigator.vibrate?.(15);
   sheet("Send options", (close) => h("div.stack",
     onLater ? h("button.btn.ghost.block", { type: "button", onclick: () => { close(); onLater(); } }, "🕓 Send later") : null,
-    h("h3", "✨ Send with effect"),
+    h("h3", "Send with effect"),
     h("div.fx-grid", EFFECTS.map((fx) => h("button.fx-pick", { type: "button", onclick: () => { close(); playEffect(fx.id); onPick(fx.id); } }, h("span", fx.icon), h("small", fx.label)))),
     h("small.muted", note)));
 }

@@ -3,12 +3,14 @@
 // Sleep debt against your goal, how regular your bedtime is, average bed and
 // wake times, a bedtime suggestion for when you need to be up, what your
 // tags do to your sleep, both of you over 30 nights and a month heatmap.
-import { h, store, toast, fail, formSheet, loadItems, addItem, saveItem, removeItem, dayKey, dateLabel, confirmBox } from "../core.js";
+import { h, store, toast, fail, formSheet, dayKey, dateLabel, confirmBox } from "../core.js";
 import { setAutoActivity } from "../app.js";
 import { sleepGuess, saveGuess, dismissGuess } from "./sleepdetect.js";
 import { mine, who } from "./common.js";
 import { daysBack, avg, round, lineChart, heatmap, nightMinutes, fromNightMinutes, sd, streak, monthOf } from "./kit.js";
-import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, monthSwitch, banner, button, kicon } from "../ui/kit.js";
+import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, monthSwitch, button } from "../ui/kit.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { devicePrefs } from "../application/prefs.js";
 
 // Tonight (go to bed, last 7 nights) · Trends (30 nights, what affects it, month) · Nights (the list). See ui/kit.js.
 const SECTIONS = [
@@ -21,7 +23,7 @@ const FACES = ["", "😫", "😕", "😐", "🙂", "😄"];
 const TAGS = ["☕ Late coffee", "📱 Screens in bed", "🍷 Alcohol", "🏃 Workout", "🍽️ Late meal", "😰 Stress", "🤒 Unwell", "👶 Woken up", "🌡️ Too hot", "💤 Nap"];
 const hm = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const hrs = (v) => (v == null ? "—" : `${Math.floor(v)}h ${String(Math.round((v % 1) * 60)).padStart(2, "0")}m`);
-export function bedtime() { try { return JSON.parse(localStorage.getItem("meowfee.bed") || "null"); } catch { return null; } }
+export function bedtime() { try { return JSON.parse(devicePrefs.getItem("meowfee.bed") || "null"); } catch { return null; } }
 
 export async function sleep(params, state, draw) {
   keep("sleep", state, ["sleepMonth"]);
@@ -51,7 +53,7 @@ export async function sleep(params, state, draw) {
 
   const guess = sleepGuess();
   const key = sectionKey(params, SECTIONS);
-  const goToBed = () => { try { localStorage.setItem("meowfee.bed", JSON.stringify({ start: Date.now() / 1000 })); } catch {} setAutoActivity({ emoji: "😴", text: "Sleeping" }); draw(); };
+  const goToBed = () => { try { devicePrefs.setItem("meowfee.bed", JSON.stringify({ start: Date.now() / 1000 })); } catch {} setAutoActivity({ emoji: "😴", text: "Sleeping" }); draw(); };
   const tonight = () => [
     guess ? card({ cls: "sleep-guess", title: "Last night, detected", icon: "sleep" },
       h("p", `${hm(guess.start)} → ${hm(guess.end)} · ${hrs(guess.hours)}`),
@@ -61,7 +63,7 @@ export async function sleep(params, state, draw) {
         button("Adjust times", () => { const g = guess; dismissGuess(); nightSheet({ bed: g.start, wake: g.end, hours: g.hours, day: g.day, _new: true }); }, { icon: "edit" }),
         button("Not a night", () => { dismissGuess(); draw(); }, { icon: "close", kind: "line" }))) : null,
     card({ cls: "center", title: bed ? `In bed since ${hm(bed.start)}` : "Tonight", icon: "sleep" },
-      bed ? h("button.btn.line.block", { onclick: () => { localStorage.removeItem("meowfee.bed"); setAutoActivity(null); draw(); } }, "Cancel")
+      bed ? h("button.btn.line.block", { onclick: () => { devicePrefs.removeItem("meowfee.bed"); setAutoActivity(null); draw(); } }, "Cancel")
         : h("p.muted", `For ${hrs(goal)} and up at ${wakeAt}, aim to be in bed by ${suggest.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`)),
     stats([
       stat("Last 7 nights", hrs(avg(last7.map((x) => x.hours))), { sub: `goal ${hrs(goal)}` }),
@@ -101,7 +103,7 @@ function morning(bed, saveNight, draw) {
   ], async (d) => {
     for (const t of TAGS) if (d[`t:${t}`]) tags.add(t);
     await saveNight(bed.start, Date.now() / 1000, Number(d.quality), { tags: [...tags], note: d.note || "" });
-    localStorage.removeItem("meowfee.bed"); setAutoActivity(null); draw();
+    devicePrefs.removeItem("meowfee.bed"); setAutoActivity(null); draw();
   }, { submit: "Save night" });
 }
 
@@ -122,5 +124,4 @@ function nightSheet(x = {}) {
     x.id ? await saveItem("sleep", x.id, out) : await addItem("sleep", out);
   }, { submit: x.id ? "Save" : "Add", extra: x.id ? (_, close) => h("button.btn.line.block", { type: "button", style: { marginBottom: "10px" }, onclick: async () => { if (await confirmBox("Delete this night?", { danger: true, ok: "Delete" })) { await removeItem("sleep", x.id).catch(fail); close(); } } }, "Delete") : null });
 }
-
 

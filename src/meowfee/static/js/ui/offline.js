@@ -2,7 +2,8 @@
 // what was saved, and changes send when you're back. It never blocks anything. It shows when
 // the browser says it's offline or a request can't reach the server (core/api emits "net"),
 // and goes when the connection or a request comes back.
-import { h, bus, api } from "../core.js";
+import { h, bus } from "../core.js";
+import { api } from "../application/remote.js";
 
 let bar = null, down = false, retry = 0;
 function paint() {

@@ -2,12 +2,28 @@
 // A daily writing prompt, mood, tags and a photo; the day it's about; your
 // partner can react to what you share; a writing streak and month
 // heatmap; "on this day"; search and filters by tag and mood; word counts.
-import { h, store, fail, sheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, dateLabel, toast } from "../core.js";
+import { h, store, fail, sheet, confirmBox, dayKey, dateLabel, toast } from "../core.js";
 import { MOODS } from "../data.js";
-import { uploadPhoto, viewPhoto } from "../chat.js";
+import { uploadPhoto, viewPhoto } from "../chat/media.js";
 import { forPerson, itemDay, mine, who } from "./common.js";
 import { streak, bestStreak, heatmap, multiChips, monthOf } from "./kit.js";
-import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, segmented, monthSwitch, disclosure, button, glyph, incremental } from "../ui/kit.js";
+import {
+  toolPage,
+  sectionKey,
+  keep,
+  card,
+  list,
+  row,
+  stats,
+  stat,
+  empty,
+  fab,
+  segmented,
+  monthSwitch,
+  button,
+  incremental,
+} from "../ui/kit.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 
 // Entries (write, search) · Streak (your writing streak, month, on this day). See ui/kit.js.
 const SECTIONS = [
@@ -113,5 +129,4 @@ export function diaryForm(x = {}) {
       x.id ? h("button.btn.line.block", { onclick: async () => { if (await confirmBox("Delete this entry?", { danger: true, ok: "Delete" })) { await removeItem("diary", x.id).catch(fail); close(); } } }, "Delete") : null);
   });
 }
-
 

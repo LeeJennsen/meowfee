@@ -1,15 +1,17 @@
 // chat/outbox — messages written while offline (or while the server is
 // unreachable) wait here and are sent when the connection returns. Each has a
 // client id, so a retry can never create a second copy on the server.
-import { post, bus } from "../core.js";
+import { bus } from "../core.js";
 import { notesMode } from "./thread.js";
+import { post } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const KEY = "meowfee.chat.outbox";
 let items = load();
 const listeners = new Set();
 
-function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(items.filter((x) => !x.blob))); } catch {} listeners.forEach((f) => f()); }
+function load() { try { return JSON.parse(devicePrefs.getItem(KEY)) || []; } catch { return []; } }
+function save() { try { devicePrefs.setItem(KEY, JSON.stringify(items.filter((x) => !x.blob))); } catch {} listeners.forEach((f) => f()); }
 export const pending = () => items;
 export const onOutbox = (f) => { listeners.add(f); return () => listeners.delete(f); };
 export const newId = () => (crypto.randomUUID?.() || `${Date.now()}${Math.random()}`).replace(/[^a-zA-Z0-9]/g, "").slice(0, 24);

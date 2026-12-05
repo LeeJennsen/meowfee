@@ -1,12 +1,12 @@
 // community/chat — your chats and message requests, starting a chat or a group, and
 // a conversation with friends that works like the partner chat (see conversation()).
-import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey, timeOf, backLayer, lazy, backend, CREDENTIALS } from "../core.js";
+import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey, timeOf, backLayer, lazy } from "../core.js";
 import { card, list, row, empty, button, choose, glyph, banner } from "../ui/kit.js";
 import { BASE, CHATS, chatHref, dmHref, presenceText, openPerson, sapi, post, del, avatar, nameOf as personName, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
 import { voicePlayer } from "../chat/voice.js";
 import { clock, fileSize, fileIcon, rich, plain, emojiCount, callLine } from "../chat/format.js";
 import { startCall } from "../chat/calls.js";
-import { plainIcon } from "../app/icons.js";
+import { plainIcon } from "../ui/primitives/icons.js";
 import { catArt } from "../ui/brand.js";
 import { compressImage, imageSize, videoMeta, viewPhoto, viewGallery } from "../chat/media.js";
 import { useEmoji, emojiPicker } from "../chat/emoji.js";
@@ -18,6 +18,7 @@ const openEditor = lazy(new URL("../chat/editor.js", import.meta.url), "openEdit
 import { eventSheet, eventBlock, checklistSheet, checklistBlock, pollSheet, pollBlock, recordVideoNote, downloadIcs } from "../chat/extras.js";
 import { SEND_SVG, MIC_SVG, svgBtn, attachSheet, effectsSheet, mediaSendSheet, recordVoice, voiceFile, shareLocation, dictate, canDictate } from "../chat/compose.js";
 import { play } from "../fx/sound.js";
+import { blob } from "../application/remote.js";
 
 const EFFECT_KINDS = ["text", "sticker", "gif", "photo"];
 const chatAvatar = (c) => avatar({ name: c.title, avatar: c.avatar });
@@ -298,9 +299,7 @@ export async function conversation(view, chatId, setTitle, { fit, hook } = {}) {
     return h("button.once", { type: "button", onclick: async (e) => {
       e.stopPropagation();
       try {
-        const r = await fetch(backend(url), { credentials: CREDENTIALS, cache: "no-store" });
-        if (!r.ok) throw new Error(r.status === 410 ? "Already opened" : "Couldn't open it");
-        const obj = URL.createObjectURL(await r.blob());
+        const obj = URL.createObjectURL(await blob(url, { cache: "no-store" }));
         if (m.kind === "voice") {
           sheet("Voice message · view once", () => h("div.stack", voicePlayer({ id: m.id, meta: { duration: m.meta.duration, peaks: m.meta.peaks } }, { mine: true, getSrc: async () => obj }),
             h("small.muted", "This can be played once. It disappears when you close this.")), { onClose: () => URL.revokeObjectURL(obj) });
@@ -427,7 +426,7 @@ export async function conversation(view, chatId, setTitle, { fit, hook } = {}) {
     editing = m; replyTo = null;
     replyBar.classList.toggle("hidden", !m);
     if (m) {
-      replyBar.replaceChildren(h("div.grow", h("b", "✏️ Editing"), h("span.no-i18n", m.body.slice(0, 90))),
+      replyBar.replaceChildren(h("div.grow", h("b", "Editing"), h("span.no-i18n", m.body.slice(0, 90))),
         h("button.icon-btn", { type: "button", "aria-label": "Cancel edit", onclick: () => { setEdit(null); input.value = ""; paintComposer(); } }, "✕"));
       input.value = m.body; input.focus(); paintComposer();
     }
@@ -656,7 +655,6 @@ export async function conversation(view, chatId, setTitle, { fit, hook } = {}) {
       }, { icon: "add", block: true }) : null);
     });
   }
-
 
   // ── live ──
   const markRead = () => {

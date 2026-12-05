@@ -1,0 +1,49 @@
+/* ambient — the holiday layer (js/ui/ambient.js) and each holiday's accent.
+   One quiet canvas behind the content: low density, low opacity, never catches a tap,
+   pauses when the app is hidden, off with reduced motion. Only --accent-brand changes, so the
+   paper stays calm and every text stays legible. */
+
+#ambient {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;   /* behind the content: it drifts on the paper, between the cards */
+  width: 100vw; height: 100dvh; opacity: 0.5; mix-blend-mode: normal;
+}
+:root[data-mode="dark"] #ambient { opacity: 0.4; }
+@media (prefers-reduced-motion: reduce) { #ambient { display: none; } }
+:root[data-motion="reduce"] #ambient, :root[data-fx="off"] #ambient { display: none; }
+
+/* Holiday accents: light paper / dark paper. */
+:root[data-season="christmas"]   { --accent-brand: #8E2F33; --accent-brand-soft: rgba(142, 47, 51, 0.10); }
+:root[data-season="newyear"]     { --accent-brand: #8A6A1F; --accent-brand-soft: rgba(138, 106, 31, 0.12); }
+:root[data-season="cny"]         { --accent-brand: #9B2C24; --accent-brand-soft: rgba(155, 44, 36, 0.10); }
+:root[data-season="valentine"]   { --accent-brand: #8F3550; --accent-brand-soft: rgba(143, 53, 80, 0.10); }
+:root[data-season="ramadan"],
+:root[data-season="raya"],
+:root[data-season="haji"]        { --accent-brand: #2F6A52; --accent-brand-soft: rgba(47, 106, 82, 0.11); }
+:root[data-season="deepavali"]   { --accent-brand: #9A5418; --accent-brand-soft: rgba(154, 84, 24, 0.12); }
+:root[data-season="midautumn"]   { --accent-brand: #8C5A1E; --accent-brand-soft: rgba(140, 90, 30, 0.12); }
+:root[data-season="vesak"],
+:root[data-season="easter"]      { --accent-brand: #6C5A8C; --accent-brand-soft: rgba(108, 90, 140, 0.11); }
+:root[data-season="halloween"]   { --accent-brand: #8F4A14; --accent-brand-soft: rgba(143, 74, 20, 0.12); }
+:root[data-season="merdeka"],
+:root[data-season="sgday"],
+:root[data-season="idday"]       { --accent-brand: #8F2B2B; --accent-brand-soft: rgba(143, 43, 43, 0.10); }
+:root[data-season="birthday"],
+:root[data-season="anniversary"] { --accent-brand: #8B3A5A; --accent-brand-soft: rgba(139, 58, 90, 0.10); }
+
+:root[data-mode="dark"][data-season="christmas"]   { --accent-brand: #C98A8C; --accent-brand-soft: rgba(201, 138, 140, 0.14); }
+:root[data-mode="dark"][data-season="newyear"]     { --accent-brand: #CDB07A; --accent-brand-soft: rgba(205, 176, 122, 0.14); }
+:root[data-mode="dark"][data-season="cny"]         { --accent-brand: #D08A80; --accent-brand-soft: rgba(208, 138, 128, 0.14); }
+:root[data-mode="dark"][data-season="valentine"]   { --accent-brand: #CC8EA2; --accent-brand-soft: rgba(204, 142, 162, 0.14); }
+:root[data-mode="dark"][data-season="ramadan"],
+:root[data-mode="dark"][data-season="raya"],
+:root[data-mode="dark"][data-season="haji"]        { --accent-brand: #8FBBA6; --accent-brand-soft: rgba(143, 187, 166, 0.14); }
+:root[data-mode="dark"][data-season="deepavali"]   { --accent-brand: #D2A070; --accent-brand-soft: rgba(210, 160, 112, 0.14); }
+:root[data-mode="dark"][data-season="midautumn"]   { --accent-brand: #CFA772; --accent-brand-soft: rgba(207, 167, 114, 0.14); }
+:root[data-mode="dark"][data-season="vesak"],
+:root[data-mode="dark"][data-season="easter"]      { --accent-brand: #B2A2CC; --accent-brand-soft: rgba(178, 162, 204, 0.14); }
+:root[data-mode="dark"][data-season="halloween"]   { --accent-brand: #D09A6A; --accent-brand-soft: rgba(208, 154, 106, 0.14); }
+:root[data-mode="dark"][data-season="merdeka"],
+:root[data-mode="dark"][data-season="sgday"],
+:root[data-mode="dark"][data-season="idday"]       { --accent-brand: #CF8A88; --accent-brand-soft: rgba(207, 138, 136, 0.14); }
+:root[data-mode="dark"][data-season="birthday"],
+:root[data-mode="dark"][data-season="anniversary"] { --accent-brand: #C892AA; --accent-brand-soft: rgba(200, 146, 170, 0.14); }

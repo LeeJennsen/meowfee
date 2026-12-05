@@ -2,11 +2,13 @@
 // "ask me first" waits for you to confirm it arrived; you can record it early
 // (it moves on to next month's payday) or say "not yet" and Meowfee waits until
 // the date you pick. Recording it also runs its payday auto-transfers.
-import { h, store, money, sheet, post, loadItems, bus, saveItem, toast, fail, dayKey, fromKey, daysBetween, dateLabel } from "../../core.js";
+import { h, store, money, sheet, bus, toast, fail, dayKey, fromKey, daysBetween, dateLabel } from "../../core.js";
 import { mine } from "../common.js";
 import { fx, earnedByMe, isLiability, ACCOUNT_TYPES } from "./shared.js";
 import { recurringForm } from "./forms.js";
 import { kicon, glyph } from "../../ui/kit.js";
+import { loadItems, saveItem } from "../../ui/items.js";
+import { post } from "../../application/remote.js";
 
 const today = () => dayKey();
 const addDays = (key, n) => { const d = fromKey(key); d.setDate(d.getDate() + n); return dayKey(d); };
@@ -123,5 +125,4 @@ export function delaySheet(m, r) {
       h("button.btn.block", { onclick: () => save(pick.value) }, "Wait until then"));
   });
 }
-
 

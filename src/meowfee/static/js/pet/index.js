@@ -18,15 +18,18 @@ import { mountRoom } from "./room.js";
 import { PET_GAMES } from "./games.js";
 import { photoMaker } from "./photo.js";
 import { safeMedia, removePicture } from "../app/layout.js";
-import { petIcon } from "./icons.js";
+import { petIcon, kicon } from "../ui/primitives/icons.js";
 import { renderTalk } from "./talk.js";
 import {
   pet, NEEDS, needsNow, asleepNow, moodOf, lowest, feeling, looksOf, petName,
   loadPet, loadCatalog, priceOf, ownedCount, petCall, act, dayBody, loadPartnerPet, wirePet,
 } from "./state.js";
 
-const SC = { water: ["💧", "Drank enough water"], habit: ["🔥", "Did a habit"], mood: ["🙂", "Checked in on your mood"], sleep: ["😴", "Logged your sleep"], exercise: ["🏃", "Moved your body"] };
-const SC_LINK = { water: "#/wellbeing/water", habit: "#/wellbeing/habits", mood: "#/wellbeing/moods", sleep: "#/wellbeing/sleep", exercise: "#/wellbeing/exercise" };
+const SC = { water: ["water", "Drank enough water"], habit: ["habits", "Did a habit"], mood: ["moods", "Checked in on your mood"], sleep: ["sleep", "Logged your sleep"], exercise: ["exercise", "Moved your body"] };
+// Each need's drawn icon (the pet area's own set).
+const NEED_ICON = { hunger: "feed", fun: "play", energy: "sleep", clean: "bathe", love: "cuddle" };
+const needIcon = (k) => petIcon(NEED_ICON[k] || "star");
+const SC_LINK = { water: "#/life/water", habit: "#/life/habits", mood: "#/life/moods", sleep: "#/life/sleep", exercise: "#/life/exercise" };
 
 // ── shared bits ─────────────────────────────────────────────────────────────
 function coinsPill(s) { return h("a.pet-coins", { href: "#/pet/shop", title: "Coins: spend them in the shop" }, petIcon("coin", "🪙"), h("b", String(s.coins ?? 0))); }
@@ -52,7 +55,7 @@ function meters(s) {
   return h("div.pet-needs", { role: "list", "aria-label": "Needs" }, NEEDS.map(([k, l, e]) => {
     const v = Math.round(n[k] ?? 0);
     return h("div.pet-need" + (v < 35 ? ".low" : ""), { role: "listitem", "data-k": k, "aria-label": `${l}: ${v}%` },
-      h("span.e", { "aria-hidden": "true" }, e), h("small", l), h("div.bar", h("i", { style: { width: `${v}%` } })));
+      h("span.e", { "aria-hidden": "true" }, needIcon(k)), h("small", l), h("div.bar", h("i", { style: { width: `${v}%` } })));
   }));
 }
 function inPage(view) { document.body.classList.add("pet-page"); return () => document.body.classList.remove("pet-page"); }
@@ -96,10 +99,10 @@ async function renderRoom(view) {
     const ready = today.filter((x) => x.done && !x.claimed), earned = today.filter((x) => x.claimed).length;
     const th = s.thrive, tc = pet.cat?.thrive || {};
     const thrive = th ? h("div.card.pet-thrive",
-      h("div.row.between", h("div.grow", h("b", "🌟 Thriving bonus"), h("br"),
+      h("div.row.between", h("div.grow", h("b", "Thriving bonus"), h("br"),
         h("small.muted", `Keep every need at ${th.at} or more and collect ${tc.coins ?? 12}+ coins and bond once a day. Days in a row add +${tc.streak_coins ?? 2} each (up to +${(tc.streak_coins ?? 2) * (tc.streak_max ?? 10)}).`)),
         th.streak ? h("small.pet-sc-coins", `🔥 ${th.streak} day${th.streak === 1 ? "" : "s"}`) : null),
-      h("div.pet-thrive-needs", NEEDS.map(([k, l, e]) => h("span" + (th.high.includes(k) ? ".ok" : ""), { title: th.high.includes(k) ? `${l}: high` : `${l}: below ${th.at}` }, `${e} ${th.high.includes(k) ? "✓" : "…"}`))),
+      h("div.pet-thrive-needs", NEEDS.map(([k, l, e]) => h("span" + (th.high.includes(k) ? ".ok" : ""), { title: th.high.includes(k) ? `${l}: high` : `${l}: below ${th.at}` }, needIcon(k), th.high.includes(k) ? " ✓" : " …"))),
       h("div.row.between", h("small.muted", th.best ? `Best streak: ${th.best} days` : "Start a streak today"),
         h("button.btn.small" + (th.ready ? "" : ".ghost"), { type: "button", disabled: !th.ready, onclick: collectThrive },
           th.done ? "Collected today ✓" : th.ready ? `Collect ${th.next} coins` : `${th.high.length} of ${NEEDS.length} needs high`))) : null;
@@ -110,7 +113,7 @@ async function renderRoom(view) {
       h("div.card.pet-selfcare",
         h("p.muted", h("small", `Things you do for yourself in Meowfee earn coins for ${looks.name}. Nothing is lost if you skip a day.`)),
         h("ul.list", today.map((x) => h("li" + (x.done ? ".done" : ""),
-          h("span.e", { "aria-hidden": "true" }, SC[x.key][0]),
+          h("span.e", { "aria-hidden": "true" }, kicon(SC[x.key][0])),
           h("a.grow", { href: SC_LINK[x.key] }, SC[x.key][1]),
           h("small.pet-sc-coins", x.claimed ? "✓" : `+${x.coins}`)))),
         h("div.row.between", h("small.muted", `${earned} of ${today.length} today`),
@@ -159,7 +162,7 @@ async function renderRoom(view) {
     sheet(`Look after ${looks.name}`, (close) => h("div.stack",
       h("p.muted", h("small", "Something for every need. Some are free and kept, some are used up, some are yours to keep once bought.")),
       NEEDS.filter(([k]) => k !== "hunger").map(([k, l, e]) => [
-        h("div.pet-care-need", `${e} ${l}`),
+        h("div.pet-care-need", needIcon(k), ` ${l}`),
         h("div.pet-pick", all.filter((x) => x.need === k).map((x) => {
           const have = ownedCount(x.key, "care"), fx = pet.cat?.care?.[x.key]?.fx;
           return h("button.pet-pick-i" + (have ? "" : ".locked"), { type: "button", onclick: async () => {
@@ -175,7 +178,7 @@ async function renderRoom(view) {
   }
   async function claim() {
     const r = await petCall("claim", dayBody());
-    if (r) { s = r; toast(`+${r.gained.coins} coins for looking after yourself 💗`, { big: true }); sfx("success"); room.cuddle(); refresh(); }
+    if (r) { s = r; toast(`+${r.gained.coins} coins for looking after yourself`, { big: true }); sfx("success"); room.cuddle(); refresh(); }
   }
   async function openGift() {
     const r = await petCall("daily", dayBody());
@@ -383,7 +386,7 @@ async function renderStyle(view) {
       h("div.field", h("span", "Outfit"), lookChips("outfit", OUTFITS)),
       h("small.muted", "Accessories and outfits use your theme's colours. Tap a 🔒 one to try it on first. Your partner sees your pet too."),
       h("div.grid2",
-        h("button.btn.ghost", { type: "button", onclick: () => petVoice(st.species, ["meow", "trill", "purr", "mrrow"][Math.floor(Math.random() * 4)]) }, "🔊 Hear it"),
+        h("button.btn.ghost", { type: "button", onclick: () => petVoice(st.species, ["meow", "trill", "purr", "mrrow"][Math.floor(Math.random() * 4)]) }, "Hear it"),
         h("button.btn", { type: "button", onclick: save, disabled: need.length > 0, title: need.length ? "Buy what you're trying on first, or pick something else" : null }, need.length ? "🔒 Buy to save" : "Save")));
   }
   async function buy(k) {
@@ -516,7 +519,7 @@ export function petCard() {
         h("a.pet-home-name", { href: "#/pet" }, h("b", l.name), h("small.muted", ` · Bond level ${s.level}`)),
         h("p.pet-feel", feeling(s, l.name)),
         careLine(s, l.name),
-        h("div.pet-mini", NEEDS.map(([key, lab, e]) => h("span" + ((n[key] ?? 0) < 35 ? ".low" : ""), { title: `${lab} ${Math.round(n[key] ?? 0)}%` }, e, h("i", h("b", { style: { width: `${Math.round(n[key] ?? 0)}%` } })))))),
+        h("div.pet-mini", NEEDS.map(([key, lab, e]) => h("span" + ((n[key] ?? 0) < 35 ? ".low" : ""), { title: `${lab} ${Math.round(n[key] ?? 0)}%` }, needIcon(key), h("i", h("b", { style: { width: `${Math.round(n[key] ?? 0)}%` } })))))),
       h("div.pet-home-acts",
         h("button.btn.small", { type: "button", onclick: async (e) => { e.currentTarget.disabled = true; spr.className = "pet-sprite happy"; petVoice(l.species, "purr"); const r = await q[3](); if (r) { s = r; draw(); } } }, petIcon(q[0], q[1]), " ", q[2]),
         s.daily ? h("a.btn.small.ghost", { href: "#/pet" }, petIcon("gift", "🎁"), " Present") : h("a.btn.small.ghost", { href: "#/pet" }, "Room")));
@@ -548,9 +551,9 @@ function careLine(s, name) {
   const collect = async (e) => {
     e.currentTarget.disabled = true;
     const r = await petCall("claim", dayBody());
-    if (r) { toast(`+${r.gained.coins} coins for looking after yourself 💗`, { big: true }); bus.emit("pet", r); }
+    if (r) { toast(`+${r.gained.coins} coins for looking after yourself`, { big: true }); bus.emit("pet", r); }
   };
   return h("div.pet-care-line",
-    h("small", msg, " ", next ? h("a", { href: SC_LINK[next.key] }, `${SC[next.key][0]} ${SC[next.key][1]}?`) : null),
+    h("small", msg, " ", next ? h("a", { href: SC_LINK[next.key] }, `${SC[next.key][1]}?`) : null),
     ready.length ? h("button.btn.small.ghost", { type: "button", onclick: collect }, `Collect ${ready.reduce((a, x) => a + x.coins, 0)} coins`) : null);
 }

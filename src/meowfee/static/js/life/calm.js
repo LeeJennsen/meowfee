@@ -4,8 +4,10 @@
 // anxiety check-in with trends, short self-help guides and crisis lines by country.
 // Entries are `calm` items: always private to their author (never shared with a partner).
 // Not a substitute for professional help, and it says so.
-import { h, store, toast, fail, sheet, confirmBox, loadItems, addItem, removeItem, dayKey, dateLabel } from "../core.js";
+import { h, store, toast, fail, sheet, confirmBox, dayKey, dateLabel } from "../core.js";
 import { toolPage, sectionKey, card, list, row, stats, stat, empty, button, segmented, disclosure } from "../ui/kit.js";
+import { addItem, loadItems, removeItem } from "../ui/items.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const SECTIONS = [
   { key: "now", label: "Now", icon: "calm", cat: "words" },
@@ -15,8 +17,8 @@ const SECTIONS = [
   { key: "help", label: "Get help", icon: "phone", cat: "words" },
 ];
 const PREFS = "meowfee.calm";
-const prefs = () => { try { return { haptics: true, sound: false, country: "", ...JSON.parse(localStorage.getItem(PREFS) || "{}") }; } catch { return { haptics: true, sound: false, country: "" }; } };
-const setPref = (k, v) => { try { localStorage.setItem(PREFS, JSON.stringify({ ...prefs(), [k]: v })); } catch {} };
+const prefs = () => { try { return { haptics: true, sound: false, country: "", ...JSON.parse(devicePrefs.getItem(PREFS) || "{}") }; } catch { return { haptics: true, sound: false, country: "" }; } };
+const setPref = (k, v) => { try { devicePrefs.setItem(PREFS, JSON.stringify({ ...prefs(), [k]: v })); } catch {} };
 
 const DISCLAIMER = "Calm is for self-help. It isn't a diagnosis or a substitute for a doctor, counsellor or therapist. If you might hurt yourself or someone else, call your local emergency number now.";
 
@@ -153,7 +155,7 @@ function crisisMini() {
   const c = country();
   const em = LINES[c]?.find((l) => l.emergency);
   return h("p.center.muted", h("small", "In danger or thinking of ending your life? ", em ? h("a", { href: `tel:${em.tel}` }, `Call ${em.number}`) : "Call your emergency number", " · ",
-    h("a", { href: "#/wellbeing/calm/help" }, "more helplines")));
+    h("a", { href: "#/life/calm/help" }, "more helplines")));
 }
 
 // ── progressive muscle relaxation ───────────────────────────────────────────
@@ -380,7 +382,7 @@ export async function calm(params, state, draw) {
             return h("div", { title: d }, h("div.row", { style: { gap: "2px", alignItems: "flex-end", height: "100%", width: "100%", justifyContent: "center" } },
               h("i", { style: { height: m == null ? "0" : `${(m / 5) * 100}%` } }), h("i.anx", { style: { height: a == null ? "0" : `${(a / 10) * 100}%` } })), h("small", String(Number(d.slice(8))))); })),
           h("div.wb-legend", h("span", "Mood"), h("span.anx", "Anxiety"))),
-        highAnx ? card({ tone: "warn" }, h("small", "Your anxiety has been high in several recent check-ins. The tools in Now can help in the moment; if it keeps up, talking to a doctor or counsellor is a good step. "), h("a", { href: "#/wellbeing/calm/help" }, "Get help")) : null,
+        highAnx ? card({ tone: "warn" }, h("small", "Your anxiety has been high in several recent check-ins. The tools in Now can help in the moment; if it keeps up, talking to a doctor or counsellor is a good step. "), h("a", { href: "#/life/calm/help" }, "Get help")) : null,
         card({ title: "Recent check-ins", icon: "clock" }, list(checkins.slice(0, 20).map((c) => row({ emoji: MOODS[(c.mood || 3) - 1][1], title: dateLabel(c.day),
           sub: [c.mood != null ? MOODS[c.mood - 1][2] : null, c.anxiety != null ? `anxiety ${c.anxiety}/10` : null, c.sleep ? `sleep ${["", "awful", "poor", "okay", "good", "great"][c.sleep]}` : null, c.note || null].filter(Boolean).join(" · "),
           trailing: h("button.icon-btn", { type: "button", "aria-label": "Delete check-in", onclick: async () => { if (await confirmBox("Delete this check-in?", { danger: true, ok: "Delete" })) { await removeItem("calm", c.id).catch(fail); after(); } } }, "✕") }))))]

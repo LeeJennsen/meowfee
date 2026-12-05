@@ -3,11 +3,12 @@
 // paid (or a valuation you enter): homes and land usually gain, cars and
 // gadgets lose. Linked to its loan, it shows your equity. All of it counts in
 // net worth, so a car loan is no longer only a minus.
-import { h, money, sheet, formSheet, addItem, saveItem, removeItem, toast, fail, confirmBox, dayKey, dateLabel } from "../../core.js";
+import { h, money, sheet, formSheet, toast, fail, confirmBox, dayKey, dateLabel } from "../../core.js";
 import { mine } from "../common.js";
 import { ASSET_TYPES, assetValue, assetEquity, assetsIn, curOf, fx, toBase, hasRate, pct, kpi, isLiability, currencyOptions,
   canEdit, ownerPill, sharingField, applySharing, view, inView } from "./shared.js";
 import { card, list as klist, row, kicon } from "../../ui/kit.js";
+import { addItem, removeItem, saveItem } from "../../ui/items.js";
 
 const typeOf = (x) => ASSET_TYPES[x.type] || ASSET_TYPES.other;
 const LOAN_FOR = { home: ["home"], land: ["home", "personal", "business"], car: ["car"], motorbike: ["car", "personal"] };

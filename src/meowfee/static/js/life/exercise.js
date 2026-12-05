@@ -5,16 +5,35 @@
 // Calories from Compendium METs net of resting. A weekly plan from your body and
 // goal (WHO: 150–300 min + strength twice), progress charts per type and history.
 // Old entries (type + minutes) still show and count as plain duration workouts.
-// The maths lives in exmath.js (tested in tests/js).
-import { h, store, toast, fail, sheet, formSheet, loadItems, addItem, saveItem, removeItem, dayKey, dateLabel, burst, pad, confirmBox, donut, PALETTE, patch } from "../core.js";
+// The maths lives in domain/life/exercise.js (tested in tests/js).
+import { h, store, toast, fail, sheet, formSheet, dayKey, dateLabel, burst, pad, confirmBox, donut, PALETTE } from "../core.js";
 import { setAutoActivity } from "../app.js";
 import { forPerson, itemDay, mine, who } from "./common.js";
 import { daysBack, streak, bestStreak, heatmap, round, addDays, monthOf, lineChart } from "./kit.js";
-import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, segmented, monthSwitch, disclosure, button, glyph } from "../ui/kit.js";
+import {
+  toolPage,
+  sectionKey,
+  keep,
+  card,
+  list,
+  row,
+  stats,
+  stat,
+  empty,
+  fab,
+  segmented,
+  monthSwitch,
+  disclosure,
+  button,
+  glyph,
+} from "../ui/kit.js";
 import { burnIdeas } from "./suggest.js";
-import * as X from "./exmath.js";
+import * as X from "../application/life/exercise.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { patch } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
-export { kcalFor } from "./exmath.js";
+export { kcalFor } from "../application/life/exercise.js";
 
 // Workout (start, log, this week) · Plan (your week) · Progress (charts, records) · History. See ui/kit.js.
 const SECTIONS = [
@@ -24,7 +43,7 @@ const SECTIONS = [
   { key: "history", label: "History", icon: "calendar", cat: "body" },
 ];
 
-export function workoutState() { try { return JSON.parse(localStorage.getItem("meowfee.workout") || "null"); } catch { return null; } }
+export function workoutState() { try { return JSON.parse(devicePrefs.getItem("meowfee.workout") || "null"); } catch { return null; } }
 // Monday of this week.
 const weekStart = (k = dayKey()) => { const d = new Date(k); const off = (d.getDay() + 6) % 7; return addDays(k, -off); };
 const prof = () => store.me.profile || {};
@@ -77,17 +96,17 @@ export async function exercise(params, state, draw) {
     h("div.progress", h("i", { style: { width: `${Math.min(100, (100 * w.equivalent) / g)}%`, background: c } })));
   const workoutPage = () => [
     wo ? card({ cls: "center", title: `${wo.type} in progress`, emoji: wo.emoji }, timer,
-      h("button.btn.line.block", { onclick: () => { localStorage.removeItem("meowfee.workout"); setAutoActivity(null); redraw(); } }, "Cancel"))
+      h("button.btn.line.block", { onclick: () => { devicePrefs.removeItem("meowfee.workout"); setAutoActivity(null); redraw(); } }, "Cancel"))
       : card({ title: "Start a workout", icon: "exercise" }, h("small.muted", `${store.partner?.display_name || "Your partner"} sees you're working out (if you share activity).`),
         ...Object.entries(X.CATS).filter(([c]) => c !== "other").map(([c, label]) => h("div", h("small.muted", label),
           h("div.chips", { style: { flexWrap: "wrap", margin: "4px 0 8px" } }, X.ACTIVITIES.filter((a) => a.cat === c).map((a) => h("button.chip", { onclick: () => {
-            try { localStorage.setItem("meowfee.workout", JSON.stringify({ type: a.type, emoji: a.emoji, start: Date.now() / 1000 })); } catch {}
+            try { devicePrefs.setItem("meowfee.workout", JSON.stringify({ type: a.type, emoji: a.emoji, start: Date.now() / 1000 })); } catch {}
             setAutoActivity({ emoji: a.emoji, text: a.type }); redraw();
           } }, `${a.emoji} ${a.type}`)))))),
     card({ title: "This week", icon: "target", action: { label: `Goal ${goal} min`, icon: "edit", onclick: () => goalSheet(goal) } },
       h("div.ex-week", whoBar("You", myWho, goal, "var(--me)"), store.partner ? whoBar(store.partner.display_name ?? "Your partner", theirWho, pgoal, "var(--you)") : null),
       h("small.muted", `${Math.round(myWho.moderate)} moderate + ${Math.round(myWho.vigorous)} vigorous min (vigorous counts double). WHO: 150–300 moderate or 75–150 vigorous minutes a week, plus strength on 2+ days.`)),
-    today && today.kind !== "rest" ? card({ title: `Today's plan: ${today.title}`, icon: "bulb", action: { label: "Plan", icon: "target", onclick: () => { location.hash = "#/wellbeing/exercise/plan"; } } },
+    today && today.kind !== "rest" ? card({ title: `Today's plan: ${today.title}`, icon: "bulb", action: { label: "Plan", icon: "target", onclick: () => { location.hash = "#/life/exercise/plan"; } } },
       planDayBody(today, redraw)) : null,
     disclosure("Ideas: burn about 300 kcal today", { icon: "bulb" },
       list(burnIdeas(bodyKg(), 300).map((x) => row({ emoji: x.icon, title: x.name, value: `${x.minutes} min` }))),
@@ -206,7 +225,7 @@ function planDayBody(d, redraw) {
 
 async function finish(wo, redraw) {
   const minutes = Math.max(1, Math.round((Date.now() / 1000 - wo.start) / 60));
-  localStorage.removeItem("meowfee.workout"); setAutoActivity(null);
+  devicePrefs.removeItem("meowfee.workout"); setAutoActivity(null);
   logSheet({ type: wo.type, emoji: wo.emoji, minutes, day: dayKey() }, redraw);
 }
 

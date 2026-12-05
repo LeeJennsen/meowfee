@@ -2,11 +2,13 @@
 // at night and when you came back in the morning; a long night-time gap becomes a
 // suggested night (bed → wake) you save with one tap. Stays on this device.
 // Accurate when you check Meowfee before bed and on waking; times can be adjusted.
-import { toast, loadItems, addItem, dayKey, store } from "../core.js";
+import { toast, dayKey, store } from "../core.js";
+import { addItem, loadItems } from "../ui/items.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const HIDDEN = "meowfee.lastHidden", GUESS = "meowfee.sleepGuess";
-const get = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
-const set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const get = (k) => { try { return JSON.parse(devicePrefs.getItem(k) || "null"); } catch { return null; } };
+const set = (k, v) => { try { v == null ? devicePrefs.removeItem(k) : devicePrefs.setItem(k, JSON.stringify(v)); } catch {} };
 
 export const sleepGuess = () => get(GUESS);
 export const dismissGuess = () => set(GUESS, null);

@@ -160,7 +160,7 @@ export function postCard(p, { onChange, onOpenMedia, open = true } = {}) {
   };
   const inner = (o) => h("div.c-inner",
     h("a.c-who.small", { href: profileUrl(o.author) }, avatar(o.author, "xs"), h("b", nameOf(o.author)), h("small.muted", " ", handle(o.author))),
-    o.text ? rich(o.text) : null, carousel(o.files, (i) => openMedia(o, i)), o.poll ? h("small.muted", "📊 Poll") : null,
+    o.text ? rich(o.text) : null, carousel(o.files, (i) => openMedia(o, i)), o.poll ? h("small.muted", "Poll") : null,
     open ? h("a.small", { href: postHref(o.id) }, "Open the original post") : null);
   function repostIt() {
     const target = p.original || p;

@@ -1,8 +1,9 @@
 // chat/search — in-chat search like WhatsApp: a bar over the header with
 // ▲ ▼ to step through matches (newest first), "3 of 12", highlighted words in
 // the bubbles, filters (who sent it, what kind) and jump to a date.
-import { h, api, store, sheet, toast, backLayer } from "../core.js";
+import { h, store, sheet, toast, backLayer } from "../core.js";
 import { threadQs } from "./thread.js";
+import { api } from "../application/remote.js";
 
 const FILTERS = [["", "All"], ["me", "From me"], ["them", "From partner"], ["media", "📷 Photos"], ["link", "🔗 Links"], ["file", "📄 Docs"], ["event", "📅 Events"], ["checklist", "📝 Lists"]];
 
@@ -56,7 +57,7 @@ export function openSearch(ctx) {
   const listBtn = h("button.icon-btn", { "aria-label": "Show all results", title: "All results", onclick: showList }, "☰");
   const chips = h("div.chips.s-filters", FILTERS.filter(([k]) => ctx.find || store.partner || !["me", "them"].includes(k)).map(([k, l]) => h("button.chip" + (k === "" ? ".on" : ""), { onclick: (e) => {
     filter = k; chips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === e.currentTarget)); run();
-  } }, k === "them" && ctx.themLabel ? ctx.themLabel : l)), h("button.chip", { onclick: jumpToDate }, "🗓️ Go to date"));
+  } }, k === "them" && ctx.themLabel ? ctx.themLabel : l)), h("button.chip", { onclick: jumpToDate }, "Go to date"));
   const bar = h("div.search-bar",
     h("div.s-row", h("button.icon-btn", { "aria-label": "Close search", onclick: close }, "←"), input, count, up, down, listBtn),
     chips);

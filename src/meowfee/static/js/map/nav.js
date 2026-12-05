@@ -10,8 +10,11 @@
 //   nav.mapClick(latlng) / nav.pickAt(latlng)   map taps (used while "Pick on map" is on)
 //   nav.navigating     true while navigate mode is on
 //   nav.destroy()
-import { h, clear, api, store, bus, toast, fail, sheet, lang, addItem, removeItem, myId } from "../core.js";
+import { h, clear, store, bus, toast, fail, sheet, lang, myId } from "../core.js";
 import { card, list, row, segmented, disclosure, kicon, glyph, button } from "../ui/kit.js";
+import { addItem, removeItem } from "../ui/items.js";
+import { api } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 // ── geometry (exported pure helpers) ─────────────────────────────────────────
 const R = 6371000, rad = (x) => (x * Math.PI) / 180;
@@ -107,17 +110,17 @@ const AVOID_KEY = "meowfee.navavoid";
 const AVOIDS = [["toll", "Tolls", "coins"], ["motorway", "Highways", "road"], ["ferry", "Ferries", "ferry"]];
 const CATS = [["petrol", "Petrol", "fuel"], ["food", "Restaurants", "food"], ["coffee", "Coffee", "cup"], ["toilets", "Toilets", "toilets"], ["atm", "ATM", "creditcard"], ["parking", "Parking", "parking"], ["ev", "EV charging", "ev"]];
 const LABELS = { fastest: "Fastest", toll_free: "Toll-free", no_highways: "Avoids highways", alternative: "Alternative" };
-const loadAvoid = () => { try { const v = JSON.parse(localStorage.getItem(AVOID_KEY)); return { toll: !!v?.toll, motorway: !!v?.motorway, ferry: !!v?.ferry }; } catch { return { toll: false, motorway: false, ferry: false }; } };
+const loadAvoid = () => { try { const v = JSON.parse(devicePrefs.getItem(AVOID_KEY)); return { toll: !!v?.toll, motorway: !!v?.motorway, ferry: !!v?.ferry }; } catch { return { toll: false, motorway: false, ferry: false }; } };
 const hhmm = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const nextAt = (t) => { const [H, M] = t.split(":").map(Number), d = new Date(); d.setHours(H, M, 0, 0); if (d.getTime() < Date.now() - 60000) d.setDate(d.getDate() + 1); return d.getTime(); };
 const hasName = (p, re) => re.test(String(p.name || "").trim());
 const HOME = /^(home|rumah|家|我家)$/i, WORK = /^(work|office|pejabat|公司|办公室|工作)$/i;
 const findPlace = (places, re, emoji) => places.find((p) => hasName(p, re)) || places.find((p) => p.emoji === emoji);
 const recentKey = () => `meowfee.navrecent.${myId() ?? "x"}`;
-const loadRecents = () => { try { const v = JSON.parse(localStorage.getItem(recentKey())); return Array.isArray(v) ? v.slice(0, 6) : []; } catch { return []; } };
+const loadRecents = () => { try { const v = JSON.parse(devicePrefs.getItem(recentKey())); return Array.isArray(v) ? v.slice(0, 6) : []; } catch { return []; } };
 function pushRecent(d) {
   const list = [{ lat: d.lat, lng: d.lng, name: d.name, sub: d.sub || "" }, ...loadRecents().filter((x) => Math.abs(x.lat - d.lat) + Math.abs(x.lng - d.lng) > 0.0004)].slice(0, 6);
-  try { localStorage.setItem(recentKey(), JSON.stringify(list)); } catch {}
+  try { devicePrefs.setItem(recentKey(), JSON.stringify(list)); } catch {}
 }
 
 export const TRAFFIC_COLORS = { slow: "#f59e0b", jam: "#e11d48", closed: "#7f1d1d" };
@@ -484,7 +487,7 @@ export function createNav({ map, stage, getHere, getPartner, getPlaces, onMode =
     const when = st.when.mode === "now" ? null : st.when.mode === "leave" ? `Leave at ${st.when.time}` : `Arrive by ${st.when.time}`;
     body.append(disclosure("Route options", { open: !!on.length || !!when, sub: [...on.map((x) => `No ${x.toLowerCase()}`), when].filter(Boolean).join(" · ") || "Avoid, leave at, arrive by" },
       st.profile === "driving" ? h("div.chips.nav-avoid", h("small.muted", "Avoid"), AVOIDS.map(([k, l, ic]) => h("button.chip" + (st.avoid[k] ? ".on" : ""), { type: "button", "aria-pressed": String(!!st.avoid[k]),
-        onclick: () => { st.avoid[k] = !st.avoid[k]; try { localStorage.setItem(AVOID_KEY, JSON.stringify(st.avoid)); } catch {} st.routes = []; st.along = null; lay.along.clearLayers(); fetchRoutes(); } }, glyph(ic), l))) : null,
+        onclick: () => { st.avoid[k] = !st.avoid[k]; try { devicePrefs.setItem(AVOID_KEY, JSON.stringify(st.avoid)); } catch {} st.routes = []; st.along = null; lay.along.clearLayers(); fetchRoutes(); } }, glyph(ic), l))) : null,
       whenBlock()));
     if (st.loading) { body.append(h("p.muted.nav-note", "Finding the best route…")); return; }
     if (st.error) { body.append(h("p.nav-note.nav-err", st.error), button("Try again", () => fetchRoutes(), { icon: "repeat" })); return; }
@@ -525,8 +528,8 @@ export function createNav({ map, stage, getHere, getPartner, getPlaces, onMode =
   }
 
   // ── navigate mode ──────────────────────────────────────────────────────────
-  const voiceOn = () => { try { return localStorage.getItem("meowfee.navvoice") === "1"; } catch { return false; } };
-  function setVoice(on) { try { localStorage.setItem("meowfee.navvoice", on ? "1" : "0"); } catch {} if (!on) speechSynthesis?.cancel(); }
+  const voiceOn = () => { try { return devicePrefs.getItem("meowfee.navvoice") === "1"; } catch { return false; } };
+  function setVoice(on) { try { devicePrefs.setItem("meowfee.navvoice", on ? "1" : "0"); } catch {} if (!on) speechSynthesis?.cancel(); }
   const startsOf = (route) => { const out = []; let acc = 0; for (const s of route.steps) { out.push(acc); acc += s.distance; } return out; };
 
   function start() {

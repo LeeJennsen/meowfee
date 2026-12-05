@@ -3,8 +3,9 @@
 // roll over by themselves; with a time, the last two days count down in hours
 // and minutes; a bar shows how far you've come since you started counting;
 // pin the important ones to Home; past ones become "days since".
-import { h, fail, formSheet, loadItems, addItem, saveItem, removeItem, fromKey, dayKey, dateLabel, pad, confirmBox, store } from "../core.js";
+import { h, fail, formSheet, fromKey, dayKey, dateLabel, pad, confirmBox, store } from "../core.js";
 import { toolPage, card, list, row, empty, fab, glyph } from "../ui/kit.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 
 const SECTIONS = [{ key: "all", label: "Countdowns", icon: "countdowns", cat: "us" }];
 const EMOJI = ["⏳", "✈️", "💕", "🎂", "🎄", "🏖️", "🎓", "💍", "🏠", "🎉", "👶", "🕌", "🧧", "🪔", "🎟️"];

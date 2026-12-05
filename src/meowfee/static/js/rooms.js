@@ -6,12 +6,14 @@
 // public: friends see it and walk in · private: friends see it, need the code ·
 // invisible: hidden, code only · partner: only your partner. Server side: services/rooms.py
 // (rooms) and services/mediasearch.py (search). The players are in players.js.
-import { h, api, post, patch, del, store, bus, send, toast, fail, sheet, confirmBox, ago } from "./core.js";
+import { h, store, bus, toast, fail, sheet, confirmBox, ago } from "./core.js";
 import { empty, button, segmented } from "./ui/kit.js";
 import { parseLink, makePlayer, ytChip } from "./players.js";
 import { avatar } from "./community/shared.js";
-import { plainIcon } from "./app/icons.js";
+import { plainIcon } from "./ui/primitives/icons.js";
 import { mediaPlaying } from "./fx/sound.js";
+import { api, del, patch, post, sendLive as send } from "./application/remote.js";
+import { devicePrefs } from "./application/prefs.js";
 
 const VIS = {
   public: ["globe", "🌐", "Public", "Your friends see it and can join"],
@@ -143,7 +145,7 @@ async function roomScreen(view, id) {
     view.append(empty({ icon: "rooms", title: "Can't open this room", text: e.message, action: { label: "All rooms", onclick: () => { location.hash = "#/rooms"; } } }));
     return;
   }
-  document.querySelector(".topbar .title").textContent = room.name;
+  document.querySelector(".appbar .title").textContent = room.name;
   const me = store.me.id;
   const R = { player: null, src: null, title: "", quiet: 0, people: room.people, sharing: room.state.sharing || null, stream: null, pcs: new Map(), call: { on: false, local: null, pcs: new Map(), tiles: new Map(), muted: false, camOff: false, members: new Set(room.state.call || []) }, remote: null, chat: room.state.chat || [], queue: room.state.queue || [], unread: 0, gone: false };
   const tell = (m) => send({ t: "room", room: id, ...m });
@@ -222,7 +224,7 @@ async function roomScreen(view, id) {
   function setChatOpen(open) {
     side.classList.toggle("open", open);
     chatToggle.setAttribute("aria-expanded", String(open));
-    try { localStorage.setItem(CHAT_KEY, open ? "1" : "0"); } catch {}
+    try { devicePrefs.setItem(CHAT_KEY, open ? "1" : "0"); } catch {}
     if (open) { R.unread = 0; chatList.scrollTop = chatList.scrollHeight; }
     paintChatToggle();
   }
@@ -234,7 +236,7 @@ async function roomScreen(view, id) {
     if (near) chatList.scrollTop = chatList.scrollHeight;
   };
   let chatOpen = true;
-  try { chatOpen = localStorage.getItem(CHAT_KEY) !== "0"; } catch {}
+  try { chatOpen = devicePrefs.getItem(CHAT_KEY) !== "0"; } catch {}
   setChatOpen(chatOpen);
 
   // ── the queue ──

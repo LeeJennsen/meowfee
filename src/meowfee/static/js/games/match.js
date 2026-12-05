@@ -23,15 +23,18 @@
 // opens the game late (or misses something) says "hello" and gets the whole match back
 // ("sync"). Friend matches carry the server's gid; the server passes their messages only
 // between the two players (services/games.py). Partner matches use the partner relay.
-import { h, clear, store, bus, send, toast, sheet, api, burst, loadItems, addItem } from "../core.js";
+import { h, clear, store, bus, toast, sheet, burst } from "../core.js";
 import { play } from "../fx/sound.js";
 import { glyph } from "../ui/kit.js";
-import { toolIcon } from "../app/icons.js";
+import { toolIcon } from "../ui/primitives/icons.js";
+import { addItem, loadItems } from "../ui/items.js";
+import { api, sendLive as send } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 export const LEVELS = [["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]];
 const LEVEL_KEY = "meowfee.games.level";
-const getLevel = () => { try { return localStorage.getItem(LEVEL_KEY) || "medium"; } catch { return "medium"; } };
-const setLevel = (v) => { try { localStorage.setItem(LEVEL_KEY, v); } catch {} };
+const getLevel = () => { try { return devicePrefs.getItem(LEVEL_KEY) || "medium"; } catch { return "medium"; } };
+const setLevel = (v) => { try { devicePrefs.setItem(LEVEL_KEY, v); } catch {} };
 const partnerName = () => store.partner?.display_name || "your partner";
 
 // The match on screen right now (the invite listener uses it to stay out of the way).

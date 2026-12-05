@@ -1,11 +1,11 @@
 // Play: every game in one place. Two-player games run on games/match.js (vs a bot at
 // three levels, on one phone, or live with your partner or any friend); solo games keep a
 // shared leaderboard (games/scores.js). Game logic lives in games/logic/* as pure functions.
-import { h, clear, store, bus, send, toast, fail, sheet, post, loadItems, addItem, burst, pageScope, warmLater } from "./core.js";
-import { toolIcon } from "./app/icons.js";
+import { h, clear, store, bus, toast, fail, sheet, burst, pageScope, warmLater } from "./core.js";
+import { toolIcon } from "./ui/primitives/icons.js";
 import { glyph, empty as kEmpty } from "./ui/kit.js";
 import { MEMORY_EMOJI, WOULD_YOU_RATHER, DAILY_QUESTIONS } from "./data.js";
-import { uploadPhoto } from "./chat.js";
+import { uploadPhoto } from "./chat/media.js";
 import { currentRoute } from "./app.js";
 import { us, forMe } from "./app/solo.js";
 // The two-player engine loads with the first game you open (M once loaded).
@@ -14,6 +14,9 @@ const matchMod = () => import("./games/match.js").then((m) => (M = m));
 warmLater(new URL("./games/match.js", import.meta.url));   // loaded at startup before: kept in the offline copy
 import { scoreBoard, saveScore } from "./games/scores.js";
 import * as MEM from "./games/logic/memory.js";
+import { addItem, loadItems } from "./ui/items.js";
+import { post, sendLive as send } from "./application/remote.js";
+import { sessionPrefs } from "./application/prefs.js";
 
 // Categories, in the order the hub shows them.
 export const CATS = [["board", "Board"], ["word", "Word"], ["puzzle", "Puzzle"], ["party", "Party & quick"]];
@@ -77,7 +80,7 @@ export const playRoutes = {
 const HUB_KEY = "meowfee.play.cat";
 const MODE_TAGS = { bot: ["sparkle", "vs bot"], duo: ["users", null], solo: ["user", "solo"] };
 function hub(view) {
-  let cat = (() => { try { return sessionStorage.getItem(HUB_KEY) || "all"; } catch { return "all"; } })();
+  let cat = (() => { try { return sessionPrefs.getItem(HUB_KEY) || "all"; } catch { return "all"; } })();
   let q = "";
   const duoTag = store.partner ? `with ${store.partner.display_name} or a friend` : "with a friend";
   const card = (g) => h("a.card.game-card", { href: `#/play/${g.key}` },
@@ -89,7 +92,7 @@ function hub(view) {
   const list = h("div");
   const drawChips = () => clear(chips).append([["all", "All"], ...CATS].map(([k, l]) => h("button.chip" + (k === cat ? ".on" : ""), {
     type: "button", role: "tab", "aria-selected": String(k === cat),
-    onclick: () => { cat = k; try { sessionStorage.setItem(HUB_KEY, k); } catch {} drawChips(); draw(); } }, l)));
+    onclick: () => { cat = k; try { sessionPrefs.setItem(HUB_KEY, k); } catch {} drawChips(); draw(); } }, l)));
   const draw = () => {
     clear(list);
     const hits = GAMES.filter((g) => !q || `${g.name} ${g.desc} ${g.key}`.toLowerCase().includes(q));

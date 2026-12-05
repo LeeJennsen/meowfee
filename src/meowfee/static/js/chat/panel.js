@@ -2,16 +2,18 @@
 // Emoji · GIFs · Stickers. Stickers are built-in packs, text stickers, and the
 // couple's own library (saved from chat or made from a photo). GIF search runs
 // through the Meowfee server (KLIPY/GIPHY), so phones never contact the provider.
-import { h, api, post, del, toast, fail, sheet, bus, lazy } from "../core.js";
+import { h, toast, fail, sheet, bus, lazy } from "../core.js";
 import { emojiPicker } from "./emoji.js";
 import { PACKS, stickerEl, textStickerEl, TEXT_STYLES, findStickers } from "./stickers.js";
 import { uploadChatFile, imageSize } from "./media.js";
+import { api, del, post } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 // The photo editor (doodles, stickers, edit photo) loads the first time it's opened.
 const openEditor = lazy(new URL("./editor.js", import.meta.url), "openEditor");
 
 const TAB = "meowfee.panel.tab", RECENT = "meowfee.stickers.recent";
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const load = (k, d) => { try { return JSON.parse(devicePrefs.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { devicePrefs.setItem(k, JSON.stringify(v)); } catch {} };
 
 let libCache = null;
 export async function getLibrary(force = false) {
@@ -118,7 +120,7 @@ export function expressionPanel({ onEmoji, send }) {
     grid.addEventListener("scroll", () => { if (more && grid.scrollTop + grid.clientHeight > grid.scrollHeight - 200) { more = false; page++; run(true); } });
     q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => run(), 350); });
     run();
-    return h("div.xp-pane", h("div.xp-search", q, h("button.btn.small.ghost", { onclick: () => fileIn.click(), title: "Send a GIF from this device" }, "📁 From device")), note, grid, fileIn);
+    return h("div.xp-pane", h("div.xp-search", q, h("button.btn.small.ghost", { onclick: () => fileIn.click(), title: "Send a GIF from this device" }, "From device")), note, grid, fileIn);
   }
 
   // ── stickers ──

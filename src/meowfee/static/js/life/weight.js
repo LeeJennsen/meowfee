@@ -3,7 +3,7 @@
 // Malaysia's clinical guidelines, a goal weight and date with the weekly pace
 // it needs (and a warning if that's too fast), body fat and waist if you
 // track them, and kg or lb.
-import { h, store, fail, formSheet, loadItems, addItem, saveItem, removeItem, dayKey, dateLabel, patch, toast, confirmBox } from "../core.js";
+import { h, store, fail, formSheet, dayKey, dateLabel, toast, confirmBox } from "../core.js";
 import { mine, itemDay } from "./common.js";
 import { avg, round, lineChart, daysBack, addDays, trend } from "./kit.js";
 import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, segmented, disclosure } from "../ui/kit.js";
@@ -15,6 +15,8 @@ const SECTIONS = [
   { key: "goal", label: "Goal", icon: "target", cat: "body" },
 ];
 import { weightTips } from "./suggest.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { patch } from "../application/remote.js";
 
 const LB = 2.20462;
 const unit = () => (store.me.profile?.weight_unit === "lb" ? "lb" : "kg");

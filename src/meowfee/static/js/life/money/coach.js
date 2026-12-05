@@ -1,7 +1,8 @@
 // life/money/coach — the weekly check-in card (the same as Sunday's
 // notification, worked out on the server for each of you).
-import { h, api, store, money, patch, toast, fail, dateLabel } from "../../core.js";
+import { h, store, money, toast, fail, dateLabel } from "../../core.js";
 import { disclosure, list, row } from "../../ui/kit.js";
+import { api, patch } from "../../application/remote.js";
 
 let cached = null, at = 0;
 export async function checkinData(force = false) {

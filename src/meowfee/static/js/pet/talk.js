@@ -9,10 +9,11 @@ import { looksOf } from "./state.js";
 import { coatOf, accSVG, outfitSVG, baseOf, extrasOf } from "../fx/pets.js";
 import { upgrade3D, full3D } from "../fx/pet3d.js";
 import { catSound } from "../fx/sound.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const PREF = "meowfee.talk";
-const prefs = () => { try { return { listen: true, pitches: {}, ...(JSON.parse(localStorage.getItem(PREF)) || {}) }; } catch { return { listen: true, pitches: {} }; } };
-const savePrefs = (p) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch {} };
+const prefs = () => { try { return { listen: true, pitches: {}, ...(JSON.parse(devicePrefs.getItem(PREF)) || {}) }; } catch { return { listen: true, pitches: {} }; } };
+const savePrefs = (p) => { try { devicePrefs.setItem(PREF, JSON.stringify(p)); } catch {} };
 
 // ── each species' voice and manners ──────────────────────────────────────────
 // rate: playback speed (pitch) of your recorded voice; hp / lp / peak: filters that
@@ -184,7 +185,7 @@ export function renderTalk(view) {
   pitch.addEventListener("input", () => { P.pitches[looks.species] = Number(pitch.value); savePrefs(P); });
   const acts = h("div.tc-acts");
   const choose = h("div.tc-choose.card", h("span", "This is the default pet. Choose your own animal, look and name, and it will talk here."),
-    h("a.btn.ghost", { href: "#/pet/style" }, "🎀 Choose your pet"));
+    h("a.btn.ghost", { href: "#/pet/style" }, "Choose your pet"));
   const hint = h("small.muted.center");
   const sound = (kind) => catSound(kind, looks.species);
   const idleText = () => (L.on ? "Say something!" : `Tap ${looks.name}, or tap “Talk to me”`);
@@ -350,7 +351,7 @@ export function renderTalk(view) {
       h("button.tc-act", { type: "button", onclick: call }, "🐾", h("small", K.word)),
       h("button.tc-act", { type: "button", onclick: nap }, "😴", h("small", "Nap")));
     if (!L.playing && !L.speaking) status.textContent = idleText();
-    const title = document.querySelector(".topbar .title");
+    const title = document.querySelector(".appbar .title");
     if (title && stage.isConnected && location.hash.startsWith("#/pet/talk")) title.textContent = `Talk to ${looks.name}`;
   }
   paintListen();

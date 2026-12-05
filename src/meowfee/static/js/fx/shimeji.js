@@ -27,7 +27,7 @@ function leftWall() {
 // cache, which measures again only after a scroll, resize or layout change (the dock sliding
 // away is a transition ending), never on a timer.
 function floor() {
-  const nav = document.querySelector(".nav");
+  const nav = document.querySelector(".tabbar");
   const r = nav && bounds(nav);
   // (offsetParent is always null for position:fixed, so measure the box instead)
   // The dock is the floor while it's on screen; when it's hidden (scrolling, wide
@@ -379,11 +379,20 @@ const SAYS = {
 // ── the two pets ────────────────────────────────────────────────────────────
 let mine = null, theirs = null, stopFrames = null, lastMeet = 0;
 
+// On holidays the pets dress up, unless you've dressed yours yourself: [accessory, outfit].
+export const HOLIDAY_WEAR = {
+  christmas: ["scarf", "santa"], newyear: ["party", "none"], cny: ["flower", "cheongsam"], valentine: ["bow", "none"],
+  ramadan: ["songkok", "baju"], raya: ["songkok", "baju"], haji: ["songkok", "none"], deepavali: ["flower", "none"],
+  midautumn: ["flowercrown", "kimono"], vesak: ["flowercrown", "none"], easter: ["flowercrown", "none"], halloween: ["witch", "cape"],
+  merdeka: ["party", "none"], sgday: ["party", "none"], idday: ["party", "none"], birthday: ["party", "none"], anniversary: ["bowtie", "none"],
+};
 function catFor(user, fallbackCoat) {
   const prof = user?.profile || {};
   const species = SPECIES[prof.cat_species] ? prof.cat_species : "cat";
   const coat = validCoat(species, prof.cat_coat) ? prof.cat_coat : species === "cat" ? fallbackCoat : firstCoat(species);
-  return { species, coat, name: prof.cat_name || coatOf(species, coat).name || "Kitty", acc: prof.cat_acc || "none", outfit: prof.cat_outfit || "none" };
+  const [hAcc, hOutfit] = HOLIDAY_WEAR[document.documentElement.dataset.season] || ["none", "none"];
+  return { species, coat, name: prof.cat_name || coatOf(species, coat).name || "Kitty",
+    acc: prof.cat_acc && prof.cat_acc !== "none" ? prof.cat_acc : hAcc, outfit: prof.cat_outfit && prof.cat_outfit !== "none" ? prof.cat_outfit : hOutfit };
 }
 function defaultCoat(user) {
   // Stable per person, so both phones show the same cat for the same person.
@@ -410,7 +419,7 @@ function run() { if (!stopFrames && (mine || theirs)) stopFrames = onFrame(catFr
 
 function syncPartnerCat() {
   const s = fxGet();
-  if (!s.cats || s.level === "off" || !store.partner) {
+  if (!s.cats || s.reduced || !store.partner) {
     if (theirs) { theirs.remove(); theirs = null; }
     return;
   }
@@ -441,7 +450,7 @@ export function screenPets() {
 export function startCats() {
   const s = fxGet();
   stopCats();
-  if (!s.cats || s.level === "off" || !store.me) return;
+  if (!s.cats || s.reduced || !store.me) return;
   mine = new Cat({ id: "me", ...screenPets().mine });
   syncPartnerCat();
   run();

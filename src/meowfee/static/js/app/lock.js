@@ -2,12 +2,13 @@
 // from the background. It keeps a glance at your phone private; it is not
 // encryption, and the server still trusts your session as normal.
 import { h, toast } from "../core.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const KEY = "meowfee.lock";
 const MAX_TRIES = 5, COOLDOWN_S = 30;
 let hiddenAt = 0, shown = false;
 
-function cfg() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } }
+function cfg() { try { return JSON.parse(devicePrefs.getItem(KEY)) || null; } catch { return null; } }
 export const lockSupported = () => !!globalThis.crypto?.subtle;
 export const lockEnabled = () => !!cfg()?.hash;
 export const lockAfter = () => cfg()?.after ?? 60;
@@ -19,10 +20,10 @@ async function digest(salt, pin) {
 
 export async function setPin(pin, after = 60) {
   const salt = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
-  localStorage.setItem(KEY, JSON.stringify({ salt, hash: await digest(salt, pin), after }));
+  devicePrefs.setItem(KEY, JSON.stringify({ salt, hash: await digest(salt, pin), after }));
 }
-export function setLockAfter(after) { const c = cfg(); if (c) localStorage.setItem(KEY, JSON.stringify({ ...c, after })); }
-export function clearPin() { try { localStorage.removeItem(KEY); } catch {} }
+export function setLockAfter(after) { const c = cfg(); if (c) devicePrefs.setItem(KEY, JSON.stringify({ ...c, after })); }
+export function clearPin() { try { devicePrefs.removeItem(KEY); } catch {} }
 export async function checkPin(pin) { const c = cfg(); return !!c && (await digest(c.salt, pin)) === c.hash; }
 
 // Show the lock screen; resolves when unlocked.

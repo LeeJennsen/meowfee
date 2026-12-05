@@ -2,9 +2,9 @@
 // is closed); while Meowfee is open on screen they ring here instead: a full-screen
 // alarm with your chosen tone (getting louder), vibration, Snooze and Stop, and an
 // optional wake-up challenge so you don't switch it off half asleep. In the Android app each
-// alarm's next rings are also scheduled on the phone (exact local notifications, app/localnotify),
+// alarm's next rings are also scheduled on the phone (exact local notifications, adapters/native/localnotify),
 // so they go off on the minute with the app closed and no network.
-import { h, store, post, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, fromKey, dateLabel, bus } from "../core.js";
+import { h, store, toast, fail, sheet, confirmBox, dayKey, fromKey, dateLabel, bus } from "../core.js";
 import { toolPage, sectionKey, card, list as klist, row, empty, fab, banner, disclosure, button, kicon } from "../ui/kit.js";
 
 const SECTIONS = [
@@ -17,9 +17,15 @@ const SECTIONS = [
 ];
 import { worldClock, stopwatch, timersPage, watchTimers } from "./clock.js";
 import { anyRingTone as ringTone, ALARM_TONES } from "../fx/sound.js";
-import { isNative, plugin } from "../core/native.js";
-import { syncLocal, noteId, debounce, ALARM_BASE, ALARM_SPAN } from "../app/localnotify.js";
+import { isNative } from "../core/native.js";
+import { noteId, ALARM_BASE, ALARM_SPAN } from "../application/life/model.js";
+import { debounce } from "../core/events.js";
+import { services } from "../application/services.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { post } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
+import { nextRing as nextRingOn } from "../application/life/model.js";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const REPEATS = [["once", "Once", []], ["daily", "Every day", [0, 1, 2, 3, 4, 5, 6]], ["weekdays", "Weekdays", [0, 1, 2, 3, 4]], ["weekends", "Weekends", [5, 6]], ["custom", "Pick days", null]];
 const CHALLENGES = [["none", "None: just Stop"], ["math", "Solve a sum"], ["hold", "Hold the button 3 s"]];
@@ -27,20 +33,7 @@ const plain = (l) => String(l).replace(/^[^A-Za-z0-9]+\s*/, "");
 const mine = (x) => x.user_id === store.me.id;
 
 // ── when does it ring next? ────────────────────────────────────────────────
-export function nextRing(a, from = new Date()) {
-  if (a.on === false || !a.time) return null;
-  if (a.snooze && a.snooze * 1000 > from.getTime()) return new Date(a.snooze * 1000);
-  const [hh, mm] = a.time.split(":").map(Number);
-  for (let i = 0; i < 400; i++) {
-    const d = new Date(from); d.setDate(d.getDate() + i); d.setHours(hh, mm, 0, 0);
-    if (d <= from) continue;
-    const key = dayKey(d), wd = (d.getDay() + 6) % 7;
-    if (a.skip === key) continue;
-    if (a.date) { if (key === a.date) return d; if (key > a.date) return null; continue; }
-    if (!a.days?.length || a.days.includes(wd)) return d;
-  }
-  return null;
-}
+export const nextRing = (a, from = new Date()) => nextRingOn(a, from);   // domain/life/alarms.js
 const inText = (d) => {
   const m = Math.round((d - Date.now()) / 60000);
   return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`;
@@ -60,7 +53,7 @@ export function alarmNotes(list, from = new Date()) {
     for (let k = 0; k < (a.days?.length ? LOCAL_RINGS : 1); k++) {
       const n = nextRing(k ? { ...a, snooze: null } : a, t);
       if (!n) break;
-      const label = a.label || "Alarm", at = n.toTimeString().slice(0, 5), url = "/#/plans/calendar/alarms";
+      const label = a.label || "Alarm", at = n.toTimeString().slice(0, 5), url = "/#/life/calendar/alarms";
       out.push({ id: noteId(ALARM_BASE, ALARM_SPAN, a.id, k * 2), at: n, channelId: "alarms", actionTypeId: "alarm", ongoing: true,
         title: `⏰ ${label}`, body: a.note ? `${at} · ${a.note}` : `${at} · tap to stop`, extra: { alarm: a.id, url } });
       if (a.pre > 0 && !(k === 0 && a.snooze)) {
@@ -75,7 +68,7 @@ export function alarmNotes(list, from = new Date()) {
 
 const syncAlarms = debounce(async (ask) => {
   if (!store.me || !store.items.alarm) return;
-  try { await syncLocal(ALARM_BASE, alarmNotes(store.items.alarm.filter(mine)), { ask }); }
+  try { await services.device.notifications.syncLocal(ALARM_BASE, alarmNotes(store.items.alarm.filter(mine)), { ask }); }
   catch (e) { console.warn("couldn't schedule alarms on the phone", e); }
 });
 
@@ -141,8 +134,8 @@ function alarmSheet(a) {
 // ── ringing (while Meowfee is open) ────────────────────────────────────────────
 let ringing = null;
 const RUNG_KEY = "meowfee.alarm.rung";
-const rung = () => { try { return JSON.parse(localStorage.getItem(RUNG_KEY) || "{}"); } catch { return {}; } };
-function markRung(k) { const r = rung(); r[k] = Date.now(); for (const [x, t] of Object.entries(r)) if (Date.now() - t > 2 * 864e5) delete r[x]; try { localStorage.setItem(RUNG_KEY, JSON.stringify(r)); } catch {} }
+const rung = () => { try { return JSON.parse(devicePrefs.getItem(RUNG_KEY) || "{}"); } catch { return {}; } };
+function markRung(k) { const r = rung(); r[k] = Date.now(); for (const [x, t] of Object.entries(r)) if (Date.now() - t > 2 * 864e5) delete r[x]; try { devicePrefs.setItem(RUNG_KEY, JSON.stringify(r)); } catch {} }
 
 function ringScreen(a, key) {
   if (ringing) return;
@@ -201,7 +194,7 @@ export function watchAlarms() {
     bus.on("items", (e) => { if (e?.kind === "alarm") syncAlarms(!e.remote); });
     const replan = () => store.me && loadItems("alarm").then(() => syncAlarms(false)).catch(() => {});
     replan();
-    plugin("App")?.addListener("resume", replan);   // a week ahead from now, every time it's opened
+    services.device.native.onResume(replan);   // a week ahead from now, every time it's opened
     // medicine reminders too (life/health), loaded only in the app
     import("./health.js").then((m) => m.watchMedicines()).catch(() => {});
   }

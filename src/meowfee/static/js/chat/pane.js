@@ -41,7 +41,7 @@ export function pinChat({ split = false, onResize, el = null } = {}) {
     const vv = window.visualViewport;
     // The top bar's own height (not where it is drawn right now): it may still be sliding
     // back in after being hidden while you scrolled the page you came from.
-    const bar = document.querySelector(".topbar");
+    const bar = document.querySelector(".appbar");
     const barH = bar ? bar.offsetTop + bar.offsetHeight : 0;
     const visibleTop = vv ? Math.max(0, vv.offsetTop) : 0;
     const visibleBottom = vv ? vv.height + vv.offsetTop : innerHeight;
@@ -59,7 +59,7 @@ export function pinChat({ split = false, onResize, el = null } = {}) {
   soon();
   // Anything that changes the top bar's height (a long title shrinking, the sharing
   // pill, a translation) or the window (rotating, the keyboard) lays the chat out again.
-  const bar = document.querySelector(".topbar");
+  const bar = document.querySelector(".appbar");
   const ro = window.ResizeObserver && bar ? new ResizeObserver(soon) : null;
   ro?.observe(bar);
   window.visualViewport?.addEventListener("resize", resized);

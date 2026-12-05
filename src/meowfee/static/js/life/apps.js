@@ -2,8 +2,10 @@
 // in your own sections (rename, colour, emoji, drag to reorder), with site icons fetched safely
 // by the server, notes, search, pins on Home, quick-add suggestions and JSON import/export.
 // Stored as items "applink" and "appsection" (private unless you share one with your partner).
-import { h, api, toast, fail, sheet, confirmBox, formSheet, loadItems, addItem, saveItem, removeItem } from "../core.js";
+import { h, toast, fail, sheet, confirmBox, formSheet } from "../core.js";
 import { button, empty } from "../ui/kit.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { api } from "../application/remote.js";
 
 const BAD = /^(javascript|data|vbscript|file|blob|about|chrome|view-source):/i;
 /** A link we're willing to save and open: https, or an app link (whatsapp://, tel:, mailto:…). */
@@ -197,16 +199,16 @@ export async function apps(params, state, redraw) {
     list.append(el);
   }
   const loose = links.filter((l) => !sections.some((s) => s.id === l.section) && match(l));
-  if (loose.length) list.append(h("section.card.app-sec", h("b", "📌 Other"), h("div.app-grid", loose.map((l) => tile(l)))));
+  if (loose.length) list.append(h("section.card.app-sec", h("b", "Other"), h("div.app-grid", loose.map((l) => tile(l)))));
 
   return h("div.apps-page",
     h("div.row.wrap", search),
     h("div.chips",
-      h("button.chip", { type: "button", onclick: () => linkForm(null, sections, redraw) }, "➕ Link or app"),
-      h("button.chip", { type: "button", onclick: () => sectionForm(null, redraw) }, "📁 Section"),
-      h("button.chip", { type: "button", onclick: () => suggestSheet(sections, redraw) }, "✨ Quick add"),
+      h("button.chip", { type: "button", onclick: () => linkForm(null, sections, redraw) }, "Link or app"),
+      h("button.chip", { type: "button", onclick: () => sectionForm(null, redraw) }, "Section"),
+      h("button.chip", { type: "button", onclick: () => suggestSheet(sections, redraw) }, "Quick add"),
       h("button.chip", { type: "button", onclick: () => exportJson().catch(fail) }, "⬇️ Export"),
-      h("button.chip", { type: "button", onclick: () => importJson(redraw) }, "⬆️ Import")),
+      h("button.chip", { type: "button", onclick: () => importJson(redraw) }, "Import")),
     links.length || sections.length ? list
       : empty({ icon: "grid", title: "Your apps, in one place", text: "Save links to your bank, telco, chat and work apps and favourite sites. Pin the ones you use most to Home.", action: { label: "Quick add", onclick: () => suggestSheet(sections, redraw) } }),
     h("p.muted", h("small", "Links open the app or site; Meowfee never sees your logins. Private to you unless you untick “Only me”.")));

@@ -1,9 +1,11 @@
 // life/facts — Fun facts, tons of them: a fact of the day, hundreds of built-in facts by
 // topic (data/funfacts.js), what happened on any day of the year and random discoveries
 // from Wikipedia (fetched by the server: services/learn.py), and the ones you saved.
-import { h, api, toast, dayKey } from "../core.js";
+import { h, toast, dayKey } from "../core.js";
 import { toolPage, sectionKey, card, empty, button, segmented } from "../ui/kit.js";
 import { FACTS, FACT_TOPICS, ALL_FACTS } from "../data/funfacts.js";
+import { api } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const SECTIONS = [
   { key: "today", label: "Today", icon: "sparkle", cat: "fun" },
@@ -12,8 +14,8 @@ const SECTIONS = [
   { key: "saved", label: "Saved", icon: "heart", cat: "fun" },
 ];
 const SAVED = "meowfee.facts.saved";
-const saved = () => { try { return JSON.parse(localStorage.getItem(SAVED)) || []; } catch { return []; } };
-const setSaved = (v) => { try { localStorage.setItem(SAVED, JSON.stringify(v.slice(0, 500))); } catch {} };
+const saved = () => { try { return JSON.parse(devicePrefs.getItem(SAVED)) || []; } catch { return []; } };
+const setSaved = (v) => { try { devicePrefs.setItem(SAVED, JSON.stringify(v.slice(0, 500))); } catch {} };
 const topicOf = (k) => FACT_TOPICS.find((t) => t[0] === k) || [k, "✨", k];
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 // the same fact for everyone on a given day

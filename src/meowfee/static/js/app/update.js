@@ -8,8 +8,10 @@
 //    in the background, otherwise on your next move to another page (or with Reload).
 // 2. Errors: anything that breaks in a button or a screen shows a short message
 //    instead of nothing happening, and is written to the server's log.
-import { api, bus, toast, isNative } from "../core.js";
+import { bus, toast, isNative } from "../core.js";
+import { api } from "../application/remote.js";
 
+import { sessionPrefs } from "../application/prefs.js";
 let mine = null, stale = false, offered = false, lastCheck = 0;
 
 async function current() {
@@ -29,7 +31,7 @@ export async function checkVersion(force = false) {
   return stale;
 }
 function reload() {
-  try { sessionStorage.setItem("meowfee.updated", String(Date.now())); } catch {}
+  try { sessionPrefs.setItem("meowfee.updated", String(Date.now())); } catch {}
   location.reload();
 }
 /** The router asks before drawing a page: an out-of-date tab reloads instead. */

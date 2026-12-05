@@ -1,6 +1,8 @@
 // games/scores — the shared leaderboard for solo games: your best, your partner's best
 // (scores are "score" items, so a partner sees them), and your recent results.
-import { h, store, loadItems, addItem, post } from "../core.js";
+import { h, store } from "../core.js";
+import { addItem, loadItems } from "../ui/items.js";
+import { post } from "../application/remote.js";
 
 /**
  * best(game, { better: "high" | "low", field = "score" }) -> { mine, theirs, count }

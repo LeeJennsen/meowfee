@@ -1,9 +1,10 @@
 // app/devices — which camera, microphone and speaker calls use (per device).
 import { h, toast, fail } from "../core.js";
+import { devicePrefs as prefStore } from "../application/prefs.js";
 
 const KEY = "meowfee.devices";
-export function devicePrefs() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
-function save(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {} }
+export function devicePrefs() { try { return JSON.parse(prefStore.getItem(KEY)) || {}; } catch { return {}; } }
+function save(p) { try { prefStore.setItem(KEY, JSON.stringify(p)); } catch {} }
 export const canPickSpeaker = typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
 
 /** getUserMedia constraints with your chosen devices ("ideal": falls back if one is unplugged). */
@@ -44,10 +45,10 @@ export function devicesCard() {
       canPickSpeaker ? pick("audiooutput", "speaker", "Speaker") : h("small.muted", "This browser picks the speaker itself (phones do); use your phone's audio menu during a call."),
       h("div.row.wrap",
         named ? null : h("button.btn.small", { onclick: () => fill(true) }, "Show device names"),
-        h("button.btn.small.ghost", { onclick: testSpeaker }, "🔊 Test speaker")));
+        h("button.btn.small.ghost", { onclick: testSpeaker }, "Test speaker")));
   }
   fill(false);
-  return h("div.card", h("h3", "🎧 Calls: camera, microphone, speaker"), h("p.muted", h("small", "Saved on this device. If one is unplugged, calls use the default.")), box);
+  return h("div.card", h("h3", "Calls: camera, microphone, speaker"), h("p.muted", h("small", "Saved on this device. If one is unplugged, calls use the default.")), box);
 }
 
 async function testSpeaker() {

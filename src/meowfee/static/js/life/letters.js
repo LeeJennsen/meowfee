@@ -1,10 +1,11 @@
 // life/letters — "open when…" letters: pick a prompt or write your own, lock
 // one until a date, write to your future self, edit it until it's opened,
 // reply to one you received, and see when yours were opened.
-import { h, store, toast, fail, sheet, formSheet, loadItems, addItem, saveItem, removeItem, dayKey, fromKey, ago, burst, dateLabel, confirmBox } from "../core.js";
+import { h, store, toast, fail, sheet, formSheet, dayKey, fromKey, ago, burst, dateLabel, confirmBox } from "../core.js";
 import { LETTER_PROMPTS } from "../data.js";
 import { mine } from "./common.js";
 import { toolPage, sectionKey, card, list, row, stats, stat, empty, fab, button, kicon, glyph } from "../ui/kit.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 
 const MORE_PROMPTS = ["Open when you need a hug", "Open when you're stressed about work", "Open when you're far away", "Open on a rainy day", "Open when you doubt yourself", "Open on our wedding day", "Open in one year"];
 const PROMPTS = [...LETTER_PROMPTS, ...MORE_PROMPTS];

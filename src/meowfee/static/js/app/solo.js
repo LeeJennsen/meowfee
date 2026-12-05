@@ -2,6 +2,7 @@
 // Meowfee is complete on your own: wording follows who's actually here
 // ("you" when single, "you two" with a partner), and nothing is a locked wall.
 import { store } from "../core.js";
+import { devicePrefs } from "../application/prefs.js";
 
 /** No partner linked (a space of one). */
 export const single = () => !store.partner;
@@ -20,5 +21,5 @@ export const forMe = (list) => (store.partner ? list : list.filter((x) => !ABOUT
 
 // ── a dismissible invitation (Home), never a wall ───────────────────────────
 const INVITE_KEY = "meowfee.invite.hidden";
-export function inviteHidden() { try { return localStorage.getItem(INVITE_KEY) === "1"; } catch { return false; } }
-export function hideInvite() { try { localStorage.setItem(INVITE_KEY, "1"); } catch {} }
+export function inviteHidden() { try { return devicePrefs.getItem(INVITE_KEY) === "1"; } catch { return false; } }
+export function hideInvite() { try { devicePrefs.setItem(INVITE_KEY, "1"); } catch {} }

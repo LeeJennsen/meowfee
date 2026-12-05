@@ -3,11 +3,13 @@
 // remote shutter: the camera takes a photo or records a video (saved privately to Photos) when a
 // camera remote, watch media button, volume/keyboard key or gamepad button is pressed, when you
 // say "cheese", or when your partner/friend presses their button (you allow each photo or video).
-import { h, api, bus, store, toast, fail, confirmBox, addItem, dayKey } from "../core.js";
+import { h, bus, store, toast, fail, confirmBox, dayKey } from "../core.js";
 import { card, button, segmented, banner } from "../ui/kit.js";
 import { uploadPhoto } from "../chat/media.js";
 import { toolPath } from "../app/sections.js";
 import { recType, clock } from "../ui/camera.js";
+import { addItem } from "../ui/items.js";
+import { api } from "../application/remote.js";
 
 const hasBT = () => !!navigator.bluetooth;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -289,7 +291,7 @@ export async function devices(params, state, redraw) {
     };
     if (m === "video") {
       status.textContent = `${who} allowed one video. Start within a minute.`;
-      const b = h("button.btn.block.dev-fire", { type: "button" }, "⏺ Start recording");
+      const b = h("button.btn.block.dev-fire", { type: "button" }, "Start recording");
       b.onclick = async () => {
         const r = await press(b, "⏹ Stop recording");
         if (!r) return;
@@ -298,7 +300,7 @@ export async function devices(params, state, redraw) {
       fireBox.replaceChildren(b);
     } else {
       status.textContent = `${who} allowed one photo (for a minute).`;
-      const b = h("button.btn.block.dev-fire", { type: "button" }, "📸 Take the photo");
+      const b = h("button.btn.block.dev-fire", { type: "button" }, "Take the photo");
       b.onclick = async () => { if (await press(b, "📸 Take the photo")) { toast("📸 Snap!"); fireBox.replaceChildren(); status.textContent = "Ask again for another photo."; } };
       fireBox.replaceChildren(b);
     }

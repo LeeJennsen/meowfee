@@ -2,10 +2,11 @@
 // rant), pause and carry on, and keep it. Recordings are private to you, saved to
 // your account (so they're on all your devices), with a title, a star, playback
 // speed and download.
-import { h, store, toast, fail, loadItems, addItem, saveItem, removeItem, confirmBox, sheet, dateLabel, tsDay } from "../core.js";
+import { h, store, toast, fail, confirmBox, sheet, dateLabel, tsDay } from "../core.js";
 import { toolPage, card, empty, button, kicon } from "../ui/kit.js";
 import { startRecording, waveform } from "../chat/voice.js";
 import { uploadChatFile } from "../chat/media.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 let rec = null;   // the recording in progress (kept if you redraw)

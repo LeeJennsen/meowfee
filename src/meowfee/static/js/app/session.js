@@ -1,5 +1,5 @@
 // app/session
-import { h, $, clear, api, post, store, bus, connect, disconnect, toast, fail, burst, sheet } from "../core.js";
+import { h, $, clear, store, bus, disconnect, toast, fail, burst, sheet } from "../core.js";
 import { applyAccountPrefs, stopPrefSync } from "../core/prefsync.js";
 import { formKit, busy } from "../core/forms.js";
 import { apply as applyFx } from "../fx/state.js";
@@ -14,6 +14,8 @@ import { isNative } from "../core/native.js";
 export const app = document.getElementById("app");
 
 import { stopCats } from "../fx/index.js";
+import { api, post } from "../application/remote.js";
+import { devicePrefs, sessionPrefs } from "../application/prefs.js";
 
 // ── boot ───────────────────────────────────────────────────────────────────
 export async function boot() {
@@ -49,7 +51,7 @@ export async function refreshMe() {
 function applyPrefs(changed) {
   if (!changed.length) return;
   if (changed.includes("meowfee.lang")) {
-    try { if (sessionStorage.getItem("meowfee.langReload") !== localStorage.getItem("meowfee.lang")) { sessionStorage.setItem("meowfee.langReload", localStorage.getItem("meowfee.lang") || "en"); location.reload(); return; } } catch {}
+    try { if (sessionPrefs.getItem("meowfee.langReload") !== devicePrefs.getItem("meowfee.lang")) { sessionPrefs.setItem("meowfee.langReload", devicePrefs.getItem("meowfee.lang") || "en"); location.reload(); return; } } catch {}
   }
   if (changed.includes("meowfee.theme")) themeSet({});
   if (changed.includes("meowfee.fx")) applyFx();

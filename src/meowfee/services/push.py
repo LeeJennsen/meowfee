@@ -197,7 +197,7 @@ async def notify_alarm(ctx: Ctx, user: User, item_id: int, label: str, at: str, 
         "title": f"⏰ {label}",
         "body": f"{at} · {note}" if note else f"{at} · tap to stop",
         "tag": f"alarm-{item_id}",
-        "url": "/#/plans/calendar/alarms",
+        "url": "/#/life/calendar/alarms",
         "alarm": item_id,
     }
     targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
@@ -213,7 +213,7 @@ async def notify_alarm_soon(ctx: Ctx, user: User, item_id: int, label: str, at: 
         "title": f"🌅 {label} in {minutes} min",
         "body": f"Rings at {at}",
         "tag": f"alarm-pre-{item_id}",
-        "url": "/#/plans/calendar/alarms",
+        "url": "/#/life/calendar/alarms",
     }
     targets = [(s.endpoint, s.p256dh, s.auth) for s in subs]
     asyncio.get_running_loop().create_task(_deliver(ctx, targets, payload, urgency="normal", ttl=900))
@@ -235,7 +235,7 @@ async def notify_medicine(ctx: Ctx, user: User, item_id: int, med: dict[str, Any
         "title": f"{med.get('emoji') or '💊'} {med.get('name') or 'Medicine'} · {slot}",
         "body": body or "Time for your medicine",
         "tag": f"med-{item_id}",
-        "url": "/#/wellbeing/health",
+        "url": "/#/life/health",
         "medicine": item_id,
         "slot": slot,
     }

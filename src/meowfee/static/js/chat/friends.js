@@ -6,12 +6,26 @@
 //   #/friends/requests   requests you got and sent
 //   #/friends/add        add a friend, and how friends see you
 // and the chat itself: friendChat() for #/chat/f/<id>
-import { h, bus, store, toast, fail, patch, sheet } from "../core.js";
+import { h, bus, store, toast, fail, sheet } from "../core.js";
 import { pickImage, uploadPicture } from "../app/layout.js";
 import { card, list, button, glyph, segmented, empty } from "../ui/kit.js";
-import { S, sapi, post, loadMe, setUnread, refreshUnread, personRow, personSheet, handle, avatar, chatHref, dmHref, presenceLine } from "../community/shared.js";
+import {
+  S,
+  sapi,
+  post,
+  loadMe,
+  setUnread,
+  refreshUnread,
+  personRow,
+  personSheet,
+  handle,
+  avatar,
+  dmHref,
+  presenceLine,
+} from "../community/shared.js";
 import { conversation, newGroup } from "../community/chat.js";
 import { pinChat } from "./pane.js";
+import { patch } from "../application/remote.js";
 
 /** A chat with a friend (or a group), pinned to the screen like the partner chat. */
 export async function friendChat(view, id, split = false) {
@@ -19,7 +33,7 @@ export async function friendChat(view, id, split = false) {
   view.append(box);
   const hook = {};
   const pin = pinChat({ split, el: box, onResize: () => hook.resized?.() });
-  const stop = await conversation(box, id, (t) => { const el = document.querySelector(".topbar .title"); if (el && box.isConnected) el.textContent = t; }, { fit: () => pin.fit(), hook });
+  const stop = await conversation(box, id, (t) => { const el = document.querySelector(".appbar .title"); if (el && box.isConnected) el.textContent = t; }, { fit: () => pin.fit(), hook });
   return () => { pin.stop(); stop?.(); };
 }
 

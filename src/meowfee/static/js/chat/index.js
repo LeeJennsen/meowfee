@@ -3,7 +3,24 @@
 // GIFs, stickers (packs, text, your own), effects, polls, events, checklists,
 // view once, pins, stars, reminders, disappearing messages, link previews,
 // formatting, drafts, quick replies, multi-select, offline outbox and send later.
-import { h, clear, api, post, patch, store, bus, send, toast, fail, sheet, confirmBox, timeOf, dateLabel, tsDay, ago, initial, backLayer, pageScope, isAbort, lazy, backend, CREDENTIALS } from "../core.js";
+import {
+  h,
+  clear,
+  store,
+  bus,
+  toast,
+  fail,
+  sheet,
+  confirmBox,
+  timeOf,
+  dateLabel,
+  tsDay,
+  ago,
+  backLayer,
+  pageScope,
+  isAbort,
+  lazy,
+} from "../core.js";
 import { currentRoute, updateBadge, rerender } from "../app.js";
 import { inbox } from "./inbox.js";
 import { pinChat, wide, backToChats } from "./pane.js";
@@ -16,7 +33,7 @@ import { useEmoji, emojiPicker } from "./emoji.js";
 import { queue, pending, onOutbox, retry, discard, confirm, newId } from "./outbox.js";
 import { chatInfo, WALLPAPERS } from "./info.js";
 import { startCall, canShareScreen } from "./calls.js";
-import { plainIcon } from "../app/icons.js";
+import { plainIcon } from "../ui/primitives/icons.js";
 import { avatarFill } from "../app/layout.js";
 import { tapProfile } from "../app/profile.js";
 import { playLink } from "../app/mediadock.js";
@@ -34,6 +51,9 @@ import { SEND_SVG, MIC_SVG, svgBtn, attachSheet, effectsSheet, mediaSendSheet, r
 import { play } from "../fx/sound.js";
 import { single } from "../app/solo.js";
 import { T, notesMode, threadQs, inThread } from "./thread.js";
+import { api, patch, post, sendLive as send } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
+import { blob } from "../application/remote.js";
 
 const DEFAULT_QUICK = ["❤️", "😂", "😮", "😢", "🙏", "👍"];
 const DRAFT = "meowfee.chat.draft";
@@ -215,7 +235,7 @@ async function renderChat(view, split = false) {
     const meta = m.meta || {}, src = meta.file ? `/media/${meta.file}` : null;
     const ratio = meta.w && meta.h ? `${meta.w} / ${meta.h}` : null;
     switch (m.kind) {
-      case "unsent": return h("span.deleted", "🚫 This message was deleted");
+      case "unsent": return h("span.deleted", "This message was deleted");
       case "photo":
       case "video": {
         if (meta.once) return onceBlock(m);
@@ -238,7 +258,7 @@ async function renderChat(view, split = false) {
         if (meta.once) return onceBlock(m);
         return [voicePlayer(m, { mine: mineMsg(m), getSrc: async () => src, onEnded: () => playNextVoice(m.id),
           onPlayed: () => !meta.played && patch(`/api/messages/${m.id}`, { played: true }).catch(() => {}) }),
-        mineMsg(m) && meta.played ? h("small.played", "🎧 Listened") : null];
+        mineMsg(m) && meta.played ? h("small.played", "Listened") : null];
       case "file":
         return h("a.file-card", { href: src, download: meta.name || "", target: "_blank", rel: "noopener" },
           h("span.fi", fileIcon(meta.mime, meta.name)), h("div.grow", h("b", meta.name || "Document"), h("small", `${fileSize(meta.size)} · ${(meta.name || "").split(".").pop().toUpperCase()}`)), h("span.dl", "⬇"));
@@ -288,9 +308,7 @@ async function renderChat(view, split = false) {
     return h("button.once", { onclick: async (e) => {
       e.stopPropagation();
       try {
-        const r = await fetch(backend(`/media/${meta.file}`), { credentials: CREDENTIALS });
-        if (!r.ok) throw new Error(r.status === 410 ? "Already opened" : "Couldn't open it");
-        const url = URL.createObjectURL(await r.blob());
+        const url = URL.createObjectURL(await blob(`/media/${meta.file}`));
         if (m.kind === "voice") {
           sheet("Voice message · view once", () => h("div.stack", voicePlayer({ ...m, meta: { ...meta, once: false } }, { mine: true, getSrc: async () => url }),
             h("small.muted", "This can be played once. It disappears when you close this.")), { onClose: () => URL.revokeObjectURL(url) });
@@ -343,8 +361,8 @@ async function renderChat(view, split = false) {
     if (S.selecting?.has(m.id)) cls.push("selected");
     if (S.flash?.id === m.id && Date.now() < S.flash.until) cls.push("flash");
     const el = h("div." + cls.join("."), { "data-id": m.id, tabindex: 0 },
-      meta.forwarded ? h("small.fwd", "↪ Forwarded") : null,
-      meta.scheduled ? h("small.fwd", "🕓 Scheduled") : null,
+      meta.forwarded ? h("small.fwd", "Forwarded") : null,
+      meta.scheduled ? h("small.fwd", "Scheduled") : null,
       meta.reply_to ? h("button.reply", { onclick: (e) => { e.stopPropagation(); jump(meta.reply_to.id); } },
         h("b", nameOf(meta.reply_to.user_id)), h("span", plain(meta.reply_to.body) || LABEL[meta.reply_to.kind] || "")) : null,
       content(m), metaLine(m), reactsLine(m),
@@ -599,7 +617,7 @@ async function renderChat(view, split = false) {
     S.editing = m; S.reply = null;
     replyBar.classList.toggle("hidden", !m);
     if (m) {
-      replyBar.replaceChildren(h("div.grow", h("b", "✏️ Editing"), h("span", m.body.slice(0, 90))), h("button.icon-btn", { "aria-label": "Cancel edit", onclick: () => { setEdit(null); input.value = ""; paintComposer(); } }, "✕"));
+      replyBar.replaceChildren(h("div.grow", h("b", "Editing"), h("span", m.body.slice(0, 90))), h("button.icon-btn", { "aria-label": "Cancel edit", onclick: () => { setEdit(null); input.value = ""; paintComposer(); } }, "✕"));
       input.value = m.body; input.focus(); paintComposer();
     }
   }
@@ -632,13 +650,13 @@ async function renderChat(view, split = false) {
     suggest.classList.toggle("hidden", !hits.length);
     suggest.replaceChildren(...hits.map(([k, t]) => h("button", { role: "option", onclick: () => { input.value = t; input.focus(); paintComposer(); } }, h("b", `/${k}`), h("span", t))));
   }
-  input.value = (() => { try { return localStorage.getItem(DRAFT) || ""; } catch { return ""; } })();
+  input.value = (() => { try { return devicePrefs.getItem(DRAFT) || ""; } catch { return ""; } })();
   let lastTyping = 0, previewTimer = null;
   input.addEventListener("input", () => {
     const qr = input.value.match(/^\/(\S+) $/);
     if (qr) { const hit = quickReplies().find(([k]) => k === qr[1].toLowerCase()); if (hit) input.value = hit[1]; }
     paintComposer();
-    try { localStorage.setItem(DRAFT, input.value); } catch {}
+    try { devicePrefs.setItem(DRAFT, input.value); } catch {}
     if (!notesMode() && Date.now() - lastTyping > 2500 && input.value) { lastTyping = Date.now(); send({ t: "typing", what: "text" }); }
     clearTimeout(previewTimer);
     previewTimer = setTimeout(loadPreview, 700);
@@ -696,7 +714,7 @@ async function renderChat(view, split = false) {
       S.preview = null; S.previewUrl = null; previewBar.classList.add("hidden");
       sendMsg({ kind: "text", body, meta });
     }
-    try { localStorage.removeItem(DRAFT); } catch {}
+    try { devicePrefs.removeItem(DRAFT); } catch {}
     paintComposer(); draw(); msgs.scrollTop = msgs.scrollHeight;
   }
   sendBtn.addEventListener("click", sendText);
@@ -721,7 +739,7 @@ async function renderChat(view, split = false) {
         h("button.btn.block", { onclick: async () => {
           try {
             await post("/api/chat/scheduled", { body: t.value, send_at: new Date(when.value).getTime() / 1000, note: notesMode() });
-            if (t.value.trim() === body) { input.value = ""; paintComposer(); try { localStorage.removeItem(DRAFT); } catch {} }
+            if (t.value.trim() === body) { input.value = ""; paintComposer(); try { devicePrefs.removeItem(DRAFT); } catch {} }
             toast(`Scheduled for ${new Date(when.value).toLocaleString()}`); close();
           } catch (e) { fail(e); }
         } }, "Schedule"));

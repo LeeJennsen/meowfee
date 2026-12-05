@@ -2,13 +2,14 @@
 // and your notes pinned on top, then message requests, then your friend chats and
 // groups, newest first. On a phone it's its own screen (tap a chat to open it, ‹ to
 // come back); on a computer it stays on the left of the open chat.
-import { h, api, bus, store, fail, ago } from "../core.js";
+import { h, bus, store, fail, ago } from "../core.js";
 import { avatarFill } from "../app/layout.js";
 import { single } from "../app/solo.js";
 import { button, glyph } from "../ui/kit.js";
 import { sapi, loadMe, avatar, S as SS } from "../community/shared.js";
 import { newChat, newGroup } from "../community/chat.js";
 import { plain, callIcon, callText } from "./format.js";
+import { api } from "../application/remote.js";
 
 const LABEL = { photo: "📷 Photo", video: "🎥 Video", voice: "🎤 Voice message", file: "📄 Document", poll: "📊 Poll", location: "📍 Location", gif: "GIF", sticker: "Sticker", event: "📅 Event", checklist: "📝 List", post: "↗ Shared a post" };
 const mine = (uid) => uid === store.me?.id;

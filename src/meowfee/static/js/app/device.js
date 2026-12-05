@@ -1,29 +1,32 @@
 // app/device
-import { $, post, store, bus, send, toast, fail, burst, notify, applyRemoteItem } from "../core.js";
+import { $, store, bus, toast, fail, burst, notify, applyRemoteItem } from "../core.js";
+import { sendLive as send } from "../application/remote.js";
 import { refreshMe } from "./session.js";
 import { play } from "../fx/sound.js";
+import { post } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 // ── device status: battery, app state, activity, location ──────────────────
 export let geoWatch = null, battery = null, lastGeoSent = 0, heartbeat = null, deviceOn = false;
 export const statusKey = "meowfee.status";
-export function myStatus() { try { return JSON.parse(localStorage.getItem(statusKey) || "null"); } catch { return null; } }
+export function myStatus() { try { return JSON.parse(devicePrefs.getItem(statusKey) || "null"); } catch { return null; } }
 export function setStatus(st) {
-  try { st ? localStorage.setItem(statusKey, JSON.stringify(st)) : localStorage.removeItem(statusKey); } catch {}
+  try { st ? devicePrefs.setItem(statusKey, JSON.stringify(st)) : devicePrefs.removeItem(statusKey); } catch {}
   pushState();
 }
 // Activity set automatically by the app (workout timer, sleep mode). Wins over a manual status while on.
 export function setAutoActivity(a) {
-  try { a ? localStorage.setItem("meowfee.auto", JSON.stringify(a)) : localStorage.removeItem("meowfee.auto"); } catch {}
+  try { a ? devicePrefs.setItem("meowfee.auto", JSON.stringify(a)) : devicePrefs.removeItem("meowfee.auto"); } catch {}
   pushState();
 }
-export function autoActivity() { try { return JSON.parse(localStorage.getItem("meowfee.auto") || "null"); } catch { return null; } }
+export function autoActivity() { try { return JSON.parse(devicePrefs.getItem("meowfee.auto") || "null"); } catch { return null; } }
 
 export function pushState(extra = {}) {
   const st = myStatus();
   const msg = {
     t: "state",
     app_state: document.visibilityState === "visible" ? "active" : "background",
-    screen: document.querySelector(".topbar .title")?.textContent || "",
+    screen: document.querySelector(".appbar .title")?.textContent || "",
     activity: autoActivity() || (st && (!st.until || st.until > Date.now() / 1000) ? st : null),
     ...extra,
   };
@@ -63,7 +66,7 @@ function metres(a, b) {
 }
 export function syncGeo() {
   // Send your position while anyone may see it: your partner, your friends, or a live share.
-  let liveShare = 0; try { liveShare = Number(localStorage.getItem("meowfee.liveshare.until")) || 0; } catch {}
+  let liveShare = 0; try { liveShare = Number(devicePrefs.getItem("meowfee.liveshare.until")) || 0; } catch {}
   const want = (store.sharing?.location || store.sharing?.friends_location || liveShare > Date.now() / 1000) && !(store.sharing?.paused_until > Date.now() / 1000);
   if (want && geoWatch == null && navigator.geolocation) {
     geoWatch = navigator.geolocation.watchPosition((pos) => {
@@ -117,7 +120,7 @@ bus.on("ws:msg", ({ msg }) => {
   } else if (msg.kind === "system") {
     toast(msg.body);
     notify("Meowfee", msg.body);
-  } else if (localStorage.getItem("meowfee.push") !== "1") {
+  } else if (devicePrefs.getItem("meowfee.push") !== "1") {
     // With push on, the service worker shows the notification; don't show two.
     const label = { photo: "📷 Photo", video: "🎥 Video", voice: "🎤 Voice message", file: "📄 Document", poll: "📊 Poll", location: "📍 Location" }[msg.kind];
     notify(store.partner?.display_name || "Meowfee", msg.meta?.once ? "New message" : label || msg.body);

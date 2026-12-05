@@ -1,12 +1,13 @@
 // community/stories — today's stories (rings at the top of the hub, a full-screen viewer,
 // adding one with who can see it) and highlights: stories you keep on your profile after
 // their 24 hours, picked from your story archive.
-import { h, api, toast, fail, sheet, confirmBox } from "../core.js";
+import { h, toast, fail, sheet, confirmBox } from "../core.js";
 import { list, button, segmented, glyph, choose } from "../ui/kit.js";
 import { cameraCapture } from "../ui/camera.js";
 import { likersSheet } from "./posts.js";
 import { backLayer } from "../core/back.js";
 import { S, sapi, post, del, patchSocial, avatar, nameOf, profileUrl, when, pickFile, upload } from "./shared.js";
+import { api } from "../application/remote.js";
 
 // ── stories ──
 /** The row of story rings at the top of the feed (yours first, with a + to add one). */

@@ -8,10 +8,11 @@ import { scoreBoard, saveScore } from "./scores.js";
 import * as SD from "./logic/sudoku.js";
 import * as G from "./logic/g2048.js";
 import * as MS from "./logic/mines.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const LV = [["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]];
 const clock = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
+const remember = (k, v) => { try { if (v === undefined) return devicePrefs.getItem(k); devicePrefs.setItem(k, v); } catch {} return null; };
 const levelChips = (value, onPick) => h("div.chips.pz-levels", { role: "radiogroup", "aria-label": "Level" },
   LV.map(([v, l]) => h("button.chip" + (v === value ? ".on" : ""), { type: "button", role: "radio", "aria-checked": String(v === value), onclick: () => onPick(v) }, l)));
 const head = (def, extra) => h("div.pz-head", extra, h("button.btn.small.ghost", { type: "button", onclick: () => rules(def) }, glyph("faq"), "How to play"));

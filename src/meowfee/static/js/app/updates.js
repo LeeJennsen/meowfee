@@ -2,14 +2,17 @@
 // fixes and what's planned. Everyone reads them (a badge shows new ones, and a new one
 // gets a short note when you open the app); admins add, edit, pin and delete them.
 // Also counts which parts of the app you open (numbers only) for the admin dashboard.
-import { h, api, post, patch, del, toast, fail, sheet, confirmBox, store, backend, CREDENTIALS } from "../core.js";
+import { h, toast, fail, sheet, confirmBox, store } from "../core.js";
+import { services } from "../application/services.js";
 import { segmented, empty, button } from "../ui/kit.js";
+import { api, del, patch, post } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const SEEN = "meowfee.updates.seen";
 export const KIND = { feature: ["✨", "New"], update: ["🔧", "Improved"], fix: ["🐞", "Fixed"], plan: ["🗺️", "Coming"], notice: ["📣", "Notice"] };
 let items = null;
-const seenAt = () => Number(localStorage.getItem(SEEN) || 0);
-const markSeen = () => { const top = Math.max(0, ...(items || []).map((x) => x.at)); try { localStorage.setItem(SEEN, String(top)); } catch {} paintBadge(); };
+const seenAt = () => Number(devicePrefs.getItem(SEEN) || 0);
+const markSeen = () => { const top = Math.max(0, ...(items || []).map((x) => x.at)); try { devicePrefs.setItem(SEEN, String(top)); } catch {} paintBadge(); };
 const unseen = () => (items || []).filter((x) => x.at > seenAt()).length;
 
 export function paintBadge() {
@@ -22,7 +25,7 @@ async function load() { items = (await api("/api/announcements", { quiet: true }
 /** On start: fetch, show the badge, and mention the newest one you haven't seen. */
 export async function initAnnouncements() {
   try { await load(); } catch { return; }
-  const first = !localStorage.getItem(SEEN);
+  const first = !devicePrefs.getItem(SEEN);
   if (first) { markSeen(); return; }   // a new device: don't toast the whole history
   paintBadge();
   const fresh = items.filter((x) => x.at > seenAt() && x.kind !== "plan").sort((a, b) => b.at - a.at)[0];
@@ -52,7 +55,7 @@ async function renderUpdates(view) {
 function post_(x, before, admin, draw) {
   const [emoji, label] = KIND[x.kind] || KIND.notice;
   return h("article.card.update" + (x.pinned ? ".pinned" : "") + (x.at > before ? ".fresh" : ""),
-    h("div.update-top", h("span.update-kind.k-" + x.kind, emoji, " ", label), x.pinned ? h("span.update-pin", "📌 Pinned") : null, x.at > before ? h("span.update-new", "NEW") : null,
+    h("div.update-top", h("span.update-kind.k-" + x.kind, emoji, " ", label), x.pinned ? h("span.update-pin", "Pinned") : null, x.at > before ? h("span.update-new", "NEW") : null,
       h("span.grow"), h("small.muted", new Date(x.at * 1000).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })),
       admin ? h("button.icon-btn", { type: "button", "aria-label": "Edit", onclick: () => editor(x, draw) }, "✎") : null),
     h("h3.no-i18n", x.title), x.body ? h("p.update-body.no-i18n", x.body) : null);
@@ -87,6 +90,6 @@ export function countArea(key) {
 export function flushUsage() {
   const areas = counts; counts = {};
   if (!Object.keys(areas).length || !store.me) return;
-  fetch(backend("/api/usage"), { method: "POST", keepalive: true, credentials: CREDENTIALS, headers: { "content-type": "application/json", "x-meowfee": "1" }, body: JSON.stringify({ areas }) }).catch(() => {});
+  services.remote.beacon("/api/usage", { areas });   // survives the page closing
 }
 addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushUsage(); });

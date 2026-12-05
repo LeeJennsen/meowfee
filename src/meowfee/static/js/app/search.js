@@ -1,10 +1,11 @@
 // app/search — one box that finds anything: tools, plans, notes, messages.
-import { h, api, sheet, ago, tsDay, dateLabel, nameOf } from "../core.js";
-import { toolIcon } from "./icons.js";
-import { TOOLS, toolHref } from "../life.js";
+import { h, sheet, ago, tsDay, dateLabel, nameOf } from "../core.js";
+import { toolIcon } from "../ui/primitives/icons.js";
+import { TOOLS, toolHref } from "../life/index.js";
 import { metaOf, titleOf } from "./kinds.js";
-import { calc, fmt } from "../life/calcmath.js";
+import { calc, fmt } from "../application/tools/calculator.js";
 import { toolPath } from "./sections.js";
+import { api } from "../application/remote.js";
 
 // Quick sums right in the search box ("12*7.5", "(250+90)/3", "15% of 80" is for Solve):
 // the answer shows on top, with the full solver one tap away.
@@ -73,7 +74,7 @@ function render(r, tools, q, go) {
           h("small", x.match && x.match !== titleOf(x) ? highlight(x.match, q) : `${nameOf(x.user_id)} · ${dateLabel(x.date || x.day || tsDay(x.created_at))}`)))))));
   }
   if (r.messages.length) {
-    sections.push(h("section", h("h3", "💬 Messages"), h("ul.list", r.messages.map((m) =>
+    sections.push(h("section", h("h3", "Messages"), h("ul.list", r.messages.map((m) =>
       h("li.hit", { onclick: () => go(m.meta?.note ? "#/chat/notes" : "#/chat/partner") },
         h("div.grow", h("b", nameOf(m.user_id)), h("small", ` · ${ago(m.created_at)}`), h("br"), h("small", highlight(m.body, q))))))));
   }

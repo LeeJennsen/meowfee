@@ -7,12 +7,13 @@
 // If the server has Claude set up, "Ask Claude" also suggests the animal, breed and
 // markings: only then is a smaller copy of the photo sent. The photo itself is not
 // kept, unless you choose to keep it as your pet's portrait.
-import { h, api, toast, fail, sheet, store, bus } from "../core.js";
+import { h, toast, fail, sheet, store, bus } from "../core.js";
 import { SPECIES, petSVG, makeCoat } from "../fx/pets.js";
 import { upgrade3D } from "../fx/pet3d.js";
 import { compressImage } from "../chat/media.js";
 import { uploadPicture } from "../app/layout.js";
 import { ownedCount, petCall } from "./state.js";
+import { api } from "../application/remote.js";
 
 const SIDE = 160;
 
@@ -142,8 +143,8 @@ export function photoMaker({ species, name, onSaved }) {
     const intro = h("div.stack",
       h("p.muted", h("small", "A clear photo with your pet in the middle works best. It's read on this phone: nothing is uploaded unless you ask Claude or keep it as a portrait.")),
       h("div.grid2",
-        h("button.btn", { type: "button", onclick: () => take.click() }, "📷 Take a photo"),
-        h("button.btn.ghost", { type: "button", onclick: () => pickF.click() }, "🖼️ Choose a photo")));
+        h("button.btn", { type: "button", onclick: () => take.click() }, "Take a photo"),
+        h("button.btn.ghost", { type: "button", onclick: () => pickF.click() }, "Choose a photo")));
     for (const inp of [take, pickF]) inp.addEventListener("change", () => { const f = inp.files?.[0]; inp.value = ""; if (f) load(f); });
     let aiOn = null;
     api("/api/vision").then((r) => { aiOn = !!r.enabled; if (st.coat) draw(); }).catch(() => { aiOn = false; });
@@ -195,7 +196,7 @@ export function photoMaker({ species, name, onSaved }) {
         ? h("div.card.pp-ai", st.ai
           ? h("small", h("b", "Claude's guess: "), [SPECIES[st.ai.species]?.name || "an animal", st.ai.breed, st.ai.markings].filter(Boolean).join(" · "))
           : [h("small.muted", "Not sure? Claude can suggest the animal, breed and markings. A smaller copy of this photo is sent for that, and not kept."),
-            h("button.btn.small.ghost", { type: "button", onclick: (e) => askClaude(e.currentTarget) }, "✨ Ask Claude")])
+            h("button.btn.small.ghost", { type: "button", onclick: (e) => askClaude(e.currentTarget) }, "Ask Claude")])
         : h("small.muted", "AI suggestions aren't set up on this server: the colours above were worked out on your phone.");
       body.replaceChildren(
         h("div.pp-row", thumb, preview),

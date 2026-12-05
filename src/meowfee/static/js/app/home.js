@@ -1,37 +1,19 @@
 // app/home — your day at a glance (and your person's, when you have one).
-import { toolIcon } from "./icons.js";
-import {
-  h,
-  fill,
-  store,
-  bus,
-  toast,
-  fail,
-  sheet,
-  formSheet,
-  ago,
-  initial,
-  loadItems,
-  addItem,
-  saveItem,
-  dayKey,
-  fromKey,
-  daysBetween,
-  money,
-  tsDay,
-} from "../core.js";
+import { toolIcon, icon } from "../ui/primitives/icons.js";
+import { h, fill, store, bus, toast, fail, sheet, formSheet, ago, dayKey, fromKey, daysBetween, money, tsDay } from "../core.js";
 import { NUDGES, STATUSES, MOODS, DAILY_QUESTIONS, DATE_IDEAS } from "../data.js";
 import { startsOn } from "../life/calendar.js";
 import { nextCountdownDate } from "../life/countdowns.js";
 import { miniMap, updateMiniMap, distanceKm } from "../map.js";
 import { pinnedApps } from "../life/apps.js";
 import { partnerCycleCard } from "../life/period.js";
-import { topTools, todayCalories, monthSpend, toolHref } from "../life.js";
+import { topTools, toolHref } from "../life/index.js";
+import { todayCalories } from "../life/food.js";
+import { monthSpend } from "../life/budget.js";
 import { single, us, inviteHidden, hideInvite, forMe } from "./solo.js";
 import { rerender } from "./router.js";
 import { avatarFill } from "./layout.js";
 import { tapProfile } from "./profile.js";
-import { mountCafe } from "../fx/index.js";
 import { myStatus, sendNudge, setStatus } from "./device.js";
 import { recentActivity, activityRow, openActivity } from "./activity.js";
 import { petCard } from "../pet/index.js";
@@ -40,10 +22,14 @@ import { weatherWidget } from "../life/daily.js";
 import { factOfTheDay } from "../life/facts.js";
 import { newsSummary } from "../life/news.js";
 import { toolPath } from "./sections.js";
+import { addItem, loadItems, saveItem } from "../ui/items.js";
+import { devicePrefs } from "../application/prefs.js";
+import { services } from "../application/services.js";
+import { skeleton } from "../ui/primitives/states.js";
 
 // Sections people can hide from Home (Settings → Home screen). Saved to the account.
 export const HOME_SECTIONS = [
-  ["partner", "Partner card"], ["pet", "Your pet"], ["log", "Daily Log"], ["weather", "Weather & outfit"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
+  ["briefing", "Today's briefing"], ["partner", "Partner card"], ["pet", "Your pet"], ["log", "Daily Log"], ["weather", "Weather & outfit"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
   ["question", "Today's question"], ["upcoming", "Coming up"], ["numbers", "Your day in numbers"], ["fact", "Fun fact"], ["headlines", "News headlines"], ["tools", "Tool shortcuts"], ["idea", "Date idea"],
 ];
 // Cards that start hidden (switch them on in Settings → Appearance → Today screen).
@@ -59,27 +45,26 @@ export function homeSections() {
 const HIDE_KEY = "meowfee.home.hidden";
 export function homeHidden() {
   let v = null;
-  try { v = JSON.parse(localStorage.getItem(HIDE_KEY)); } catch {}
+  try { v = JSON.parse(devicePrefs.getItem(HIDE_KEY)); } catch {}
   // once per device: cards new in the Today layout that start hidden join the hidden list
   // (kept with your other choices, so switching one on sticks)
   try {
-    if (!localStorage.getItem("meowfee.home.v2")) {
+    if (!devicePrefs.getItem("meowfee.home.v2")) {
       const list = Array.isArray(v) ? v : [];
       const add = OFF_AT_FIRST.filter((k) => !list.includes(k));
-      localStorage.setItem("meowfee.home.v2", "1");
-      if (add.length) { v = [...list, ...add]; localStorage.setItem(HIDE_KEY, JSON.stringify(v)); }
+      devicePrefs.setItem("meowfee.home.v2", "1");
+      if (add.length) { v = [...list, ...add]; devicePrefs.setItem(HIDE_KEY, JSON.stringify(v)); }
     }
     // once: News headlines started hidden before; they're on by default now (you can still hide them)
-    if (!localStorage.getItem("meowfee.home.v3")) {
-      localStorage.setItem("meowfee.home.v3", "1");
-      if (Array.isArray(v) && v.includes("headlines")) { v = v.filter((k) => k !== "headlines"); localStorage.setItem(HIDE_KEY, JSON.stringify(v)); }
+    if (!devicePrefs.getItem("meowfee.home.v3")) {
+      devicePrefs.setItem("meowfee.home.v3", "1");
+      if (Array.isArray(v) && v.includes("headlines")) { v = v.filter((k) => k !== "headlines"); devicePrefs.setItem(HIDE_KEY, JSON.stringify(v)); }
     }
   } catch {}
   return Array.isArray(v) ? v : [...OFF_AT_FIRST];
 }
-export function setHomeHidden(list) { try { localStorage.setItem(HIDE_KEY, JSON.stringify(list)); } catch {} }
+export function setHomeHidden(list) { try { devicePrefs.setItem(HIDE_KEY, JSON.stringify(list)); } catch {} }
 
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 export function battIcon(b) {
@@ -115,24 +100,12 @@ function daysInfo() {
   return { days, next, milestone, label: c.anniversary ? "days together" : days === 1 ? "day on Meowfee" : "days on Meowfee" };
 }
 
-// Built once per visit to Home and kept across refreshes, so the 3D scene isn't rebuilt.
-function cafeHero() {
+// The top of Today: a quiet greeting and your days together (or on Meowfee).
+function todayHeader() {
   const info = daysInfo();
-  const n = h("span.n", reducedMotion() ? String(info.days) : "0");
-  const el = h("section.cafe", { "aria-label": `${info.days} ${info.label}` },
-    h("span.cafe-hint", "Drag to spin, tap a heart, tap the cup to say hi"),
-    h("a.cafe-days", { href: "#/plans/memories", title: us("Open our story", "Open my story") }, n, h("span.l", info.label)));
-  if (!reducedMotion()) {
-    const start = performance.now() + 300, dur = 1200;
-    const tick = (t) => {
-      const p = Math.min(1, Math.max(0, (t - start) / dur));
-      n.textContent = String(Math.round(info.days * (1 - (1 - p) ** 3)));
-      if (p < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
-  const unmount = mountCafe(el);
-  return { el, unmount };
+  return { el: h("header.today-head",
+    h("h1", greeting()),
+    h("a.today-days", { href: "#/life/memories", title: us("Open our story", "Open my story") }, h("b.num", String(info.days)), ` ${info.label}`)) };
 }
 
 function greeting() {
@@ -146,12 +119,12 @@ function pair() {
     store.partner ? tapProfile(h("span.avatar.sm.you", avatarFill(store.partner)), "partner") : null);
 }
 function cafeSub() {
-  if (single()) return h("p.cafe-sub", pair(), greeting());
+  if (single()) return null;
   const { days, next, milestone } = daysInfo();
   const where = distanceText(distanceNow());
   return h("p.cafe-sub", pair(),
-    where === "Together" ? "You're together right now 💕 " : where ? `${where}. ` : "",
-    next === 0 ? "Happy anniversary! 🎉" : next != null ? `Anniversary in ${next} days` : "Add your anniversary in Settings",
+    where === "Together" ? "You're together right now. " : where ? `${where}. ` : "",
+    next === 0 ? "Happy anniversary!" : next != null ? `Anniversary in ${next} days` : "Add your anniversary in Settings",
     milestone && next != null ? `, day ${milestone} in ${milestone - days}.` : ".");
 }
 
@@ -167,7 +140,7 @@ function cycleSlot() {
 export function linkCard(after = () => {}) {
   if (inviteHidden()) return null;
   return h("section.card.link-card",
-    h("div.row", h("div.avatar", "💌"),
+    h("div.row", h("div.avatar.share-ic", icon("letters")),
       h("div.grow", h("b", "Share Meowfee with someone?"), h("br"),
         h("small.muted", "Optional. Link your partner to chat, plan and play together."))),
     h("div.row.end",
@@ -227,12 +200,12 @@ function dateBox(key) {
 function headlines() {
   const line = h("p", h("small.muted", "Loading the news…"));
   newsSummary().then((t) => { line.textContent = t || "No headlines right now."; }).catch(() => { line.textContent = "No headlines right now."; });
-  return h("a.card.news-widget", { href: toolPath("news") }, h("small.muted", "📰 News"), line);
+  return h("a.card.news-widget", { href: toolPath("news") }, h("small.muted", "News"), line);
 }
 
 export async function renderHome(view) {
-  const hero = cafeHero();
-  let petBox = null, logBox = null, wxBox = null, newsBox = null;   // built once, keep themselves up to date
+  const hero = todayHeader();
+  let petBox = null, logBox = null, wxBox = null, newsBox = null, briefBox = null;   // built once, keep themselves up to date
   const draw = async () => {
     const today = dayKey();
     let moods = [], answers = [], events = [], countdowns = [];
@@ -259,10 +232,11 @@ export async function renderHome(view) {
       hero.el,
       cafeSub(),
       pinnedApps(),
+      show("briefing") ? (briefBox ||= briefingSlot()) : null,
       show("partner") ? (store.partner ? partnerCard() : linkCard(draw)) : null,
       store.partner ? cycleSlot() : null,
       show("pet") ? (petBox ||= petCard()) : null,
-      show("log") ? [h("div.row.between", h("h2.section-title", "Daily Log"), h("a.btn.small.ghost", { href: "#/wellbeing/log" }, "History")), (logBox ||= dailyLog(today, { compact: true }))] : null,
+      show("log") ? [h("div.row.between", h("h2.section-title", "Daily Log"), h("a.btn.small.ghost", { href: "#/life/log" }, "History")), (logBox ||= dailyLog(today, { compact: true }))] : null,
 
       show("weather") ? (wxBox ||= weatherWidget()) : null,
 
@@ -307,7 +281,7 @@ export async function renderHome(view) {
       show("numbers") ? await todayCard() : null,
 
       // Shortcuts to your own tools only (the full list is one tap away in Life).
-      show("fact") ? (() => { const f = factOfTheDay(); return f ? h("a.card.fact-widget", { href: toolPath("facts") }, h("small.muted", "💡 Fun fact"), h("p", f.text)) : null; })() : null,
+      show("fact") ? (() => { const f = factOfTheDay(); return f ? h("a.card.fact-widget", { href: toolPath("facts") }, h("small.muted", "Fun fact"), h("p", f.text)) : null; })() : null,
       show("headlines") ? (newsBox ||= headlines()) : null,
 
       show("tools") ? [h("div.row.between", h("h2.section-title", "Your tools"), h("a.btn.small.ghost", { href: "#/tools" }, "All tools")),
@@ -326,7 +300,35 @@ export async function renderHome(view) {
   const offs = [bus.on("live", refreshPartner), bus.on("mylocation", refreshPartner),
     bus.on("items", ({ kind }) => { if (["mood", "answer", "event", "countdown", "food", "expense", "exercise", "sleep"].includes(kind)) draw(); }),
     bus.on("profile", draw), bus.on("activity", () => { if (!homeHidden().includes("news")) draw(); })];
-  return () => { offs.forEach((o) => o()); hero.unmount.then((f) => f?.()); };
+  return () => offs.forEach((o) => o());
+}
+
+// The briefing's place on Today: a skeleton of its shape at once (Today never waits for it),
+// filled when Finance's numbers are in, and refreshed when money, habits or alarms change.
+function briefingSlot() {
+  const box = h("div.briefing-slot", h("h2.section-title", "Today's briefing"), skeleton({ lines: 3 }));
+  const fill = () => briefingCard().then((parts) => { if (parts) box.replaceChildren(...parts); else box.replaceChildren(); });
+  fill();
+  bus.on("items", ({ kind }) => { if (["habit", "alarm", "recurring", "budget", "expense", "account"].includes(kind) && box.isConnected) fill(); });
+  return box;
+}
+async function briefingCard() {
+  try {
+    const [{ loadMoney, fx }, { safeToSpend }] = await Promise.all([import("../life/money/shared.js"), import("../life/money/forecast.js")]);
+    const [m, habits, alarms] = await Promise.all([loadMoney(), loadItems("habit").catch(() => []), loadItems("alarm").catch(() => [])]);
+    const s = safeToSpend(m, "all");
+    const b = services.today.getTodayBriefing({ today: dayKey(), now: new Date(), currency: fx.base, myId: store.me.id,
+      pace: s.accounts.length || s.budget ? s.pace : null, recurring: m.recurring, habits, alarms });
+    if (b.empty && !b.alarms.length) return null;
+    const line = (href, ic, label, value, tone = "") => h("a.brief-row", { href },
+      h("span.brief-i", icon(ic)), h("span.grow", label), h("b" + (tone ? "." + tone : ""), { "data-sensitive": ic === "budget" || ic === "bills" ? "" : null }, value));
+    return [h("h2.section-title", "Today's briefing"),
+      h("div.card.briefing",
+        b.money ? line("#/finance", "budget", "Safe to spend", b.money.text, b.money.tone === "good" ? "" : b.money.tone) : null,
+        ...b.bills.map((x) => line("#/finance", "bills", `${x.title} · ${x.when}`, x.amount, x.overdue ? "warn" : "")),
+        b.routineText ? line(toolPath("habits"), "habits", "Habits", b.routineText) : null,
+        ...b.alarms.map((a) => line(toolPath("alarms"), "alarms", a.label, a.time)))];
+  } catch { return null; }
 }
 
 export async function todayCard() {
@@ -337,9 +339,9 @@ export async function todayCard() {
     const exMin = ex.filter((e) => e.user_id === store.me.id && (e.day || tsDay(e.created_at)) === today).reduce((s, e) => s + (e.minutes || 0), 0);
     return [h("h2.section-title", "Your day in numbers"),
       h("div.card", { style: { padding: "4px 8px" } }, h("div.readouts", { style: { gridTemplateColumns: "repeat(4, 1fr)", marginTop: 0, borderTop: 0 } },
-        h("a", { href: "#/wellbeing/food" }, h("b", Math.round(cal.eaten)), h("small", "kcal eaten")),
-        h("a", { href: "#/wellbeing/exercise" }, h("b", exMin), h("small", "min active")),
-        h("a", { href: "#/wellbeing/sleep" }, h("b", lastSleep ? `${(lastSleep.hours || 0).toFixed(1)}h` : "—"), h("small", "last sleep")),
+        h("a", { href: "#/life/food" }, h("b", Math.round(cal.eaten)), h("small", "kcal eaten")),
+        h("a", { href: "#/life/exercise" }, h("b", exMin), h("small", "min active")),
+        h("a", { href: "#/life/sleep" }, h("b", lastSleep ? `${(lastSleep.hours || 0).toFixed(1)}h` : "—"), h("small", "last sleep")),
         h("a", { href: "#/finance" }, h("b", { style: { fontSize: "1rem" } }, money(spend)), h("small", "spent"))))];
   } catch { return null; }
 }

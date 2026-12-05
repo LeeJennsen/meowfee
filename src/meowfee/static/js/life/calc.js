@@ -1,9 +1,10 @@
 // life/calc — Calculator: Basic and Scientific (keypad + keyboard, memory, history) and
-// Solve (everyday maths problems worked out step by step). The maths is in calcmath.js
+// Solve (everyday maths problems worked out step by step). The maths is in domain/calc/calcmath.js (via application/tools/calculator.js)
 // (a safe parser, no eval); history and memory stay on this device.
 import { h, toast } from "../core.js";
 import { toolPage, sectionKey, keep, card, button, segmented } from "../ui/kit.js";
-import * as M from "./calcmath.js";
+import * as M from "../application/tools/calculator.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const SECTIONS = [
   { key: "solve", label: "Solve", icon: "sparkle", cat: "day" },   // first: the equation solver (quick sums are in Search)
@@ -11,8 +12,8 @@ const SECTIONS = [
   { key: "sci", label: "Scientific", icon: "calc", cat: "day" },
 ];
 const STORE = "meowfee.calc";
-const load = () => { try { return { hist: [], mem: 0, angle: "deg", ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch { return { hist: [], mem: 0, angle: "deg" }; } };
-const save = (s) => { try { localStorage.setItem(STORE, JSON.stringify({ hist: s.hist.slice(0, 40), mem: s.mem, angle: s.angle, ans: s.ans })); } catch {} };
+const load = () => { try { return { hist: [], mem: 0, angle: "deg", ...JSON.parse(devicePrefs.getItem(STORE) || "{}") }; } catch { return { hist: [], mem: 0, angle: "deg" }; } };
+const save = (s) => { try { devicePrefs.setItem(STORE, JSON.stringify({ hist: s.hist.slice(0, 40), mem: s.mem, angle: s.angle, ans: s.ans })); } catch {} };
 
 export async function calc(params, state, draw) {
   keep("calc", state, ["expr", "solve"]);

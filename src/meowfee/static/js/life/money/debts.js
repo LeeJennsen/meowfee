@@ -1,13 +1,44 @@
 // life/money/debts — every loan and card: what's owed, what it really costs,
 // when it ends, when the next payment is due, what settling early would take,
 // and the fastest way out.
-import { h, money, sheet, formSheet, saveItem, addItem, toast, fail, dayKey, fromKey, bars, confirmBox, store } from "../../core.js";
+import { h, money, sheet, formSheet, toast, fail, dayKey, fromKey, bars, confirmBox, store } from "../../core.js";
 import { mine } from "../common.js";
-import { ASSET_TYPES, assetEquity, inView, view, viewLabel, canEdit, ownerPill, sharingField, applySharing, linkPrivate, revealLinked, isLiability, isLiquid, curOf, fx, toBase, loanStatus, debtSchedule, debtPayments, cardPayoff, debtOwed, accountBalance, takeHomeBase, netWorth, pct, kpi, pill, currencyOptions, ACCOUNT_TYPES, txDay } from "./shared.js";
+import {
+  assetEquity,
+  inView,
+  view,
+  viewLabel,
+  canEdit,
+  ownerPill,
+  sharingField,
+  applySharing,
+  linkPrivate,
+  revealLinked,
+  isLiability,
+  isLiquid,
+  curOf,
+  fx,
+  toBase,
+  loanStatus,
+  debtSchedule,
+  debtPayments,
+  cardPayoff,
+  debtOwed,
+  accountBalance,
+  takeHomeBase,
+  netWorth,
+  pct,
+  kpi,
+  pill,
+  currencyOptions,
+  ACCOUNT_TYPES,
+  txDay,
+} from "./shared.js";
 import { accountForm, adjustBalance } from "./forms.js";
 import { assetSheet } from "./assets.js";
 import { simulate } from "./calc.js";
 import { card, list as klist, row, empty, disclosure, kicon } from "../../ui/kit.js";
+import { addItem, saveItem } from "../../ui/items.js";
 
 // Each kind's icon (the kind's emoji is what the "Classic emoji" style shows).
 const LOAN_ICON = { home: "home", car: "chain", personal: "briefcase", education: "doc", card: "creditcard", bnpl: "creditcard", family: "users", business: "briefcase", other: "receipt" };

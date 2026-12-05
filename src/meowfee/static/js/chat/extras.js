@@ -1,8 +1,9 @@
 // chat/extras — the richer message types and tools: events with RSVP (and a
 // calendar file), shared checklists, "remind me", round video notes, quick
 // replies and chat insights.
-import { h, api, post, patch, store, toast, fail, sheet } from "../core.js";
+import { h, store, toast, fail, sheet } from "../core.js";
 import { clock } from "./format.js";
+import { api, patch, post } from "../application/remote.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;

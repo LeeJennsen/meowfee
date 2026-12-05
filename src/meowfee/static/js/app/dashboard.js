@@ -1,9 +1,10 @@
 // app/dashboard — the admin dashboard (Settings → Admin): active people, growth,
 // sign-ins, retention, devices, what people use, countries and what gets made.
 // Counts only: never anyone's messages, notes, photos or places.
-import { h, api, trustedHTML, esc } from "../core.js";
+import { h, trustedHTML, esc } from "../core.js";
 import { card, segmented, button } from "../ui/kit.js";
 import { PALETTE } from "../core/charts.js";
+import { api } from "../application/remote.js";
 
 const NAMES = {
   home: "Home", chat: "Chat", friends: "Friends", community: "Community", pet: "Pet", map: "Map", life: "Life", play: "Play", settings: "Settings", updates: "Updates", feedback: "Feedback",

@@ -5,6 +5,7 @@
 // parseLink() works out what a pasted (or searched) link is; anything else is refused.
 // Callers report playback with fx/sound.js mediaPlaying() so only one thing plays at a time.
 import { h, toast } from "./core.js";
+import { devicePrefs } from "./application/prefs.js";
 
 /** Work out what a pasted link is. */
 export function parseLink(raw) {
@@ -28,8 +29,8 @@ export function parseLink(raw) {
 // YouTube in this browser it plays as you (Premium without ads, your history and likes).
 // Otherwise the privacy-friendly youtube-nocookie.com player is used.
 const YT_KEY = "meowfee.yt.account";
-export const ytAccount = () => { try { return localStorage.getItem(YT_KEY) === "1"; } catch { return false; } };
-export const setYtAccount = (on) => { try { localStorage.setItem(YT_KEY, on ? "1" : "0"); } catch {} };
+export const ytAccount = () => { try { return devicePrefs.getItem(YT_KEY) === "1"; } catch { return false; } };
+export const setYtAccount = (on) => { try { devicePrefs.setItem(YT_KEY, on ? "1" : "0"); } catch {} };
 export const YT_SIGNIN = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F";
 function youtubePlayer(src) {
   const origin = location.origin;

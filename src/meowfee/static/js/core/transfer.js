@@ -2,7 +2,7 @@
 // while they run (name, percent, progress bar). It lives outside the page (in the toast layer),
 // so a transfer keeps going and keeps showing its progress when you move to another screen.
 import { h } from "./dom.js";
-import { plainIcon } from "../app/icons.js";
+import { plainIcon } from "../ui/primitives/icons.js";
 
 let tray = null;
 const active = new Set();

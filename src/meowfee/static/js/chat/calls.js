@@ -1,9 +1,11 @@
 // chat/calls — voice and video calls (WebRTC, signalled over the Meowfee socket).
-import { plainIcon } from "../app/icons.js";
-import { h, $, clear, post, store, bus, send, toast, fail } from "../core.js";
+import { plainIcon } from "../ui/primitives/icons.js";
+import { h, $, clear, store, bus, toast, fail } from "../core.js";
 import { mediaConstraints, useSpeaker } from "../app/devices.js";
 import { avatarFill } from "../app/layout.js";
 import { callTone, soundPrefs, setSound, setInCall } from "../fx/sound.js";
+import { post, sendLive as send } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 // ── calls ──────────────────────────────────────────────────────────────────
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
@@ -42,7 +44,7 @@ function boostVoice(stream) {
     const src = boostCtx.createMediaStreamSource(stream), gain = boostCtx.createGain();
     gain.gain.value = soundPrefs().call_vol ?? 1.5;
     src.connect(gain).connect(boostCtx.destination);
-    const sink = JSON.parse(localStorage.getItem("meowfee.devices") || "{}").speaker;
+    const sink = JSON.parse(devicePrefs.getItem("meowfee.devices") || "{}").speaker;
     if (sink && boostCtx.setSinkId) boostCtx.setSinkId(sink).catch(() => {});
     call.boostSrc = src; call.boost = gain;
     call.ui.remote.muted = true;   // heard through the boost instead

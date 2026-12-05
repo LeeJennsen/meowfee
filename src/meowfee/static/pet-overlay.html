@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Meowfee pet</title>
   <!-- The Android app's screen pets over other apps (ShimejiOverlay.java): one pet, or its commands -->
-  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/app.css">
-  <link rel="stylesheet" href="/static/css/effects.css">
-  <link rel="stylesheet" href="/static/css/fx3d.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/features.css">
+  <link rel="stylesheet" href="/static/css/primitives.css">
   <style>
     html, body { background: transparent !important; background-image: none !important; overflow: hidden; height: 100%; }
     body::before, body::after { display: none !important; }
     .cat { cursor: default; transition: none; }
     .cat-bubble { white-space: normal; width: max-content; max-width: 150px; text-align: center; }
     .pet-menu { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / .28); }
-    .pet-menu .card { width: min(560px, 100%); max-height: 80vh; overflow: auto; margin: 0; border-radius: 24px 24px 0 0; padding: 16px 16px 24px; background: var(--paper); box-shadow: 0 -8px 30px rgb(0 0 0 / .18); }
+    .pet-menu .card { width: min(560px, 100%); max-height: 80vh; overflow: auto; margin: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 16px 16px 24px; background: var(--bg-surface); box-shadow: var(--shadow-float); }
     .pet-menu h3 { margin: 0 0 12px; text-align: center; }
     .pet-menu .card { scrollbar-width: none; }
   </style>

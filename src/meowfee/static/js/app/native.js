@@ -1,168 +1,46 @@
-// app/native — what the Android app adds around the web app. Does nothing in a browser.
-//
-//   · over-the-air updates: the web code on the phone follows the server's (downloaded quietly,
-//     used from the next start); a native app too old for it asks to be updated instead
-//   · the phone's Back button walks back through Meowfee (closes the top sheet/menu first,
-//     core/back), and leaves the app only from the first page
-//   · status bar icons follow light/dark mode; the keyboard; short taps as haptics
-//   · links to the app (app.meowfee.com) opened from elsewhere land on the right page, and so do
-//     taps on notifications (MeowfeeFirebaseService opens the app with such a link)
-//   · 24/7 live status (MeowfeeLiveService): the signed-in session and partner's name are handed
-//     to the phone (syncLive) so it can keep sending battery/GPS/screen and show the partner's
-//     status on the shade with the app closed; turned on in Settings → Sound & notifications
-//   · permissions: all four asked once after sign-in, again when a feature needs one (app/permissions)
-//   · screen pets (ShimejiOverlay): the same pets, theme, effects and sound are handed to the phone
-//     whenever Meowfee goes to the background, where they come out over other apps (Settings → Look)
-//   · notifications: the phone's FCM token goes to POST /api/push/fcm (chat/push), when they're on
-import { h, store } from "../core.js";
-import { isNative, plugin, backend, olderThan, BACKEND } from "../core/native.js";
-import { resumeNativePush } from "../chat/push.js";
-import { guardDevices } from "./permissions.js";
+// app/native — the screens' side of the Android app. The platform work is in
+// adapters/native/app.js (through services.device.native); this hands it what only the
+// screens know: resuming push, the screen pets' config, the "update the app" dialog,
+// the permission explanations, and what the buttons on alarm / medicine notifications do.
+import { h, store, toast } from "../core.js";
+import { services } from "../application/services.js";
+import { post } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 import { screenPets } from "../fx/shimeji.js";
+import { need } from "./permissions.js";
 
-let started = false;
 export function initNative() {
-  if (!isNative || started) return;
-  started = true;
-  document.documentElement.classList.add("native");
-  // First: this web bundle started fine, so the updater keeps it (otherwise it would roll
-  // back to the last good one after a few seconds).
-  plugin("CapacitorUpdater")?.notifyAppReady().catch(() => {});
-  guardDevices();   // camera, mic and location ask again when refused (app/permissions)
-  backButton();
-  statusBar();
-  keyboard();
-  haptics();
-  links();
-  resumeNativePush().catch(() => {});
-  updates();
-  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && syncPets());
+  services.device.native.init({ resumePush: () => services.device.push.resumeNative(), needsNewApp: askForNewApp, petsConfig, need });
+  services.device.notifications.onAction(notificationAction);
 }
-
-/** Tell the phone who is signed in (it reads the httpOnly session cookie itself); a no-op in a browser. */
-export function syncLive() {
-  plugin("MeowfeeLive")?.configure({ url: BACKEND, partner: store.partner?.display_name || "" }).catch(() => {});
-  syncPets();
-}
+export const syncLive = () => services.device.native.syncLive(store.partner?.display_name || "");
+export const syncPets = () => services.device.native.syncPets();
+export const checkUpdate = () => services.device.native.checkUpdate();
 
 /** The screen pets over other apps: exactly the app's (looks, words, theme, effects, sound). */
-export function syncPets() {
-  const L = plugin("MeowfeeLive"), pets = screenPets();
-  if (!L || !pets) return;
-  const ls = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
-  L.setPets({ config: { pets, root: { ...document.documentElement.dataset }, fx: ls("meowfee.fx"), sound: ls("meowfee.sound") } }).catch(() => {});
+function petsConfig() {
+  const pets = screenPets();
+  if (!pets) return null;
+  const pref = (k) => { try { return devicePrefs.getItem(k) || ""; } catch { return ""; } };
+  return { pets, root: { ...document.documentElement.dataset }, fx: pref("meowfee.fx"), sound: pref("meowfee.sound") };
 }
 
-// ── Back ───────────────────────────────────────────────────────────────────
-function backButton() {
-  const App = plugin("App");
-  // A listener replaces Android's default (which would close the app from any page).
-  App?.addListener("backButton", ({ canGoBack }) => {
-    if (canGoBack) history.back();   // core/back closes the top layer; otherwise the page before
-    else App.minimizeApp().catch(() => {});   // the first page: leave, like any app (it keeps running)
-  });
+// Buttons on the phone's own alarm and medicine notifications; a plain tap opens that page.
+function notificationAction(actionId, x) {
+  if (actionId === "exact-alarms-needed") return toast("Allow “Alarms & reminders” for Meowfee, so alarms ring on the minute");
+  if (actionId === "snooze" && x.alarm) return post(`/api/alarms/${x.alarm}/snooze`).then(() => toast("Snoozed")).catch(() => {});
+  if (actionId === "stop") return;
+  if (actionId === "taken" && x.medicine) return post(`/api/medicines/${x.medicine}/dose`, { slot: x.slot || "" }).then(() => toast("Marked as taken")).catch(() => {});
+  if (actionId === "msnooze" && x.medicine) return post(`/api/medicines/${x.medicine}/snooze?minutes=10&slot=${encodeURIComponent(x.slot || "")}`).then(() => toast("Reminding you in 10 min")).catch(() => {});
+  if (x.url?.startsWith("/#/")) location.hash = x.url.slice(2);
 }
 
-// ── system bars, keyboard, haptics ──────────────────────────────────────────
-function statusBar() {
-  const bar = plugin("StatusBar");
-  if (!bar) return;
-  const root = document.documentElement;
-  // DARK = light icons, for a dark page
-  const sync = () => bar.setStyle({ style: root.dataset.mode === "dark" ? "DARK" : "LIGHT" }).catch(() => {});
-  sync();
-  new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-mode"] });
-}
-
-function keyboard() {
-  const kb = plugin("Keyboard");
-  if (!kb) return;
-  const root = document.documentElement;
-  // The page itself shrinks above the keyboard (adjustResize); this only marks it, so the bottom
-  // bar can step aside, and nudges layouts that measure on resize (the chat) once it has settled.
-  kb.addListener("keyboardWillShow", () => root.classList.add("keyboard-open"));
-  kb.addListener("keyboardDidShow", () => dispatchEvent(new Event("resize")));
-  kb.addListener("keyboardWillHide", () => root.classList.remove("keyboard-open"));
-  kb.addListener("keyboardDidHide", () => dispatchEvent(new Event("resize")));
-}
-
-function haptics() {
-  const hap = plugin("Haptics");
-  if (!hap) return;
-  // Screens tap with navigator.vibrate(6…30): a real haptic tick in the app. Longer buzzes and
-  // patterns (alarms, calls) still vibrate.
-  const vibrate = navigator.vibrate?.bind(navigator);
-  navigator.vibrate = (p) => {
-    const ms = typeof p === "number" ? p : Array.isArray(p) && p.length === 1 ? p[0] : null;
-    if (ms > 0 && ms <= 30) { hap.impact({ style: ms <= 12 ? "LIGHT" : "MEDIUM" }).catch(() => {}); return true; }
-    return vibrate ? vibrate(p) : false;
-  };
-}
-
-function links() {
-  // https://app.meowfee.com/#/chat tapped in another app (or a notification) opens here, on that page
-  const App = plugin("App");
-  const go = (url) => { try { const u = new URL(url); if (u.hash.startsWith("#/")) location.hash = u.hash; } catch {} };
-  App?.addListener("appUrlOpen", ({ url }) => go(url));
-  // ...also when that tap is what started the app
-  App?.getLaunchUrl().then((r) => r?.url && go(r.url)).catch(() => {});
-}
-
-// ── over-the-air updates ────────────────────────────────────────────────────
-let lastCheck = 0;
-function updates() {
-  checkUpdate();
-  // coming back to the app after a while: check again (at most once an hour)
-  plugin("App")?.addListener("resume", () => { if (Date.now() - lastCheck > 3600e3) checkUpdate(); });
-}
-
-/** The web bundle this app is running: written into it when it was packaged or downloaded. */
-async function runningVersion(U) {
-  try {
-    const r = await fetch("/static/bundle-version.json", { cache: "no-store" });
-    if (r.ok) return (await r.json()).version || null;
-  } catch {}
-  try { return (await U.current()).bundle?.version || null; } catch { return null; }
-}
-
-export async function checkUpdate() {
-  const U = plugin("CapacitorUpdater"), App = plugin("App");
-  if (!U || !App) return;
-  lastCheck = Date.now();
-  try {
-    const r = await fetch(backend("/api/app-bundle"), { credentials: "omit", cache: "no-store" });
-    if (!r.ok) return;
-    const info = await r.json();
-    const native = (await App.getInfo()).version;
-    // This app is older than the server can work with: new web code wouldn't help (it may need
-    // what only a new app has). Ask for the new app; don't download anything.
-    if (olderThan(native, info.min_native_version)) return askForNewApp(info.download_url);
-    if (!info.version || info.version === (await runningVersion(U))) return;
-    // Downloaded already (on an earlier start)? Otherwise fetch it now, quietly.
-    const { bundles = [] } = await U.list();
-    let b = bundles.find((x) => x.version === info.version && ["pending", "success"].includes(x.status));
-    b ||= await U.download({ url: info.bundle_url, version: info.version, checksum: info.checksum });
-    // Used from the next start (or when the app goes to the background): never mid-use.
-    await U.next({ id: b.id });
-  } catch (e) {
-    console.warn("update check failed", e);   // offline, or the server is down: next time
-  }
-}
-
-let asked = false;
+// Not a sheet: Back can't dismiss it, this app version no longer works with the server.
 function askForNewApp(url) {
-  if (asked) return;
-  asked = true;
-  const open = () => {
-    const B = plugin("Browser");
-    if (B) B.open({ url }).catch(() => window.open(url, "_blank"));
-    else window.open(url, "_blank");
-  };
-  // Not a sheet: Back can't dismiss it, this app version no longer works with the server.
   document.body.append(h("div.native-update", { role: "alertdialog", "aria-modal": "true", "aria-labelledby": "native-update-title" },
     h("div.native-update-card",
       h("img", { src: "/static/icon.svg", alt: "", width: 64, height: 64 }),
       h("h2", { id: "native-update-title" }, "Update Meowfee"),
       h("p", "This version of the app is too old for Meowfee now. Get the new one to keep going: your data is safe on the server."),
-      h("button.btn.block", { onclick: open }, "Get the new version"))));
+      h("button.btn.block", { onclick: () => services.device.native.openExternal(url) }, "Get the new version"))));
 }

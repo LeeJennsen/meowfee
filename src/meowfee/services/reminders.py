@@ -122,7 +122,7 @@ async def check_habits(ctx: Ctx, now: datetime) -> int:
                     user,
                     f"{hb.get('emoji') or '🔥'} {hb.get('name')}",
                     "Time for today's one. Keep the streak going!",
-                    url="/#/wellbeing/habits",
+                    url="/#/life/habits",
                     tag=f"habit-{row.id}",
                 )
                 sent += 1
@@ -183,7 +183,7 @@ async def check(ctx: Ctx, now_local: datetime | None = None) -> int:
                         user,
                         "📅 Reminder",
                         body,
-                        url="/#/plans/calendar",
+                        url="/#/life/calendar",
                         tag=f"event-{row.id}-{day.isoformat()}",
                     )
                     sent += 1
@@ -349,7 +349,7 @@ async def check_cycles(ctx: Ctx, now: datetime | None = None) -> int:
         for kind, title, body in todo:
             if kind in done["kinds"]:
                 continue
-            await notify_simple(ctx, user, title, body, "/#/wellbeing/period", tag=f"cycle-{kind}")
+            await notify_simple(ctx, user, title, body, "/#/life/period", tag=f"cycle-{kind}")
             done["kinds"].append(kind)
             sent += 1
         if todo:
@@ -381,7 +381,7 @@ async def _cycle_partner_nudge(ctx: Ctx, user: User, days: list, prof: dict, tod
     await notify_simple(
         ctx, partner, f"🌸 {name}'s period may start soon",
         f"Likely in about 2 days. A good moment to check in with {name}.",
-        "/#/wellbeing/period", tag="cycle-partner",
+        "/#/life/period", tag="cycle-partner",
     )  # fmt: skip
     done["kinds"].append("partner-period")
     partner.profile = {**pp, "cycle_notified": done}

@@ -1,9 +1,10 @@
 // app/layout — the frame around every screen:
-//  - sidebar: a full menu on wide screens (collapsible to an icon rail), a slide-in
-//    drawer on phones (opened from the ☰ button)
-//  - bars that slide away while you scroll down and come back when you scroll up
-//  - your own photos: profile picture (both of you see it) and app background
-import { h, store, api, initial, backLayer } from "../core.js";
+//  - the rail on wide screens (collapsible to icons); phones use the tab bar
+//  - the top bar slides away while you scroll down and comes back when you scroll up
+//  - your profile picture (both of you see it)
+import { h, store, initial } from "../core.js";
+import { api } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const root = document.documentElement;
 const SIDE_KEY = "meowfee.side";
@@ -21,18 +22,6 @@ export function avatarHTML(user) {
   const src = safeMedia(user?.profile?.avatar);
   const emoji = typeof user?.profile?.emoji === "string" ? user.profile.emoji.slice(0, 8) : "";
   return src ? `<img class="av-img" src="${src}" alt="">` : String(emoji || initial(user)).replace(/[<>&"']/g, "");
-}
-
-// ── background photo ───────────────────────────────────────────────────────
-export function applyWallpaper() {
-  const p = store.me?.profile || {};
-  // wall_off: you picked a pattern instead; the photo stays saved to switch back to.
-  const src = p.wall_off ? "" : safeMedia(p.wallpaper);
-  root.classList.toggle("has-wall", !!src);
-  if (src) {
-    root.style.setProperty("--wall", `url("${src}")`);
-    root.style.setProperty("--wall-dim", String(Math.min(0.9, Math.max(0.1, Number(p.wall_dim ?? 0.55)))));
-  } else root.style.removeProperty("--wall");
 }
 
 // Shrink a photo on the phone before upload: smaller, and it drops the hidden
@@ -67,27 +56,17 @@ export function pickImage() {
   });
 }
 
-// ── sidebar / drawer ───────────────────────────────────────────────────────
-const wide = () => matchMedia("(min-width: 900px)").matches;
+// ── rail (768px and wider): 220px, or 72px of icons when collapsed ───────────
 export function setSideCollapsed(on) {
   root.classList.toggle("side-collapsed", on);
-  try { localStorage.setItem(SIDE_KEY, on ? "collapsed" : "open"); } catch {}
+  try { devicePrefs.setItem(SIDE_KEY, on ? "collapsed" : "open"); } catch {}
 }
-let drawerRelease = null;
-export function toggleSidebar() {
-  if (wide()) setSideCollapsed(!root.classList.contains("side-collapsed"));
-  else if (root.classList.contains("drawer-open")) closeDrawer();
-  else { root.classList.add("drawer-open"); drawerRelease = backLayer(() => { drawerRelease = null; root.classList.remove("drawer-open"); }); }
-}
-export function closeDrawer() {
-  root.classList.remove("drawer-open");
-  const r = drawerRelease; drawerRelease = null; r?.();
-}
+export const toggleSidebar = () => setSideCollapsed(!root.classList.contains("side-collapsed"));
 
 // ── bars that get out of the way while scrolling ───────────────────────────
 let barsOn = false;
 export function initLayout() {
-  try { root.classList.toggle("side-collapsed", localStorage.getItem(SIDE_KEY) === "collapsed"); } catch {}
+  try { root.classList.toggle("side-collapsed", devicePrefs.getItem(SIDE_KEY) === "collapsed"); } catch {}
   if (barsOn) return;
   barsOn = true;
   let last = scrollY, ticking = false;
@@ -105,6 +84,5 @@ export function initLayout() {
       ticking = false;
     });
   }, { passive: true });
-  addEventListener("hashchange", () => { root.classList.remove("bars-hidden"); closeDrawer(); });
-  addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+  addEventListener("hashchange", () => root.classList.remove("bars-hidden"));
 }

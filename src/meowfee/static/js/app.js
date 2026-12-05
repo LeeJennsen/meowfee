@@ -1,3 +1,4 @@
+import "./bootstrap/start.js";   // first: wires the use cases and migrates settings before any screen loads
 // Meowfee entry point. The app lives in ./app/; this re-exports it (other screens
 // import from here) and starts it.
 export * from "./app/session.js";
