@@ -83,7 +83,8 @@ export function dailyLog(day = dayKey(), { compact = false } = {}) {
     const foods = me("food"), exs = me("exercise"), weight = me("weight")[0];
     const doses = me("dose"), symptom = me("symptom")[0], cycle = me("cycle")[0];
     const notes = [...me("memo"), ...me("diary")];
-    const tracking = trackState() !== "off";
+    // Period chips only once you track and have agreed to it: the server refuses a cycle entry before that (403).
+    const tracking = trackState() === "on" && !!store.me?.profile?.cycle_consent;
     const dow = (fromKey(day).getDay() + 6) % 7;
     const dueMeds = (meds || []).filter((m) => m.user_id === store.me?.id && !m.paused && (!m.end || m.end >= day) && (!m.start || m.start <= day) && (!m.days?.length || m.days.includes(dow)));
 

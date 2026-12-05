@@ -149,3 +149,31 @@ def test_privacy_eye_hides_amounts_everywhere(app):
             "[...document.querySelectorAll('#view [data-sensitive]')].filter((e) => e.offsetParent).map((e) => e.textContent)"
         )
         assert shown and not any(ch.isdigit() for t in shown for ch in t), (h, shown[:5])
+
+
+def test_investments_and_currency_pickers_load(app, account):
+    """Regression: life/money/shared.js used CURRENCIES and ASSETS without importing them, so the
+    Investments list and every form with a currency picker crashed ("CURRENCIES is not defined")."""
+    c = account["client"]
+    inv = c.post("/api/items/account", json={"name": "StashAway", "type": "investment"}).json()
+    for asset, name, extra in [("stock", "AAPL", {"units": 10, "price": 190, "currency": "USD"}),
+                               ("fd", "FD 12m", {"value": 10000, "rate": 3.5, "track": "value"})]:  # fmt: skip
+        c.post(
+            "/api/items/holding", json={"asset": asset, "name": name, "account": inv["id"], **extra}
+        ).raise_for_status()
+    page = app("mobile", hash="#/finance/invest")
+    page.locator("#view :text('AAPL')").first.wait_for()
+    assert page.locator("#view :text('FD 12m')").count()
+    page.locator(
+        "#fab-layer .fab:visible, #view button:visible:has-text('Add investment')"
+    ).first.click()  # (the + on a phone)
+    sel = page.locator(".sheet-bg.open select[name=currency]")
+    sel.wait_for()
+    assert {"MYR", "USD", "SGD"} <= set(sel.locator("option").evaluate_all("(os) => os.map((o) => o.value)"))
+    page.go_back()
+    page.wait_for_selector(".sheet-bg", state="detached")
+    go(page, "#/finance/accounts")
+    page.locator("#view :text('Maybank')").first.click()
+    page.locator(".sheet-bg.open button:has-text('Edit')").first.click()
+    page.locator(".sheet-bg.open select[name=currency] option[value=USD]").wait_for(state="attached")
+    assert page.problems == []

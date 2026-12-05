@@ -83,3 +83,18 @@ def test_play_pet_action(app):
         "Discover",
         "Games",
     ]
+
+
+def test_daily_log_offers_period_chips_only_after_consent(app, account):
+    """Regression: the daily log showed Period flow chips before cycle tracking was turned on and
+    agreed to, and every tap was refused by the server (403 "Turn on cycle tracking first")."""
+    page = app("mobile", hash="#/today")
+    page.locator("#view button:visible:has-text('Dizziness')").first.click()
+    page.wait_for_timeout(800)
+    assert page.locator("#view .chip:visible", has_text="Spotting").count() == 0
+    # consent is recorded by the server, the way the Period tool turns tracking on
+    account["client"].post("/api/cycle/tracking", json={"on": True}).raise_for_status()
+    page.reload()
+    page.locator("#view .chip:visible", has_text="Light").first.click()
+    page.locator("#view .chip.on:visible", has_text="Light").first.wait_for()
+    assert page.problems == []
