@@ -1,8 +1,13 @@
 # Builds the Meowfee Android app: Capacitor around the web app in src/meowfee/static.
-#   - push a tag like v1.20      -> signed APK (sideload) + AAB (Play Store) attached to a GitHub release
-#   - Actions -> Android app -> Run workflow -> the same, as build artifacts
+#   - a push to master that changes the native app (android/, capacitor.config.json, package*.json)
+#                                -> the next version tag (v1.25.0 -> v1.25.1), a signed APK + AAB, and
+#                                   a GitHub release with them. The website (scripts/autodeploy.sh,
+#                                   sync_apk) serves the newest release's APK from then on.
+#   - push a tag like v1.30.0    -> the same, for that version (a minor/major bump by hand)
+#   - Actions -> Android app -> Run workflow -> build artifacts; tick "release" for a new release
 # Needs repo secrets MEOWFEE_KEYSTORE_BASE64 and MEOWFEE_KEYSTORE_PASSWORD (the signing key, alias
-# "meowfee"). Without them a manual run builds a debug-signed APK, so the code is still checked.
+# "meowfee"). Without them a manual run builds a debug-signed APK, so the code is still checked;
+# a release always needs them (the website never serves a debug APK).
 # Optional secret GOOGLE_SERVICES_JSON (Firebase console, Android app com.meowfee.app): the
 # google-services.json file, as-is or base64. With it the app gets server pushes (messages,
 # calls); without it alarms and medicine reminders still work (scheduled on the phone).
@@ -14,12 +19,24 @@ name: Android app
 on:
   push:
     tags: ["v*"]
+    branches: [master]
+    paths:
+      - "android/**"
+      - "capacitor.config.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a GitHub release with the next version tag"
+        type: boolean
+        default: false
 
 permissions:
   contents: write    # attach the APK/AAB to the release
 
-concurrency:
+concurrency:   # one at a time per branch/tag: each run's next version sees the last run's tag
   group: android-${{ github.ref }}
   cancel-in-progress: false
 
@@ -28,6 +45,28 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }   # the tags, for the next version
+
+      - name: Version (the tag pushed, or the next patch after the newest vX.Y.Z tag)
+        env:
+          RELEASE_INPUT: ${{ inputs.release }}
+        run: |
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then
+            tag="$GITHUB_REF_NAME"; release=1
+          else
+            last=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+            if [[ $last =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              tag="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+            else
+              tag="v1.0.0"
+            fi
+            release=0
+            [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF == refs/heads/master ]] && release=1
+            [[ $RELEASE_INPUT == true ]] && release=1
+          fi
+          echo "MEOWFEE_TAG=$tag" >> "$GITHUB_ENV"
+          echo "MEOWFEE_RELEASE=$release" >> "$GITHUB_ENV"
+          echo "Version $tag (release: $release)"
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with: { distribution: temurin, java-version: "21" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -71,7 +110,7 @@ jobs:
           KEYSTORE_PW: ${{ secrets.MEOWFEE_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
-            [[ $GITHUB_REF == refs/tags/* ]] && { echo "::error::add the MEOWFEE_KEYSTORE_BASE64 secret"; exit 1; }
+            [ "$MEOWFEE_RELEASE" = 1 ] && { echo "::error::a release needs the MEOWFEE_KEYSTORE_BASE64 secret"; exit 1; }
             echo "::warning::No MEOWFEE_KEYSTORE_BASE64 secret: building a debug-signed test APK instead"
             echo "MEOWFEE_SIGNED=0" >> "$GITHUB_ENV"; exit 0
           fi
@@ -90,7 +129,7 @@ jobs:
         env:
           MEOWFEE_KEYSTORE: ${{ runner.temp }}/release.p12
         run: |
-          version="${GITHUB_REF_NAME#v}"; [[ $GITHUB_REF == refs/tags/* ]] || version="0.0.${GITHUB_RUN_NUMBER}-dev"
+          version="${MEOWFEE_TAG#v}"; [ "$MEOWFEE_RELEASE" = 1 ] || version="${version}-dev.${GITHUB_RUN_NUMBER}"
           set -o pipefail
           tasks="assembleRelease bundleRelease"; [ "$MEOWFEE_SIGNED" = 1 ] || tasks="assembleDebug"
           if ! ./gradlew --no-daemon $tasks -PversionName="$version" -PversionCode="${GITHUB_RUN_NUMBER}" 2>&1 | tee ../gradle.log; then
@@ -112,10 +151,14 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: meowfee-android, path: dist/, retention-days: 30 }
 
-      - name: Attach to the GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Publish the GitHub release (tag, APK, AAB)
+        if: env.MEOWFEE_RELEASE == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "meowfee $GITHUB_REF_NAME" --notes "Android app for meowfee $GITHUB_REF_NAME: the .apk installs directly, the .aab is for the Play Store."
-          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          tag="$MEOWFEE_TAG"
+          notes="Android app for meowfee $tag: the .apk installs directly, the .aab is for the Play Store."
+          # a pushed tag already exists; otherwise the release makes the tag on this commit
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --title "meowfee $tag" --notes "$notes" --latest
+          gh release upload "$tag" dist/* --clobber
+          echo "::notice title=Released::$tag (the website picks up its APK on the next autodeploy run)"
