@@ -116,13 +116,13 @@ hr { border: 0; border-top: 1px solid var(--border-hairline); }
 .icon-btn:hover { background: var(--bg-subtle); }
 
 /* ── fields ── */
-input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea {
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not(.bare), select, textarea {
   min-height: var(--tap); padding: 0 var(--sp-4); border-radius: var(--radius-ctl);
   border: 1px solid var(--border-strong); background: var(--bg-surface); color: var(--ink-primary);
   font: 400 16px/1.4 var(--font-sans); box-shadow: none;
 }
 textarea { resize: vertical; width: 100%; outline: none; transition: border-color .2s, box-shadow .2s; padding: var(--sp-3) var(--sp-4); }
-input:focus, select:focus, textarea:focus { border-color: var(--accent-brand); outline: none; }
+input:not(.bare):focus, select:focus, textarea:focus { border-color: var(--accent-brand); outline: none; }
 input::placeholder, textarea::placeholder { color: var(--ink-muted); }
 .field > span, label.field > span { font-size: var(--fs-caption); font-weight: 600; color: var(--ink-secondary); }
 .switch span { position: absolute; inset: 0; border-radius: 99px; transition: background .25s; cursor: pointer; background: var(--bg-subtle); border: 1px solid var(--border-strong); }
@@ -256,6 +256,10 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); }
 
 /* ── icons: one set, 1.6px strokes, round caps and joins ── */
 /* An icon is 1em square unless its place sizes it: it follows the surrounding font-size. */
+/* A field that sits inside its own pill (chat and tool search): the pill draws the border and focus
+   ring, the input inside is bare text (no second, rectangular box over the rounded one). */
+input.bare { width: auto; flex: 1; min-width: 0; min-height: 40px; margin: 0; padding: 8px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; color: var(--ink-primary); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
+input.bare::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
 /* The one back control (icons.js backButton): an SVG chevron in a 44×44 pill, optional label. */
 .back-btn { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: var(--tap-min, 44px); min-height: var(--tap-min, 44px);
   padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-primary); font: inherit; cursor: pointer;

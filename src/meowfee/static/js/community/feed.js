@@ -30,7 +30,7 @@ export function hubPage() {
   let next = null, loading = false, done = false, gen = 0;
 
   // search: debounced, and kept in the address so it can be shared
-  const input = h("input.c-search.no-i18n", { type: "search", value: st.q, placeholder: "Search posts, #tags, @people, topics", "aria-label": "Search the community", enterkeyhint: "search", autocomplete: "off" });
+  const input = h("input.bare.c-search.no-i18n", { type: "search", value: st.q, placeholder: "Search posts, #tags, @people, topics", "aria-label": "Search the community", enterkeyhint: "search", autocomplete: "off" });
   const clear = h("button.c-sclear", { type: "button", "aria-label": "Clear search", hidden: !st.q, onclick: () => { input.value = ""; setQ(""); input.focus(); } }, glyph("close"));
   let tm = 0;
   const setQ = (v) => { st.q = v.trim(); clear.hidden = !st.q; syncUrl(); reload(); };
