@@ -735,3 +735,20 @@ def test_gift_reservations_stay_private(pair):
     b.patch(f"/api/items/gift/{g['id']}", json={"private": False, "status": "bought"}, headers=H)
     assert a.get("/api/items/gift").json() == []  # the wisher never sees it
     assert b.get("/api/items/gift").json()[0]["status"] == "bought"
+
+
+def test_a_savings_pot_can_count_toward_a_budget_category():
+    c = user("pot")
+    c.post("/api/couple", headers=H)
+    g = c.post("/api/items/goal", json={"title": "Bali", "target": 3000, "budget_cat": "Travel"}, headers=H)
+    assert g.status_code == 200, g.text
+    gid = g.json()["id"]
+    got = next(x for x in c.get("/api/items/goal").json() if x["id"] == gid)
+    assert got["budget_cat"] == "Travel"
+    assert c.patch(f"/api/items/goal/{gid}", json={"budget_cat": None}, headers=H).status_code == 200
+    assert (
+        c.post(
+            "/api/items/goal", json={"title": "x", "target": 1, "budget_cat": "c" * 61}, headers=H
+        ).status_code
+        == 400
+    )

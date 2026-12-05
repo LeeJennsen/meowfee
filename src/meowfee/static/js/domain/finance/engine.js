@@ -10,6 +10,7 @@
 import { dayKey, fromKey, addMonths as addMonthsD } from "../dates.js";
 import { addPeriod as addPeriodD } from "./recurring.js";
 import { ACCOUNT_TYPES, ASSETS, DEFAULT_CATS, DEFAULT_INCOME } from "./catalog.js";
+import { potBudgetSpend, withPotSpend } from "./budget.js";
 
 /**
  * @typedef {{ fx: { base: string, rates: Object<string, number> }, mine: (x: Object) => boolean,
@@ -470,8 +471,11 @@ export function makeFinanceEngine(ctx) {
       spent += share; together += amt(x);
     }
     const goalOf = (x) => m.goal.find((g) => g.id === x.goal);
-    const goalTransfers = inMonth.filter((x) => x.type === "transfer" && x.goal && (goalOf(x) ? inView(goalOf(x), scope) : ctx.mine(x) || scope === "all"))
-      .reduce((s, x) => s + amt(x), 0);
+    const potMoves = inMonth.filter((x) => x.type === "transfer" && x.goal && (goalOf(x) ? inView(goalOf(x), scope) : ctx.mine(x) || scope === "all"));
+    const goalTransfers = potMoves.reduce((s, x) => s + amt(x), 0);
+    // What budgets are measured against: spending, plus money moved into pots linked to a category.
+    const potSpend = potBudgetSpend(potMoves.map((x) => ({ goal: x.goal, amount: amt(x) })), m.goal || []);
+    const byBudget = withPotSpend(byCat, potSpend);
     // Money put into (or taken out of) investments this month, and what they paid out.
     let invested = 0, investIncome = 0;
     for (const t of m.itx || []) {
@@ -491,7 +495,7 @@ export function makeFinanceEngine(ctx) {
     const spendOnly = spent - byGroup.savings;
     byGroup.savings += goalTransfers + Math.max(0, invested);
     return { key, inMonth, income, spent, spendOnly, together, saved: byGroup.savings, invested, investIncome, debtPaid,
-      net: income - spent, byCat, byGroup, rate: income > 0 ? (income - spendOnly) / income : null };
+      net: income - spent, byCat, byBudget, potSpend, byGroup, rate: income > 0 ? (income - spendOnly) / income : null };
   }
 
   // Net worth at the end of a month ("YYYY-MM"), from opening balances plus every
