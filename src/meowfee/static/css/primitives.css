@@ -50,9 +50,10 @@ a.k-row-main { cursor: pointer; border-radius: var(--r-ctl, 12px); }
    Loaded after features.css, so these win over older per-screen styling. */
 
 /* ── base ── */
-html { margin: 0; min-height: 100%; -webkit-text-size-adjust: 100%; }
+html { margin: 0; min-height: 100%; -webkit-text-size-adjust: 100%; overflow-x: clip; }
 body {
   overscroll-behavior-y: contain;
+  overflow-x: clip; max-width: 100%;
   min-height: 100%;
   margin: 0; background: var(--bg-canvas); color: var(--ink-primary);
   font: 400 var(--fs-body) / var(--lh-body) var(--font-sans); letter-spacing: 0;

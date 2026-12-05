@@ -8,6 +8,7 @@ import { debtInfo, LOAN_KINDS, loanLead } from "./debts.js";
 import { assetsCard } from "./assets.js";
 import { importSheet } from "./import.js";
 import { autoAddSheet, autoStatus } from "./autoadd.js";
+import { lastSynced } from "./syncpill.js";
 import { relinkPrompt } from "./institutions.js";
 import { card, list, row, glyph, disclosure, button } from "../../ui/kit.js";
 import { accountLead, leadIcon } from "./typeicons.js";
@@ -25,7 +26,7 @@ export function accounts(m, state, draw, ctx) {
 
   const accountRow = (a) => {
     const b = accountBalance(m, a), cur = curOf(a), [, label] = ACCOUNT_TYPES[a.type] || ["", "Other"];
-    const sub = [label, a.institution, a.rate ? `${a.rate}% a year` : null].filter(Boolean).join(" · ");
+    const sub = [label, a.institution, a.rate ? `${a.rate}% a year` : null, lastSynced(a)].filter(Boolean).join(" · ");
     return row({ ...accountLead(a), title: a.name, badge: ownerPill(a), sub, ...amount(b, cur), onclick: () => accountActions(a) });
   };
   const accountActions = (a) => sheet(a.name, (close) => h("div.stack",
@@ -56,7 +57,7 @@ export function accounts(m, state, draw, ctx) {
         split("chain", "Debts", `−${money(-nw.debts)}`, () => ctx.go("debts"), true)),
       fx.date ? h("small.muted", `Other currencies at ${fx.source} rates, ${fx.date}.`) : null),
 
-    autoCard(m),
+    autoCard(m, ctx),
 
     card({ id: "acc-cash", title: "Cash, bank & e-wallets", icon: "bank" },
       cash.length ? list(cash.map(accountRow)) : h("p.muted", "Add your bank accounts, e-wallets and cash in any currency. Transactions linked to them keep the balances right.")),
@@ -84,9 +85,9 @@ export function accounts(m, state, draw, ctx) {
 }
 
 // Automatic transactions: on or off, and how many it has added.
-function autoCard(m) {
+function autoCard(m, ctx) {
   const sub = h("span", "Add what you spend from bank, card & e-wallet alerts");
-  const r = row({ icon: "sparkle", title: "Automatic transactions", sub, chevron: true, onclick: () => autoAddSheet(m) });
+  const r = row({ icon: "sparkle", title: "Auto-Sync ⚡", sub, chevron: true, onclick: () => (ctx?.go ? ctx.go("sync") : autoAddSheet(m)) });
   autoStatus().then((st) => {
     if (st?.on) sub.textContent = `On · ${st.count ? `${st.count} added so far` : "waiting for the first alert"}`;
   });

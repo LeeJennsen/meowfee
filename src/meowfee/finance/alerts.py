@@ -85,6 +85,23 @@ def number(num: str, cur: str | None) -> float | None:
     return v if 0 < v < 1e12 else None
 
 
+# …and these, of those, are the account's balance after the payment (not a limit or a due amount).
+BALANCE_WORD = re.compile(r"(balance|\bbal\b|baki|saldo|available|remaining|sisa|tersedia)\W*(\w+\W+){0,3}$", re.I)
+
+
+def reported_balance(text: str) -> float | None:
+    """The balance an alert says is left ("Bal: RM1,234.50", "Baki RM12"), or None."""
+    for m in AMOUNT.finditer(text or ""):
+        before = text[max(0, m.start() - 40) : m.start()]
+        if not BALANCE_WORD.search(before) or re.search(r"(limit|outstanding|minimum|due)\W*(\w+\W+){0,1}$", before, re.I):
+            continue
+        raw_cur = (m.group("cur") or m.group("cur2") or "").upper()
+        v = number(m.group("num") or m.group("num2"), CUR.get(raw_cur, CUR.get(raw_cur.rstrip("."))))
+        if v is not None:
+            return v
+    return None
+
+
 def amounts(text: str) -> list[tuple[float, str | None, int]]:
     """(amount, currency, position) for each amount that isn't a balance or a limit."""
     out = []

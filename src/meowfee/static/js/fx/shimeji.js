@@ -15,7 +15,13 @@ import { navigate } from "../ui/shell/history.js";
 // Looks, accessories and outfits live in fx/pets.js (8 species, shared skeleton).
 export const COATS = SPECIES.cat.coats;
 export { ACCESSORIES };
-const W = 64, H = 56, G = 1500;
+// Compact and docked: 56px wide on phones, 72px from 768px (the same sizes as .cat in CSS).
+const G = 1500;
+const wide = matchMedia("(min-width: 768px)");
+let W = 56, H = 49;
+function sizeUp() { [W, H] = wide.matches ? [72, 63] : [56, 49]; }
+sizeUp();
+wide.addEventListener?.("change", sizeUp);
 
 // ── the world: the dock is the floor, screen sides are walls ───────────────
 // The left wall is the sidebar's edge on wide screens (it stays visible there).
@@ -34,7 +40,10 @@ function floor() {
   // The dock is the floor while it's on screen; when it's hidden (scrolling, wide
   // screens) the cats stand on the bottom of the screen instead.
   if (r && r.height > 0 && r.top < innerHeight - 8) {
-    return { y: r.top + 3 - H, left: r.left + 6, right: r.right - W - 6 };
+    // Docked just above the bar, and its walk ends before the page's + button.
+    const fab = document.querySelector("#fab-layer .fab:not([hidden])"), fr = fab && bounds(fab);
+    const stop = fr && fr.width > 0 && fr.bottom > r.top - H - 2 ? fr.left - W - 6 : r.right - W - 6;
+    return { y: r.top - H - 2, left: r.left + 6, right: Math.max(r.left + 6, Math.min(r.right - W - 6, stop)) };
   }
   const L = leftWall();
   return { y: innerHeight - H - 4, left: L + 4, right: innerWidth - W - 4 };
@@ -110,7 +119,7 @@ class Cat {
     if (r > 0.94) { this.idle("stretch", 2.2); return; }
     if (r > 0.91 && this === mine) { this.say(pick(["mrrp?", "meow!", "nya~"]), 1200); this.voice(pick(["meow", "mew", "trill"])); }
     const atEdge = this.x <= f.left + 2 || this.x >= f.right - 2;
-    if (atEdge && r < 0.35) {               // climb the wall
+    if (atEdge && r < 0.35 && wide.matches) {   // climb the wall (wide screens: on phones it stays docked above the bar)
       const lw = leftWall();
       this.wall = this.x <= f.left + 2 ? lw : innerWidth - W;
       this.dir = this.wall === lw ? -1 : 1;

@@ -1,5 +1,8 @@
 // life/money/command — Finance's Overview, built to answer four questions in two seconds:
 // what do I have, what's safe to spend today, what's due, and how do I log or move money.
+//   · ‹ month ▾ › (tap the month for the Month & Year picker)
+//   · total balance and net worth; Income · Spent · Budget Left · Net Savings for the month
+//   · budget vs. actual per category (tap one for those transactions in Activity)
 //   · available balance (tap the eye to hide amounts; they also hide while the app is in the
 //     background), wallet pills with live balances (tap one to see just that wallet)
 //   · savings pots: ring-fenced money (goals), apart from what's spendable
@@ -14,7 +17,10 @@ import { devicePrefs } from "../../application/prefs.js";
 import { WALLET_TYPES } from "../../application/finance/model.js";
 import { icon } from "../../ui/primitives/icons.js";
 
-import { accountBalance, curOf, toBase, fx, inView, view, isLiability, goalSaved, monthStats, monthKey } from "./shared.js";
+import { accountBalance, curOf, toBase, fx, inView, view, isLiability, goalSaved, monthStats, monthKey, netWorth } from "./shared.js";
+import { monthSwitch } from "../../ui/kit.js";
+import { showCategory } from "./ledger.js";
+import { syncPill } from "./syncpill.js";
 import { safeToSpend } from "./forecast.js";
 import { transactionSheet } from "./txsheet.js";
 import { ledgerList } from "./ledger.js";
@@ -48,17 +54,61 @@ function inputs(m, state) {
 }
 const mineOrVisible = (r) => r.user_id === store.me?.id || !r.private;
 
+/** The month's figures for the chosen wallet (or all wallets), as decimals for GetMonthOverview. */
+function monthInputs(m, state, c) {
+  const w = state.wallet ?? null, month = state.month || monthKey();
+  // One wallet: only its own movements count towards the month.
+  const mm = w == null ? m : { ...m, expense: m.expense.filter((x) => x.account === w || x.to_account === w) };
+  const st = monthStats(mm, month, view.scope);
+  const nw = w == null ? netWorth(m, view.scope) : null;
+  const chosen = w == null ? null : c.wallets.find((x) => x.id === w);
+  return {
+    currency: fx.base, month, today: dayKey(), masked: amountsHidden(),
+    balance: chosen ? (chosen.liability ? -Math.abs(chosen.baseBalance) : chosen.baseBalance)
+      : c.wallets.reduce((t, x) => t + (x.liability ? -Math.abs(x.baseBalance) : x.baseBalance), 0),
+    netWorth: nw ? nw.net : null, income: st.income, spent: st.spent,
+    budgets: (m.budget || []).map((b) => ({ cat: b.cat, amount: b.amount || 0 })), byCat: st.byCat,
+  };
+}
+
 export async function commandCenter(m, state, draw, ctx) {
-  const c = services.finance.getFinancialCommandCenter(inputs(m, state));
+  state.month ||= monthKey();
+  const inp = inputs(m, state);
+  const c = services.finance.getFinancialCommandCenter(inp);
+  const o = services.finance.getMonthOverview(monthInputs(m, state, inp));
+  const thisMonth = state.month === monthKey();
   const open = (mode) => transactionSheet(m, { mode, wallet: state.wallet ?? null, onDone: draw });
   ctx.setAction?.({ label: "Add", onclick: () => open("expense") });
   const masked = amountsHidden();
   const hero = h("section.cmd-hero",
-    h("div.cmd-hero-top", h("small", c.hero.label),
+    h("div.cmd-hero-top", h("small", state.wallet == null ? "Total balance" : c.hero.label),
       h("button.icon-btn.cmd-eye", { type: "button", "aria-pressed": String(masked), "aria-label": masked ? "Show amounts" : "Hide amounts",
         title: masked ? "Show amounts" : "Hide amounts", onclick: () => { setHidden(!masked); draw(); } }, icon(masked ? "eye-off" : "eye"))),
     h("div.hero-num", { "data-sensitive": "" }, c.hero.text),
-    h("small.muted", c.hero.sub));
+    h("small.muted", c.hero.sub),
+    o.netWorth ? h("div.cmd-networth", h("small.muted", "Net worth"), h("b", { "data-sensitive": "" }, o.netWorth),
+      h("button.btn.small.ghost", { type: "button", onclick: () => ctx.go("wealth") }, "Wealth")) : null);
+  const mt = o.metrics;
+  const metric = (k, x, extra) => h("div.cmd-metric.cmd-" + k + (x.tone ? ".t-" + x.tone : ""),
+    h("small", x.label), h("b", { "data-sensitive": "" }, x.text), extra || (x.sub ? h("small.muted", { "data-sensitive": "" }, x.sub) : null));
+  const summary = h("section.card.cmd-month", { "aria-label": "This month" },
+    h("div.cmd-grid",
+      metric("income", mt.income), metric("spent", mt.spent), metric("left", mt.left),
+      metric("net", mt.net, mt.net.rate ? h("span.mpill.cmd-rate.t-" + mt.net.tone, `Savings rate ${mt.net.rate}`) : null)),
+    // The safe-to-spend card below already paces the budget; this one only stands in without it.
+    o.pace && !(thisMonth && (c.pace || c.pulse)) ? h("div.cmd-safe",
+      h("div.row.between", h("small.muted", "Safe to spend"), h("b", { "data-sensitive": "" }, o.pace.text)),
+      h("div.bar.cmd-bar." + o.pace.tone, { role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(o.pace.ratio * 100)), "aria-label": "Budget used" },
+        h("i", { style: { width: `${Math.round(o.pace.ratio * 100)}%` } }))) : null);
+  const bva = h("section.card.cmd-bva",
+    h("div.row.between", h("h3", "Budget vs. Actual"), h("button.btn.small.ghost", { type: "button", onclick: () => ctx.go("plan") }, o.hasBudget ? "Edit budgets" : "Set budgets")),
+    o.budget.length ? h("ul.cmd-bva-list", o.budget.map((b) => h("li",
+      h("button.cmd-bva-row.t-" + b.tone, { type: "button", "aria-label": `${b.category}: ${b.spent}${b.budget ? ` of ${b.budget}` : ""}. Show these transactions`,
+        onclick: () => { showCategory(state, b.category, state.month); ctx.go("tx"); } },
+        h("span.row.between", h("b", b.category), h("span", { "data-sensitive": "" }, b.budget ? `${b.spent} / ${b.budget}` : b.spent)),
+        b.ratio != null ? h("span.bar.cmd-bva-bar", h("i", { style: { width: `${Math.max(2, Math.round(b.ratio * 100))}%` } })) : null,
+        h("span.row.between", h("small.muted", { "data-sensitive": "" }, b.note), b.pct != null ? h("small.cmd-bva-pct", `${b.pct}%`) : null)))))
+      : h("p.muted", "Nothing spent this month yet."));
   const wallets = h("div.pills.cmd-wallets", { role: "radiogroup", "aria-label": "Wallets" },
     c.pills.map((p) => h("button.pill.cmd-wallet" + (p.on ? ".on" : ""), { type: "button", role: "radio", "aria-checked": String(p.on),
       onclick: () => { state.wallet = p.id; draw(); } }, h("span", p.name), h("b", { "data-sensitive": "" }, p.text))));
@@ -88,6 +138,7 @@ export async function commandCenter(m, state, draw, ctx) {
       } }, "Mark paid"))))) : null;
   const recent = await ledgerList(m, { wallet: state.wallet ?? null, recentDays: 3, onChange: draw });
   return h("div.cmd",
-    hero, wallets, actions, pulse, bills, pots,
+    h("div.cmd-top", monthSwitch(state.month, (k) => { state.month = k; draw(); }), syncPill(m, ctx)),
+    wallets, hero, summary, thisMonth ? pulse : null, bva, bills, actions, pots,
     h("section.cmd-recent", h("div.row.between", h("h2.section-title", "Latest"), h("button.btn.small.ghost", { type: "button", onclick: () => ctx.go("tx") }, "All activity")), recent));
 }

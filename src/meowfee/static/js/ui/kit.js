@@ -128,7 +128,10 @@ function navigate(url, mode, up = upOf()) {
 export function go(tool, key, sections = null, { mode = "push" } = {}) {
   const home = sections ? visible(sections)[0].key : null;
   const here = location.hash.slice(base(tool).length + 1).split("/")[0] || null;
-  navigate(urlOf(tool, key, home), mode, mode === "replace" ? upOf() : !here || here === home);
+  const target = sections?.find((s) => s.key === key);
+  // Into a section from its own tab: Back (and the ‹ crumb) return to that tab.
+  const up = mode === "replace" ? upOf() : target?.parent && target.parent === (here || home) ? target.parent : !here || here === home;
+  navigate(urlOf(tool, key, home), mode, up);
 }
 
 /**
@@ -210,15 +213,18 @@ export function moreList(tool, sections, current = null, home = null) {
  *   tabs: how many sections are tabs (default 4; all of them if there are ≤ 5).
  *   current: the section on screen, or "more" for the More list.
  */
-export function toolPage({ tool, sections, current, tabs = MAX_TABS, banners = null, action = null, cls = "" }, ...content) {
+export function toolPage({ tool, sections, current, tabs = MAX_TABS, tabKeys = null, banners = null, action = null, cls = "" }, ...content) {
   const all = visible(sections), pages = all.filter((s) => !s.open);
-  const fitsAll = all.length <= MAX_TABS + 1 && !all.some((s) => s.open);
-  const tabbed = fitsAll ? all : pages.slice(0, tabs);
-  const rest = fitsAll ? [] : all.filter((s) => !tabbed.includes(s));
+  const sec = all.find((s) => s.key === current);
+  // tabKeys: exactly these sections are the tabs, no More. Every other section names its
+  // tab (`parent`): that tab stays lit and a ‹ crumb above the section goes back to it.
+  const hub = tabKeys ? all.find((s) => s.key === sec?.parent) : null;
+  const fitsAll = !tabKeys && all.length <= MAX_TABS + 1 && !all.some((s) => s.open);
+  const tabbed = tabKeys ? tabKeys.map((k) => all.find((s) => s.key === k)).filter(Boolean) : fitsAll ? all : pages.slice(0, tabs);
+  const rest = tabKeys || fitsAll ? [] : all.filter((s) => !tabbed.includes(s));
   const inMore = rest.some((s) => s.key === current);
   const items = rest.length ? [...tabbed, { key: "more", label: "More", icon: "grid" }] : tabbed;
-  const sel = inMore ? "more" : current;
-  const sec = all.find((s) => s.key === current);
+  const sel = inMore ? "more" : hub ? hub.key : current;
   const arrived = shown !== location.hash;
   shown = location.hash;
   if (restore && (restore.hash !== location.hash || !arrived)) restore = null; // a redraw of the same page keeps its place
@@ -231,6 +237,11 @@ export function toolPage({ tool, sections, current, tabs = MAX_TABS, banners = n
   const page = h("div.k-page" + (cls ? "." + cls : ""),
     all.length > 1 ? tabBar(tool, items, sel, all[0].key) : null,
     h("div.k-panel", { id: "k-panel", role: all.length > 1 ? "tabpanel" : null, "aria-labelledby": all.length > 1 ? `k-tab-${tool}-${sel}` : null },
+      hub && sec ? h("header.k-head",
+        h("button.k-crumb", { type: "button", onclick: () => navigate(urlOf(tool, hub.key, all[0].key), upOf() === hub.key ? "back" : "replace") },
+          glyph("back", { cat: sec.cat }), hub.label),
+        h("h2.k-title", kicon(sec.icon, { emoji: sec.emoji, cat: sec.cat }), sec.label),
+        sec.desc ? h("p.k-sub", sec.desc) : null) : null,
       inMore && sec ? h("header.k-head",
         h("button.k-crumb", { type: "button", onclick: () => navigate(`${base(tool)}/more`, upOf() === "more" ? "back" : "replace") },
           glyph("back", { cat: sec.cat }), "More"),
@@ -322,6 +333,7 @@ export function fab({ label = "Add", icon = "add", onclick } = {}) {
 export { segmented } from "./primitives/segmented.js";
 
 const monthLabelOf = (mk) => { const [y, m] = mk.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString([], { month: "long", year: "numeric" }); };
+const shortLabelOf = (mk) => { const [y, m] = mk.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString([], { month: "short", year: "numeric" }); };
 const shift = (mk, n) => { const [y, m] = mk.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
@@ -333,9 +345,44 @@ export function monthSwitch(value, onChange, { future = true, label } = {}) {
   const now = thisMonth();
   return h("div.k-month", { role: "group", "aria-label": "Month" },
     h("button.k-month-b", { type: "button", onclick: () => onChange(shift(value, -1)), "aria-label": "Previous month" }, glyph("back")),
-    h("div.k-month-l", h("b", label || monthLabelOf(value)),
+    h("div.k-month-l",
+      h("button.k-month-pick", { type: "button", "aria-haspopup": "dialog", "aria-label": `${monthLabelOf(value)}: choose a month or year`,
+        onclick: () => monthPicker(value, onChange, { future }) }, h("b", label || shortLabelOf(value)), glyph("chevron-down")),
       value !== now ? h("button.k-month-now", { type: "button", onclick: () => onChange(now) }, "This month") : null),
     h("button.k-month-b.next", { type: "button", onclick: () => onChange(shift(value, 1)), "aria-label": "Next month", disabled: !future && value >= now }, glyph("chevron")));
+}
+
+/**
+ * Month & Year picker sheet: a year row and a 12-month grid. Tapping a year jumps straight
+ * to the same month that year (two taps from anywhere: the label, then the year) and keeps
+ * the sheet open to pick a month; tapping a month jumps there and closes. Jump to today too.
+ */
+export function monthPicker(value, onChange, { future = true } = {}) {
+  const now = thisMonth(), nowY = Number(now.slice(0, 4));
+  let cur = value, year = Number(value.slice(0, 4));
+  const clamp = (mk) => (!future && mk > now ? now : mk);
+  const apply = (mk) => { cur = clamp(mk); year = Number(cur.slice(0, 4)); onChange(cur); };
+  sheet("Jump to a month", (close) => {
+    const box = h("div.k-mpick");
+    const draw = () => {
+      const first = Math.min(nowY - 6, Number(cur.slice(0, 4))), last = Math.max(nowY + (future ? 1 : 0), Number(cur.slice(0, 4)));
+      const years = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+      box.replaceChildren(
+        h("div.k-mpick-years", { role: "radiogroup", "aria-label": "Year" }, years.map((y) => h("button.k-mpick-y" + (y === year ? ".on" : ""), {
+          type: "button", role: "radio", "aria-checked": String(y === year), "data-year": String(y),
+          onclick: () => { apply(`${y}-${cur.slice(5, 7)}`); draw(); } }, String(y)))),
+        h("div.k-mpick-grid", { role: "group", "aria-label": `Months of ${year}` }, Array.from({ length: 12 }, (_, i) => {
+          const mk = `${year}-${String(i + 1).padStart(2, "0")}`;
+          return h("button.k-mpick-m" + (mk === cur ? ".on" : "") + (mk === now ? ".now" : ""), {
+            type: "button", "aria-pressed": String(mk === cur), disabled: !future && mk > now, "data-month": mk,
+            onclick: () => { close(); apply(mk); } }, new Date(year, i, 1).toLocaleDateString([], { month: "short" }));
+        })),
+        h("button.btn.ghost.block.k-mpick-today", { type: "button", onclick: () => { close(); apply(now); } }, "Jump to today"));
+      requestAnimationFrame(() => box.querySelector(".k-mpick-y.on")?.scrollIntoView?.({ block: "nearest", inline: "center" }));
+    };
+    draw();
+    return box;
+  }, { label: "Month and year" });
 }
 
 /** Fold away secondary detail: disclosure("History & goals", { open, onToggle, sub }, …kids). */

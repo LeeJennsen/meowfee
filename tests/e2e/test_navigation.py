@@ -3,7 +3,7 @@ main screen in light, dark and holiday themes on a phone and a desktop."""
 
 import pytest
 
-from .conftest import go
+from .conftest import VIEWPORTS, go
 
 pytestmark = pytest.mark.e2e
 
@@ -25,6 +25,8 @@ def test_tabs_light_up_title_and_no_leftover_buttons(app, viewport):
     for k in TABS:
         page.locator(f"{bar} a[data-k={k}]").click()
         page.wait_for_timeout(600)
+        if k == "finance":   # its + arrives with the page, which can take a moment on a cold start
+            page.wait_for_selector("#fab-layer .fab:not([hidden])", timeout=5000)
         s = tab_state(page)
         assert s["hash"] == f"#/{k}"
         assert s["lit"] and set(s["lit"]) == {k}, s
@@ -104,6 +106,9 @@ SCREENS = [
     "#/settings",
     "#/pet",
     "#/finance/insights",
+    "#/finance/plan",
+    "#/finance/wealth",
+    "#/finance/sync",
 ]
 
 
@@ -138,3 +143,45 @@ def test_every_main_screen_fits_and_layers_stay_apart(app, viewport, mode):
         if r["zFab"] is not None and r["zNav"] is not None:
             assert r["zFab"] > r["zNav"]
     assert page.problems == []
+
+
+def test_today_fits_a_phone_with_five_tabs_and_a_small_docked_pet(browser, server, account):
+    """390 × 844 with motion on (the fixture reduces motion, which keeps pets off): nothing wider
+    than the screen, Search and the avatar inside it, all five tabs shown, the pet ≤ 64px and
+    clear of the tab bar and every button."""
+    ctx = browser.new_context(**VIEWPORTS["mobile"])
+    ctx.add_cookies(account["cookies"])
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(server) else r.abort())
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(server + "/#/today")
+    page.wait_for_selector(".appbar .title")
+    page.wait_for_selector(".cat", state="attached", timeout=8000)
+    page.wait_for_timeout(2500)   # let the 3D pet load and the cat settle
+    r = page.evaluate(
+        """() => {
+          const box = (e) => e.getBoundingClientRect();
+          const hit = (x, y) => x.left < y.right && x.right > y.left && x.top < y.bottom && x.bottom > y.top;
+          const cat = document.querySelector('.cat'), cb = box(cat);
+          const buttons = [...document.querySelectorAll('.tabbar a, .appbar button, #fab-layer .fab')].filter((e) => box(e).width > 0);
+          return { sw: document.documentElement.scrollWidth, iw: innerWidth,
+                   right: [...document.querySelectorAll('.appbar .search-btn, .appbar .me-btn')].map((e) => box(e).right),
+                   tabs: [...document.querySelectorAll('.tabbar .tab')].map((t) => { const b = box(t);
+                     return [t.querySelector('.l').textContent, b.left >= 0 && b.right <= innerWidth && b.width >= 44 && b.height >= 44]; }),
+                   cat: { h: cb.height, w: cb.width, pe: getComputedStyle(cat).pointerEvents }, catOnButton: buttons.filter((b) => hit(cb, box(b))).map((b) => b.className),
+                   petCanvas: [...document.querySelectorAll('canvas.pet3d')].map((c) => box(c).width) };
+        }"""
+    )
+    assert r["sw"] == r["iw"] == 390, r
+    assert r["right"] and all(x <= r["iw"] for x in r["right"]), r
+    assert [t for t, _ in r["tabs"]] == ["Today", "Together", "Finance", "Life", "Play"] and all(ok for _, ok in r["tabs"]), r
+    assert r["cat"]["h"] <= 64 and r["cat"]["w"] <= 64 and r["cat"]["pe"] == "none", r
+    assert r["catOnButton"] == [], r
+    assert all(w <= 120 for w in r["petCanvas"]), r
+    # the Today pet card's quick toggle hides it
+    page.locator(".screen-pet-toggle").click()
+    page.wait_for_timeout(300)
+    assert page.locator(".cat").count() == 0 and "Off" in page.locator(".screen-pet-toggle").inner_text()
+    assert errors == []
+    ctx.close()

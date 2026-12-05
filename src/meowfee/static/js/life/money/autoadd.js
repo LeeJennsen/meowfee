@@ -60,13 +60,19 @@ function offView(m, draw) {
   ];
 }
 
+/** The link that opens the Android app's notification-access setup (CaptureSetupActivity). */
+export function androidSetupUrl(st) {
+  const server = encodeURIComponent(isNative ? BACKEND : location.origin);
+  return isNative ? `meowfee://capture?url=${server}&token=${st.token}`
+    : `intent://capture?url=${server}&token=${st.token}#Intent;scheme=meowfee;package=com.meowfee.app;end`;
+}
+export { pasteBox };
+
 function onView(m, st, draw, close) {
   const link = st.url;
   // Opens the Android app's setup screen. In the app itself a plain meowfee:// link does it (the
   // server is BACKEND there, not this page's https://localhost); Chrome needs the intent:// form.
-  const server = encodeURIComponent(isNative ? BACKEND : location.origin);
-  const android = isNative ? `meowfee://capture?url=${server}&token=${st.token}`
-    : `intent://capture?url=${server}&token=${st.token}#Intent;scheme=meowfee;package=com.meowfee.app;end`;
+  const android = androidSetupUrl(st);
   const events = (st.events || []).slice(0, 8);
   const confirmEv = events.find((e) => e.result === "confirm");
   const stepList = (...items) => h("ol.import-help", items.map((x) => h("li", x)));

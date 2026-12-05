@@ -1,8 +1,9 @@
-// life/money — the Money tool, on the standard tool page (ui/kit.js):
-// four tabs (Overview · Transactions · Budget · Accounts) and More, a grouped
-// list of every other section, one tap away. Each section has its own URL
-// (#/finance/<key>), so Back and links from Home and search keep working.
-import { bus, store, dayKey, scope, pageScope, lazy } from "../../core.js";
+// life/money — the Money tool, on the standard tool page (ui/kit.js): five tabs and no More:
+//   Overview · Activity · Plan · Wealth · Auto-Sync
+// Every other section belongs to one of them (`parent`): its tab stays lit, a ‹ crumb goes
+// back, and each tab lists its sections one tap away. Each section keeps its own URL
+// (#/finance/<key>), so Back and old links from Home, search and notifications keep working.
+import { h, bus, store, dayKey, scope, pageScope, lazy } from "../../core.js";
 import { mine } from "../common.js";
 import {
   loadMoney,
@@ -18,7 +19,9 @@ import {
   canEdit,
   cfgOf,
 } from "./shared.js";
-import { toolPage, sectionKey, setToolBase, go as kitGo, keep, banner, segmented, fab } from "../../ui/kit.js";
+import { toolPage, sectionKey, setToolBase, go as kitGo, keep, banner, segmented, fab, card, list, row } from "../../ui/kit.js";
+import { syncPill } from "./syncpill.js";
+const autoSync = lazy(new URL("./sync.js", import.meta.url), "autoSync");
 import { cashflow } from "./forecast.js";
 import { moneyDate, moneyDateDue } from "./moneydate.js";
 import { commandCenter } from "./command.js";
@@ -46,32 +49,52 @@ const bills = lazy(new URL("./bills.js", import.meta.url), "bills");
 const reports = lazy(new URL("./reports.js", import.meta.url), "reports");
 const fees = lazy(new URL("./fees.js", import.meta.url), "fees");
 const calculators = lazy(new URL("./calc.js", import.meta.url), "calculators");
+const coach = async (m, state, draw, ctx) => (await import("./coach.js")).checkinCard(ctx).then((c) => c || h("p.muted", "Your weekly check-in appears here once there's a week of spending."));
 
-// Every section of Money. The first four are the tabs; the rest are listed under
-// More in these groups. Keys are the URLs (#/finance/<key>): keep them stable.
-const G_DAY = "Everyday", G_PLAN = "Plan ahead", G_GROW = "Grow", G_TOOLS = "Tools";
+// Every section of Money. The five tabs first; the rest name the tab they live under.
+// Keys are the URLs (#/finance/<key>): keep them stable.
+const P = "plan", W = "wealth", S = "sync";
 let settingsOpen = null;   // set per render: the Settings "section" is a sheet
+export const TABS = ["overview", "tx", P, W, S];
 export const SECTIONS = [
-  { key: "overview", label: "Overview", icon: "overview", desc: "What you have, what's safe to spend, what's due", render: commandCenter },
+  { key: "overview", label: "Overview", icon: "overview", desc: "Balance, the month, budget vs. actual, what's due", render: commandCenter },
   { key: "tx", label: "Activity", icon: "receipt", desc: "Everything in and out, searchable", render: ledger },
-  { key: "insights", label: "Insights", icon: "insights", desc: "The month: in vs. out, by category, commitments", render: insights },
-  { key: "accounts", label: "Accounts", icon: "bank", desc: "Balances & net worth", render: accounts },
-  { key: "plan", label: "Budget", icon: "compass", group: G_DAY, desc: "Split your pay, set limits", render: plan },
-  { key: "bills", label: "Bills & subscriptions", tab: "Bills & subs", icon: "bills", group: G_DAY, desc: "Repeating bills, subscriptions & income", render: bills },
-  { key: "debts", label: "Debts", icon: "chain", group: G_DAY, desc: "Loans, cards, DSR, payoff plan", render: debts },
-  { key: "goals", label: "Goals", icon: "target", group: G_PLAN, desc: "House, car, wedding, retirement", render: goals },
-  { key: "flow", label: "Cash flow", icon: "forecast", group: G_PLAN, desc: "Safe to spend, next 60 days", render: cashflow },
-  { key: "envelopes", label: "Envelopes", icon: "envelope", group: G_PLAN, desc: "Give every ringgit a job", render: envelopes },
-  { key: "date", label: "Money date", icon: "money-date", group: G_PLAN, desc: "Your monthly review together", render: moneyDate, show: () => !!store.partner },
-  { key: "invest", label: "Investments", icon: "trending", group: G_GROW, desc: "Holdings, returns, dividends", render: investments },
-  { key: "live", label: "Live markets", icon: "live", group: G_GROW, desc: "Prices, currencies, gold, crypto, alerts", render: live },
-  { key: "pay", label: "Pay & tax", icon: "briefcase", group: G_GROW, desc: "Take-home in MY, SG, ID or anywhere", render: salary },
-  { key: "reports", label: "Reports", icon: "report", group: G_GROW, desc: "Trends, year to date, export", render: reports },
-  { key: "garden", label: "Garden", icon: "sprout", group: G_GROW, get desc() { return store.partner ? "Grow it together: streaks & badges" : "Grow it: streaks & badges"; }, render: garden },
-  { key: "calc", label: "Calculators", icon: "calculator", group: G_TOOLS, desc: "Loans, compound interest, FIRE…", render: calculators },
-  { key: "fees", label: "Fees & charges", icon: "fees", group: G_TOOLS, desc: "Bank, card, platform & service fees, hidden ones too", render: fees },
-  { key: "settings", label: "Settings", icon: "gear", group: G_TOOLS, desc: "Currencies, categories, fields", open: () => settingsOpen?.() },
+  { key: P, label: "Plan", icon: "compass", desc: "Budgets, bills & paydays, pots, goals, debts", render: (m, st, d, ctx) => hubPage(P, plan, m, st, d, ctx) },
+  { key: W, label: "Wealth", icon: "bank", desc: "Wallets, investments, assets, net worth & insights", render: (m, st, d, ctx) => hubPage(W, accounts, m, st, d, ctx) },
+  { key: S, label: "Auto-Sync", icon: "live", desc: "Connect banks, e-wallets and cards", render: (m, st, d, ctx) => autoSync(m, st, d, { ...ctx, tools: toolsOf(S) }) },
+  // Plan
+  { key: "bills", label: "Bills & paydays", icon: "bills", parent: P, desc: "Repeating bills, subscriptions, salary paydays & auto-transfers", render: bills },
+  { key: "pay", label: "Salary & tax", icon: "briefcase", parent: P, desc: "Take-home in MY, SG, ID or anywhere", render: salary },
+  { key: "envelopes", label: "Savings pots & envelopes", icon: "envelope", parent: P, desc: "Give every ringgit a job", render: envelopes },
+  { key: "goals", label: "Goals", icon: "target", parent: P, desc: "House, car, wedding, retirement", render: goals },
+  { key: "debts", label: "Debts", icon: "chain", parent: P, desc: "Loans, cards, DSR, payoff plan", render: debts },
+  { key: "flow", label: "Cash-flow forecast", icon: "forecast", parent: P, desc: "Safe to spend, next 60 days", render: cashflow },
+  // Wealth
+  { key: "accounts", label: "Wallets & accounts", icon: "bank", parent: W, desc: "Balances & net worth", render: accounts },
+  { key: "invest", label: "Investments", icon: "trending", parent: W, desc: "Holdings, returns, dividends", render: investments },
+  { key: "insights", label: "Insights", icon: "insights", parent: W, desc: "The month: in vs. out, by category, commitments", render: insights },
+  { key: "reports", label: "Reports", icon: "report", parent: W, desc: "Trends, year to date, export", render: reports },
+  { key: "fees", label: "Fees & charges", icon: "fees", parent: W, desc: "Bank, card, platform & service fees, hidden ones too", render: fees },
+  { key: "live", label: "Live markets", icon: "live", parent: W, desc: "Prices, currencies, gold, crypto, alerts", render: live },
+  // Auto-Sync → Tools
+  { key: "calc", label: "Calculators", icon: "calculator", parent: S, desc: "Loan, compound interest, affordability, tax & EPF", render: calculators },
+  { key: "date", label: "Money date", icon: "money-date", parent: S, desc: "Your monthly review together", render: moneyDate, show: () => !!store.partner },
+  { key: "coach", label: "Money coach", icon: "report", parent: S, desc: "This week: unusual spending, price rises, double charges", render: coach },
+  { key: "garden", label: "Savings garden", icon: "sprout", parent: S, get desc() { return store.partner ? "Grow it together: streaks & badges" : "Grow it: streaks & badges"; }, render: garden },
+  { key: "settings", label: "Money settings", icon: "gear", parent: S, desc: "Currencies, categories, fields, tax rules", open: () => settingsOpen?.() },
 ];
+// The sections a tab lists (Settings is a sheet: it opens in place).
+const toolsOf = (tab) => SECTIONS.filter((s) => s.parent === tab && (!s.show || s.show()));
+// A tab page: its own content, then its sections as rows, one tap each.
+async function hubPage(tab, render, m, state, draw, ctx) {
+  const tools = toolsOf(tab).filter((s) => !(tab === W && s.key === "accounts"));
+  const body = await render(m, state, draw, ctx);
+  return h("div.hub-page.hub-" + tab,
+    tab === W ? h("div.cmd-top", syncPill(m, ctx)) : null,
+    card({ title: tab === P ? "Planning tools" : "Wealth tools", icon: "grid", cls: "hub-tools" },
+      list(tools.map((s) => row({ icon: s.icon, title: s.label, sub: s.desc, chevron: true, onclick: () => (s.open ? s.open() : ctx.go(s.key)) })))),
+    body);
+}
 const TOOL = "budget";
 setToolBase(TOOL, "#/finance");   // its own section: #/finance/<key>
 
@@ -148,7 +171,7 @@ async function rulesUpdate(m) {
 }
 
 // Sections where "whose money" makes sense (Pay & tax has its own person switch).
-const SCOPED = new Set(["overview", "tx", "insights", "accounts", "debts", "plan", "goals", "fees", "invest", "reports", "flow", "envelopes"]);
+const SCOPED = new Set(["overview", "tx", "insights", "accounts", "wealth", "debts", "plan", "goals", "fees", "invest", "reports", "flow", "envelopes"]);
 const VIEW_KEY = "meowfee.money.view";
 function viewSwitch(state, draw) {
   const p = store.partner?.display_name || "Partner";
@@ -160,7 +183,8 @@ export async function money(params, state, draw) {
   keep(TOOL, state, ["month", "scope", "f", "lf", "im", "wallet", "liveTab", "dateMonth", "reportSpan", "feeSpan", "ovMore"]);
   await runRecurring();
   const m = await loadMoney();
-  const key = params?.[0] === "more" ? "more" : sectionKey(params, SECTIONS);
+  // #/finance/more (the old junk drawer) lands on Auto-Sync, where its tools are listed now.
+  const key = params?.[0] === "more" ? S : sectionKey(params, SECTIONS);
   state.month ||= monthKey();
   if (!state.scope) { try { state.scope = devicePrefs.getItem(VIEW_KEY) || "all"; } catch { state.scope = "all"; } }
   view.scope = state.scope;
@@ -182,8 +206,8 @@ export async function money(params, state, draw) {
   ctx.paysFor = (scope = view.scope) => (scope === "me" ? [ctx.pay] : scope === "partner" ? [ctx.partnerPay] : [ctx.pay, ctx.partnerPay]).filter(Boolean);
   // A section that is a sheet (Settings), reached by its address (#/finance/settings, from the
   // Settings hub): Overview underneath, the sheet open on top.
-  let sec = SECTIONS.find((s) => s.key === key);
-  if (sec && !sec.render) { sec = SECTIONS[0]; setTimeout(() => settingsSheet(m), 0); }
+  let sec = SECTIONS.find((s) => s.key === key), current = key;
+  if (sec && !sec.render) { sec = SECTIONS[0]; current = sec.key; setTimeout(() => settingsSheet(m), 0); }
   // Live prices for investments before anything adds them up.
   const syms = tickers(m);
   if (syms.length) { await loadQuotes(syms); savePrices(m); }
@@ -200,5 +224,5 @@ export async function money(params, state, draw) {
       action: { label: "Start", onclick: () => { state.dateMonth = due; ctx.go("date"); } } }) : null,
     SCOPED.has(key) && store.partner ? viewSwitch(state, draw) : null,
   ].filter(Boolean);
-  return toolPage({ tool: TOOL, sections: SECTIONS, current: key, banners, cls: "money", action: action ? fab(action) : null }, body);
+  return toolPage({ tool: TOOL, sections: SECTIONS, current, tabKeys: TABS, banners, cls: "money", action: action ? fab(action) : null }, body);
 }

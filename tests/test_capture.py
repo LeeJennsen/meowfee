@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from meowfee.finance.alerts import parse
+from meowfee.finance.alerts import parse, reported_balance
 
 from .conftest import H
 
@@ -165,6 +165,32 @@ def test_paste_an_alert(pair):
     ).json()
     assert r["added"] and r["account"] == tng and r["cat"] == "Food"
     assert a.post("/api/capture/paste", json={"text": "hello"}, headers=H).json()["added"] is False
+
+
+@pytest.mark.parametrize(
+    ("text", "bal"),
+    [
+        ("Reload of RM50.00 successful. Balance RM120.00", 120.0),
+        ("You've paid RM5.00 to KEDAI MAJU. Bal: RM1,234.56", 1234.56),
+        ("Pembayaran RM12.00 berjaya. Baki RM88.10", 88.1),
+        ("RM12.30 was charged to your card ending 1234. Available limit RM5,000.00", None),
+        ("You've paid RM5.00 to KEDAI MAJU", None),
+    ],
+)
+def test_reported_balance(text, bal):
+    assert reported_balance(text) == bal
+
+
+def test_alerts_stamp_sync_time_and_follow_the_bank(pair):
+    a, _ = pair
+    _, tng, bank = _setup(a)
+    a.patch(f"/api/items/account/{tng}", json={"auto_balance": True}, headers=H).raise_for_status()
+    a.post("/api/capture/paste", json={"text": "You've paid RM5.00 to KEDAI MAJU. Balance RM95.00", "account": tng}, headers=H)
+    a.post("/api/capture/paste", json={"text": "You've paid RM7.00 to KOPI. Balance RM300.00", "account": bank}, headers=H)
+    accs = {x["id"]: x for x in a.get("/api/items/account").json()}
+    assert accs[tng]["synced_at"] and accs[tng]["reported_balance"] == 95.0 and accs[tng]["reported_at"]
+    # a wallet that doesn't follow the bank only records when it last synced
+    assert accs[bank]["synced_at"] and "reported_balance" not in accs[bank]
 
 
 EMAIL = b"""From: DBS Alerts <ibanking.alert@dbs.com>

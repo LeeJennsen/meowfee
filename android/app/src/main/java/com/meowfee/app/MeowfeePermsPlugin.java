@@ -76,6 +76,11 @@ public class MeowfeePermsPlugin extends Plugin {
     private void resolveStates(PluginCall call) {
         JSObject r = new JSObject();
         for (String a : ALL) r.put(a, state(a));
+        // Bank / e-wallet alert capture (AlertListener): notification access is a special
+        // access the person grants in system settings (CaptureSetupActivity walks them there).
+        String flat = Settings.Secure.getString(getContext().getContentResolver(), "enabled_notification_listeners");
+        String me = new android.content.ComponentName(getContext(), AlertListener.class).flattenToString();
+        r.put("capture", flat != null && flat.contains(me) ? "granted" : "prompt");
         call.resolve(r);
     }
 
