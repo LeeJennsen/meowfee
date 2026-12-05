@@ -1,19 +1,18 @@
 // pet — your pet's own place in Meowfee: its room, caring for it, the shop,
-// its looks, visiting your partner's pet, and games.
+// its looks, visiting your partner's and friends' pets, and games.
 //
 //   #/pet         the room: needs, care, self-care rewards, decorating
 //   #/pet/shop    food, toys, furniture, wallpaper… for coins (no real money)
 //   #/pet/style   animal, look, name, accessory and outfit
-//   #/pet/visit   your partner's pet and room (couples)
+//   #/pet/visit   your partner's and friends' pets and rooms (#/pet/visit/<user id> opens one)
 //   #/pet/games   play with your pet, and every Meowfee game
-import { upgrade3D } from "../fx/pet3d.js";
+import { upgrade3D, keep3D } from "../fx/pet3d.js";
 import { fxGet, fxSet } from "../fx/state.js";
 import { h, fill, store, bus, toast, sheet, confirmBox } from "../core.js";
 import { petSVG, SPECIES, ACCESSORIES, OUTFITS, speciesOf, coatOf, firstCoat, validCoat, CUSTOM_RE } from "../fx/pets.js";
 import { petVoice, play as sfx } from "../fx/sound.js";
 import { confetti } from "../fx/particles.js";
 import { playRoutes } from "../games.js";
-import { single } from "../app/solo.js";
 import { CATS, PLACEABLE, item, itemsIn, itemSVG, foodIcon } from "./catalog.js";
 import { mountRoom } from "./room.js";
 import { PET_GAMES } from "./games.js";
@@ -23,11 +22,12 @@ import { petIcon, kicon } from "../ui/primitives/icons.js";
 import { renderTalk } from "./talk.js";
 import {
   pet, NEEDS, needsNow, asleepNow, moodOf, lowest, feeling, looksOf, petName,
-  loadPet, loadCatalog, priceOf, ownedCount, petCall, act, dayBody, loadPartnerPet, wirePet,
+  loadPet, loadCatalog, priceOf, ownedCount, petCall, act, dayBody, loadVisitable, loadFriendPet, patFriendPet, wirePet,
 } from "./state.js";
 import { navigate } from "../ui/shell/history.js";
 import { seasonsOnToday } from "../app/seasons.js";
 import { listSets, setFor, setStatus } from "../application/pets/sets.js";
+import { visitOrder, pickVisit, canSendOver, moodWord } from "../application/pets/visit.js";
 
 const SC = { water: ["water", "Drank enough water"], habit: ["habits", "Did a habit"], mood: ["moods", "Checked in on your mood"], sleep: ["sleep", "Logged your sleep"], exercise: ["exercise", "Moved your body"] };
 // Each need's drawn icon (the pet area's own set).
@@ -41,17 +41,28 @@ function bondBar(s) {
   const span = Math.max(1, (s.next_xp || 1) - (s.level_xp || 0)), p = Math.min(1, Math.max(0, ((s.xp || 0) - (s.level_xp || 0)) / span));
   return h("div.pet-bond", { title: `${s.xp} XP` }, h("small", `Bond level ${s.level}`), h("div.pet-bond-bar", { role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(p * 100), "aria-label": "Bond" }, h("i", { style: { width: `${p * 100}%` } })));
 }
-function sprite(looks, cls = "") { const el = h(`div.pet-sprite${cls}`, { "aria-hidden": "true" }); el.innerHTML = petSVG(looks.species, looks.coat, looks.acc, looks.outfit); upgrade3D(el, looks); return el; }
+/** A pet element (the drawing, with a 3D pet on top when WebGL is on). With a key it is kept
+ *  across redraws: the same element and canvas come back with the new class and looks, so the
+ *  pet never drops to its drawing and back when a page rebuilds itself. */
+function livePet(sel, looks, key = null, opts = {}) {
+  const make = () => { const el = h(sel, { "aria-hidden": "true" }); el.innerHTML = petSVG(looks.species, looks.coat, looks.acc, looks.outfit); el._looks = JSON.stringify(looks); upgrade3D(el, looks, opts); return el; };
+  if (!key) return make();
+  return keep3D(key, make, (el) => {
+    el.className = sel.split(".").slice(1).join(" ");
+    const lk = JSON.stringify(looks);
+    if (el._looks !== lk) { el._looks = lk; el.querySelector(":scope > svg")?.remove(); el.insertAdjacentHTML("afterbegin", petSVG(looks.species, looks.coat, looks.acc, looks.outfit)); el._p3.setLooks(looks); }
+  });
+}
+const sprite = (looks, cls = "", key = null) => livePet(`div.pet-sprite${cls}`, looks, key);
 function head(s) {
   const looks = looksOf(store.me);
   return h("div.pet-head",
-    sprite(looks, `.${moodOf(needsNow(s))}${asleepNow(s) ? ".sleep" : ".sit"}`),
+    sprite(looks, `.${moodOf(needsNow(s))}${asleepNow(s) ? ".sleep" : ".sit"}`, "head"),
     h("div.grow", h("h2", looks.name), h("p.pet-feel", feeling(s, looks.name)), bondBar(s)),
     coinsPill(s));
 }
 function tabs(active) {
-  const list = [["", "room", "Room"], ["talk", "talk", "Talk"], ["shop", "shop", "Shop"], ["style", "style", "Style"], ["visit", "visit", "Visit"], ["games", "games", "Games"]]
-    .filter(([k]) => k !== "visit" || !single());
+  const list = [["", "room", "Room"], ["talk", "talk", "Talk"], ["shop", "shop", "Shop"], ["style", "style", "Style"], ["visit", "visit", "Visit"], ["games", "games", "Games"]];
   return h("nav.pet-tabs", { "aria-label": "Pet" }, list.map(([k, ic, l]) => h("a" + (active === k ? ".on" : ""), { href: k ? `#/pet/${k}` : "#/pet", "aria-current": active === k ? "page" : null }, petIcon(ic, "", { tile: true }), h("span", l))));
 }
 function meters(s) {
@@ -126,8 +137,8 @@ async function renderRoom(view) {
     );
     const log = (s.log || []).slice(0, 5);
     fillIn(extra,
-      log.length ? [h("h2.section-title", "Lately"), h("ul.list.card", log.map((e) => h("li", h("span.e", e.type === "gift" ? "🎁" : "🏡"),
-        h("div.grow", e.type === "gift" ? `${store.partner?.display_name || "Your partner"} sent ${looks.name} ${item(e.item)?.name?.toLowerCase() || "a treat"}` : `${store.partner?.display_name || "Your partner"}'s pet came to play`),
+      log.length ? [h("h2.section-title", "Lately"), h("ul.list.card", log.map((e) => h("li", h("span.e", e.type === "gift" ? "🎁" : e.type === "pat" ? "💗" : "🏡"),
+        h("div.grow", e.type === "gift" ? `${e.name || store.partner?.display_name || "Your partner"} sent ${looks.name} ${item(e.item)?.name?.toLowerCase() || "a treat"}` : e.type === "pat" ? `${e.name || "A friend"} said hi to ${looks.name}` : `${e.name || store.partner?.display_name || "Your partner"}'s pet came to play`),
         h("small.muted", new Date(e.t * 1000).toLocaleDateString([], { month: "short", day: "numeric" })))))] : null,
       h("div.card.pet-notify", h("div.row.between",
         h("div.grow", h("b", "Gentle reminders"), h("br"), h("small.muted", `At most one a day, in the daytime, if ${looks.name} could use some care.`)),
@@ -251,7 +262,7 @@ async function renderRoom(view) {
     bus.on("pet", (ns) => { s = ns; if (!editBox.classList.contains("hidden")) return; refresh(); }),
     bus.on("pet:remote", (m) => {
       if (m.by === store.me?.id) return;
-      if (m.type === "gift") { toast(`🎁 ${store.partner?.display_name || "Your partner"} sent ${looks.name} ${item(m.item)?.name?.toLowerCase() || "a treat"}`, { big: true }); room.cuddle(); }
+      if (m.type === "gift") { toast(`🎁 ${m.name || store.partner?.display_name || "Your partner"} sent ${looks.name} ${item(m.item)?.name?.toLowerCase() || "a treat"}`, { big: true }); room.cuddle(); }
       if (m.type === "visit" && m.on) toast(`🏡 ${store.partner?.display_name || "Your partner"}'s pet came to visit`);
     }),
     bus.on("profile", () => room.update({ looks: looksOf(store.me) })),
@@ -405,12 +416,19 @@ async function renderStyle(view) {
   const label = (k) => (k === "species" ? speciesOf(st.species).name : k === "acc" ? ACCESSORIES[st.acc] : OUTFITS[st.outfit]);
   function draw() {
     view.querySelector(".pet-head-slot").replaceChildren(head(s));
-    const preview = h("div.pet-preview"); preview.innerHTML = petSVG(st.species, st.coat, st.acc, st.outfit);
-    upgrade3D(preview, { species: st.species, coat: st.coat, acc: st.acc, outfit: st.outfit }, { spin: true });   // drag to turn it round
+    // drag to turn it round; the same 3D pet changes clothes in place as you pick
+    const preview = livePet("div.pet-preview", { species: st.species, coat: st.coat, acc: st.acc, outfit: st.outfit }, "style-preview", { spin: true });
     name.placeholder = coatOf(st.species, st.coat).name; name.value = st.name;
     const chips = (opts, get, set) => h("div.chips", opts.map(([k, l, isLocked]) => h("button.chip" + (get() === k ? ".on" : "") + (isLocked ? ".locked" : ""), { type: "button", "aria-pressed": String(get() === k), onclick: () => { set(k); draw(); } }, l)));
     const coatChip = ([k, c]) => { const b = h("button.coat-chip" + (st.coat === k ? ".on" : ""), { type: "button", title: c.name, "aria-label": c.name, onclick: () => { st.coat = k; draw(); } }); b.innerHTML = petSVG(st.species, k, "none", "none") + `<small>${c.name.replace(/[<>&]/g, "")}</small>`; return b; };
-    const lookChips = (cat, names) => chips(Object.entries(names).filter(([k]) => !offSeason(k, cat, today)).map(([k, l]) => [k, ownedCount(k, cat) ? l : `🔒 ${l} · ${priceOf(k, cat)}${pet.cat?.limited?.[k] ? " 🎁" : ""}`, !ownedCount(k, cat)]), () => st[cat], (k) => { st[cat] = k; });
+    // Each accessory / outfit as a card: your pet (animal and coat) wearing that piece with the
+    // rest of what it has on, so pieces still mix and match freely across the two slots.
+    const lookGrid = (cat, names) => h("div.set-grid.look-grid", Object.entries(names).filter(([k]) => !offSeason(k, cat, today)).map(([k, l]) => {
+      const has = !!ownedCount(k, cat), on = st[cat] === k;
+      const art = h("span.art"); art.innerHTML = petSVG(st.species, st.coat, cat === "acc" ? k : st.acc, cat === "outfit" ? k : st.outfit);
+      return h("button.set-card.look-card" + (on ? ".on" : "") + (has ? ".owned" : ".locked"), { type: "button", "aria-pressed": String(on), onclick: () => { st[cat] = k; draw(); } },
+        art, h("b", l), h("small", has ? (on ? "Wearing" : "Yours") : `🔒 ${priceOf(k, cat)} coins${pet.cat?.limited?.[k] ? " · 🎁" : ""}`));
+    }));
     const coats = Object.entries(speciesOf(st.species).coats);
     const mine = store.me.profile?.cat_coat;
     if (mine && CUSTOM_RE.test(mine)) coats.unshift([mine, { ...coatOf(st.species, mine), name: "From photo" }]);
@@ -439,8 +457,8 @@ async function renderStyle(view) {
       h("div.style-tabs.chips", { role: "tablist", "aria-label": "Wardrobe" }, [["sets", "✨ Sets"], ["acc", "🎀 Accessories"], ["outfit", "👕 Outfits"]].map(([k, l]) =>
         h("button.chip" + (st.tab === k ? ".on" : ""), { type: "button", role: "tab", "aria-selected": String(st.tab === k), onclick: () => { st.tab = k; draw(); } }, l))),
       st.tab === "sets" ? setsPanel()
-        : st.tab === "acc" ? h("div.field", h("span", "Accessory"), lookChips("acc", ACCESSORIES))
-          : h("div.field", h("span", "Outfit"), lookChips("outfit", OUTFITS)),
+        : st.tab === "acc" ? h("div.field", h("span", "Accessory"), lookGrid("acc", ACCESSORIES))
+          : h("div.field", h("span", "Outfit"), lookGrid("outfit", OUTFITS)),
       h("small.muted", st.tab === "sets" ? "A set puts a matching accessory and outfit on in one tap. Mix and match each piece freely after, in Accessories and Outfits. 🎁 Limited-time holiday sets are on sale while the holiday lasts."
         : "Accessories and outfits use your theme's colours. Tap a 🔒 one to try it on first. Your partner sees your pet too."),
       h("div.grid2",
@@ -483,56 +501,91 @@ async function renderStyle(view) {
   return () => { off(); offPage(); };
 }
 
-// ── visiting your partner's pet ───────────────────────────────────────────────
-async function renderVisit(view) {
+// ── visiting: your partner's pet and friends' pets ─────────────────────────────
+const roomWord = (r) => `${item(r?.wall)?.name || "Cosy"} room · ${(r?.items || []).length} things`;
+async function renderVisit(view, params = []) {
   const offPage = inPage(view);
   let s = await base(view);
   view.append(h("div.pet-head-slot"), tabs("visit"));
-  const slot = view.querySelector(".pet-head-slot");
-  slot.replaceChildren(head(s));
-  if (!store.partner) {
+  view.querySelector(".pet-head-slot").replaceChildren(head(s));
+  const list = await loadVisitable();
+  if (list === null) { view.append(h("p.muted.center", "Couldn't reach your friends' pets just now.")); return offPage; }
+  if (!list.length) {
     view.append(h("div.card.center.pet-empty", sprite(looksOf(store.me), ".sit"),
-      h("h3", "Pets visit each other"), h("p.muted", "When you link with someone, your pets can visit each other's rooms, play together and send treats. It's optional: everything else works on your own."),
-      h("a.btn", { href: "#/settings/partner" }, "Link a partner")));
+      h("h3", "Pets visit each other"), h("p.muted", "Link with a partner or add friends, and you can visit their pets' rooms, say hi and send treats. It's optional: everything else works on your own."),
+      h("div.row", store.partner ? null : h("a.btn", { href: "#/settings/partner" }, "Link a partner"), h("a.btn.ghost", { href: "#/friends" }, "Find friends"))));
     return offPage;
   }
-  let v = await loadPartnerPet();
-  if (!v) { view.append(h("p.muted.center", "Couldn't reach your partner's pet just now.")); return offPage; }
-  const theirLooks = fixLooks(v.looks), mine = looksOf(store.me);
-  const who = store.partner.display_name;
+  const mine = looksOf(store.me);
+  const pets = visitOrder(list);
+  let cur = pickVisit(pets, params[0]);
+  const picker = h("div.pet-visit-pick", { role: "tablist", "aria-label": "Whose pet to visit" });
   const info = h("div.pet-visit-info"), roomBox = h("div.room-wrap"), btns = h("div.pet-actions");
-  view.append(info, roomBox, btns);
-  const room = mountRoom(roomBox, { room: v.room, looks: theirLooks, state: { needs: needsNow(v), asleep: v.asleep }, guest: s.visiting ? mine : null, label: `${who}'s room` });
-  function draw() {
-    info.replaceChildren(h("div.row", sprite(theirLooks, `.${v.mood}${v.asleep ? ".sleep" : ".sit"}`),
-      h("div.grow", h("h3", `${who}'s ${theirLooks.name}`), h("p.pet-feel", feeling(v, theirLooks.name)), h("small.muted", `Bond level ${v.level}`))), meters(v));
-    btns.replaceChildren(
-      h("button.pet-act" + (s.visiting ? ".on" : ""), { type: "button", onclick: toggleVisit }, petIcon("visit", "🏡"), h("span", s.visiting ? `Call ${mine.name} home` : `Send ${mine.name} over`)),
-      h("button.pet-act", { type: "button", onclick: giveSheet }, petIcon("gift", "🎁"), h("span", "Give a treat")),
-      h("button.pet-act", { type: "button", onclick: () => room.cuddle() }, petIcon("cuddle", "💗"), h("span", "Say hi")));
+  view.append(picker, info, roomBox, btns);
+  let v = null, room = null, seq = 0;
+
+  function drawPicker() {
+    picker.replaceChildren(...pets.map((x) => {
+      const l = fixLooks(x.looks), on = x.user_id === cur.user_id;
+      return h("button.pet-visit-card" + (on ? ".on" : ""), { type: "button", role: "tab", "aria-selected": String(on), onclick: () => { if (!on) open(x); } },
+        h("span.art", trusted(petSVG(l.species, l.coat, l.acc, l.outfit))),
+        h("span.grow", h("b", l.name), h("small.muted", `${x.owner}${x.relation === "partner" ? " · partner" : ""}`),
+          h("small", `${SPECIES[l.species]?.name || l.species} · ${moodWord(x.mood)}`), h("small.muted", roomWord(x.room))));
+    }));
   }
-  async function reload() { v = (await loadPartnerPet()) || v; room.update({ state: { needs: needsNow(v), asleep: v.asleep }, room: v.room, looks: fixLooks(v.looks), guest: s.visiting ? looksOf(store.me) : null }); draw(); }
+  const partnerHere = () => canSendOver(cur);
+  function draw() {
+    if (!v) return;
+    const l = fixLooks(v.looks);
+    info.replaceChildren(h("div.row", sprite(l, `.${v.mood}${v.asleep ? ".sleep" : ".sit"}`, `visit:${v.user_id}`),
+      h("div.grow", h("h3", `${v.owner}'s ${l.name}`), h("p.pet-feel", feeling(v, l.name)), h("small.muted", `${moodWord(v.mood)} · Bond level ${v.level}`))), meters(v));
+    btns.replaceChildren(
+      partnerHere() ? h("button.pet-act" + (s.visiting ? ".on" : ""), { type: "button", onclick: toggleVisit }, petIcon("visit", "🏡"), h("span", s.visiting ? `Call ${mine.name} home` : `Send ${mine.name} over`)) : null,
+      h("button.pet-act", { type: "button", onclick: giveSheet }, petIcon("gift", "🎁"), h("span", "Give a treat")),
+      h("button.pet-act", { type: "button", onclick: sayHi }, petIcon("cuddle", "💗"), h("span", "Say hi")));
+  }
+  const roomOpts = () => ({ state: { needs: needsNow(v), asleep: v.asleep }, room: v.room, looks: fixLooks(v.looks), guest: partnerHere() && s.visiting ? looksOf(store.me) : null });
+  async function open(x) {
+    cur = x; drawPicker();
+    const my = ++seq, nv = await loadFriendPet(x.user_id);
+    if (my !== seq) return;
+    if (!nv) { info.replaceChildren(h("p.muted.center", `Couldn't reach ${x.owner}'s pet just now.`)); return; }
+    v = nv;
+    // One room for every pet you visit: switching pets updates it in place (the 3D pet changes its looks, no flash).
+    if (room) room.update(roomOpts());
+    else room = mountRoom(roomBox, { ...roomOpts(), label: `${v.owner}'s room` });
+    room.el.setAttribute("aria-label", `${v.owner}'s room`);
+    draw();
+  }
+  async function reload() { const nv = await loadFriendPet(cur.user_id); if (nv && nv.user_id === cur.user_id) { v = nv; room?.update(roomOpts()); draw(); } }
   async function toggleVisit() {
     const r = await petCall("visit", { on: !s.visiting });
     if (!r) return;
-    s = r; room.update({ guest: s.visiting ? mine : null });
+    s = r; room?.update({ guest: s.visiting ? mine : null });
     if (s.visiting) toast(r.gained?.xp ? `Playdate! Both pets are happier 💞` : `${mine.name} went over to play`);
     draw();
   }
+  async function sayHi() {
+    room?.cuddle();
+    const r = await patFriendPet(cur.user_id);
+    if (r && r.user_id === cur.user_id) { v = r; draw(); if (r.gained?.xp) toast(`💗 ${fixLooks(v.looks).name} loved that`); }
+  }
   function giveSheet() {
+    const theirName = fixLooks(v.looks).name;
     const foods = itemsIn("food").filter((f) => f.key !== "kibble" && ownedCount(f.key, "food") > 0);
-    sheet(`A treat for ${theirLooks.name}`, (close) => h("div.stack",
+    sheet(`A treat for ${theirName}`, (close) => h("div.stack",
       foods.length ? h("div.pet-pick", foods.map((f) => h("button.pet-pick-i", { type: "button", onclick: async () => {
-        close(); const r = await petCall("give", { item: f.key }); if (!r) return;
-        s = r; room.feed(f.key); toast(`🎁 Sent ${f.name.toLowerCase()} to ${theirLooks.name}`);
+        close(); const r = await petCall("give", { item: f.key, to: cur.user_id }); if (!r) return;
+        s = r; room?.feed(f.key); toast(`🎁 Sent ${f.name.toLowerCase()} to ${theirName}`);
       } }, h("span.art", trusted(foodIcon(f.key))), h("b", f.name), h("small", `× ${ownedCount(f.key, "food")}`))))
         : h("p.muted", "Your pantry is empty. Treats from the shop or the daily present can be sent."),
       h("a.btn.ghost.block", { href: "#/pet/shop", onclick: close }, "Shop for treats")));
   }
-  draw();
+  drawPicker();
+  await open(cur);
   const offs = [bus.on("pet:remote", (m) => { if (m.by !== store.me?.id) reload(); }), bus.on("pet", (ns) => { s = ns; draw(); })];
   const iv = setInterval(draw, 30000);
-  return () => { offs.forEach((o) => o()); clearInterval(iv); room.destroy(); offPage(); };
+  return () => { offs.forEach((o) => o()); clearInterval(iv); room?.destroy(); offPage(); };
 }
 
 // ── games ───────────────────────────────────────────────────────────────────────
@@ -569,7 +622,7 @@ export const petRoutes = {
   pet: { title: () => petName(), render: renderRoom },
   "pet/shop": { title: () => "Pet shop", back: "#/pet", render: renderShop },
   "pet/style": { title: () => "Style", back: "#/pet", render: renderStyle },
-  "pet/visit": { title: () => (store.partner ? `${store.partner.display_name}'s pet` : "Visit"), back: "#/pet", render: renderVisit },
+  "pet/visit": { title: () => "Visit", back: "#/pet", render: renderVisit },
   "pet/games": { title: () => "Games", back: "#/pet", render: renderGames },
   "pet/talk": { title: () => `Talk to ${petName()}`, back: "#/pet", render: (view) => renderTalk(view) },
 };
@@ -598,7 +651,7 @@ export function petCard() {
     if (!s) return;
     const n = needsNow(s), l = looks(), k = lowest(n), asleep = asleepNow(s);
     const q = asleep ? ["cuddle", "💗", "Tuck in", () => act("pet")] : (k && n[k] < 70 && QUICK[k]) || QUICK.love;
-    const spr = sprite(l, `.${moodOf(n)}${asleep ? ".sleep" : ".sit"}`);
+    const spr = sprite(l, `.${moodOf(n)}${asleep ? ".sleep" : ".sit"}`, "card");
     box.replaceChildren(
       h("a.pet-home-go", { href: "#/pet", "aria-label": `Open ${l.name}'s room` }, spr),
       h("div.grow",

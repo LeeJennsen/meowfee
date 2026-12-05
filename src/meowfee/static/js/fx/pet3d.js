@@ -3,8 +3,9 @@
 // in the theme's colours, animated for every state the 2D pet has.
 //
 //   upgrade3D(host, looks, { spin }) puts a 3D pet in an element that already
-//   shows the 2D drawing. The drawing stays until the 3D pet is ready (and for
-//   good if 3D is off, WebGL is missing or anything fails). The pet follows the
+//   shows the 2D drawing. With WebGL the drawing is hidden straight away (data-p3),
+//   so it never flashes up while the 3D pet loads; it comes back for good only if
+//   3D is off, WebGL is missing or anything fails. The pet follows the
 //   element: its class says the state (sit, walk, chase, sleep, eat, happy, groom,
 //   stretch, dance, land…) and its --dir style which way it faces.
 //
@@ -13,6 +14,7 @@
 import { buildPet as buildModel } from "./pet3d-model.js";
 import { fxGet, fxOn } from "./state.js";
 import { loop as onFrame } from "../core/frame.js";
+import { makeKeeper } from "./keep.js";
 
 let T = null, loading = null, R = null, gradient = null, glLost = false;
 const SIZE = 512;
@@ -217,6 +219,7 @@ export function upgrade3D(host, looks, { spin = false } = {}) {
   p.canvas.setAttribute("aria-hidden", "true");
   p.ctx = p.canvas.getContext("2d");
   p.canvas._pet3d = p;
+  host._p3 = p;
   const readState = () => {
     const cls = host.className || "";
     const st = ["chase", "walk", "sleep", "eat", "happy", "groom", "stretch", "dance", "land", "drag", "hang", "fall", "cling", "climb"].find((k) => new RegExp(`(^|\\s)${k}(\\s|$)`).test(cls)) || "sit";
@@ -224,6 +227,7 @@ export function upgrade3D(host, looks, { spin = false } = {}) {
     const d = parseFloat(host.style.getPropertyValue("--dir") || getComputedStyle(host).getPropertyValue("--dir")) || 1;
     p.dir = d < 0 ? -1 : 1;
   };
+  host.dataset.p3 = "1";   // hides the drawing (CSS) while the 3D pet loads
   const mo = new MutationObserver(readState);
   mo.observe(host, { attributes: true, attributeFilter: ["class", "style"] });
   readState();
@@ -251,7 +255,7 @@ export function upgrade3D(host, looks, { spin = false } = {}) {
     io?.observe(p.canvas); sizes.observe(p.canvas);
     live.add(p); syncLoop();
     themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-mode", "data-look"] });
-  }).catch(() => { alive = false; });
+  }).catch(() => { alive = false; mo.disconnect(); delete host.dataset.p3; });   // no 3D: show the drawing
   if (spin) {
     // Drag to turn it round; a tap makes it happy for a moment.
     let start = null;
@@ -266,15 +270,19 @@ export function upgrade3D(host, looks, { spin = false } = {}) {
   p.destroy = () => {
     if (!alive && !live.has(p)) return;
     alive = false; live.delete(p); mo.disconnect(); themeWatch.disconnect(); io?.unobserve(p.canvas); sizes.unobserve(p.canvas); syncLoop();
-    p.canvas.remove(); delete host.dataset.has3d;
+    p.canvas.remove(); delete host.dataset.has3d; delete host.dataset.p3;
     if (p.model) { p.scene.remove(p.model.outer); p.model.dispose(); p.model = null; }
   };
+  p.alive = () => alive;
   p.setLooks = (l) => { p.looks = l; if (T && alive) build(); };
   /** Talking Meowfee: how open the mouth is (0…1, from the voice's loudness), and listening. */
   p.setTalk = (v) => { p.talk = Math.max(0, Math.min(1, Number(v) || 0)); };
   p.setListening = (on) => { p.listen = !!on; };
   return p;
 }
+
+/** Keep one pet element (and its 3D canvas) per key across redraws (fx/keep). */
+export const keep3D = makeKeeper();
 
 // Turning 3D off puts every pet back to its drawing.
 fxOn((s) => {

@@ -418,5 +418,6 @@ export function renderTalk(view) {
     h("div.tc-say", say, h("button.btn", { type: "button", onclick: sayIt }, "Say it")),
     h("label.tc-pitch", h("span", { title: "Deeper" }, "🐻"), pitch, h("span", { title: "Squeakier" }, "🐭"), h("small.muted", "voice")),
     hint));
-  return () => { off(); stopListening(); clearInterval(blinker); moodWatch?.disconnect(); p3?.destroy(); try { speechSynthesis.cancel(); } catch {} };
+  // Leaving: the drawing stays hidden while the 3D pet lets go, so it never flashes up before the next page's 3D pet.
+  return () => { off(); stopListening(); clearInterval(blinker); moodWatch?.disconnect(); if (p3) stage.style.visibility = "hidden"; p3?.destroy(); try { speechSynthesis.cancel(); } catch {} };
 }

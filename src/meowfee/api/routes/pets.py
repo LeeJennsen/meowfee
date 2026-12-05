@@ -1,4 +1,4 @@
-"""Your pet: care, the shop, its room, and your partner's pet."""
+"""Your pet: care, the shop, its room, and your partner's and friends' pets."""
 
 from typing import Annotated, Any, Literal
 
@@ -55,6 +55,7 @@ class OnIn(_In):
 
 class GiveIn(_In):
     item: str = Field(max_length=30)
+    to: int | None = None  # a friend's user id; your partner's pet when left out
 
 
 @router.get("")
@@ -129,9 +130,25 @@ async def partner(user: UserDep, ctx: CtxDep):
     return await pets.partner_view(ctx, user)
 
 
+@router.get("/visitable")
+async def visitable(user: UserDep, ctx: CtxDep):
+    """Your partner's pet and accepted friends' pets: who you can visit."""
+    return await pets.visitable_pets(ctx, user)
+
+
+@router.get("/friend/{uid}")
+async def friend(uid: int, user: UserDep, ctx: CtxDep):
+    return await pets.friend_view(ctx, user, uid)
+
+
+@router.post("/friend/{uid}/pat")
+async def pat(uid: int, user: UserDep, ctx: CtxDep):
+    return await pets.pat(ctx, user, uid)
+
+
 @router.post("/give")
 async def give(body: GiveIn, user: UserDep, ctx: CtxDep):
-    return await pets.give(ctx, user, body.item)
+    return await pets.give(ctx, user, body.item, body.to)
 
 
 @router.post("/visit")

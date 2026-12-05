@@ -25,6 +25,7 @@ from meowfee.core.time import aware, epoch, utcnow
 from meowfee.db import Item, Pet, User
 
 from .context import Ctx
+from .mapshare import friend_ids
 from .people import partner_of
 from .push import notify_self
 
@@ -914,11 +915,16 @@ async def partner_view(ctx: Ctx, user: User) -> dict[str, Any]:
     return out
 
 
-async def give(ctx: Ctx, user: User, item: str) -> dict[str, Any]:
-    """Send one of your treats to your partner's pet: it arrives in their pantry, with a cuddle."""
+async def give(ctx: Ctx, user: User, item: str, to: int | None = None) -> dict[str, Any]:
+    """Send one of your treats to your partner's pet (or, with `to`, a friend's): it arrives in
+    their pantry, with a cuddle."""
     if item not in FOOD or CATALOG[item][1] == 0:
         raise BadRequest("Pick a treat from your pantry")
-    p, pp = await _partner_pet(ctx, user)
+    if to is None:
+        p, pp = await _partner_pet(ctx, user)
+        relation = "partner"
+    else:
+        p, pp, relation = await _visitable(ctx, user, to)
     pet = await get_pet(ctx, user)
     if owned(pet, item) < 1:
         raise Conflict("None left: buy more in the shop")
@@ -933,12 +939,17 @@ async def give(ctx: Ctx, user: User, item: str) -> dict[str, Any]:
     now = utcnow()
     n = _snapshot(pp, now)
     pp.needs = {**n, "love": _clamp(n["love"] + 10)}
-    _log(pp, {"type": "gift", "by": user.id, "item": item})
+    _log(pp, {"type": "gift", "by": user.id, "name": user.display_name, "item": item})
     gained = _gain(ctx, pet, xp=4)
     _touch(pet)
     _touch(pp)
     await ctx.db.commit()
     await _tell(ctx, user, "gift", item=item, to=p.id)
+    if relation == "friend":  # (_tell reached you and your partner)
+        await ctx.hub.send(
+            [p.id],
+            {"t": "pet", "by": user.id, "name": user.display_name, "type": "gift", "item": item, "to": p.id},
+        )
     if (pp.data or {}).get("notify"):
         name = (p.profile or {}).get("cat_name") or "Your pet"
         await notify_self(
@@ -966,7 +977,7 @@ async def visit(ctx: Ctx, user: User, on: bool) -> dict[str, Any]:
                 who.needs = {**n, "love": _clamp(n["love"] + 10), "fun": _clamp(n["fun"] + 10)}
             gained = _gain(ctx, pet, xp=8)
             _gain(ctx, pp, xp=8)
-        _log(pp, {"type": "visit", "by": user.id})
+        _log(pp, {"type": "visit", "by": user.id, "name": user.display_name})
     else:
         data.pop("visiting", None)
         pet.data = data
@@ -975,6 +986,84 @@ async def visit(ctx: Ctx, user: User, on: bool) -> dict[str, Any]:
     await ctx.db.commit()
     await _tell(ctx, user, "visit", on=on)
     return {**(await state(ctx, user)), "gained": gained}
+
+
+# ── friends' pets ───────────────────────────────────────────────────────────
+# Accepted friends (no block either way) can look in on each other's pets, pat them and send
+# treats. Sending your pet over to stay is for partners (the guest in your room is theirs).
+PAT_LOVE = 5
+
+
+async def _visitable(ctx: Ctx, user: User, uid: int) -> tuple[User, Pet, str]:
+    """Your partner's pet or an accepted friend's (who has one), else 404."""
+    p = await partner_of(ctx, user)
+    if p and p.id == uid:
+        return p, await get_pet(ctx, p), "partner"
+    if uid != user.id and uid in await friend_ids(ctx, user.id):
+        other, pet = await ctx.db.get(User, uid), await ctx.db.get(Pet, uid)
+        if other and pet:
+            return other, pet, "friend"
+    raise NotFound("That pet isn't one you can visit")
+
+
+def _visit_card(pet: Pet, owner: User, relation: str, now: datetime) -> dict[str, Any]:
+    return {**public(pet, owner, now), "owner": owner.display_name, "relation": relation}
+
+
+async def visitable_pets(ctx: Ctx, user: User) -> dict[str, Any]:
+    """Pets you can visit: your partner's first, then friends' who have a pet (by name)."""
+    now = utcnow()
+    out: list[dict[str, Any]] = []
+    p = await partner_of(ctx, user)
+    if p:
+        out.append(_visit_card(await get_pet(ctx, p), p, "partner", now))
+    ids = await friend_ids(ctx, user.id) - {user.id, p.id if p else -1}
+    if ids:
+        owners = {u.id: u for u in await ctx.db.scalars(select(User).where(User.id.in_(ids)))}
+        friends = [
+            _visit_card(pet, owners[pet.user_id], "friend", now)
+            for pet in await ctx.db.scalars(select(Pet).where(Pet.user_id.in_(ids)))
+            if pet.user_id in owners
+        ]
+        out.extend(sorted(friends, key=lambda x: (x["owner"] or "").lower()))
+    await ctx.db.commit()
+    return {"pets": out}
+
+
+async def friend_view(ctx: Ctx, user: User, uid: int) -> dict[str, Any]:
+    """One visitable pet, as its owner's friend sees it (looks, mood, room; never coins)."""
+    other, pet, relation = await _visitable(ctx, user, uid)
+    if relation == "partner":
+        return {**(await partner_view(ctx, user)), "relation": "partner"}
+    out = _visit_card(pet, other, relation, utcnow())
+    out["guest"] = None
+    await ctx.db.commit()
+    return out
+
+
+async def pat(ctx: Ctx, user: User, uid: int) -> dict[str, Any]:
+    """Say hi to a partner's or friend's pet: a little love for it, a little bond for yours
+    (the bond once a day per pet you visit)."""
+    other, pp, _ = await _visitable(ctx, user, uid)
+    pet = await get_pet(ctx, user)
+    now = utcnow()
+    n = _snapshot(pp, now)
+    pp.needs = {**n, "love": _clamp(n["love"] + PAT_LOVE)}
+    today = _local_today(ctx).isoformat()
+    pats = {k: v for k, v in ((pet.data or {}).get("pats") or {}).items() if v == today}
+    gained: dict[str, Any] = {}
+    if pats.get(str(uid)) != today:
+        pats[str(uid)] = today
+        gained = _gain(ctx, pet, xp=2)
+        _log(pp, {"type": "pat", "by": user.id, "name": user.display_name})
+    pet.data = {**(pet.data or {}), "pats": pats}
+    _touch(pet)
+    _touch(pp)
+    await ctx.db.commit()
+    await ctx.hub.send(
+        [other.id], {"t": "pet", "by": user.id, "name": user.display_name, "type": "pat", "to": other.id}
+    )
+    return {**(await friend_view(ctx, user, uid)), "gained": gained}
 
 
 # ── gentle reminders ────────────────────────────────────────────────────────

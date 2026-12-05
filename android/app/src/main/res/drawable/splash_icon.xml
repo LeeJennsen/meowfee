@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launch screen's cat mug (static/icon.svg without its oak tile): on a transparent
+     background, so the system splash shows just the mug on the page colour, no square box.
+     Android 12+ draws the icon at 288dp and shows the middle 192dp circle: the 616-unit
+     viewport keeps the 512-unit artwork's safe zone (radius 205) inside that circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp"
+    android:viewportWidth="616" android:viewportHeight="616">
+    <group android:translateX="52" android:translateY="52">
+        <!-- steam + heart -->
+        <path android:pathData="M256,190c-18,-16 16,-30 -2,-48" android:strokeColor="#3A3632" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M256,116c-8,-11 -26,-6 -24,8 1,11 13,18 24,27 11,-9 23,-16 24,-27 2,-14 -16,-19 -24,-8z" android:fillColor="#7F0019" />
+        <!-- saucer -->
+        <path android:pathData="M114,396a142,24 0,1 0,284 0a142,24 0,1 0,-284 0z" android:fillColor="#FBF8F2" android:strokeColor="#3A3632" android:strokeWidth="10" />
+        <!-- handle -->
+        <path android:pathData="M350,262c44,-4 56,56 4,68" android:strokeColor="#3A3632" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M350,262c44,-4 56,56 4,68" android:strokeColor="#FFFDF9" android:strokeWidth="10" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <!-- ears -->
+        <path android:pathData="M158,244 L172,170 L222,226 Z" android:fillColor="#FFFDF9" android:strokeColor="#3A3632" android:strokeWidth="10" android:strokeLineJoin="round" />
+        <path android:pathData="M354,244 L340,170 L290,226 Z" android:fillColor="#FFFDF9" android:strokeColor="#3A3632" android:strokeWidth="10" android:strokeLineJoin="round" />
+        <path android:pathData="M174,222 L180,192 L202,217 Z" android:fillColor="#B8946B" />
+        <path android:pathData="M338,222 L332,192 L310,217 Z" android:fillColor="#B8946B" />
+        <!-- mug -->
+        <path android:pathData="M150,232 h212 v92 c0,40 -30,64 -72,64 h-68 c-42,0 -72,-24 -72,-64 z" android:fillColor="#FFFDF9" android:strokeColor="#3A3632" android:strokeWidth="10" android:strokeLineJoin="round" />
+        <path android:pathData="M150,232a106,20 0,1 0,212 0a106,20 0,1 0,-212 0z" android:fillColor="#8A6A4A" android:strokeColor="#3A3632" android:strokeWidth="10" />
+        <path android:pathData="M200,230c18,-8 42,-9 60,-5" android:strokeColor="#D8C3A5" android:strokeAlpha="0.9" android:strokeWidth="6" android:strokeLineCap="round" />
+        <!-- face -->
+        <path android:pathData="M200,304q13,12 26,0M286,304q13,12 26,0" android:strokeColor="#3A3632" android:strokeWidth="8" android:strokeLineCap="round" />
+        <path android:pathData="M244,328q12,12 24,0" android:strokeColor="#3A3632" android:strokeWidth="7" android:strokeLineCap="round" />
+        <path android:pathData="M251,318h10l-5,6z" android:fillColor="#7F0019" android:strokeColor="#7F0019" android:strokeWidth="3" android:strokeLineJoin="round" />
+        <path android:pathData="M166,312l-22,-4M166,326l-22,5M346,312l22,-4M346,326l22,5" android:strokeColor="#B8946B" android:strokeWidth="6" android:strokeLineCap="round" />
+    </group>
+</vector>

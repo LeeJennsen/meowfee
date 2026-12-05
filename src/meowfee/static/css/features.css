@@ -1411,13 +1411,16 @@ input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear, input::-m
    steps aside while the keyboard is open, so the message box sits right on it) ── */
 .in-chat main { padding-bottom: 0; }
 .in-chat { overflow: hidden; overscroll-behavior: none; }
-.in-chat .chat { position: fixed; z-index: calc(var(--z-base) + 4); left: 0; right: 0; margin: 0 auto; max-width: 760px; top: var(--chat-top, 64px); bottom: calc(var(--nav-h) + 20px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); height: auto; background: var(--paper); }
+.in-chat .chat { position: fixed; z-index: calc(var(--z-base) + 4); left: 0; right: 0; margin: 0 auto; max-width: 760px; top: var(--chat-top, 64px); bottom: calc(var(--bar-h) + var(--safe-bottom)); height: auto; background: var(--paper); }   /* flush on the tab bar: the composer's own 8px padding is the only space */
 .in-chat.kb-open .nav { display: none; }
 /* the bars never slide away over a chat (it is laid out right under them) */
 .bars-hidden .in-chat .appbar { transform: none; }
 .in-chat.kb-open .chat { bottom: var(--chat-kb, 0px); }
+@media (min-width: 768px) {   /* no tab bar from here (shell.css): just the safe area */
+  .in-chat .chat { bottom: var(--safe-bottom); }
+}
 @media (min-width: 900px) {
-  .in-chat .chat { left: var(--side-w); bottom: 0; }
+  .in-chat .chat { left: var(--side-w); }
 }
 /* No sliding entrance for the chat panels: they simply fade in. And no 3D depth on the
    page while they do: perspective on #view makes it the frame that position: fixed is
@@ -3409,11 +3412,11 @@ button.c-rsum { border: 0; background: none; padding: 2px 4px; margin-left: -4px
 /* the 3D pet (fx/pet3d) fills its host and never sizes it: without this a canvas sits at its
    intrinsic 512px and widens the whole page on phones */
 .pet3d { position: absolute; inset: 0; width: 100%; height: 100%; max-width: 100%; display: block; pointer-events: none; }
-[data-has3d] > svg { visibility: hidden; }   /* the drawing waits underneath, in case 3D stops */
+[data-has3d] > svg, [data-p3] > svg { visibility: hidden; }   /* the drawing waits underneath (hidden from the start with WebGL), in case 3D stops */
 .pet-preview .pet3d { pointer-events: auto; cursor: grab; }
 .pet-preview .pet3d:active { cursor: grabbing; }
 .tc-3d { position: absolute; left: 50%; bottom: 0; width: min(78vw, 340px); aspect-ratio: 300 / 360; transform: translateX(-50%); pointer-events: none; }
-.tc-wrap:has(.tc-3d[data-has3d]) .tc-svg { opacity: 0; }
+.tc-wrap:has(.tc-3d[data-p3]) .tc-svg { opacity: 0; }
 .svgwrap :is(.zzz, .eye-closed, .paw-up) { display: none; }
 /* ── tabs inside the pet area ──────────────────────────────────────────── */
 .pet-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 2px; }
@@ -3573,6 +3576,15 @@ button.c-rsum { border: 0; background: none; padding: 2px 4px; margin-left: -4px
 .chip.locked { opacity: .75; }
 /* ── visiting ──────────────────────────────────────────────────────────── */
 .pet-visit-info { margin-bottom: 10px; }
+/* Whose pet to visit: partner first, then friends; a row that scrolls sideways on a phone. */
+.pet-visit-pick { display: flex; gap: var(--sp-2); overflow-x: auto; padding: 2px 2px var(--sp-3); margin-bottom: var(--sp-2); scroll-snap-type: x proximity; }
+.pet-visit-card { flex: 0 0 auto; display: flex; align-items: center; gap: var(--sp-2); min-height: var(--tap-min); min-width: 196px; max-width: 240px; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-card); border: 2px solid transparent; background: var(--paper-2); color: var(--ink); font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; }
+.pet-visit-card.on { border-color: var(--me); background: var(--me-tint); }
+.pet-visit-card .art { display: grid; place-items: center; width: 48px; height: 44px; flex: 0 0 auto; }
+.pet-visit-card .art svg { width: 100%; height: 100%; }
+.pet-visit-card .grow { display: grid; gap: 1px; min-width: 0; }
+.pet-visit-card b, .pet-visit-card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pet-visit-card small { font-size: var(--fs-caption); }
 .pet-visit-info h3 { margin: 0; }
 .pet-empty { display: grid; justify-items: center; gap: 6px; padding: 24px 16px; }
 .pet-empty .pet-sprite { width: 110px; height: 96px; }
@@ -3999,6 +4011,7 @@ button.c-rsum { border: 0; background: none; padding: 2px 4px; margin-left: -4px
 /* the Home top bar carries the mark beside the name */
 /* ── loading splash (index.html), replaced when the app draws ─────────────── */
 .splash { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--paper); color: var(--ink); }
+[data-native] .splash > * { visibility: hidden; }   /* the Android launch screen showed the mug already */
 .splash-mark { width: 96px; height: 96px; border-radius: 27px; border: 1px solid var(--rule); }
 .splash-word { font: var(--fw-medium) clamp(2rem, 9vw, 2.6rem)/1.1 var(--display); letter-spacing: .04em; }
 .splash-word em { font-style: normal; color: var(--me-strong); }
@@ -4165,20 +4178,28 @@ html.app-hidden [data-sensitive] { filter: blur(9px); }
 /* ── Finance Overview: month, metrics, budget vs. actual (life/money/command) ── */
 .cmd-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; margin-bottom: var(--sp-2); }
 .cmd-top .k-month { flex: 1; min-width: 0; margin: 0; }
-.cmd-networth { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); font-variant-numeric: tabular-nums; }
-.cmd-networth b { margin-right: auto; }
+.cmd-networth { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid var(--border-hairline); font-variant-numeric: tabular-nums; }
+.cmd-networth b { font-size: var(--fs-body); }
+.cmd-networth .btn { margin-left: auto; }
 .cmd-month { display: grid; gap: var(--sp-3); }
-.cmd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
-.cmd-metric { display: grid; gap: 2px; min-width: 0; padding: var(--sp-3); border-radius: var(--radius-ctl); background: var(--bg-subtle); }
+.cmd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.cmd-metric { display: grid; align-content: start; gap: 2px; min-width: 0; padding: var(--sp-3); border-radius: var(--radius-ctl); background: var(--bg-subtle); }
 .cmd-metric > small:first-child { color: var(--ink-secondary); font-size: var(--fs-caption); }
-.cmd-metric b { font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd-metric b { font-size: 18px; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmd-metric.t-good b { color: var(--accent-positive); } .cmd-metric.t-warn b { color: var(--accent-warning); } .cmd-metric.t-bad b { color: var(--accent-danger); }
 .cmd-rate { justify-self: start; font-size: 12px; font-variant-numeric: tabular-nums; }
 .cmd-safe { display: grid; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
 .cmd-bva { display: grid; gap: var(--sp-2); }
-.cmd-bva-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
-.cmd-bva-row { display: grid; gap: 6px; width: 100%; min-height: var(--tap-min); padding: var(--sp-2) 0; border: 0; background: none; color: var(--ink-primary); font: inherit; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
-.cmd-bva-bar { height: 8px; }
+.cmd-bva > .row h3 { margin: 0; }
+.cmd-bva-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.cmd-bva-list > li + li { border-top: 1px solid var(--border-hairline); }
+/* category and amount on one baseline, the note and % tucked right under in caption size */
+.cmd-bva-row { display: grid; gap: var(--sp-1); width: 100%; min-height: var(--tap-min); padding: var(--sp-2) 0; border: 0; background: none; color: var(--ink-primary); font: inherit; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.cmd-bva-bar { height: 6px; }
+.cmd-bva-row > .row { align-items: baseline; gap: var(--sp-3); min-width: 0; }
+.cmd-bva-row > .row > b { font-size: var(--fs-body); font-weight: var(--fw-semibold); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-bva-row > .row > span { flex: none; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.cmd-bva-row small { font-size: var(--fs-caption); line-height: 1.3; }
 .cmd-bva-row.t-warn .cmd-bva-bar > i { background: var(--accent-warning); }
 .cmd-bva-row.t-bad .cmd-bva-bar > i { background: var(--accent-danger); }
 .cmd-bva-row.t-bad .cmd-bva-pct { color: var(--accent-danger); } .cmd-bva-row.t-warn .cmd-bva-pct { color: var(--accent-warning); }
@@ -4231,6 +4252,9 @@ html.app-hidden [data-sensitive] { filter: blur(9px); }
 .set-card .price s { font-weight: 400; }
 .set-card.on { border-color: var(--accent-brand); background: var(--accent-brand-soft); }
 .set-card:active { transform: scale(.98); }
+.look-grid { grid-template-columns: repeat(auto-fill, minmax(min(104px, 100%), 1fr)); }
+.look-card .art { width: 72px; height: 64px; }
+.look-card.locked .art { opacity: .72; }
 .set-card.limited { border-color: color-mix(in srgb, var(--accent-brand) 45%, var(--border-hairline)); }
 .set-badge { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--accent-brand); color: var(--on-accent); font-size: .68rem; font-weight: var(--fw-bold); letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-card .set-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); }

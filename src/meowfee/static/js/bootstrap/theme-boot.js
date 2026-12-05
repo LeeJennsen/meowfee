@@ -15,6 +15,9 @@
   try {
     var t = JSON.parse(localStorage.getItem("meowfee.theme") || "{}");
     var root = document.documentElement;
+    // In the Android app the system splash already showed the cat: the page's own splash is
+    // just the page colour then (one launch screen, not two).
+    try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) root.dataset.native = "1"; } catch (e) {}
     root.dataset.mode = t.mode === "dark" ? "dark" : "light";   // light unless you chose dark (no following the phone)
     // Personal appearance (same rules as themeSet in app/theme.js): the first value of each
     // list is the default and leaves no attribute.

@@ -173,7 +173,7 @@ def test_pet_is_3d_on_today_room_and_screen_and_sets_tab_works(app, viewport):
     page.locator(".set-card").first.click()
     page.wait_for_selector(".set-card.on")
     page.get_by_role("tab", name="🎀 Accessories").click()
-    page.wait_for_selector(".field .chips .chip.on")
+    page.wait_for_selector(".look-grid .look-card.on .art svg")
     assert page.evaluate(CLIPPED)["clipped"] == []
     assert page.problems == []
 
