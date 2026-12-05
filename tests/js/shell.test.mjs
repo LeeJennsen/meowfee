@@ -78,6 +78,36 @@ export const tests = {
     assert.equal(light["--bg-canvas"].toUpperCase(), "#F6F3EC");
     assert.equal(dark["--bg-canvas"].toUpperCase(), "#181512");     // walnut, never black
   },
+  "design: every z-index is a layer of the ladder in tokens.css (no raw numbers)"() {
+    const bad = [];
+    for (const f of readdirSync(CSS).filter((x) => x.endsWith(".css") && x !== "tokens.css")) {
+      const src = css(f).replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const m of src.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+        for (const z of m[2].matchAll(/z-index:\s*([^;}]+)/g)) if (!/^(var|calc)\(\s*(var\()?--z-/.test(z[1].trim()) && z[1].trim() !== "auto") bad.push(`${f}: ${m[1].trim()} z-index ${z[1].trim()}`);
+      }
+    }
+    assert.deepEqual(bad, []);
+    const t = css("tokens.css");
+    const z = Object.fromEntries([...t.matchAll(/--z-([a-z-]+):\s*(-?\d+)/g)].map((m) => [m[1], Number(m[2])]));
+    // the order the screen depends on
+    const ladder = ["base", "sticky-header", "bottom-nav", "fab", "holiday-ambient", "sheet-backdrop", "sheet", "modal", "toast", "lock-screen"];
+    for (let i = 1; i < ladder.length; i++) assert.ok(z[ladder[i]] > z[ladder[i - 1]], `${ladder[i]} above ${ladder[i - 1]}`);
+    assert.deepEqual([z["bottom-nav"], z.fab, z["holiday-ambient"], z.sheet, z.modal, z.toast, z["lock-screen"]], [30, 35, 40, 60, 70, 80, 100]);
+  },
+  "design: !important only for utilities ([hidden], .hidden, screen-reader-only) and switching motion off"() {
+    const bad = [];
+    for (const f of readdirSync(CSS).filter((x) => x.endsWith(".css"))) {
+      const src = css(f).replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const m of src.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+        if (!/!important/.test(m[2])) continue;
+        const sel = m[1].trim(), body = m[2];
+        const utility = /^(\.hidden|\[hidden\]|\.ved \[hidden\]|\.f-sr)$/.test(sel);
+        const motion = [...body.matchAll(/([a-z-]+):[^;]*!important/g)].every((d) => /^(animation|transition|animation-duration|animation-iteration-count|transition-duration|scroll-behavior)$/.test(d[1]));
+        if (!utility && !motion) bad.push(`${f}: ${sel}`);
+      }
+    }
+    assert.deepEqual(bad, []);
+  },
   "design: no banned decoration outside the game boards"() {
     const files = readdirSync(CSS).filter((f) => f.endsWith(".css"));
     assert.deepEqual(files.sort(), ["ambient.css", "features.css", "games.css", "primitives.css", "shell.css", "tokens.css"]);

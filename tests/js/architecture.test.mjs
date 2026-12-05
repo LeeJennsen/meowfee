@@ -138,4 +138,17 @@ export const tests = {
     const missing = files.flatMap((f) => importsOf(f, { types: false }).filter((to) => !to.startsWith("..") && !files.some((x) => rel(x) === to)).map((to) => `${rel(f)} → ${to}`));
     assert.deepEqual(missing, []);
   },
+  "architecture: only ui/shell/history moves between pages (screens never touch history or the address)"() {
+    // One navigation controller: navigate()/back()/backLayer() in ui/shell/history.js. The native
+    // adapters (push notifications, the Android back button) are the platform's edge and may too.
+    const bad = [];
+    for (const f of files) {
+      const r = rel(f);
+      if (r === "ui/shell/history.js" || r.startsWith("adapters/")) continue;
+      const src = code(readFileSync(f, "utf8"));
+      for (const [name, re] of [["location.hash =", /(?<![\w.])location\.hash\s*=(?!=)/], ["location.replace(", /\blocation\.replace\(/],
+        ["history.pushState/replaceState/back/go", /\bhistory\.(pushState|replaceState|back|go)\(/]]) if (re.test(src)) bad.push(`${r} uses ${name}`);
+    }
+    assert.deepEqual(bad, []);
+  },
 };
