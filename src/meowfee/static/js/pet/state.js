@@ -102,6 +102,18 @@ export const dayBody = () => ({ day: dayKey() });
 export async function loadPartnerPet() {
   try { return await api("/api/pet/partner"); } catch { return null; }
 }
+/** Pets you can visit: your partner's first, then accepted friends' who have one. */
+export async function loadVisitable() {
+  try { return (await api("/api/pet/visitable")).pets || []; } catch { return null; }
+}
+/** One of those pets (looks, mood, room; never their coins). */
+export async function loadFriendPet(uid) {
+  try { return await api(`/api/pet/friend/${uid}`); } catch { return null; }
+}
+/** Say hi to a visited pet: it gets a little love. Returns its new view (not yours). */
+export async function patFriendPet(uid) {
+  try { return await api(`/api/pet/friend/${uid}/pat`, { method: "POST" }); } catch (e) { fail(e); return null; }
+}
 
 // Live: your other phone, or your partner, changed something.
 let wired = false;

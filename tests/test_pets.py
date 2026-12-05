@@ -229,3 +229,41 @@ def test_catalogue_matches_the_app():
     )
     server = {k for k, (c, _) in pets.CATALOG.items()}
     assert keys == server, keys ^ server
+
+
+def _befriend(a, b):
+    ida, idb = a.get("/api/me").json()["user"]["id"], b.get("/api/me").json()["user"]["id"]
+    a.get("/api/social/me"), b.get("/api/social/me")
+    a.post(f"/api/social/friends/{idb}/request", headers=H)
+    assert b.post(f"/api/social/friends/{ida}/accept", headers=H).json().get("friend") == "friends"
+    return ida, idb
+
+
+def test_friends_pets_can_be_visited_patted_and_given_treats(pair):
+    a, b = pair
+    f, stranger = solo(), solo()
+    f.get("/api/pet")
+    stranger.get("/api/pet")
+    _, idf = _befriend(a, f)
+    pets_ = a.get("/api/pet/visitable").json()["pets"]
+    assert [p["relation"] for p in pets_] == ["partner", "friend"]
+    assert pets_[1]["user_id"] == idf and "coins" not in pets_[1] and pets_[1]["looks"]["species"]
+    v = a.get(f"/api/pet/friend/{idf}").json()
+    assert v["relation"] == "friend" and v["room"] and v["mood"]
+    before = v["needs"]["love"]
+    r = a.post(f"/api/pet/friend/{idf}/pat", headers=H).json()
+    assert r["needs"]["love"] > before or before >= 99
+    assert r["gained"]  # once a day
+    assert a.post(f"/api/pet/friend/{idf}/pat", headers=H).json()["gained"] == {}
+    r = a.post("/api/pet/give", json={"item": "fish", "to": idf}, headers=H)
+    assert r.status_code == 200, r.text
+    fs = f.get("/api/pet").json()
+    assert fs["inventory"]["fish"] >= 1 and fs["log"][0]["type"] == "gift" and fs["log"][0]["name"]
+    # not a friend: nothing to see
+    sid = stranger.get("/api/me").json()["user"]["id"]
+    assert a.get(f"/api/pet/friend/{sid}").status_code == 404
+    assert a.post(f"/api/pet/friend/{sid}/pat", headers=H).status_code == 404
+    assert a.post("/api/pet/give", json={"item": "fish", "to": sid}, headers=H).status_code == 404
+    # the partner shows up through the same door
+    bid = b.get("/api/me").json()["user"]["id"]
+    assert a.get(f"/api/pet/friend/{bid}").json()["relation"] == "partner"
