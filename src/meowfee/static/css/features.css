@@ -4192,7 +4192,12 @@ html.app-hidden [data-sensitive] { filter: blur(9px); }
 .sync-drop { position: relative; display: grid; justify-items: center; gap: var(--sp-1); padding: var(--sp-6) var(--sp-4); border: 2px dashed var(--border-hairline); border-radius: var(--radius-card); text-align: center; cursor: pointer; }
 .sync-drop.over, .sync-drop:focus-within { border-color: var(--accent-brand); background: var(--bg-subtle); }
 .sync-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.hub-page { display: grid; gap: var(--sp-3); }
+.hub-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+/* Finance never runs past a phone's edge: any box may shrink below its content (zero specificity,
+   so a rule that sets its own min-width still wins), and fields and media never outgrow their box. */
+.k-page.money :where(div, section, article, form, fieldset, ul, ol, li, label, p, table) { min-width: 0; }
+.k-page.money :where(input, select, textarea, img, svg, canvas, video) { max-width: 100%; }
+.k-page.money :where(p, li, small, b, h3, h4) { overflow-wrap: anywhere; }
 .k-month-pick b { white-space: nowrap; }
 /* Finance: its five tabs always fit one row on a phone, equal width, no sideways scroll. */
 @media (max-width: 599px) {

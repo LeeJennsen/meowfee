@@ -182,8 +182,12 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); }
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--shadow-float);
   padding: var(--sp-2) var(--gutter) calc(var(--sp-6) + var(--safe-bottom) + var(--kb, 0px));
   transform: translateY(100%); transition: transform var(--dur-sheet-open) var(--ease-sheet);
-  animation: none;
+  animation: none; overflow-x: hidden;
 }
+/* Nothing in a sheet is ever wider than the phone: long links, codes and addresses wrap. */
+.sheet :where(div, section, form, fieldset, ul, ol, li, label, p, details) { min-width: 0; }
+.sheet :where(p, li, small, code, a, b, span) { overflow-wrap: anywhere; }
+.sheet :where(input, select, textarea, img, video, canvas) { max-width: 100%; }
 .sheet-bg.open .sheet { transform: translateY(var(--drag, 0px)); }
 .sheet-bg.dragging .sheet { transition: none; }
 .sheet-bg.closing .sheet { transform: translateY(100%); transition-duration: var(--dur-sheet-close); }
