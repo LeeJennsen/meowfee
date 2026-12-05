@@ -280,7 +280,8 @@ body:has(.nav-live) .cat { display: none; }
 .theme-swatches button.on { border-color: var(--me); transform: translateY(-2px); }
 
 /* ── shimeji cats ─────────────────────────────────────── */
-.cat { position: fixed; left: 0; top: 0; z-index: var(--z-holiday-ambient); width: 64px; height: 56px; cursor: grab; touch-action: none; user-select: none; will-change: transform; pointer-events: none; transition: opacity .2s; }
+.cat { position: fixed; left: 0; top: 0; z-index: var(--z-holiday-ambient); width: 56px; height: 49px; cursor: grab; touch-action: none; user-select: none; will-change: transform; pointer-events: none; transition: opacity .2s; }
+@media (min-width: 768px) { .cat { width: 72px; height: 63px; } }
 /* Only the pet's own drawing takes taps (not its box), and none while it passes the + button. */
 .cat svg { pointer-events: none; }
 .cat svg *, .cat canvas { pointer-events: visiblePainted; }
@@ -1551,7 +1552,7 @@ input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear, input::-m
 .vol-row .row { gap: 10px; align-items: center; }
 .vol-row input[type=range] { flex: 1; }
 .vol-pct { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
-.pet-preview { width: 150px; height: 130px; margin: 0 auto; }
+.pet-preview { position: relative; width: 150px; height: 130px; margin: 0 auto; }
 .pet-preview svg { width: 100%; height: 100%; overflow: visible; }
 .coat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
 .coat-chip { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 14px; border: 2px solid transparent; background: var(--paper-2); cursor: pointer; font: inherit; color: var(--ink); }
@@ -3382,8 +3383,16 @@ button.c-rsum { border: 0; background: none; padding: 2px 4px; margin-left: -4px
 .pet-coins { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px 6px 8px; border-radius: 99px; background: var(--raised); border: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-weight: var(--fw-bold); white-space: nowrap; }
 .pet-coins .pi { color: var(--accent-warning); }
 /* the pet as a picture (header, Home card): same animations as in the room */
-.pet-sprite { width: 72px; height: 63px; flex: none; }
+.pet-sprite { position: relative; width: 72px; height: 63px; flex: none; }
 .pet-sprite svg { width: 100%; height: 100%; overflow: visible; }
+/* the 3D pet (fx/pet3d) fills its host and never sizes it: without this a canvas sits at its
+   intrinsic 512px and widens the whole page on phones */
+.pet3d { position: absolute; inset: 0; width: 100%; height: 100%; max-width: 100%; display: block; pointer-events: none; }
+[data-has3d] > svg { visibility: hidden; }   /* the drawing waits underneath, in case 3D stops */
+.pet-preview .pet3d { pointer-events: auto; cursor: grab; }
+.pet-preview .pet3d:active { cursor: grabbing; }
+.tc-3d { position: absolute; left: 50%; bottom: 0; width: min(78vw, 340px); aspect-ratio: 300 / 360; transform: translateX(-50%); pointer-events: none; }
+.tc-wrap:has(.tc-3d[data-has3d]) .tc-svg { opacity: 0; }
 .svgwrap :is(.zzz, .eye-closed, .paw-up) { display: none; }
 /* ── tabs inside the pet area ──────────────────────────────────────────── */
 .pet-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 2px; }

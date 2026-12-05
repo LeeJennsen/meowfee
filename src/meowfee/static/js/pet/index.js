@@ -7,6 +7,7 @@
 //   #/pet/visit   your partner's pet and room (couples)
 //   #/pet/games   play with your pet, and every Meowfee game
 import { upgrade3D } from "../fx/pet3d.js";
+import { fxGet, fxSet } from "../fx/state.js";
 import { h, fill, store, bus, toast, sheet, confirmBox } from "../core.js";
 import { petSVG, SPECIES, ACCESSORIES, OUTFITS, speciesOf, coatOf, firstCoat, validCoat, CUSTOM_RE } from "../fx/pets.js";
 import { petVoice, play as sfx } from "../fx/sound.js";
@@ -503,6 +504,17 @@ export const petRoutes = {
 export const PET_PAGES = [["pet", "room", "🏡", "Room"], ["pet/shop", "shop", "🛍️", "Shop"], ["pet/style", "style", "🎀", "Style"], ["pet/visit", "visit", "💞", "Visit", true], ["pet/games", "games", "🎮", "Games"], ["pet/talk", "talk", "🗣️", "Talk"]];
 
 // ── Home: how your pet is, and one tap to help ─────────────────────────────────
+/** "Screen pet: On/Off": the pet that walks along the bottom of the screen (also in Settings). */
+function screenPetToggle() {
+  const label = () => `Screen pet: ${fxGet().cats ? "On" : "Off"}`;
+  const b = h("button.btn.small.ghost.screen-pet-toggle", { type: "button", "aria-pressed": String(fxGet().cats), onclick: () => {
+    const on = !fxGet().cats;
+    fxSet({ cats: on });   // fx listeners start or stop the screen pets
+    b.textContent = label(); b.setAttribute("aria-pressed", String(on));
+  } }, label());
+  return b;
+}
+
 export function petCard() {
   const box = h("section.card.pet-home", { "aria-label": "Your pet" }, h("small.muted", "…"));
   let s = null;
@@ -523,7 +535,8 @@ export function petCard() {
         h("div.pet-mini", NEEDS.map(([key, lab, e]) => h("span" + ((n[key] ?? 0) < 35 ? ".low" : ""), { title: `${lab} ${Math.round(n[key] ?? 0)}%` }, needIcon(key), h("i", h("b", { style: { width: `${Math.round(n[key] ?? 0)}%` } })))))),
       h("div.pet-home-acts",
         h("button.btn.small", { type: "button", onclick: async (e) => { e.currentTarget.disabled = true; spr.className = "pet-sprite happy"; petVoice(l.species, "purr"); const r = await q[3](); if (r) { s = r; draw(); } } }, petIcon(q[0], q[1]), " ", q[2]),
-        s.daily ? h("a.btn.small.ghost", { href: "#/pet" }, petIcon("gift", "🎁"), " Present") : h("a.btn.small.ghost", { href: "#/pet" }, "Room")));
+        s.daily ? h("a.btn.small.ghost", { href: "#/pet" }, petIcon("gift", "🎁"), " Present") : h("a.btn.small.ghost", { href: "#/pet" }, "Room"),
+        screenPetToggle()));
   }
   wirePet();
   loadPet().then((x) => { s = x; draw(); }).catch(() => box.remove());

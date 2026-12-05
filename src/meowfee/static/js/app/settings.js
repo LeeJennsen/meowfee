@@ -579,14 +579,14 @@ function effectsCard(view) {
   const fx = fxGet();
   const amb = h("input", { type: "checkbox", checked: fx.ambient === "on", disabled: fx.reduced, "aria-label": "Holiday layer" });
   amb.addEventListener("change", () => { fxSet({ ambient: amb.checked ? "on" : "off" }); rerender(); });
-  const cats = h("input", { type: "checkbox", checked: fx.cats, "aria-label": "Pets on screen" });
+  const cats = h("input", { type: "checkbox", checked: fx.cats, "aria-label": "Show screen pet" });
   cats.addEventListener("change", () => { fxSet({ cats: cats.checked }); cats.checked ? startCats() : stopCats(); });
   return h("div.card", h("h3", "Little touches"),
     h("ul.list.ap-switches",
       h("li", h("div.grow", h("b", "Holiday layer"), h("br"),
         h("small.muted", fx.reduced ? "Resting while motion is reduced." : "Soft snow, drifting blossoms or lantern glow on holidays. Light on battery, never in the way.")),
         h("label.switch", amb, h("span"))),
-      h("li", h("div.grow", h("b", "Pets on screen"), h("br"), h("small.muted", "Drag to carry, flick to throw, tap to pet, hold for commands")),
+      h("li", h("div.grow", h("b", "Show screen pet"), h("br"), h("small.muted", "A small pet docked above the tab bar. Tap to pet, hold for commands")),
         h("label.switch", cats, h("span"))),
       overlayRow(),
       h("li", h("div.grow", h("b", "Your pet"), h("br"),

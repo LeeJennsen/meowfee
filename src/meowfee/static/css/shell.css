@@ -15,16 +15,17 @@
 /* shell — the frame: app bar (top), tab bar (phones, bottom, thumb zone), rail (768px and
    wider, left), the avatar menu, search pill and pull-to-search hint. */
 
-#app { position: relative; z-index: calc(var(--z-base) + 1); display: flex; flex-direction: column; min-height: 100dvh; }
+#app { position: relative; z-index: calc(var(--z-base) + 1); display: flex; flex-direction: column; min-height: 100dvh; min-width: 0; max-width: 100%; overflow-x: clip; }
 #view {
   max-width: 760px; margin: 0 auto; min-width: 0;
   padding: calc(var(--bar-h) + var(--safe-top) + var(--sp-2)) var(--gutter) calc(var(--bar-h) + var(--safe-bottom) + var(--sp-10));
 }
+#view > *, .card, .row { min-width: 0; max-width: 100%; }
 #view.view-pending { position: absolute; visibility: hidden; left: 0; right: 0; }
 
 /* ── app bar ── */
 .appbar {
-  position: fixed; z-index: var(--z-sticky-header); top: 0; left: 0; right: 0;
+  position: fixed; z-index: var(--z-sticky-header); top: 0; left: 0; right: 0; width: 100%; max-width: 100vw; box-sizing: border-box;
   display: flex; align-items: center; gap: var(--sp-1);
   height: calc(var(--bar-h) + var(--safe-top)); padding: var(--safe-top) var(--sp-2) 0 var(--sp-3);
   background: var(--bg-canvas); border-bottom: 1px solid transparent;
@@ -36,7 +37,7 @@ html.bars-hidden .appbar { transform: translateY(-100%); }
   font-size: 17px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .appbar .back + .title { padding-left: 0; }
-.appbar .top-actions { display: flex; align-items: center; gap: 0; }
+.appbar .top-actions { display: flex; flex: none; align-items: center; gap: 0; }
 .appbar .icon-btn { width: 44px; height: 44px; }
 .me-btn .avatar.sm { width: 32px; height: 32px; font-size: 14px; }
 .icon-btn .badge, .tab .badge, .rail-link .badge {
@@ -48,16 +49,17 @@ html.bars-hidden .appbar { transform: translateY(-100%); }
 /* ── tab bar (phones) ── */
 .tabbar {
   position: fixed; z-index: var(--z-bottom-nav); left: 0; right: 0; bottom: 0;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; max-width: 100vw; box-sizing: border-box;
   height: calc(var(--bar-h) + var(--safe-bottom)); padding-bottom: var(--safe-bottom);
   background: var(--bg-canvas); border-top: 1px solid var(--border-hairline);
 }
 .tab {
   position: relative; z-index: var(--z-base); display: grid; justify-items: center; align-content: center; gap: 2px;
-  min-height: var(--tap); color: var(--ink-secondary); text-decoration: none; font: 500 11px/1.1 var(--font-sans);
+  min-width: 0; min-height: var(--tap); color: var(--ink-secondary); text-decoration: none; font: 500 11px/1.1 var(--font-sans);
   -webkit-tap-highlight-color: transparent;
 }
 .tab .i { font-size: 22px; line-height: 0; }
+.tab .l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab.active { color: var(--ink-primary); font-weight: 600; }
 .tab-pill {
   position: absolute; z-index: var(--z-flat); top: 6px; left: 0; height: 30px; border-radius: var(--radius-pill);
@@ -76,7 +78,7 @@ html.bars-hidden .appbar { transform: translateY(-100%); }
     background: var(--bg-canvas); border-right: 1px solid var(--border-hairline);
     transition: width 220ms var(--ease-sheet);
   }
-  .appbar { left: var(--rail-w); transition: left 220ms var(--ease-sheet), transform 220ms var(--ease-sheet); }
+  .appbar { left: var(--rail-w); width: auto; max-width: none; transition: left 220ms var(--ease-sheet), transform 220ms var(--ease-sheet); }
   #view { margin-left: calc(var(--rail-w) + max(0px, (100vw - var(--rail-w) - 760px) / 2)); margin-right: auto; padding-bottom: var(--sp-10); }
   html.side-collapsed { --rail-w: var(--rail-w-collapsed); }
   html.side-collapsed .rail .l, html.side-collapsed .rail kbd, html.side-collapsed .rail-word { display: none; }
