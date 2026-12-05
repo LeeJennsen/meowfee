@@ -7,16 +7,16 @@
 // alerts report. Recent alerts sit underneath, each one tap from a categorising rule.
 // Also: the "Auto-Sync" status pill for Overview and Wealth, and the reconciler that applies a
 // reported balance (an adjustment, like a statement's closing balance does).
-import { h, toast, fail, dayKey, money, dateLabel, sheet } from "../../core.js";
+import { h, toast, fail, dayKey, money, sheet } from "../../core.js";
 import { services } from "../../application/services.js";
 import { post } from "../../application/remote.js";
 import { isNative } from "../../core/native.js";
-import { fromDecimal, toDecimal } from "../../domain/money.js";
-import { balanceAdjustment, reconcileDue } from "../../domain/finance/reconcile.js";
+import { balanceSyncAdjustment, reconcileDue } from "../../application/finance/balanceSync.js";
 import { card, list, row, button, disclosure, kicon } from "../../ui/kit.js";
 import { addItem, saveItem } from "../../ui/items.js";
 import { accountBalance, curOf, canEdit, isLiability, categories, saveCfg, cfgOf, linkPrivate } from "./shared.js";
 import { autoStatus, androidSetupUrl, autoAddSheet, pasteBox } from "./autoadd.js";
+import { lastSynced } from "./syncpill.js";
 import { importSheet } from "./import.js";
 
 // The apps alerts come from, as the institutions they map to (finance/institutions.json ids).
@@ -29,26 +29,12 @@ const WALLET_KINDS = ["bank", "ewallet", "card", "cash"];
 const RESULT = { added: "Added", linked: "Matched", duplicate: "Already added", ignored: "Not a payment", confirm: "Email confirmation" };
 const SOURCE = { notification: "Phone", email: "Email", wallet: "Apple Pay", paste: "Pasted", link: "Link" };
 const isAndroid = /Android/i.test(navigator.userAgent);
-
-const ago = (iso) => {
-  if (!iso) return null;
-  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
-  return s < 90 ? "just now" : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : dateLabel(iso.slice(0, 10));
-};
-/** "Last synced 5 min ago" for a wallet, or null. */
-export const lastSynced = (a) => (a.synced_at ? `Synced ${ago(a.synced_at)}` : null);
+// One wallet change at a time: two quick saves (app, then balance switch) must not race.
+let queue = Promise.resolve();
+const saveWallet = (id, data) => (queue = queue.catch(() => {}).then(() => saveItem("account", id, data)));
 
 async function copy(text, what) {
   try { await services.device.clipboard.writeText(text); toast(what); } catch { prompt("Copy this:", text); }
-}
-
-/** The small "Auto-Sync ⚡" pill: On / Off at a glance, one tap to the Auto-Sync screen. */
-export function syncPill(m, ctx) {
-  const state = h("span.sync-pill-s", "…");
-  const b = h("button.mpill.sync-pill", { type: "button", "aria-label": "Auto-Sync: connect banks, e-wallets and cards", onclick: () => ctx.go("sync") },
-    h("span", "Auto-Sync ⚡"), state);
-  autoStatus().then((st) => { state.textContent = st?.on ? "On" : "Off"; b.classList.toggle("on", !!st?.on); });
-  return b;
 }
 
 /** Apply balances the alerts reported to wallets set to follow them. Returns how many changed. */
@@ -58,10 +44,10 @@ export async function reconcileReported(m) {
     try {
       await saveItem("account", a.id, { reconciled_at: a.reported_at });   // first: never applied twice
       const cur = curOf(a);
-      const diff = balanceAdjustment(fromDecimal(accountBalance(m, a), cur).cents, fromDecimal(a.reported_balance, cur).cents, { liability: isLiability(a) });
-      if (!diff) continue;
-      await addItem("expense", { type: diff > 0 ? "income" : "expense", amount: toDecimal({ cents: Math.abs(diff), currency: cur }), currency: cur, account: a.id,
-        title: "Balance sync (alert)", cat: diff > 0 ? "Other income" : "Other", split: "mine", private: linkPrivate(m, [a.id]), date: a.reported_at.slice(0, 10) || dayKey(), tags: ["adjustment"] });
+      const adj = balanceSyncAdjustment({ book: accountBalance(m, a), reported: a.reported_balance, currency: cur, liability: isLiability(a) });
+      if (!adj) continue;
+      await addItem("expense", { type: adj.type, amount: adj.amount, currency: cur, account: a.id,
+        title: "Balance sync (alert)", cat: adj.type === "income" ? "Other income" : "Other", split: "mine", private: linkPrivate(m, [a.id]), date: a.reported_at.slice(0, 10) || dayKey(), tags: ["adjustment"] });
       n++;
     } catch (e) { fail(e); }
   }
@@ -85,12 +71,12 @@ export async function autoSync(m, state, draw, ctx) {
   };
   const mapRow = (a) => {
     const sel = h("select.sync-map", { "aria-label": `App that sends ${a.name}'s alerts`, disabled: !canEdit(a),
-      onchange: async (e) => { try { await saveItem("account", a.id, { inst: e.target.value || null }); toast(`${a.name}: alerts from ${e.target.selectedOptions[0].text}`); } catch (er) { fail(er); } } },
+      onchange: async (e) => { try { await saveWallet(a.id, { inst: e.target.value || null }); toast(`${a.name}: alerts from ${e.target.selectedOptions[0].text}`); } catch (er) { fail(er); } } },
       h("option", { value: "" }, "Pick the app…"),
       ALERT_APPS.map(([id, label]) => h("option", { value: id, selected: a.inst === id }, label)),
       a.inst && !ALERT_APPS.some(([id]) => id === a.inst) ? h("option", { value: a.inst, selected: true }, a.institution || a.inst) : null);
     const follow = h("input", { type: "checkbox", checked: !!a.auto_balance, disabled: !canEdit(a), "aria-label": `Auto-update ${a.name}'s balance`,
-      onchange: async (e) => { try { await saveItem("account", a.id, { auto_balance: e.target.checked }); } catch (er) { fail(er); } } });
+      onchange: async (e) => { try { await saveWallet(a.id, { auto_balance: e.target.checked }); } catch (er) { fail(er); } } });
     return h("li.sync-wallet",
       h("div.sync-wallet-h", h("b", a.name), h("small.muted", [lastSynced(a) || "Not synced yet", a.reported_balance != null ? ` · bank says ${money(a.reported_balance, curOf(a))}` : ""].join(""))),
       sel,

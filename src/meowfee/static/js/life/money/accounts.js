@@ -8,7 +8,7 @@ import { debtInfo, LOAN_KINDS, loanLead } from "./debts.js";
 import { assetsCard } from "./assets.js";
 import { importSheet } from "./import.js";
 import { autoAddSheet, autoStatus } from "./autoadd.js";
-import { lastSynced } from "./sync.js";
+import { lastSynced } from "./syncpill.js";
 import { relinkPrompt } from "./institutions.js";
 import { card, list, row, glyph, disclosure, button } from "../../ui/kit.js";
 import { accountLead, leadIcon } from "./typeicons.js";

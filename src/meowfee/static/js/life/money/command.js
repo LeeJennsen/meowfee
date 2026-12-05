@@ -20,7 +20,7 @@ import { icon } from "../../ui/primitives/icons.js";
 import { accountBalance, curOf, toBase, fx, inView, view, isLiability, goalSaved, monthStats, monthKey, netWorth } from "./shared.js";
 import { monthSwitch } from "../../ui/kit.js";
 import { showCategory } from "./ledger.js";
-import { syncPill } from "./sync.js";
+import { syncPill } from "./syncpill.js";
 import { safeToSpend } from "./forecast.js";
 import { transactionSheet } from "./txsheet.js";
 import { ledgerList } from "./ledger.js";

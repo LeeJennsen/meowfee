@@ -92,7 +92,8 @@ BALANCE_WORD = re.compile(r"(balance|\bbal\b|baki|saldo|available|remaining|sisa
 def reported_balance(text: str) -> float | None:
     """The balance an alert says is left ("Bal: RM1,234.50", "Baki RM12"), or None."""
     for m in AMOUNT.finditer(text or ""):
-        if not BALANCE_WORD.search(text[max(0, m.start() - 40) : m.start()]):
+        before = text[max(0, m.start() - 40) : m.start()]
+        if not BALANCE_WORD.search(before) or re.search(r"(limit|outstanding|minimum|due)\W*(\w+\W+){0,1}$", before, re.I):
             continue
         raw_cur = (m.group("cur") or m.group("cur2") or "").upper()
         v = number(m.group("num") or m.group("num2"), CUR.get(raw_cur, CUR.get(raw_cur.rstrip("."))))

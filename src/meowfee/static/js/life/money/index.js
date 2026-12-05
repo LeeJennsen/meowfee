@@ -20,7 +20,8 @@ import {
   cfgOf,
 } from "./shared.js";
 import { toolPage, sectionKey, setToolBase, go as kitGo, keep, banner, segmented, fab, card, list, row } from "../../ui/kit.js";
-import { syncPill, autoSync } from "./sync.js";
+import { syncPill } from "./syncpill.js";
+const autoSync = lazy(new URL("./sync.js", import.meta.url), "autoSync");
 import { cashflow } from "./forecast.js";
 import { moneyDate, moneyDateDue } from "./moneydate.js";
 import { commandCenter } from "./command.js";

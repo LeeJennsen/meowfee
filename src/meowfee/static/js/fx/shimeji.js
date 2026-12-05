@@ -40,7 +40,10 @@ function floor() {
   // The dock is the floor while it's on screen; when it's hidden (scrolling, wide
   // screens) the cats stand on the bottom of the screen instead.
   if (r && r.height > 0 && r.top < innerHeight - 8) {
-    return { y: r.top + 3 - H, left: r.left + 6, right: r.right - W - 6 };
+    // Docked just above the bar, and its walk ends before the page's + button.
+    const fab = document.querySelector("#fab-layer .fab:not([hidden])"), fr = fab && bounds(fab);
+    const stop = fr && fr.width > 0 && fr.bottom > r.top - H - 2 ? fr.left - W - 6 : r.right - W - 6;
+    return { y: r.top - H - 2, left: r.left + 6, right: Math.max(r.left + 6, Math.min(r.right - W - 6, stop)) };
   }
   const L = leftWall();
   return { y: innerHeight - H - 4, left: L + 4, right: innerWidth - W - 4 };
