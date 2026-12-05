@@ -25,7 +25,7 @@ def test_tabs_light_up_title_and_no_leftover_buttons(app, viewport):
     for k in TABS:
         page.locator(f"{bar} a[data-k={k}]").click()
         page.wait_for_timeout(600)
-        if k == "finance":   # its + arrives with the page, which can take a moment on a cold start
+        if k == "finance":  # its + arrives with the page, which can take a moment on a cold start
             page.wait_for_selector("#fab-layer .fab:not([hidden])", timeout=5000)
         s = tab_state(page)
         assert s["hash"] == f"#/{k}"
@@ -158,7 +158,7 @@ def test_today_fits_a_phone_with_five_tabs_and_a_small_docked_pet(browser, serve
     page.goto(server + "/#/today")
     page.wait_for_selector(".appbar .title")
     page.wait_for_selector(".cat", state="attached", timeout=8000)
-    page.wait_for_timeout(2500)   # let the 3D pet load and the cat settle
+    page.wait_for_timeout(2500)  # let the 3D pet load and the cat settle
     r = page.evaluate(
         """() => {
           const box = (e) => e.getBoundingClientRect();
@@ -175,7 +175,9 @@ def test_today_fits_a_phone_with_five_tabs_and_a_small_docked_pet(browser, serve
     )
     assert r["sw"] == r["iw"] == 390, r
     assert r["right"] and all(x <= r["iw"] for x in r["right"]), r
-    assert [t for t, _ in r["tabs"]] == ["Today", "Together", "Finance", "Life", "Play"] and all(ok for _, ok in r["tabs"]), r
+    assert [t for t, _ in r["tabs"]] == ["Today", "Together", "Finance", "Life", "Play"] and all(
+        ok for _, ok in r["tabs"]
+    ), r
     assert r["cat"]["h"] <= 64 and r["cat"]["w"] <= 64 and r["cat"]["pe"] == "none", r
     assert r["catOnButton"] == [], r
     assert all(w <= 120 for w in r["petCanvas"]), r
