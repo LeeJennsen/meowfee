@@ -231,12 +231,21 @@ async def people(ctx: Ctx, user: User) -> list[dict[str, Any]]:
 
     out: dict[int, dict[str, Any]] = {}
 
+    def status_of(u: User) -> dict[str, str] | None:
+        """The status they set themselves (emoji + a few words), shown on their pin."""
+        st = states.get(u.id)
+        raw = (st.data or {}).get("status") if st else None
+        if not isinstance(raw, dict) or not (raw.get("text") or raw.get("emoji")):
+            return None
+        return {"emoji": str(raw.get("emoji") or "")[:8], "text": str(raw.get("text") or "")[:60]}
+
     def person(u: User) -> dict[str, Any]:
         return {
             "id": u.id,
             "name": u.display_name,
             "avatar": media_url(avatars.get(u.id)),
             "partner": bool(partner and partner.id == u.id),
+            "status": status_of(u),
         }
 
     def live_loc(u: User) -> dict[str, Any] | None:

@@ -1384,8 +1384,23 @@ input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear, input::-m
 .map-full, .mini-map { position: relative; z-index: var(--z-flat); isolation: isolate; }
 /* Leaflet sets width:auto on marker images with a stronger selector; photos must fit the pin. */
 .map-pin { overflow: hidden; }
-.map-mark { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; }
-.map-mark .map-pin { width: 46px; height: 46px; flex: none; }
+.map-mark { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; }
+/* The round photo frame: a ring in the person's colour, a white inner edge, the photo filling it. */
+.map-mark .map-pin { box-sizing: border-box; width: 46px; height: 46px; flex: none; padding: 2px; border: 3px solid var(--map-ring, var(--me)); background: var(--bg-surface); color: var(--map-ring, var(--me)); font-size: 1.05rem; font-weight: var(--fw-bold); }
+.map-pin.t-me { --map-ring: var(--me); }
+.map-pin.t-you { --map-ring: var(--you); }
+.map-pin.t-friend { --map-ring: var(--accent-warning); }
+.map-pin.t-pinned { --map-ring: var(--ink-secondary); }
+/* Leaflet's ".leaflet-container .leaflet-marker-pane img { width: auto }" outranks a plain
+   .map-pin .av-img: the photo then kept its own size inside the pin. Fill the frame. */
+.leaflet-container .leaflet-marker-pane .map-pin img.av-img, .map-pin img.av-img { width: 100%; height: 100%; max-width: 100%; object-fit: cover; border-radius: 50%; }
+/* Their status, in a bubble above the photo (the pin's point stays the photo's middle). */
+.map-status { position: absolute; bottom: calc(100% - 2px); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; max-width: 150px; padding: 3px 9px 3px 6px; border-radius: var(--radius-pill); background: var(--bg-surface); border: 1px solid var(--border-hairline); color: var(--ink-primary); font: var(--fw-bold) .72rem/1.3 var(--text); white-space: nowrap; }
+.map-status::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; background: inherit; border-right: 1px solid var(--border-hairline); border-bottom: 1px solid var(--border-hairline); transform: translateX(-50%) rotate(45deg); }
+.map-status-e { font-size: .95rem; line-height: 1; }
+.map-status-t { overflow: hidden; text-overflow: ellipsis; }
+.map-label > span:first-of-type { overflow: hidden; text-overflow: ellipsis; }
+.map-batt { color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
 .map-label { display: inline-flex; align-items: center; gap: 5px; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 3px 9px; border-radius: 999px; font: var(--fw-bold) .72rem/1.3 var(--text); color: var(--ink); background: var(--raised); }
 .map-label .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-muted); flex: none; }
 .map-label .dot.on { background: var(--accent-positive); }
