@@ -422,7 +422,14 @@ async function renderStyle(view) {
     name.placeholder = coatOf(st.species, st.coat).name; name.value = st.name;
     const chips = (opts, get, set) => h("div.chips", opts.map(([k, l, isLocked]) => h("button.chip" + (get() === k ? ".on" : "") + (isLocked ? ".locked" : ""), { type: "button", "aria-pressed": String(get() === k), onclick: () => { set(k); draw(); } }, l)));
     const coatChip = ([k, c]) => { const b = h("button.coat-chip" + (st.coat === k ? ".on" : ""), { type: "button", title: c.name, "aria-label": c.name, onclick: () => { st.coat = k; draw(); } }); b.innerHTML = petSVG(st.species, k, "none", "none") + `<small>${c.name.replace(/[<>&]/g, "")}</small>`; return b; };
-    const lookChips = (cat, names) => chips(Object.entries(names).filter(([k]) => !offSeason(k, cat, today)).map(([k, l]) => [k, ownedCount(k, cat) ? l : `🔒 ${l} · ${priceOf(k, cat)}${pet.cat?.limited?.[k] ? " 🎁" : ""}`, !ownedCount(k, cat)]), () => st[cat], (k) => { st[cat] = k; });
+    // Each accessory / outfit as a card: your pet (animal and coat) wearing that piece with the
+    // rest of what it has on, so pieces still mix and match freely across the two slots.
+    const lookGrid = (cat, names) => h("div.set-grid.look-grid", Object.entries(names).filter(([k]) => !offSeason(k, cat, today)).map(([k, l]) => {
+      const has = !!ownedCount(k, cat), on = st[cat] === k;
+      const art = h("span.art"); art.innerHTML = petSVG(st.species, st.coat, cat === "acc" ? k : st.acc, cat === "outfit" ? k : st.outfit);
+      return h("button.set-card.look-card" + (on ? ".on" : "") + (has ? ".owned" : ".locked"), { type: "button", "aria-pressed": String(on), onclick: () => { st[cat] = k; draw(); } },
+        art, h("b", l), h("small", has ? (on ? "Wearing" : "Yours") : `🔒 ${priceOf(k, cat)} coins${pet.cat?.limited?.[k] ? " · 🎁" : ""}`));
+    }));
     const coats = Object.entries(speciesOf(st.species).coats);
     const mine = store.me.profile?.cat_coat;
     if (mine && CUSTOM_RE.test(mine)) coats.unshift([mine, { ...coatOf(st.species, mine), name: "From photo" }]);
@@ -451,8 +458,8 @@ async function renderStyle(view) {
       h("div.style-tabs.chips", { role: "tablist", "aria-label": "Wardrobe" }, [["sets", "✨ Sets"], ["acc", "🎀 Accessories"], ["outfit", "👕 Outfits"]].map(([k, l]) =>
         h("button.chip" + (st.tab === k ? ".on" : ""), { type: "button", role: "tab", "aria-selected": String(st.tab === k), onclick: () => { st.tab = k; draw(); } }, l))),
       st.tab === "sets" ? setsPanel()
-        : st.tab === "acc" ? h("div.field", h("span", "Accessory"), lookChips("acc", ACCESSORIES))
-          : h("div.field", h("span", "Outfit"), lookChips("outfit", OUTFITS)),
+        : st.tab === "acc" ? h("div.field", h("span", "Accessory"), lookGrid("acc", ACCESSORIES))
+          : h("div.field", h("span", "Outfit"), lookGrid("outfit", OUTFITS)),
       h("small.muted", st.tab === "sets" ? "A set puts a matching accessory and outfit on in one tap. Mix and match each piece freely after, in Accessories and Outfits. 🎁 Limited-time holiday sets are on sale while the holiday lasts."
         : "Accessories and outfits use your theme's colours. Tap a 🔒 one to try it on first. Your partner sees your pet too."),
       h("div.grid2",

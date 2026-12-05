@@ -4231,6 +4231,9 @@ html.app-hidden [data-sensitive] { filter: blur(9px); }
 .set-card .price s { font-weight: 400; }
 .set-card.on { border-color: var(--accent-brand); background: var(--accent-brand-soft); }
 .set-card:active { transform: scale(.98); }
+.look-grid { grid-template-columns: repeat(auto-fill, minmax(min(104px, 100%), 1fr)); }
+.look-card .art { width: 72px; height: 64px; }
+.look-card.locked .art { opacity: .72; }
 .set-card.limited { border-color: color-mix(in srgb, var(--accent-brand) 45%, var(--border-hairline)); }
 .set-badge { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--accent-brand); color: var(--on-accent); font-size: .68rem; font-weight: var(--fw-bold); letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-card .set-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); }
