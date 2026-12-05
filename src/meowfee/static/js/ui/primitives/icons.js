@@ -291,6 +291,16 @@ function svg(name, filled) {
 }
 
 /** A line icon. `filled` adds a soft fill (use it for the active tab). */
+/**
+ * The app's one back control: a crisp SVG chevron in a 44×44 pill (with an optional text label,
+ * e.g. "Plan"), never a typed ‹. Pages that show one in their content hide the top bar's (shell.css).
+ */
+export function backButton({ label = "", aria = "Back", cls = "", onclick } = {}) {
+  const b = h("button.back-btn" + (cls ? "." + cls.split(" ").join(".") : "") + (label ? ".has-label" : ""), { type: "button", "aria-label": label ? null : aria, onclick },
+    icon("back"), label ? h("span.back-l", label) : null);
+  return b;
+}
+
 export function icon(name, { filled = false } = {}) {
   const el = h("span.i" + (filled ? ".filled" : ""), { "aria-hidden": "true" });
   el.innerHTML = svg(name, filled);

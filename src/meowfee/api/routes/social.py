@@ -168,6 +168,7 @@ async def upload(request: Request, user: UserDep, ctx: CtxDep, kind: str = "post
 
 
 @router.get("/social/media/{name}")
+@router.get("/api/social/media/{name}")  # the Android app passes only /api/… and /media/… on to the server
 async def media(name: str, request: Request, ctx: CtxDep):
     # <img> and <audio> can't send the app header: the session cookie is enough to read.
     user = await accounts.user_for_token(ctx, session_token(request))

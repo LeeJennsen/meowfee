@@ -299,6 +299,7 @@ class Cat {
       return h("div",
         h("div.cat-cmds",
           cmd("🏡", "Its room", () => (navigate(this === mine ? "#/pet" : "#/pet/visit"))),
+          this === mine ? cmd("🎤", "Talk to me", () => navigate("#/pet/talk")) : null,
           cmd("🍽️", "Feed", () => this.feedMenu()),
           cmd("🪑", "Sit", () => { this.idle("sit", 6); this.say("sitting~"); this.voice("mew"); }),
           cmd("💤", "Nap", () => { this.idle("sleep", 25); this.say("z z z", 1500); this.voice("purr"); }),

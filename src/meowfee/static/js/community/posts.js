@@ -5,10 +5,10 @@
 import { h, toast, fail, sheet, confirmBox } from "../core.js";
 import { empty, button, choose, glyph, segmented } from "../ui/kit.js";
 import { backLayer } from "../ui/shell/history.js";
-import { S, BASE, FLAIRS, REACTIONS, sapi, post, del, patchSocial, avatar, nameOf, handle, profileUrl, rich, when, pickFile, upload, report, blockPerson } from "./shared.js";
+import { socialSrc, S, BASE, FLAIRS, REACTIONS, sapi, post, del, patchSocial, avatar, nameOf, handle, profileUrl, rich, when, pickFile, upload, report, blockPerson } from "./shared.js";
 import { navigate } from "../ui/shell/history.js";
 
-const mediaUrl = (f) => (typeof f?.url === "string" && f.url.startsWith("/social/media/") ? f.url : null);
+const mediaUrl = (f) => socialSrc(f?.url);
 const isVideo = (f) => !!f?.type?.startsWith("video/");
 export const postHref = (id) => `${BASE}/post/${id}`;
 export const feedHref = (q = {}) => { const s = new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString(); return s ? `${BASE}/feed?${s}` : BASE; };
@@ -234,7 +234,7 @@ export function composer({ quote = null, onPosted } = {}) {
     let flair = null, busy = false, poll = null, vis = "public";
     const thumbs = h("div.c-thumbs");
     const drawThumbs = () => thumbs.replaceChildren(...files.map((f, i) => h("div.c-thumb",
-      isVideo(f) ? h("video", { src: f.url, muted: true, playsinline: true }) : h("img", { src: f.url, alt: `Attachment ${i + 1}` }),
+      isVideo(f) ? h("video", { src: mediaUrl(f), muted: true, playsinline: true, preload: "metadata" }) : h("img", { src: mediaUrl(f), alt: `Attachment ${i + 1}` }),
       h("button", { type: "button", "aria-label": `Remove attachment ${i + 1}`, onclick: () => { files.splice(i, 1); drawThumbs(); } }, "✕"))));
     const add = async () => {
       if (files.length >= 10) return toast("Up to 10 photos or videos");

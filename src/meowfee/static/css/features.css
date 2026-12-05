@@ -43,7 +43,7 @@ main { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 8px 18px
 .btn.round { width: 60px; height: 60px; border-radius: 50%; padding: 0; font-size: 1.6rem; }
 .icon-btn svg { width: 22px; height: 22px; }
 label.field { display: block; font-size: .86rem; font-weight: var(--fw-bold); color: var(--ink-soft); margin-bottom: 12px; }
-input:not([type]), input[type=text], input[type=password], input[type=email], input[type=tel], input[type=number], input[type=date], input[type=time], input[type=datetime-local], input[type=search], input[type=url] { width: 100%; min-height: 50px; padding: 12px 16px; font-size: 16px; font-weight: var(--fw-medium); border-radius: var(--r-ctl); border: 2px solid var(--rule); background: var(--raised); outline: none; color: var(--ink); transition: border-color .2s, box-shadow .2s; }
+input:not([type]):not(.bare), input[type=text]:not(.bare), input[type=password]:not(.bare), input[type=email]:not(.bare), input[type=tel]:not(.bare), input[type=number]:not(.bare), input[type=date]:not(.bare), input[type=time]:not(.bare), input[type=datetime-local]:not(.bare), input[type=search]:not(.bare), input[type=url]:not(.bare) { width: 100%; min-height: 50px; padding: 12px 16px; font-size: 16px; font-weight: var(--fw-medium); border-radius: var(--r-ctl); border: 2px solid var(--rule); background: var(--raised); outline: none; color: var(--ink); transition: border-color .2s, box-shadow .2s; }
 input[type=range] { width: 100%; accent-color: var(--me); }
 input[type=checkbox] { accent-color: var(--me); width: 22px; height: 22px; }
 /* switch with a paw knob */
@@ -1384,8 +1384,23 @@ input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear, input::-m
 .map-full, .mini-map { position: relative; z-index: var(--z-flat); isolation: isolate; }
 /* Leaflet sets width:auto on marker images with a stronger selector; photos must fit the pin. */
 .map-pin { overflow: hidden; }
-.map-mark { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; }
-.map-mark .map-pin { width: 46px; height: 46px; flex: none; }
+.map-mark { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; }
+/* The round photo frame: a ring in the person's colour, a white inner edge, the photo filling it. */
+.map-mark .map-pin { box-sizing: border-box; width: 46px; height: 46px; flex: none; padding: 2px; border: 3px solid var(--map-ring, var(--me)); background: var(--bg-surface); color: var(--map-ring, var(--me)); font-size: 1.05rem; font-weight: var(--fw-bold); }
+.map-pin.t-me { --map-ring: var(--me); }
+.map-pin.t-you { --map-ring: var(--you); }
+.map-pin.t-friend { --map-ring: var(--accent-warning); }
+.map-pin.t-pinned { --map-ring: var(--ink-secondary); }
+/* Leaflet's ".leaflet-container .leaflet-marker-pane img { width: auto }" outranks a plain
+   .map-pin .av-img: the photo then kept its own size inside the pin. Fill the frame. */
+.leaflet-container .leaflet-marker-pane .map-pin img.av-img, .map-pin img.av-img { width: 100%; height: 100%; max-width: 100%; object-fit: cover; border-radius: 50%; }
+/* Their status, in a bubble above the photo (the pin's point stays the photo's middle). */
+.map-status { position: absolute; bottom: calc(100% - 2px); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; max-width: 150px; padding: 3px 9px 3px 6px; border-radius: var(--radius-pill); background: var(--bg-surface); border: 1px solid var(--border-hairline); color: var(--ink-primary); font: var(--fw-bold) .72rem/1.3 var(--text); white-space: nowrap; }
+.map-status::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; background: inherit; border-right: 1px solid var(--border-hairline); border-bottom: 1px solid var(--border-hairline); transform: translateX(-50%) rotate(45deg); }
+.map-status-e { font-size: .95rem; line-height: 1; }
+.map-status-t { overflow: hidden; text-overflow: ellipsis; }
+.map-label > span:first-of-type { overflow: hidden; text-overflow: ellipsis; }
+.map-batt { color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
 .map-label { display: inline-flex; align-items: center; gap: 5px; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 3px 9px; border-radius: 999px; font: var(--fw-bold) .72rem/1.3 var(--text); color: var(--ink); background: var(--raised); }
 .map-label .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-muted); flex: none; }
 .map-label .dot.on { background: var(--accent-positive); }
@@ -1415,9 +1430,9 @@ input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear, input::-m
 .inbox-page { max-width: 680px; margin: 0 auto; }
 .inbox { display: flex; flex-direction: column; min-height: 0; }
 .inbox-head { display: flex; align-items: center; gap: 6px; padding: 2px 0 10px; }
-.inbox-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 999px; background: var(--raised); border: 1.5px solid var(--rule); }
+.inbox-search { flex: 1; min-width: 0; min-height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 14px; transition: border-color .2s, box-shadow .2s; border-radius: 999px; background: var(--raised); border: 1.5px solid var(--rule); }
 .inbox-search .k-ic, .inbox-search .ticon { width: 18px; height: 18px; flex: none; opacity: .6; }
-.inbox-search input[type="search"] { flex: 1; min-width: 0; min-height: 42px; border: 0; background: none; padding: 9px 0; outline: none; box-shadow: none; }
+.inbox-search:focus-within { border-color: var(--accent-brand); background: var(--bg-surface); }
 .inbox-acts { display: flex; gap: 4px; flex: none; }
 .inbox-acts .icon-btn { width: 40px; height: 40px; position: relative; text-decoration: none; }
 .inbox-acts .badge { position: absolute; top: -3px; right: -3px; }
@@ -1450,7 +1465,7 @@ input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear, input::-m
 }
 /* back to the list: phones only (on a computer the list is right there) */
 .chat-split .chat-back { display: none; }
-.chat-head .chat-back { font-size: 1.7rem; line-height: 1; width: 34px; }
+.chat-head .chat-back { width: 44px; height: 44px; margin-left: -6px; }
 /* a friend's chat fills the same panel as your partner's */
 .chat.f-conv { display: flex; flex-direction: column; }
 .chat.f-conv > .c-chat { flex: 1; height: auto; min-height: 0; border: 0; border-radius: 0; max-width: none; margin: 0; }
@@ -2088,6 +2103,8 @@ body.reading { overflow: hidden; }
 .tc-status { text-align: center; min-height: 1.2em; }
 .tc-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
 .tc-listen { flex-basis: 100%; }
+.tc-hold { flex-basis: 100%; min-height: 52px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.tc-hold.on { background: var(--accent-brand); color: var(--on-accent); transform: scale(.98); }
 .tc-act { width: 62px; height: 62px; border-radius: 18px; border: 1.5px solid var(--rule); background: var(--raised); font-size: 1.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; cursor: pointer; color: var(--ink); }
 .tc-act small { font-size: .62rem; font-weight: var(--fw-bold); }
 .tc-act:active { transform: scale(.94); }
@@ -2470,15 +2487,7 @@ label.field { font-weight: var(--fw-bold); font-size: .84rem; margin-bottom: 10p
 .k-head-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
 .k-title { display: flex; align-items: center; gap: 10px; margin: 2px 0 0; font-family: var(--display); font-size: 1.22rem; line-height: 1.3; }
 .k-title .k-ic { font-size: 1.15em; }
-.k-crumb { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 4px -6px; padding: 4px 8px; min-height: 32px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: .82rem; font-weight: var(--fw-bold); cursor: pointer; border-radius: var(--r-pill, 99px); }
-
-.k-crumb .ticon-emoji { display: none; }
-.k-crumb::before { content: "‹"; font-size: 1.1rem; line-height: 1; }
-
-.k-crumb .ticon-line { color: inherit; }
-@media (hover: hover) {
-  .k-crumb:hover { color: var(--ink); background: var(--paper-2); }
-}
+.k-crumb { margin: 0 0 2px -10px; }
 .k-group-title { font-size: .8rem; font-weight: var(--fw-bold); color: var(--ink-soft); margin: 16px 6px 6px; letter-spacing: .02em; }
 .k-group:first-child .k-group-title { margin-top: 2px; }
 /* ── cards ───────────────────────────────────────────────────────────────────── */
@@ -3103,7 +3112,7 @@ html .f-field .code-input { letter-spacing: .42em; padding-left: calc(14px + .42
 /* the hub: search, trending tags, tabs, topic flairs */
 .c-hubtop { display: grid; gap: 10px; margin-bottom: 12px; }
 .c-searchbar { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; min-height: 46px; border-radius: 99px; border: 1px solid var(--rule); background: var(--raised); color: var(--ink-soft); }
-.c-searchbar:focus-within { border-color: color-mix(in srgb, var(--me) 55%, var(--rule)); }
+.c-searchbar:focus-within { border-color: var(--accent-brand); background: var(--bg-surface); }
 .c-search { flex: 1; min-width: 0; border: 0; background: none; padding: 10px 0; font: inherit; color: var(--ink); outline: none; }
 .c-search::-webkit-search-cancel-button { display: none; }
 .c-sclear { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--paper-2); color: var(--ink-soft); display: grid; place-items: center; cursor: pointer; }
@@ -3654,6 +3663,10 @@ button.c-rsum { border: 0; background: none; padding: 2px 4px; margin-left: -4px
 .pet-pick-i.locked { opacity: .7; }
 .pet-pick-i .fx { font-size: .7rem; color: var(--ink-soft); }
 .pet-tryon { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--me) 12%, var(--paper)); }
+.pet-tryon { flex-wrap: wrap; }
+.pet-tryon > .grow { flex: 1 1 200px; min-width: 0; }
+.pet-tryon > .row { flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+.pet-tryon > .row .btn { flex: 1 1 auto; white-space: normal; }
 .pet-portrait { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 3px solid var(--paper); }
 .pp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
 .pp-thumb { position: relative; border-radius: 14px; overflow: hidden; line-height: 0; }
@@ -4192,7 +4205,12 @@ html.app-hidden [data-sensitive] { filter: blur(9px); }
 .sync-drop { position: relative; display: grid; justify-items: center; gap: var(--sp-1); padding: var(--sp-6) var(--sp-4); border: 2px dashed var(--border-hairline); border-radius: var(--radius-card); text-align: center; cursor: pointer; }
 .sync-drop.over, .sync-drop:focus-within { border-color: var(--accent-brand); background: var(--bg-subtle); }
 .sync-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.hub-page { display: grid; gap: var(--sp-3); }
+.hub-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+/* Finance never runs past a phone's edge: any box may shrink below its content (zero specificity,
+   so a rule that sets its own min-width still wins), and fields and media never outgrow their box. */
+.k-page.money :where(div, section, article, form, fieldset, ul, ol, li, label, p, table) { min-width: 0; }
+.k-page.money :where(input, select, textarea, img, svg, canvas, video) { max-width: 100%; }
+.k-page.money :where(p, li, small, b, h3, h4) { overflow-wrap: anywhere; }
 .k-month-pick b { white-space: nowrap; }
 /* Finance: its five tabs always fit one row on a phone, equal width, no sideways scroll. */
 @media (max-width: 599px) {
@@ -4200,3 +4218,21 @@ html.app-hidden [data-sensitive] { filter: blur(9px); }
   .k-page.money .k-tab { justify-content: center; min-width: 0; padding: 0 2px; font-size: 13px; }
   .k-page.money .k-tab-l { overflow: hidden; text-overflow: ellipsis; }
 }
+/* Pet → Style / Shop: complete sets (an accessory and an outfit that go together) */
+.style-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.style-tabs .chip { flex: 1 0 auto; justify-content: center; }
+.set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--sp-2); }
+.set-card { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: var(--sp-3) var(--sp-2) var(--sp-2); border: 1px solid var(--border-hairline); border-radius: var(--radius-card); background: var(--bg-surface); color: var(--ink-primary); font: inherit; text-align: center; cursor: pointer; transition: border-color .15s, transform .15s; }
+.set-card .art { width: 84px; height: 74px; display: block; }
+.set-card .art svg { width: 100%; height: 100%; }
+.set-card b { font-size: var(--fs-label, .88rem); overflow-wrap: anywhere; }
+.set-card small { color: var(--ink-secondary); font-size: .74rem; overflow-wrap: anywhere; }
+.set-card .price { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
+.set-card .price s { font-weight: 400; }
+.set-card.on { border-color: var(--accent-brand); background: var(--accent-brand-soft); }
+.set-card:active { transform: scale(.98); }
+.set-card.limited { border-color: color-mix(in srgb, var(--accent-brand) 45%, var(--border-hairline)); }
+.set-badge { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--accent-brand); color: var(--on-accent); font-size: .68rem; font-weight: var(--fw-bold); letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-card .set-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); }
+.sheet .set-badge { justify-self: center; }
+.set-card .zzz { display: none; }

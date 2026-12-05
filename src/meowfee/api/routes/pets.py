@@ -1,6 +1,6 @@
 """Your pet: care, the shop, its room, and your partner's pet."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
@@ -97,6 +97,16 @@ async def daily(body: DayIn, user: UserDep, ctx: CtxDep):
 @router.post("/buy")
 async def buy(body: BuyIn, user: UserDep, ctx: CtxDep):
     return await pets.buy(ctx, user, body.item, body.qty, body.cat)
+
+
+class SetIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    set: Annotated[str, Field(max_length=30)]
+
+
+@router.post("/buy-set")
+async def buy_set(body: SetIn, user: UserDep, ctx: CtxDep):
+    return await pets.buy_set(ctx, user, body.set)
 
 
 @router.put("/room")

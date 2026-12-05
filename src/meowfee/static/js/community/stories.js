@@ -6,7 +6,7 @@ import { list, button, segmented, glyph, choose } from "../ui/kit.js";
 import { cameraCapture } from "../ui/camera.js";
 import { likersSheet } from "./posts.js";
 import { backLayer } from "../ui/shell/history.js";
-import { S, sapi, post, del, patchSocial, avatar, nameOf, profileUrl, when, pickFile, upload } from "./shared.js";
+import { socialSrc, S, sapi, post, del, patchSocial, avatar, nameOf, profileUrl, when, pickFile, upload } from "./shared.js";
 import { api } from "../application/remote.js";
 
 // ── stories ──
@@ -70,7 +70,7 @@ export function viewStories(groups, gi = 0, onClose, { highlight = null } = {}) 
     head.replaceChildren(h("a.c-who", { href: profileUrl(gr.person), onclick: () => close() }, avatar(gr.person, "xs"), h("b", nameOf(gr.person)), h("small", " ", when(st.at))),
       h("button.c-sx", { type: "button", "aria-label": "Close", onclick: () => close() }, "✕"));
     cap.replaceChildren(st.text || "");
-    const url = f?.url?.startsWith("/social/media/") ? f.url : "";
+    const url = socialSrc(f?.url) || "";
     if (f?.type?.startsWith("video/")) {
       const v = h("video", { src: url, autoplay: true, playsinline: true });
       v.addEventListener("loadedmetadata", () => { const ms = Math.min(60000, (v.duration || 6) * 1000); animate(fill, ms); run(ms); });
@@ -140,7 +140,7 @@ async function viewers(st, onClose) {
 }
 
 // ── highlights ──
-const safeMedia = (u) => (typeof u === "string" && u.startsWith("/social/media/") ? u : null);
+const safeMedia = socialSrc;
 
 /** The highlight circles on a profile (yours end with “New”). */
 export async function highlightsRow(person, mine, redraw) {

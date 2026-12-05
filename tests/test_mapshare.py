@@ -107,3 +107,35 @@ def test_always_with_friends_is_the_friends_switch_and_stop_turns_it_off():
     a.delete("/api/map/shares", headers=H)
     assert a.get("/api/me").json()["sharing"]["friends_location"] is False
     assert ida not in seen(b)
+
+
+def test_friend_pins_carry_their_photo_and_status():
+    """A friend's pin shows their own status (emoji and words) and their profile photo address;
+    no status, no bubble. Moving twice keeps working (the old-history clean-up runs each time)."""
+    a, b = user("mappa"), user("mappb")
+    ida, _ = befriend(a, b)
+    a.patch("/api/me", json={"sharing": {"friends_location": True}}, headers=H)
+    move(a, 3.14, 101.69)
+    assert seen(b)[ida]["status"] is None and "avatar" in seen(b)[ida]
+    with a.websocket_connect("/ws") as ws:
+        ws.send_json({"t": "state", "status": {"emoji": "☕", "text": "Coffee break" + "!" * 100}})
+        ws.send_json({"t": "ping"})
+        for _ in range(10):
+            if ws.receive_json().get("t") == "pong":
+                break
+    st = seen(b)[ida]["status"]
+    assert st["emoji"] == "☕" and st["text"].startswith("Coffee break") and len(st["text"]) <= 60
+    # a second and third move (the REST path the Android service uses, too)
+    assert (
+        a.post(
+            "/api/live/state", json={"location": {"lat": 3.15, "lng": 101.70, "acc": 9}}, headers=H
+        ).status_code
+        == 200
+    )
+    assert (
+        a.post(
+            "/api/live/state", json={"location": {"lat": 3.16, "lng": 101.71, "acc": 9}}, headers=H
+        ).status_code
+        == 200
+    )
+    assert round(seen(b)[ida]["location"]["lat"], 2) == 3.16

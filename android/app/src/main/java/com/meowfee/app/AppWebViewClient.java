@@ -66,7 +66,7 @@ public class AppWebViewClient extends BridgeWebViewClient {
                 Uri local = u.buildUpon().encodedPath(path.substring("/static".length())).build();
                 return super.shouldInterceptRequest(view, new Rewritten(request, local));
             }
-            if ((path.startsWith("/media/") || path.startsWith("/api/")) && "GET".equalsIgnoreCase(request.getMethod())) {
+            if ((path.startsWith("/media/") || path.startsWith("/api/") || path.startsWith("/social/media/")) && "GET".equalsIgnoreCase(request.getMethod())) {
                 return fromServer(request, toBackend(u.toString()));
             }
         }

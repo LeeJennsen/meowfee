@@ -11,7 +11,7 @@ import { toolPath } from "../ui/shell/sections.js";
 import { loadItems } from "../ui/items.js";
 import { api, post } from "../application/remote.js";
 
-import { kicon, hasIcon } from "../ui/primitives/icons.js";
+import { kicon, hasIcon, icon } from "../ui/primitives/icons.js";
 const SYMPTOMS = ["Headache", "Tiredness", "Cough", "Sore throat", "Runny nose", "Fever", "Stomach ache", "Nausea", "Body aches", "Dizziness"];
 const FLOWS = [["spotting", "Spotting"], ["light", "Light"], ["medium", "Medium"], ["heavy", "Heavy"]];
 export const LOG_KINDS = ["mood", "sleep", "water", "food", "exercise", "weight", "dose", "symptom", "cycle", "diary", "memo", "recording", "habit", "medicine"];
@@ -214,9 +214,9 @@ export function logPage(view, params = []) {
   const isToday = day >= dayKey();
   view.append(
     h("div.row.between.dl-nav",
-      h("a.btn.small.ghost", { href: `#/life/log/${shift(-1)}`, "aria-label": "The day before" }, "‹"),
+      h("a.btn.small.ghost", { href: `#/life/log/${shift(-1)}`, "aria-label": "The day before" }, icon("back")),
       h("h2.section-title", niceDay(day)),
-      isToday ? h("span.btn.small.ghost", { "aria-hidden": "true", style: { visibility: "hidden" } }, "›") : h("a.btn.small.ghost", { href: `#/life/log/${shift(1)}`, "aria-label": "The day after" }, "›")),
+      isToday ? h("span.btn.small.ghost", { "aria-hidden": "true", style: { visibility: "hidden" } }, icon("chevron")) : h("a.btn.small.ghost", { href: `#/life/log/${shift(1)}`, "aria-label": "The day after" }, icon("chevron"))),
     dailyLog(day));
 }
 

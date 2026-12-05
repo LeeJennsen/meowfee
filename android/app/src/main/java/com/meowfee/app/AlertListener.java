@@ -75,8 +75,13 @@ public class AlertListener extends NotificationListenerService {
         return c == null ? "" : c.toString().trim();
     }
 
+    @Override
+    public void onListenerConnected() {
+        super.onListenerConnected();
+        Capture.prefs(this).edit().putLong("listener_at", System.currentTimeMillis()).apply();
+    }
+
     private static void send(String endpoint, String app, String title, String text, long when) {
-        HttpURLConnection c = null;
         try {
             JSONObject body = new JSONObject();
             body.put("app", app);
@@ -84,7 +89,17 @@ public class AlertListener extends NotificationListenerService {
             body.put("text", text);
             body.put("when", when / 1000);
             body.put("source", "notification");
-            byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
+            post(endpoint, body.toString());
+        } catch (Exception ignored) {
+            // offline: this alert is missed; a statement import later fills the gap
+        }
+    }
+
+    /** POSTs JSON to the capture link: the HTTP status, or 0 when it couldn't be sent. */
+    static int post(String endpoint, String json) {
+        HttpURLConnection c = null;
+        try {
+            byte[] data = json.getBytes(StandardCharsets.UTF_8);
             c = (HttpURLConnection) new URL(endpoint).openConnection();
             c.setConnectTimeout(15000);
             c.setReadTimeout(15000);
@@ -94,9 +109,9 @@ public class AlertListener extends NotificationListenerService {
             try (OutputStream o = c.getOutputStream()) {
                 o.write(data);
             }
-            c.getResponseCode();
-        } catch (Exception ignored) {
-            // offline: this alert is missed; a statement import later fills the gap
+            return c.getResponseCode();
+        } catch (Exception e) {
+            return 0;
         } finally {
             if (c != null) c.disconnect();
         }

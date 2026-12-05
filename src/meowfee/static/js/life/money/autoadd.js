@@ -11,11 +11,12 @@ import { isNative, BACKEND } from "../../core/native.js";
 import { button, disclosure, list, row } from "../../ui/kit.js";
 import { canEdit } from "./shared.js";
 import { api, del, patch, post } from "../../application/remote.js";
+import { services } from "../../application/services.js";
 
 const isAndroid = /Android/i.test(navigator.userAgent);
 const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const RESULT = { added: "Added", linked: "Matched one you added", duplicate: "Already added", ignored: "Not a payment", confirm: "Email confirmation" };
-const SOURCE = { notification: "Phone", email: "Email", wallet: "Apple Pay", paste: "Pasted", link: "Link" };
+const RESULT = { added: "Added", linked: "Matched one you added", duplicate: "Already added", ignored: "Not a payment", confirm: "Email confirmation", test: "Test alert ✓" };
+const SOURCE = { notification: "Phone", email: "Email", wallet: "Apple Pay", paste: "Pasted", link: "Link", phone: "This phone", web: "This page" };
 
 async function copy(text, what = "Copied") {
   try { await navigator.clipboard.writeText(text); toast(what); }
@@ -93,7 +94,9 @@ function onView(m, st, draw, close) {
         ["Tap ", h("b", "Set up on this phone"), ", then allow Meowfee to read notifications."],
         "That's it: payments in Maybank, CIMB, Touch 'n Go, GrabPay, DBS, BCA, GoPay, OVO and other apps, and bank SMS alerts, are added as they happen. Chats are never read."),
       h("div.row.wrap",
-        h("a.btn.small", { href: android }, "Set up on this phone"),
+        isNative
+          ? button("Set up on this phone", () => services.device.permissions.captureSetup(BACKEND, st.token).then(() => draw()).catch(fail), { kind: "", icon: "bell" })
+          : h("a.btn.small", { href: android }, "Set up on this phone"),
         button("Copy link", () => copy(link, "Link copied")))),
 
     disclosure("iPhone: Apple Pay purchases", { open: isIOS, icon: "creditcard" },

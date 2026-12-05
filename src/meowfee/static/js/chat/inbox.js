@@ -41,7 +41,7 @@ async function load() {
 
 /** The list. `current`: "partner" | "notes" | friend chat id (highlighted). */
 export function inbox({ current = null, side = false } = {}) {
-  const q = h("input.no-i18n", { type: "search", placeholder: "Search chats", "aria-label": "Search chats", autocomplete: "off" });
+  const q = h("input.bare.no-i18n", { type: "search", placeholder: "Search chats", "aria-label": "Search chats", autocomplete: "off" });
   const body = h("div.inbox-body");
   const friendsBadge = h("span.badge.hidden", { id: "inbox-friends-badge" });
   const el = h("section.inbox" + (side ? ".inbox-side" : ""), { "aria-label": "Chats" },

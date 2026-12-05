@@ -194,10 +194,13 @@ async def update(ctx: Ctx, user: User, patch: dict[str, Any]) -> None:
         ):
             ctx.db.add(LocationPoint(user_id=user.id, lat=lat, lng=lng, accuracy=acc, recorded_at=now))
         await ctx.db.execute(
-            delete(LocationPoint).where(
+            delete(LocationPoint)
+            .where(
                 LocationPoint.user_id == user.id,
                 LocationPoint.recorded_at < now - timedelta(days=int(s["history_days"])),
             )
+            # no in-session matching: SQLite gives back naive times, which can't be compared to now
+            .execution_options(synchronize_session=False)
         )
         place = await _place_at(ctx, user, lat, lng)
         prev = data.get("place")

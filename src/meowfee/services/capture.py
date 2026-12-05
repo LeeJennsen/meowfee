@@ -68,6 +68,10 @@ def _out(ctx: Ctx, link: CaptureLink | None, base_url: str) -> dict[str, Any]:
         "account": link.account_id, "count": link.count,
         "last_used": link.last_used_at.timestamp() if link.last_used_at else None,
         "events": (link.recent or {}).get("events", []),
+        # The phone's own checks: when a test alert last arrived (and from where), and when
+        # the phone last sent anything at all — "Connected" is only claimed once one has.
+        "tested_at": (link.recent or {}).get("tested_at"), "tested_from": (link.recent or {}).get("tested_from"),
+        "phone_at": (link.recent or {}).get("phone_at"),
     }  # fmt: skip
 
 
@@ -149,7 +153,32 @@ async def _remember(link: CaptureLink | None, event: dict[str, Any]) -> None:
     if link is None:
         return
     ev = [{**event, "at": utcnow().timestamp()}, *(link.recent or {}).get("events", [])]
-    link.recent = {"events": ev[:KEEP_EVENTS]}
+    # Keep the other things kept here (test and phone times): only the events list changes.
+    link.recent = {**(link.recent or {}), "events": ev[:KEEP_EVENTS]}
+
+
+TEST_SOURCES = {"phone", "web", "link"}
+
+
+async def record_test(ctx: Ctx, link: CaptureLink, source: str) -> dict[str, Any]:
+    """A test alert: proves the path from the phone (or this page) to the link works. Nothing is added."""
+    source = source if source in TEST_SOURCES else "link"
+    now = utcnow().timestamp()
+    await _remember(link, {"source": source, "result": "test", "text": "Test alert received"})
+    extra = {"tested_at": now, "tested_from": source}
+    if source == "phone":
+        extra["phone_at"] = now
+    link.recent = {**(link.recent or {}), **extra}
+    await ctx.db.commit()
+    return {"test": True, "ok": True, "source": source, "at": now}
+
+
+async def test_alert(ctx: Ctx, user: User) -> dict[str, Any]:
+    """POST /api/capture/test from the app (a browser can't reach the phone's listener)."""
+    link = await link_of(ctx, user)
+    if link is None:
+        raise NotFound("Turn on automatic transactions first")
+    return await record_test(ctx, link, "web")
 
 
 def _mark_synced(raw_accounts: list[Item], acc_id: int, text: str, now: Any) -> None:
@@ -309,6 +338,10 @@ async def hook(ctx: Ctx, token: str, body: dict[str, Any]) -> dict[str, Any]:
     """POST /hooks/capture/<token>: {text, title?, app?} from the Android app or anything
     else, or {merchant, amount, card} from an iPhone Shortcut's Wallet transaction."""
     link, user = await _by_token(ctx, token)
+    if body.get("test") in (True, "1", "true", 1):
+        return await record_test(ctx, link, str(body.get("source") or "link"))
+    if body.get("source") == "notification":
+        link.recent = {**(link.recent or {}), "phone_at": utcnow().timestamp()}
     text = str(body.get("text") or body.get("body") or body.get("message") or "")[:5000]
     card = str(body.get("card") or "")[:60]
     source = str(body.get("source") or "")[:20]

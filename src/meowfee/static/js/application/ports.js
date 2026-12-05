@@ -88,6 +88,9 @@
  * @property {() => Promise<Object|null>} state
  * @property {(names: string[]) => Promise<Object|null>} ask
  * @property {() => void} openSettings
+ * @property {(url: string, token: string) => Promise<Object|null>} captureSetup  saves Auto-Sync's link on
+ *   this phone and opens notification access; the states after (null when this app can't)
+ * @property {() => Promise<{ok: boolean, status: number}|null>} captureTest  a test alert from this phone
  *
  * @typedef {Object} FilePort
  * @property {(name: string, data: Object) => Promise<void>} saveJson
@@ -121,7 +124,7 @@ export const PORTS = {
   HapticsPort: ["impactLight", "impactMedium", "notifySuccess"],
   NotificationPort: ["schedule", "syncLocal", "onAction", "cancel", "requestPermission"],
   NativeAppPort: ["init", "syncLive", "syncPets", "checkUpdate", "openExternal", "onResume", "live"],
-  PermissionsPort: ["available", "state", "ask", "openSettings"],
+  PermissionsPort: ["available", "state", "ask", "openSettings", "captureSetup", "captureTest"],
   PushPort: ["supported", "on", "enable", "disable", "resumeNative"],
   FilePort: ["saveJson", "download", "pickText"],
   ClipboardPort: ["readText", "writeText"],

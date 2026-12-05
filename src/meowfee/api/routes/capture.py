@@ -61,6 +61,11 @@ async def paste(body: PasteIn, ctx: CtxDep, user: UserDep) -> dict[str, Any]:
     return await capture.paste(ctx, user, body.text, body.account)
 
 
+@router.post("/api/capture/test")
+async def test_alert(ctx: CtxDep, user: UserDep) -> dict[str, Any]:
+    return await capture.test_alert(ctx, user)
+
+
 # ── from outside (no session: the token in the address is the key) ──────────
 @router.post("/hooks/capture/{token}")
 async def hook(token: str, request: Request, ctx: CtxDep) -> dict[str, Any]:
@@ -95,6 +100,8 @@ async def hook(token: str, request: Request, ctx: CtxDep) -> dict[str, Any]:
             "currency",
             "cat",
             "account_name",
+            "test",
+            "ok",
         )
     }
 

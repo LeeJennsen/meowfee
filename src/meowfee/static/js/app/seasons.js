@@ -10,7 +10,8 @@ import { store, toast, dayKey } from "../core.js";
 import { themeGet } from "./theme.js";
 import { api } from "../application/remote.js";
 import { devicePrefs } from "../application/prefs.js";
-import { setAmbient } from "../ui/ambient.js";
+import { setAmbient, seasonNow, seasonPalette, BURST_OF } from "../ui/ambient.js";
+import { burstAt } from "../fx/particles.js";
 import { fxGet, fxOn } from "../fx/state.js";
 import { navigate } from "../ui/shell/history.js";
 
@@ -80,6 +81,13 @@ export async function applySeason({ greet = true } = {}) {
   return s;
 }
 
+/** The seasons on today (the holiday sets on sale): their ids, and each one's name, emoji and end. */
+export async function seasonsOnToday(today = dayKey()) {
+  const cal = await calendar();
+  const on = (cal.items || []).filter((s) => s.start <= today && today <= s.end);
+  return { ids: new Set(on.map((s) => s.id)), byId: Object.fromEntries(on.map((s) => [s.id, s])) };
+}
+
 /** For Settings: every season you can try. */
 export async function seasonChoices() {
   const cal = await calendar();
@@ -88,8 +96,25 @@ export async function seasonChoices() {
   return { all: [...(cal.all || []), { id: "birthday", name: "Birthday", emoji: "🎂" }, { id: "anniversary", name: "Anniversary", emoji: "💞" }], now, next };
 }
 
+// A little celebration in the holiday's colours: on moving to another page (from the title),
+// and on saving something (from the bottom of the screen). Never with reduced motion (the
+// holiday layer is off then, so there's no season to celebrate), at most every 1.2 s.
+let lastBurst = 0;
+function celebrate(where) {
+  const id = seasonNow(), kind = id && BURST_OF[id];
+  if (!kind || document.hidden || Date.now() - lastBurst < 1200) return;
+  lastBurst = Date.now();
+  const colors = seasonPalette() || undefined;
+  if (where === "nav") {
+    const t = document.querySelector(".appbar .title")?.getBoundingClientRect();
+    if (t?.width) burstAt(t.left + Math.min(t.width, 140) / 2, t.top + t.height / 2, { kind, n: 9, power: 0.45, size: 9, colors, gravity: 260 });
+  } else burstAt(innerWidth / 2, innerHeight - 120, { kind, n: 16, power: 0.7, size: 11, colors });
+}
+
 export function initSeasons() {
   applySeason();
+  addEventListener("hashchange", () => setTimeout(() => celebrate("nav"), 120));
+  addEventListener("meowfee:action", () => celebrate("save"));
   fxOn(() => applySeason({ greet: false }));   // the holiday layer switched on or off
   addEventListener("meowfee:season", () => applySeason({ greet: false }));
   // past midnight with the app open: tomorrow's season

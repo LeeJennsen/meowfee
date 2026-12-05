@@ -2,6 +2,7 @@
 // On your own it's "My places": where you are and the places you save.
 import { h, clear, store, bus, toast, fail, formSheet, sheet, confirmBox, ago } from "./core.js";
 import { avatarHTML } from "./app/layout.js";
+import { socialSrc } from "./community/shared.js";
 import { single } from "./app/solo.js";
 import { createNav } from "./map/nav.js";
 import { glyph, segmented } from "./ui/kit.js";
@@ -79,15 +80,26 @@ function travel(km) {
 
 const pct = (v) => Math.max(0, Math.min(100, Math.round(Number(v)) || 0));   // a number, whatever arrives
 const esc = (t) => String(t ?? "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
-/** A round photo pin, with a little label: name, online dot, battery. */
-function pin(user, color, live = null) {
+/**
+ * A person's pin: their photo in a round frame (their initial when there's none), a status
+ * bubble above it (the emoji and words they set), and a label under it: name, online dot, battery.
+ * tone: "me" | "you" (partner) | "friend" | "pinned" (a spot a friend sent). The point is the
+ * middle of the photo.
+ */
+function pin(user, tone, live = null, { photo = null, status = null } = {}) {
   const b = live?.battery;
   const label = live
-    ? `<div class="map-label"><i class="dot${live.online ? " on" : ""}"></i>${esc(user?.display_name || "")}${b ? ` · ${b.charging ? "⚡" : "🔋"}${pct(b.level)}%` : ""}</div>`
-    : `<div class="map-label">You</div>`;
-  return divIcon({ className: "map-mark-wrap", iconSize: [140, 78], iconAnchor: [70, 24],
-    html: `<div class="map-mark"><div class="map-pin" style="background:${color}">${avatarHTML(user)}</div>${label}</div>` });
+    ? `<div class="map-label"><i class="dot${live.online ? " on" : ""}"></i><span>${esc(user?.display_name || "")}</span>${b ? `<span class="map-batt">${b.charging ? "⚡" : "🔋"}${pct(b.level)}%</span>` : ""}</div>`
+    : `<div class="map-label"><span>You</span></div>`;
+  const st = status?.text || status?.emoji
+    ? `<div class="map-status">${status.emoji ? `<span class="map-status-e">${esc(String(status.emoji).slice(0, 8))}</span>` : ""}${status.text ? `<span class="map-status-t">${esc(String(status.text).slice(0, 40))}</span>` : ""}</div>`
+    : "";
+  const face = photo ? `<img class="av-img" src="${esc(photo)}" alt="" draggable="false">` : avatarHTML(user);
+  return divIcon({ className: "map-mark-wrap", iconSize: [160, 78], iconAnchor: [80, 23],
+    html: `<div class="map-mark${st ? " has-status" : ""}">${st}<div class="map-pin t-${tone}">${face}</div>${label}</div>` });
 }
+/** What the partner's pin says: the status they set, else what they're doing. */
+const partnerStatus = (l) => (l?.status?.text || l?.status?.emoji ? l.status : l?.activity?.text ? l.activity : null);
 /** Everything you can know about your partner, for the pin's pop-up. */
 function partnerPopup(l) {
   const p = l.location, b = l.battery, st = l.status, act = l.activity;
@@ -130,9 +142,9 @@ export function updateMiniMap(el) {
   const m = el._map, p = store.live.partner?.location;
   if (!m || !p) return;
   el._pins.clearLayers();
-  L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)", store.live.partner) }).addTo(el._pins);
+  L.marker([p.lat, p.lng], { icon: pin(store.partner, "you", store.live.partner, { status: partnerStatus(store.live.partner) }) }).addTo(el._pins);
   const me = store.live.me?.location;
-  if (me) L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).addTo(el._pins);
+  if (me) L.marker([me.lat, me.lng], { icon: pin(store.me, "me") }).addTo(el._pins);
   const key = `${p.lat.toFixed(4)},${p.lng.toFixed(4)},${me ? me.lat.toFixed(4) + "," + me.lng.toFixed(4) : ""}`;
   if (key === el._view) return;   // only re-frame when someone actually moved
   el._view = key;
@@ -201,13 +213,13 @@ async function renderMap(view) {
     for (const k of ["partner", "partnerAcc", "me", "link"]) if (layers[k]) { map.removeLayer(layers[k]); layers[k] = null; }
     if (p) {
       layers.partnerAcc = L.circle([p.lat, p.lng], { radius: Math.min(p.acc || 0, 500), color: accent(), weight: 1, fillOpacity: 0.08 }).addTo(map);
-      layers.partner = L.marker([p.lat, p.lng], { icon: pin(store.partner, "var(--you)", store.live.partner), zIndexOffset: 1000 }).addTo(map)
+      layers.partner = L.marker([p.lat, p.lng], { icon: pin(store.partner, "you", store.live.partner, { status: partnerStatus(store.live.partner) }), zIndexOffset: 1000 }).addTo(map)
         .bindPopup(partnerPopup(store.live.partner), { maxWidth: 260 });
     }
     if (me && !nav.navigating && !gl) {   // while navigating, the route arrow is your dot (Mapbox draws its own)
       layers.me = L.layerGroup([
         L.circle([me.lat, me.lng], { radius: Math.min(me.acc || 0, 300), color: "var(--me)", weight: 1, fillOpacity: 0.08, interactive: false }),
-        L.marker([me.lat, me.lng], { icon: pin(store.me, "var(--me)") }).bindPopup(`<b>You</b><br>±${Math.round(me.acc || 0)} m`),
+        L.marker([me.lat, me.lng], { icon: pin(store.me, "me") }).bindPopup(`<b>You</b><br>±${Math.round(me.acc || 0)} m`),
       ]).addTo(map);
     }
     if (p && me) {   // a dashed line between you two, with the distance in the middle
@@ -255,7 +267,7 @@ async function renderMap(view) {
       const loc = p.location;
       if (!loc) continue;
       const user = { display_name: p.name, profile: {} };
-      L.marker([loc.lat, loc.lng], { icon: pin(user, p.live ? "#3b82f6" : "#8a6a4a", { online: p.live }) })
+      L.marker([loc.lat, loc.lng], { icon: pin(user, p.live ? "friend" : "pinned", { online: p.live }, { photo: socialSrc(p.avatar), status: p.status }) })
         .addTo(layers.friends)
         .bindPopup(h("div.map-pop", h("b", p.name), h("br"), h("small", friendLabel(p)), h("br"),
           h("a", { href: `https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}`, target: "_blank", rel: "noopener" }, "Directions")));

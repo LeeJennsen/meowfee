@@ -3,6 +3,8 @@ import { devicePrefs } from "../application/prefs.js";
 // Web Audio API (no audio files to download, nothing copyrighted). Soft, rounded
 // tones in a pentatonic scale to match Meowfee's calm notebook look.
 // Settings: meowfee.sound {effects, music, volume, style}, saved to your account (core/prefsync).
+import { renderCall, KINDS } from "./petcalls.js";
+
 const KEY = "meowfee.sound";
 // Until someone changes it: sound effects on, music on, lo-fi beats.
 const DEFAULTS = { effects: true, music: true, volume: 0.7, style: "lofi", pack: "chimes",
@@ -78,145 +80,68 @@ function note(freq, at = 0, { dur = 0.35, vol = 0.18, type = "sine", wet = true 
 
 const N = { C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880, C6: 1046.5, E6: 1318.5, G4: 392, A4: 440, E4: 329.63 };
 
-// ── cat voices: a little vocal-tract model (a buzzy source through moving formants)
-function voice(t, { f0 = [600, 900, 500], dur = 0.6, formants = [[900, 1400], [1600, 2400]], vol = 0.12, type = "sawtooth" } = {}) {
-  const a = audio(); if (!a) return;
-  const o = a.createOscillator(); o.type = type;
-  o.frequency.setValueAtTime(f0[0], t); o.frequency.exponentialRampToValueAtTime(f0[1], t + dur * 0.35); o.frequency.exponentialRampToValueAtTime(f0[2], t + dur);
-  const vib = a.createOscillator(), vg = a.createGain(); vib.frequency.value = 7; vg.gain.value = f0[1] * 0.02; vib.connect(vg).connect(o.frequency);
-  const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.05); g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  for (const [from, to] of formants) {
-    const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 6;
-    bp.frequency.setValueAtTime(from, t); bp.frequency.exponentialRampToValueAtTime(to, t + dur * 0.4); bp.frequency.exponentialRampToValueAtTime(from * 0.8, t + dur);
-    o.connect(bp).connect(g);
-  }
-  g.connect(petBus);
-  o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
+// ── the pets' voices ─────────────────────────────────────────────────────────
+// Real-sounding calls for every species (fx/petcalls: a pulsing voice through a moving vocal
+// tract, with breath, purr tremolo, a dragon's rumble, a unicorn's whinny and bells), rendered
+// once per variation and kept, then played with a touch of random pitch so no two are alike.
+const calls = new Map();
+const VARIANTS = 3;
+function callBuffer(species, kind) {
+  const a = audio(); if (!a) return null;
+  const seed = Math.floor(Math.random() * VARIANTS), key = `${species}|${kind}|${seed}`;
+  if (!calls.has(key)) calls.set(key, renderBuffer(a, species, kind, seed));
+  warm(species);
+  return calls.get(key);
 }
-function purr(t, dur = 1.6, vol = 0.12) {
-  const a = audio(); if (!a) return;
-  const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (0.5 + 0.5 * Math.sin((2 * Math.PI * 26 * i) / a.sampleRate)) ** 3;
-  const n = a.createBufferSource(); n.buffer = buf;
-  const lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 380;
-  const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.2); g.gain.setValueAtTime(vol, t + dur - 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  n.connect(lp).connect(g).connect(petBus); n.start(t);
+// 22.05 kHz is plenty for an animal's voice and half the work (the browser resamples on play).
+const CALL_SR = 22050;
+function renderBuffer(a, species, kind, seed) {
+  const x = renderCall(species, kind, CALL_SR, seed), buf = a.createBuffer(1, x.length, CALL_SR);
+  buf.getChannelData(0).set(x);
+  return buf;
 }
-function hiss(t, dur = 0.5, vol = 0.07) {
-  const a = audio(); if (!a) return;
-  const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-  const n = a.createBufferSource(); n.buffer = buf; const hp = a.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 3500;
-  const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  n.connect(hp).connect(g).connect(petBus); n.start(t);
+// The first sound of a species readies its others, one per idle moment (no hitch on the next tap).
+const warmed = new Set();
+function warm(species) {
+  if (warmed.has(species)) return;
+  warmed.add(species);
+  const todo = KINDS.flatMap((k) => [0, 1, 2].map((seed) => [k, seed]));
+  const idle = globalThis.requestIdleCallback || ((fn) => setTimeout(fn, 120));
+  const next = () => {
+    const a = audio(), job = todo.shift();
+    if (!a || !job) return;
+    const key = `${species}|${job[0]}|${job[1]}`;
+    if (!calls.has(key)) calls.set(key, renderBuffer(a, species, job[0], job[1]));
+    idle(next);
+  };
+  idle(next);
 }
-const CAT = {
-  meow: () => { const t = audio()?.currentTime; if (t == null) return; voice(t, { f0: [520 + Math.random() * 120, 820 + Math.random() * 200, 460], dur: 0.55 + Math.random() * 0.2 }); },
-  mew: () => { const t = audio()?.currentTime; if (t == null) return; voice(t, { f0: [900, 1300, 1000], dur: 0.22, vol: 0.09 }); },
-  mrrow: () => { const t = audio()?.currentTime; if (t == null) return; voice(t, { f0: [380, 700, 420], dur: 0.7, formants: [[600, 1100], [1300, 2000]], vol: 0.13 }); },
-  trill: () => { const t = audio()?.currentTime; if (t == null) return; voice(t, { f0: [500, 760, 700], dur: 0.35, vol: 0.08, type: "triangle" }); voice(t + 0.12, { f0: [700, 900, 820], dur: 0.25, vol: 0.06, type: "triangle" }); },
-  purr: () => { const t = audio()?.currentTime; if (t != null) purr(t); },
-  hiss: () => { const t = audio()?.currentTime; if (t != null) hiss(t); },
-  munch: () => { const a = audio(); if (!a) return; for (let i = 0; i < 4; i++) { const t = a.currentTime + i * 0.16; const n = a.createBufferSource(); const len = Math.floor(a.sampleRate * 0.05), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let j = 0; j < len; j++) d[j] = (Math.random() * 2 - 1) * (1 - j / len); n.buffer = buf; const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1500 + Math.random() * 800; const g = a.createGain(); g.gain.value = 0.12; n.connect(bp).connect(g).connect(petBus); n.start(t); } },
-};
-
-// Every species has its own voice for each kind of moment the pets use:
-// meow (happy), mew (short), mrrow (loud / thrown), trill (playful), purr (content),
-// hiss (annoyed), munch (eating).
-const at0 = () => audio()?.currentTime;
-function rumble(t, f = 90, dur = 0.6, vol = 0.12) {
-  const a = audio(); if (!a) return;
-  const o = a.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.8, t + dur);
-  const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 18; lg.gain.value = vol * 0.6; lfo.connect(lg);
-  const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  lg.connect(g.gain);
-  const lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 500;
-  o.connect(lp).connect(g).connect(petBus); o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+const LOUD = { purr: 0.5, hiss: 0.45, munch: 0.55, mew: 0.55 };
+function playCall(species, kind) {
+  const a = audio(), buf = callBuffer(species, kind);
+  if (!a || !buf) return;
+  const src = a.createBufferSource(), g = a.createGain();
+  src.buffer = buf; src.playbackRate.value = 0.97 + Math.random() * 0.06;
+  g.gain.value = 0.32 * (LOUD[kind] ?? 0.75);
+  src.connect(g).connect(petBus);
+  const w = a.createGain(); w.gain.value = 0.12; g.connect(w).connect(reverb);   // a little room around it
+  src.start();
 }
-function thump(t, vol = 0.25) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.connect(g).connect(petBus); o.start(t); o.stop(t + 0.25); }
-const V = (f0, dur, extra = {}) => () => { const t = at0(); if (t != null) voice(t, { f0, dur, ...extra }); };
-const twice = (fn, gap = 0.22) => () => { fn(); setTimeout(fn, gap * 1000); };
-export const PET_VOICES = {
-  cat: CAT,
-  dog: {
-    meow: twice(V([300, 380, 240], 0.16, { formants: [[700, 1100], [1500, 2200]], vol: 0.16 })),   // woof woof
-    mew: V([900, 1300, 900], 0.12, { vol: 0.1 }),                                                     // yip
-    mrrow: V([420, 640, 470], 1.1, { formants: [[700, 1000], [1400, 1900]], vol: 0.12 }),             // awoo
-    trill: () => { const a = audio(); if (!a) return; for (let i = 0; i < 4; i++) setTimeout(() => CAT.hiss && hiss(a.currentTime, 0.12, 0.03), i * 180); },   // panting
-    purr: V([700, 950, 800], 0.45, { type: "triangle", vol: 0.08 }),                                   // happy whine
-    hiss: () => { const t = at0(); if (t != null) rumble(t, 110, 0.7, 0.14); },                        // growl
-    munch: CAT.munch,
-  },
-  bear: {
-    meow: V([160, 230, 140], 0.6, { formants: [[400, 700], [900, 1300]], vol: 0.18 }),                // rawr
-    mew: V([200, 240, 190], 0.2, { formants: [[400, 650], [900, 1200]], vol: 0.14 }),                 // grunt
-    mrrow: V([140, 260, 120], 1.0, { formants: [[350, 750], [800, 1400]], vol: 0.18 }),               // big yawn
-    trill: V([260, 330, 300], 0.5, { type: "triangle", formants: [[500, 600], [1000, 1100]], vol: 0.1 }),   // hum
-    purr: () => { const t = at0(); if (t != null) rumble(t, 70, 1.4, 0.12); },
-    hiss: () => { const t = at0(); if (t != null) hiss(t, 0.4, 0.09); },                               // huff
-    munch: CAT.munch,
-  },
-  bunny: {
-    meow: V([1300, 1700, 1400], 0.14, { type: "triangle", vol: 0.07 }), mew: V([1600, 1900, 1700], 0.08, { type: "triangle", vol: 0.06 }),
-    mrrow: V([1200, 1900, 1100], 0.3, { type: "triangle", vol: 0.08 }), trill: twice(V([1500, 1800, 1600], 0.08, { type: "triangle", vol: 0.06 }), 0.12),
-    purr: () => { const a = audio(); if (!a) return; for (let i = 0; i < 6; i++) setTimeout(() => click(0.03), i * 70); },   // tooth purr
-    hiss: () => { const t = at0(); if (t != null) { thump(t); thump(t + 0.25); } },                  // foot thump
-    munch: CAT.munch,
-  },
-  panda: {
-    meow: V([440, 540, 420], 0.4, { formants: [[700, 1100], [1300, 2000]], vol: 0.11 }),               // bleat
-    mew: V([520, 600, 500], 0.16, { vol: 0.09 }), mrrow: V([360, 560, 330], 0.8, { formants: [[600, 1000], [1200, 1800]], vol: 0.13 }),
-    trill: twice(V([600, 700, 640], 0.12, { type: "triangle", vol: 0.07 })), purr: () => { const t = at0(); if (t != null) rumble(t, 85, 1.1, 0.1); },
-    hiss: () => { const t = at0(); if (t != null) hiss(t, 0.3, 0.07); }, munch: CAT.munch,
-  },
-  fox: {
-    meow: V([800, 1200, 650], 0.22, { vol: 0.11 }), mew: V([1000, 1300, 1100], 0.1, { vol: 0.09 }),
-    mrrow: V([700, 1500, 600], 0.6, { formants: [[1000, 1600], [2000, 3000]], vol: 0.12 }),            // fox scream
-    trill: twice(V([900, 1150, 950], 0.1, { vol: 0.08 }), 0.14), purr: V([500, 600, 520], 0.5, { type: "triangle", vol: 0.07 }),
-    hiss: () => { const t = at0(); if (t != null) hiss(t, 0.4, 0.07); }, munch: CAT.munch,
-  },
-  hamster: {
-    meow: V([1800, 2300, 1900], 0.1, { type: "triangle", vol: 0.06 }), mew: V([2100, 2400, 2200], 0.06, { type: "triangle", vol: 0.05 }),
-    mrrow: twice(V([1700, 2400, 1800], 0.12, { type: "triangle", vol: 0.06 }), 0.15), trill: twice(twice(V([2000, 2300, 2100], 0.05, { type: "triangle", vol: 0.05 }), 0.08), 0.2),
-    purr: () => { const a = audio(); if (!a) return; for (let i = 0; i < 8; i++) setTimeout(() => click(0.02), i * 55); },
-    hiss: V([2500, 2200, 2000], 0.2, { type: "sawtooth", vol: 0.05 }), munch: () => { const a = audio(); if (!a) return; for (let i = 0; i < 8; i++) setTimeout(() => click(0.03), i * 90); },
-  },
-  penguin: {
-    meow: V([500, 650, 480], 0.35, { type: "square", formants: [[800, 1100], [1600, 2100]], vol: 0.09 }),   // honk
-    mew: V([600, 700, 620], 0.12, { type: "square", vol: 0.07 }),
-    mrrow: twice(V([450, 700, 420], 0.3, { type: "square", formants: [[800, 1200], [1600, 2300]], vol: 0.1 }), 0.32),   // trumpeting
-    trill: twice(V([650, 800, 700], 0.1, { type: "square", vol: 0.06 }), 0.13), purr: V([380, 420, 400], 0.6, { type: "triangle", vol: 0.07 }),
-    hiss: () => { const t = at0(); if (t != null) hiss(t, 0.35, 0.06); }, munch: CAT.munch,
-  },
-};
-// The newer animals: their own call (meow) and a close relative's other sounds.
-const like = (base, meow, more = {}) => ({ ...PET_VOICES[base], meow, ...more });
-Object.assign(PET_VOICES, {
-  mouse: like("hamster", V([1500, 1900, 1400], 0.12, { vol: 0.06 })),
-  pig: like("bear", V([260, 340, 220], 0.28, { type: "sawtooth", formants: [[500, 800], [1200, 1700]], vol: 0.09 })),   // oink
-  frog: like("penguin", twice(V([180, 240, 170], 0.14, { type: "square", vol: 0.08 }), 0.16)),   // ribbit
-  tiger: like("bear", V([200, 320, 160], 0.6, { type: "sawtooth", formants: [[400, 700], [900, 1400]], vol: 0.1 })),
-  raccoon: like("fox", twice(V([900, 1200, 1000], 0.08, { vol: 0.06 }), 0.1)),   // chitter
-  koala: like("bear", V([150, 190, 140], 0.5, { type: "sawtooth", vol: 0.08 })),
-  owl: like("penguin", twice(V([420, 440, 400], 0.25, { type: "sine", vol: 0.09 }), 0.35)),   // hoo-hoo
-  lion: like("bear", V([140, 260, 110], 0.8, { type: "sawtooth", formants: [[350, 650], [800, 1300]], vol: 0.11 })),   // roar
-  unicorn: like("cat", V([700, 1100, 900, 600], 0.45, { vol: 0.08 })),   // neigh
-  dragon: like("bear", V([160, 280, 120], 0.7, { type: "sawtooth", formants: [[300, 600], [700, 1200]], vol: 0.1 })),
-});
+// the cat's voice, for the "Kitty" sound pack and the cat:* sounds
+const CAT = Object.fromEntries(KINDS.map((k) => [k, () => playCall("cat", k)]));
 /** The talking pet's own sounds (Pet → Talk), in its species' voice: played whatever
  * the effects setting, because there you tapped the pet to hear it. */
 export function catSound(kind, species = "cat") {
   if (document.visibilityState !== "visible") return;
-  try { ((PET_VOICES[species] || CAT)[kind] || CAT[kind])?.(); } catch {}
+  try { playCall(species, kind); } catch {}
 }
 /** A pet's voice: petVoice("dog", "meow") barks. */
 export function petVoice(species, kind) {
   const p = soundPrefs();
   if (inCall || playingNow.size > 0 || p.pets === false || document.visibilityState !== "visible") return;
-  try { ((PET_VOICES[species] || PET_VOICES.cat)[kind] || CAT[kind])?.(); } catch {}
+  try { playCall(species, kind); } catch {}
 }
 
-// ── sound packs for the app's effects ────────────────────────────────────────
 const blip = (f, at, o = {}) => note(f, at, o);
 const PACKS = {
   chimes: {
@@ -258,6 +183,8 @@ const SOUNDS = {
 };
 /** play("send" | "receive" | "success" | "error" | "tap" | "open" | "pet" | "treat" | "cat:meow" …) */
 export function play(name) {
+  // the moments worth celebrating (saved, sent): the holiday theme joins in (app/seasons)
+  if (name === "success" || name === "send") dispatchEvent(new CustomEvent("meowfee:action", { detail: name }));
   if (inCall || !soundPrefs().effects || document.visibilityState !== "visible") return;
   const k = soundPrefs().custom_fx?.[name];   // your own sound for this moment
   if (k && isCustom(k)) { audio(); playCustomOnce(k); return; }

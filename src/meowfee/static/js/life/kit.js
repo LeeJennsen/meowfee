@@ -2,6 +2,7 @@
 // goal line, a month heatmap, streaks, averages and small stat tiles. Plain
 // SVG, readable in light and dark themes.
 import { h, dayKey, fromKey } from "../core.js";
+import { icon } from "../ui/primitives/icons.js";
 
 const NS = "http://www.w3.org/2000/svg";
 export const svg = (t, a = {}, ...kids) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) if (v != null) e.setAttribute(k, v); kids.forEach((k) => k && e.append(k)); return e; };
@@ -78,8 +79,8 @@ export const shiftMonthKey = (mk, n) => { const [y, m] = mk.split("-").map(Numbe
 export const monthName = (mk) => { const [y, m] = mk.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString([], { month: "long", year: "numeric" }); };
 export function monthNav(state, key, draw) {
   state[key] ||= monthOf();
-  return h("div.row.between.kit-month", h("button.icon-btn", { onclick: () => { state[key] = shiftMonthKey(state[key], -1); draw(); }, "aria-label": "Previous month" }, "‹"),
-    h("b", monthName(state[key])), h("button.icon-btn", { onclick: () => { state[key] = shiftMonthKey(state[key], 1); draw(); }, disabled: state[key] >= monthOf(), "aria-label": "Next month" }, "›"));
+  return h("div.row.between.kit-month", h("button.icon-btn", { onclick: () => { state[key] = shiftMonthKey(state[key], -1); draw(); }, "aria-label": "Previous month" }, icon("back")),
+    h("b", monthName(state[key])), h("button.icon-btn", { onclick: () => { state[key] = shiftMonthKey(state[key], 1); draw(); }, disabled: state[key] >= monthOf(), "aria-label": "Next month" }, icon("chevron")));
 }
 // Pearson correlation between paired numbers (null when too few pairs).
 export function correlation(pairs) {

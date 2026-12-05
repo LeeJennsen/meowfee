@@ -2,11 +2,11 @@
 // a conversation with friends that works like the partner chat (see conversation()).
 import { h, bus, store, toast, fail, sheet, confirmBox, dateLabel, dayKey, timeOf, lazy } from "../core.js";
 import { card, list, row, empty, button, choose, glyph, banner } from "../ui/kit.js";
-import { BASE, CHATS, chatHref, dmHref, presenceText, openPerson, sapi, post, del, avatar, nameOf as personName, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
+import { socialSrc, BASE, CHATS, chatHref, dmHref, presenceText, openPerson, sapi, post, del, avatar, nameOf as personName, when, pickFile, upload, report, blockPerson, setUnread, refreshUnread } from "./shared.js";
 import { voicePlayer } from "../chat/voice.js";
 import { clock, fileSize, fileIcon, rich, plain, emojiCount, callLine } from "../chat/format.js";
 import { startCall } from "../chat/calls.js";
-import { plainIcon } from "../ui/primitives/icons.js";
+import { plainIcon, backButton } from "../ui/primitives/icons.js";
 import { catArt } from "../ui/brand.js";
 import { compressImage, imageSize, videoMeta, viewPhoto, viewGallery } from "../chat/media.js";
 import { useEmoji, emojiPicker } from "../chat/emoji.js";
@@ -138,7 +138,7 @@ export async function conversation(view, chatId, setTitle, { fit, hook } = {}) {
   const subtitle = () => (chat.kind === "group" ? chat.members.filter((m) => m.state === "active").map((m) => m.name.split(" ")[0]).join(", ") : presenceText(chat.presence) || `@${other()?.username || ""}`);
   function drawHead() {
     header.replaceChildren(
-      h("button.icon-btn.chat-back", { type: "button", "aria-label": "All chats", onclick: () => (navigate(CHATS)) }, "‹"),
+      backButton({ cls: "icon-btn chat-back", aria: "All chats", onclick: () => navigate(CHATS) }),
       h("button.chat-who", { type: "button", onclick: settings }, chatAvatar(chat), h("div.grow", h("b.no-i18n", chat.title), status)),
       h("button.icon-btn", { type: "button", "aria-label": "Search messages", title: "Search", onclick: openFind }, plainIcon("search")),
       canCall() ? h("button.icon-btn", { type: "button", "aria-label": "Voice call", title: "Voice call", onclick: () => call(false) }, plainIcon("phone")) : null,
@@ -239,7 +239,7 @@ export async function conversation(view, chatId, setTitle, { fit, hook } = {}) {
   }
 
   function content(m) {
-    const meta = m.meta || {}, url = typeof meta.url === "string" && meta.url.startsWith("/social/media/") ? meta.url : null;
+    const meta = m.meta || {}, url = socialSrc(meta.url);
     const ratio = meta.w && meta.h ? `${meta.w} / ${meta.h}` : null;
     if (m.deleted) return h("span.deleted", m.user === me ? "🚫 You unsent a message" : "🚫 This message was unsent");
     switch (m.kind) {
@@ -341,11 +341,11 @@ export async function conversation(view, chatId, setTitle, { fit, hook } = {}) {
   // Several photos/videos sent together show as one album grid.
   function albumBubble(group) {
     const firstM = group[0], last = group[group.length - 1], mine = firstM.user === me;
-    const items = group.map((m) => ({ src: m.meta.url, caption: m.body, video: m.kind === "video", id: m.id }));
+    const items = group.map((m) => ({ src: socialSrc(m.meta.url), caption: m.body, video: m.kind === "video", id: m.id }));
     const extra = group.length - 4;
     const grid = h("div.album" + (group.length === 2 ? ".two" : group.length === 3 ? ".three" : ""), group.slice(0, 4).map((m, i) =>
       h("button.album-tile", { type: "button", "data-id": m.id, "aria-label": `Open ${i + 1} of ${group.length}`, onclick: (e) => { e.stopPropagation(); viewGallery(items, i); } },
-        m.kind === "video" ? h("video", { src: `${m.meta.url}#t=0.1`, preload: "metadata", muted: true, playsinline: true }) : h("img", { src: m.meta.url, alt: m.body || "Photo", loading: "lazy" }),
+        m.kind === "video" ? h("video", { src: `${socialSrc(m.meta.url)}#t=0.1`, preload: "metadata", muted: true, playsinline: true }) : h("img", { src: socialSrc(m.meta.url), alt: m.body || "Photo", loading: "lazy" }),
         m.kind === "video" ? h("span.play", "▶") : null, i === 3 && extra > 0 ? h("span.more", `+${extra}`) : null)));
     group.forEach((m) => seen.add(m.id));
     const cap = group.find((m) => m.body)?.body;

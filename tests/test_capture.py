@@ -249,3 +249,58 @@ def test_email_forwarding(pair, client):
         assert ev["result"] == "confirm" and ev["code"] == "123456789"
     finally:
         s.email_capture_domain, s.email_hook_secret = "", ""
+
+
+def test_capture_registration_test_alert_and_status(pair, client):
+    """The setup flow the app walks through: make the link, the phone (or the page) sends a test
+    alert, status reports it, a real notification marks the phone as seen, turning off stops it."""
+    a, _b = pair
+    _card, _tng, bank = _setup(a)
+    off = a.get("/api/capture").json()
+    assert off["on"] is False
+    # test before there's a link: a clear error, not a crash
+    assert a.post("/api/capture/test", headers=H).status_code == 404
+
+    link = a.post("/api/capture/link", json={"account": bank}, headers=H).json()
+    assert link["on"] and len(link["token"]) == 24 and link["tested_at"] is None and link["phone_at"] is None
+    url = "/hooks/capture/" + link["token"]
+
+    # the phone's "Send a test alert": recorded, nothing added
+    n = len(_tx(a))
+    r = client.post(url, json={"test": True, "source": "phone", "app": "com.meowfee.app"})
+    assert r.status_code == 200 and r.json()["test"] is True and r.json()["ok"] is True
+    st = a.get("/api/capture").json()
+    assert st["tested_from"] == "phone" and st["tested_at"] and st["phone_at"]
+    assert st["events"][0]["result"] == "test" and st["events"][0]["source"] == "phone"
+    assert len(_tx(a)) == n and st["count"] == 0
+
+    # the page's own test (a browser can't reach the phone's listener)
+    r = a.post("/api/capture/test", headers=H).json()
+    assert r["test"] and r["source"] == "web"
+    st = a.get("/api/capture").json()
+    assert st["tested_from"] == "web" and st["phone_at"]  # the phone's time is kept
+
+    # an unknown source is never trusted as the phone
+    client.post(url, json={"test": "1", "source": "anything"})
+    assert a.get("/api/capture").json()["tested_from"] == "link"
+
+    # a real notification: added, and the events kept alongside the test times
+    r = client.post(url, json={"app": "com.maybank2u.m2umobile", "source": "notification",
+                               "text": "RM8.00 was charged to your card ending 1234 at KOPI"}).json()  # fmt: skip
+    assert r["added"] is True
+    st = a.get("/api/capture").json()
+    assert st["count"] == 1 and st["events"][0]["result"] == "added" and st["tested_at"]
+
+    # a new link: the old token stops working at once
+    new = a.post("/api/capture/link", json={}, headers=H).json()
+    assert new["token"] != link["token"]
+    assert client.post(url, json={"test": True}).status_code == 404
+    # turned off: the new one stops too
+    assert a.delete("/api/capture/link", headers=H).json() == {"on": False}
+    assert client.post("/hooks/capture/" + new["token"], json={"test": True}).status_code == 404
+    assert a.get("/api/capture").json()["on"] is False
+
+
+def test_capture_hook_rejects_bad_tokens(client):
+    for bad in ("short", "UPPERCASE" * 3, "a" * 41, "abc-def-ghi-jkl-mno-pqr"):
+        assert client.post(f"/hooks/capture/{bad}", json={"test": True}).status_code == 404

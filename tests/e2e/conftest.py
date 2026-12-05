@@ -52,6 +52,18 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "e2e: real-browser end-to-end test (opt-in with --e2e)")
 
 
+@pytest.fixture(scope="session")
+def browser_type_launch_args(browser_type_launch_args):
+    """WebGL in headless Chromium (software): the 3D pets are drawn as on a phone."""
+    args = [
+        *browser_type_launch_args.get("args", []),
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+    ]
+    return {**browser_type_launch_args, "args": args}
+
+
 @pytest.fixture(autouse=True)
 def _bind():
     """The unit suite's autouse fixture (an in-process app per session) isn't needed here."""
@@ -82,6 +94,7 @@ def server(tmp_path_factory):
         "MEOWFEE_LOGINS_PER_10MIN": "100000",
         "MEOWFEE_JOINS_PER_HOUR": "100000",
         "MEOWFEE_API_PER_MINUTE": "1000000",
+        "MEOWFEE_COMMUNITY": "true",
     }
     log = open(tmp / "server.log", "w")  # noqa: SIM115 (open for the server's whole life, closed below)
     proc = subprocess.Popen(
@@ -214,3 +227,6 @@ def go(page, hash_):
     """Navigate inside the app (as a link would) and wait for the page to settle."""
     page.evaluate("(h) => { location.hash = h; }", hash_)
     page.wait_for_timeout(700)
+    # a page still being swapped in (its data on the way) waits hidden in #view.view-pending
+    page.wait_for_function("() => !document.querySelector('#view.view-pending')", timeout=8000)
+    page.wait_for_timeout(150)

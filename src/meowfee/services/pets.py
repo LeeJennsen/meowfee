@@ -58,9 +58,11 @@ floor:     fl_wood 0, fl_checker 40, fl_carpet 50, fl_tatami 60, fl_herring 70, 
 acc:       none 0, bow 0, bell 0, flower 0, scarf 30, party 30, bandana 30, beret 40, glasses 40, songkok 40, shades 50, headphones 60, halo 90, crown 120
 acc:       cap 0, beanie 0, bowtie 0, eyepatch 40, flowercrown 45, cowboy 50, chef 50, devil 50, monocle 55
 acc:       tophat 60, grad 60, witch 70, pearls 80, tiara 90
+acc:       santahat 60, lantern 60, sakura 50, pumpkin 60, ketupat 50
 outfit:    none 0, tee 0, pajamas 0, sweater 50, hoodie 50, raincoat 60, overalls 60, dress 70, sailor 70, cape 80, baju 80, kimono 90, santa 90, tuxedo 100
 outfit:    jersey 0, apron 0, tutu 50, hawaiian 50, labcoat 60, puffer 60, bee 70, jacket 70, ninja 80, cheongsam 90
 outfit:    wizard 100, gown 110, armor 120, astronaut 130
+outfit:    wintercozy 90, tangsuit 90, bajumelayu 90, yukata 90, vampire 90
 species:   cat 0, dog 0, bear 0, bunny 0, panda 0, fox 0, hamster 0, penguin 0, mouse 0, pig 0
 species:   frog 60, tiger 80, raccoon 90, koala 90, owl 100, lion 120, unicorn 200, dragon 250
 """
@@ -87,6 +89,66 @@ def inv_key(cat: str, key: str) -> str:
 
 
 SPECIES = set(SPECIES_PRICE)
+
+# Complete looks: an accessory and an outfit that go together, bought in one go for less than
+# the two apart. Holiday sets ("season") are limited: on sale only while that season's theme
+# is on (services/seasons.py), and kept in the wardrobe for good once bought.
+SET_DISCOUNT = 0.85
+SETS: dict[str, dict[str, Any]] = {
+    "royal": {"name": "Royal", "acc": "crown", "outfit": "gown"},
+    "gent": {"name": "Gentleman", "acc": "tophat", "outfit": "tuxedo"},
+    "chef": {"name": "Little chef", "acc": "chef", "outfit": "apron"},
+    "wizard": {"name": "Wizard", "acc": "witch", "outfit": "wizard"},
+    "space": {"name": "Space cadet", "acc": "headphones", "outfit": "astronaut"},
+    "beach": {"name": "Beach day", "acc": "shades", "outfit": "hawaiian"},
+    "cowboy": {"name": "Cowpoke", "acc": "cowboy", "outfit": "jacket"},
+    "ninja": {"name": "Ninja", "acc": "bandana", "outfit": "ninja"},
+    "scholar": {"name": "Scholar", "acc": "grad", "outfit": "labcoat"},
+    "sailor": {"name": "Sailor", "acc": "cap", "outfit": "sailor"},
+    "knight": {"name": "Knight", "acc": "halo", "outfit": "armor"},
+    "honeybee": {"name": "Honeybee", "acc": "flower", "outfit": "bee"},
+    # limited-time holiday sets
+    "xmas": {
+        "name": "Santa's Winter Cozy",
+        "acc": "santahat",
+        "outfit": "wintercozy",
+        "season": ["christmas", "newyear"],
+    },
+    "lunar": {
+        "name": "Lunar New Year Tang Suit & Lantern",
+        "acc": "lantern",
+        "outfit": "tangsuit",
+        "season": ["cny"],
+    },
+    "raya": {
+        "name": "Raya Baju Melayu, Sampin & Songkok",
+        "acc": "songkok",
+        "outfit": "bajumelayu",
+        "season": ["raya", "ramadan", "haji"],
+    },
+    "sakura": {"name": "Sakura Festival Yukata", "acc": "sakura", "outfit": "yukata", "season": ["sakura"]},
+    "spooky": {
+        "name": "Spooky Vampire & Pumpkin",
+        "acc": "pumpkin",
+        "outfit": "vampire",
+        "season": ["halloween"],
+    },
+}
+# Pieces only sold while their holiday is on (bought singly or in their set).
+LIMITED = {SETS[k][p]: SETS[k]["season"] for k in SETS if SETS[k].get("season") for p in ("acc", "outfit")}
+LIMITED.pop("songkok", None)  # the songkok was always in the shop
+
+
+def set_price(key: str) -> int:
+    s = SETS[key]
+    return _half_up((ACC_PRICE[s["acc"]] + OUTFIT_PRICE[s["outfit"]]) * SET_DISCOUNT)
+
+
+def _half_up(x: float) -> int:
+    """42.5 -> 43, as the app shows it (Python's round() would give 42)."""
+    return math.floor(x + 0.5)
+
+
 PLACEABLE = {"toy", "bed", "furniture", "rug", "plant", "light", "decor", "window"}
 CONSUMABLE = {"food"}
 ONE_EACH = {"wall", "floor"}  # bought once, used as the room's surface
@@ -427,6 +489,8 @@ def catalog() -> dict[str, Any]:
         "acc": ACC_PRICE,
         "outfit": OUTFIT_PRICE,
         "species": SPECIES_PRICE,
+        "sets": {k: {**v, "price": set_price(k)} for k, v in SETS.items()},
+        "limited": LIMITED,
         "food": FOOD,
         "care": CARE,
         "toys": TOYS,
@@ -672,13 +736,24 @@ async def daily_gift(ctx: Ctx, user: User, day: str | None) -> dict[str, Any]:
 
 
 # ── shop ────────────────────────────────────────────────────────────────────
-async def buy(ctx: Ctx, user: User, key: str, qty: int = 1, cat: str | None = None) -> dict[str, Any]:
+async def _season_open(ctx: Ctx, user: User, seasons_on: list[str], today: date | None = None) -> bool:
+    from . import seasons  # avoid an import cycle at start-up
+
+    country = str((user.profile or {}).get("country") or "MY")
+    return bool(set(seasons_on) & await seasons.active(country, today))
+
+
+async def buy(
+    ctx: Ctx, user: User, key: str, qty: int = 1, cat: str | None = None, today: date | None = None
+) -> dict[str, Any]:
     qty = max(1, min(int(qty or 1), 20))
     pet = await get_pet(ctx, user)
     if cat in LOOK_PRICES:
         prices = LOOK_PRICES[cat]
         if key not in prices:
             raise NotFound("Not in the shop")
+        if key in LIMITED and not await _season_open(ctx, user, LIMITED[key], today):
+            raise Conflict("That's a holiday piece: it's back in the shop next season")
         price, ik, qty = prices[key], inv_key(cat, key), 1
         if price == 0 or (pet.inventory or {}).get(ik):
             raise Conflict("Already yours")
@@ -699,6 +774,32 @@ async def buy(ctx: Ctx, user: User, key: str, qty: int = 1, cat: str | None = No
     pet.coins -= cost
     inv = dict(pet.inventory or {})
     inv[ik] = int(inv.get(ik, 0)) + qty
+    pet.inventory = inv
+    _touch(pet)
+    await ctx.db.commit()
+    await _tell(ctx, user, "buy")
+    return await state(ctx, user)
+
+
+async def buy_set(ctx: Ctx, user: User, key: str, today: date | None = None) -> dict[str, Any]:
+    """A complete look: the pieces you don't have yet, at the set's discount (what you
+    already own comes off the price). A holiday set only while its season is on."""
+    s = SETS.get(key)
+    if s is None:
+        raise NotFound("Not in the shop")
+    if s.get("season") and not await _season_open(ctx, user, s["season"], today):
+        raise Conflict("That holiday set is back next season")
+    pet = await get_pet(ctx, user)
+    missing = [(c, s[c]) for c in ("acc", "outfit") if not owns_look(pet, c, s[c])]
+    if not missing:
+        raise Conflict("Already yours")
+    cost = _half_up(sum(LOOK_PRICES[c][k] for c, k in missing) * SET_DISCOUNT)
+    if pet.coins < cost:
+        raise Conflict("Not enough coins yet")
+    pet.coins -= cost
+    inv = dict(pet.inventory or {})
+    for c, k in missing:
+        inv[inv_key(c, k)] = 1
     pet.inventory = inv
     _touch(pet)
     await ctx.db.commit()

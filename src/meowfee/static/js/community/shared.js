@@ -4,6 +4,7 @@
 //
 // Everything people write (names, bios, posts, comments, messages) is shown with
 // the no-i18n class, so the app's translation never rewrites it.
+import { isNative } from "../core/native.js";
 import { h, bus, store, toast, fail, ago, sheet, confirmBox } from "../core.js";
 import { row, choose } from "../ui/kit.js";
 import { checkSize } from "../core/limits.js";
@@ -52,7 +53,16 @@ export function refreshUnread() {
 }
 
 // ── people ──
-const safeUrl = (u) => (typeof u === "string" && /^\/social\/media\/s[a-f0-9]{32}\.[a-z0-9]{2,5}$/.test(u) ? u : null);
+/**
+ * A community photo, video or voice note's address as this page must ask for it, or null when it
+ * isn't one. In the Android app the page runs on https://localhost and only /api/… and /media/…
+ * GETs are passed on to the server, so there it's the /api/social/media/… copy of the address.
+ */
+export function socialSrc(u) {
+  if (typeof u !== "string" || !/^\/social\/media\/s[a-f0-9]{32}\.[a-z0-9]{2,5}$/.test(u)) return null;
+  return isNative ? "/api" + u : u;
+}
+const safeUrl = socialSrc;
 export const initialOf = (p) => (p?.name || p?.username || "?").trim().charAt(0).toUpperCase() || "?";
 
 /** A round picture: their photo, or their initial on the theme colour. */
