@@ -66,7 +66,7 @@ import { toolPath } from "./shell/sections.js";
 import { navigate as shellNavigate, back as shellBack } from "./shell/history.js";
 import { h, sheet, pageScope } from "../core.js";
 import { catArt } from "./brand.js";
-import { kicon, glyph } from "./primitives/icons.js";
+import { kicon, glyph, backButton } from "./primitives/icons.js";
 export { kicon, glyph };
 
 // ── icons ─────────────────────────────────────────────────────────────────────
@@ -238,13 +238,11 @@ export function toolPage({ tool, sections, current, tabs = MAX_TABS, tabKeys = n
     all.length > 1 ? tabBar(tool, items, sel, all[0].key) : null,
     h("div.k-panel", { id: "k-panel", role: all.length > 1 ? "tabpanel" : null, "aria-labelledby": all.length > 1 ? `k-tab-${tool}-${sel}` : null },
       hub && sec ? h("header.k-head",
-        h("button.k-crumb", { type: "button", onclick: () => navigate(urlOf(tool, hub.key, all[0].key), upOf() === hub.key ? "back" : "replace") },
-          glyph("back", { cat: sec.cat }), hub.label),
+        backButton({ cls: "k-crumb", label: hub.label, onclick: () => navigate(urlOf(tool, hub.key, all[0].key), upOf() === hub.key ? "back" : "replace") }),
         h("h2.k-title", kicon(sec.icon, { emoji: sec.emoji, cat: sec.cat }), sec.label),
         sec.desc ? h("p.k-sub", sec.desc) : null) : null,
       inMore && sec ? h("header.k-head",
-        h("button.k-crumb", { type: "button", onclick: () => navigate(`${base(tool)}/more`, upOf() === "more" ? "back" : "replace") },
-          glyph("back", { cat: sec.cat }), "More"),
+        backButton({ cls: "k-crumb", label: "More", onclick: () => navigate(`${base(tool)}/more`, upOf() === "more" ? "back" : "replace") }),
         h("h2.k-title", kicon(sec.icon, { emoji: sec.emoji, cat: sec.cat }), sec.label),
         sec.desc ? h("p.k-sub", sec.desc) : null) : null,
       banners, current === "more" ? moreList(tool, rest, null, all[0]?.key) : content));

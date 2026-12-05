@@ -6,7 +6,7 @@ import { BASE, CHATS, chatHref, dmHref, presenceText, openPerson, sapi, post, de
 import { voicePlayer } from "../chat/voice.js";
 import { clock, fileSize, fileIcon, rich, plain, emojiCount, callLine } from "../chat/format.js";
 import { startCall } from "../chat/calls.js";
-import { plainIcon } from "../ui/primitives/icons.js";
+import { plainIcon, backButton } from "../ui/primitives/icons.js";
 import { catArt } from "../ui/brand.js";
 import { compressImage, imageSize, videoMeta, viewPhoto, viewGallery } from "../chat/media.js";
 import { useEmoji, emojiPicker } from "../chat/emoji.js";
@@ -138,7 +138,7 @@ export async function conversation(view, chatId, setTitle, { fit, hook } = {}) {
   const subtitle = () => (chat.kind === "group" ? chat.members.filter((m) => m.state === "active").map((m) => m.name.split(" ")[0]).join(", ") : presenceText(chat.presence) || `@${other()?.username || ""}`);
   function drawHead() {
     header.replaceChildren(
-      h("button.icon-btn.chat-back", { type: "button", "aria-label": "All chats", onclick: () => (navigate(CHATS)) }, "‹"),
+      backButton({ cls: "icon-btn chat-back", aria: "All chats", onclick: () => navigate(CHATS) }),
       h("button.chat-who", { type: "button", onclick: settings }, chatAvatar(chat), h("div.grow", h("b.no-i18n", chat.title), status)),
       h("button.icon-btn", { type: "button", "aria-label": "Search messages", title: "Search", onclick: openFind }, plainIcon("search")),
       canCall() ? h("button.icon-btn", { type: "button", "aria-label": "Voice call", title: "Voice call", onclick: () => call(false) }, plainIcon("phone")) : null,

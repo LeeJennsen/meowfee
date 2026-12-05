@@ -16,7 +16,7 @@ import { friendsUnread, paintFriendsBadge } from "../community/shared.js";
 
 import { app } from "./session.js";
 import { startDevice } from "./device.js";
-import { icon, toolIcon, plainIcon } from "../ui/primitives/icons.js";
+import { icon, toolIcon, plainIcon, backButton } from "../ui/primitives/icons.js";
 import { startCats } from "../fx/index.js";
 import { renderHome } from "./home.js";
 import { feedbackRoutes } from "./feedback.js";
@@ -169,7 +169,7 @@ export function shell() {
   clear(app).append(
     rail({ nav: NAV, me: store.me, avatar: avatarFill(store.me), openSearch, toggleSidebar, openProfileMenu }),
     h("header.appbar",
-      h("button.icon-btn.back.hidden", { onclick: goUp, "aria-label": "Back" }, icon("back")),
+      backButton({ cls: "icon-btn back hidden", onclick: goUp }),
       h("div.title", "Today"),
       h("div.top-actions",
         store.partner ? locationBtn() : null,

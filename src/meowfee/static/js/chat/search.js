@@ -5,6 +5,7 @@ import { h, store, sheet, toast } from "../core.js";
 import { threadQs } from "./thread.js";
 import { api } from "../application/remote.js";
 import { backLayer } from "../ui/shell/history.js";
+import { backButton } from "../ui/primitives/icons.js";
 
 const FILTERS = [["", "All"], ["me", "From me"], ["them", "From partner"], ["media", "📷 Photos"], ["link", "🔗 Links"], ["file", "📄 Docs"], ["event", "📅 Events"], ["checklist", "📝 Lists"]];
 
@@ -60,7 +61,7 @@ export function openSearch(ctx) {
     filter = k; chips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === e.currentTarget)); run();
   } }, k === "them" && ctx.themLabel ? ctx.themLabel : l)), h("button.chip", { onclick: jumpToDate }, "Go to date"));
   const bar = h("div.search-bar",
-    h("div.s-row", h("button.icon-btn", { "aria-label": "Close search", onclick: close }, "←"), input, count, up, down, listBtn),
+    h("div.s-row", backButton({ cls: "icon-btn", aria: "Close search", onclick: close }), input, count, up, down, listBtn),
     chips);
 
   function paint() {

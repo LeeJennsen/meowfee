@@ -37,6 +37,9 @@ html.bars-hidden .appbar { transform: translateY(-100%); }
   font-size: 17px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .appbar .back + .title { padding-left: 0; }
+/* One back control per page, never two side by side: when the page draws its own (a section's
+   crumb, a chat's header), the top bar's is hidden. */
+body:has(#view :is(.k-crumb, .chat-back):not(.chat-split *)) .appbar .back { display: none; }
 .appbar .top-actions { display: flex; flex: none; align-items: center; gap: 0; }
 .appbar .icon-btn { width: 44px; height: 44px; }
 .me-btn .avatar.sm { width: 32px; height: 32px; font-size: 14px; }
