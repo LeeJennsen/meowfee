@@ -104,7 +104,7 @@ def test_wallet_focus_carries_to_activity_and_insights_and_the_drill_down(app):
     assert any("Maybank" in p and "×" in p for p in pills), pills
     text = page.locator("#view .ledger").inner_text()
     assert "Groceries" in text and "Kopi" not in text and "Grab" not in text
-    page.locator(".k-tab:visible:has-text('Wealth')").click()   # Insights lives under Wealth now
+    page.locator(".k-tab:visible:has-text('Wealth')").click()  # Insights lives under Wealth now
     page.locator("#view .hub-tools button.k-row-main:visible:has-text('Insights')").first.click()
     page.wait_for_selector("#view .filter-pills:has-text('Maybank')")
     page.locator("#view .ins-cat:visible").first.click()
@@ -183,13 +183,20 @@ def test_investments_and_currency_pickers_load(app, account):
 FINANCE_TABS = ["Overview", "Activity", "Plan", "Wealth", "Auto-Sync"]
 TOOL_ROUTES = {
     # every section's address still opens it, under the tab it belongs to
-    "#/finance/bills": ("Plan", "Bills & paydays"), "#/finance/pay": ("Plan", "Salary & tax"),
-    "#/finance/envelopes": ("Plan", "Savings pots & envelopes"), "#/finance/goals": ("Plan", "Goals"),
-    "#/finance/debts": ("Plan", "Debts"), "#/finance/flow": ("Plan", "Cash-flow forecast"),
-    "#/finance/accounts": ("Wealth", "Wallets & accounts"), "#/finance/invest": ("Wealth", "Investments"),
-    "#/finance/insights": ("Wealth", "Insights"), "#/finance/reports": ("Wealth", "Reports"),
-    "#/finance/fees": ("Wealth", "Fees & charges"), "#/finance/live": ("Wealth", "Live markets"),
-    "#/finance/calc": ("Auto-Sync", "Calculators"), "#/finance/coach": ("Auto-Sync", "Money coach"),
+    "#/finance/bills": ("Plan", "Bills & paydays"),
+    "#/finance/pay": ("Plan", "Salary & tax"),
+    "#/finance/envelopes": ("Plan", "Savings pots & envelopes"),
+    "#/finance/goals": ("Plan", "Goals"),
+    "#/finance/debts": ("Plan", "Debts"),
+    "#/finance/flow": ("Plan", "Cash-flow forecast"),
+    "#/finance/accounts": ("Wealth", "Wallets & accounts"),
+    "#/finance/invest": ("Wealth", "Investments"),
+    "#/finance/insights": ("Wealth", "Insights"),
+    "#/finance/reports": ("Wealth", "Reports"),
+    "#/finance/fees": ("Wealth", "Fees & charges"),
+    "#/finance/live": ("Wealth", "Live markets"),
+    "#/finance/calc": ("Auto-Sync", "Calculators"),
+    "#/finance/coach": ("Auto-Sync", "Money coach"),
     "#/finance/garden": ("Auto-Sync", "Savings garden"),
 }
 
@@ -216,7 +223,7 @@ def test_overview_month_summary_and_budget_vs_actual(app, account, viewport):
     bva = page.locator("#view .cmd-bva")
     assert "Budget vs. Actual" in bva.inner_text()
     row = bva.locator(".cmd-bva-row:has-text('Groceries')")
-    assert "90%" in row.inner_text() and "t-warn" in row.get_attribute("class")   # RM45 of RM50
+    assert "90%" in row.inner_text() and "t-warn" in row.get_attribute("class")  # RM45 of RM50
     assert row.locator(".cmd-bva-bar > i").count() == 1
     row.click()
     page.wait_for_timeout(800)
@@ -230,11 +237,13 @@ def test_month_year_picker_jumps_two_years_back_in_two_taps(app):
     page.wait_for_selector("#view .k-month-pick:visible")
     before = page.locator("#view .k-month-pick:visible b").inner_text()
     year = int(before.split()[-1])
-    page.locator("#view .k-month-pick:visible").click()                        # tap 1
-    page.locator(f".sheet-bg.open .k-mpick-y[data-year='{year - 2}']").click()   # tap 2
+    page.locator("#view .k-month-pick:visible").click()  # tap 1
+    page.locator(f".sheet-bg.open .k-mpick-y[data-year='{year - 2}']").click()  # tap 2
     page.wait_for_timeout(500)
-    assert page.locator("#view .k-month-pick:visible b").inner_text() == before.replace(str(year), str(year - 2))
-    page.locator(".sheet-bg.open .k-mpick-m").nth(0).click()                    # optional: pick January
+    assert page.locator("#view .k-month-pick:visible b").inner_text() == before.replace(
+        str(year), str(year - 2)
+    )
+    page.locator(".sheet-bg.open .k-mpick-m").nth(0).click()  # optional: pick January
     page.wait_for_timeout(500)
     assert page.locator(".sheet-bg.open").count() == 0
     assert str(year - 2) in page.locator("#view .k-month-pick:visible b").inner_text()
@@ -250,15 +259,25 @@ def test_five_finance_tabs_and_every_old_tool_link(app, viewport):
     page = app(viewport, hash="#/finance")
     for tab in FINANCE_TABS:
         page.locator(f".k-tab:visible:has-text('{tab}')").click()
-        page.wait_for_function("(t) => [...document.querySelectorAll('.k-tab[aria-selected=true]')].some((e) => e.offsetParent && e.textContent.trim() === t)", arg=tab)
+        page.wait_for_function(
+            "(t) => [...document.querySelectorAll('.k-tab[aria-selected=true]')].some((e) => e.offsetParent && e.textContent.trim() === t)",
+            arg=tab,
+        )
         page.wait_for_timeout(300)
         s = _finance_state(page)
         assert s["tabs"] == FINANCE_TABS and s["on"] == tab and s["fit"] and s["overflow"] <= 0, (tab, s)
     for hash_, (tab, title) in TOOL_ROUTES.items():
         go(page, hash_)
         s = _finance_state(page)
-        assert page.evaluate("location.hash") == hash_ and s["on"] == tab and s["title"].endswith(title), (hash_, s)
-    for old, new in [("#/finance/more", "#/finance/more"), ("#/life/budget/bills", "#/finance/bills"), ("#/life/money/goals", "#/finance/goals")]:
+        assert page.evaluate("location.hash") == hash_ and s["on"] == tab and s["title"].endswith(title), (
+            hash_,
+            s,
+        )
+    for old, new in [
+        ("#/finance/more", "#/finance/more"),
+        ("#/life/budget/bills", "#/finance/bills"),
+        ("#/life/money/goals", "#/finance/goals"),
+    ]:
         go(page, old)
         assert page.evaluate("location.hash") == new
     assert not page.locator("text=Couldn't load").count()
@@ -268,7 +287,10 @@ def test_five_finance_tabs_and_every_old_tool_link(app, viewport):
 def test_auto_sync_setup_cards(app):
     page = app("mobile", hash="#/finance/sync")
     page.wait_for_selector("#view .sync-notify")
-    assert "Android app only" in page.locator("#view .sync-status").inner_text() or "Open in the Meowfee app" in page.locator("#view .sync-status").inner_text()
+    assert (
+        "Android app only" in page.locator("#view .sync-status").inner_text()
+        or "Open in the Meowfee app" in page.locator("#view .sync-status").inner_text()
+    )
     assert page.locator("#view .sync-wallet").count() == 3
     page.locator("#view .sync-email button:has-text('Turn on Auto-Sync')").click()
     page.wait_for_selector("#view .sync-email .k-row, #view .sync-email button:has-text('Copy private link')")

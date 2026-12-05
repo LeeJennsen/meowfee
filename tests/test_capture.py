@@ -185,8 +185,16 @@ def test_alerts_stamp_sync_time_and_follow_the_bank(pair):
     a, _ = pair
     _, tng, bank = _setup(a)
     a.patch(f"/api/items/account/{tng}", json={"auto_balance": True}, headers=H).raise_for_status()
-    a.post("/api/capture/paste", json={"text": "You've paid RM5.00 to KEDAI MAJU. Balance RM95.00", "account": tng}, headers=H)
-    a.post("/api/capture/paste", json={"text": "You've paid RM7.00 to KOPI. Balance RM300.00", "account": bank}, headers=H)
+    a.post(
+        "/api/capture/paste",
+        json={"text": "You've paid RM5.00 to KEDAI MAJU. Balance RM95.00", "account": tng},
+        headers=H,
+    )
+    a.post(
+        "/api/capture/paste",
+        json={"text": "You've paid RM7.00 to KOPI. Balance RM300.00", "account": bank},
+        headers=H,
+    )
     accs = {x["id"]: x for x in a.get("/api/items/account").json()}
     assert accs[tng]["synced_at"] and accs[tng]["reported_balance"] == 95.0 and accs[tng]["reported_at"]
     # a wallet that doesn't follow the bank only records when it last synced
