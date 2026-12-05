@@ -7,6 +7,7 @@ import { makeSettleRecurringBill } from "../application/finance/settleRecurringB
 import { getSafeToSpend } from "../application/finance/getSafeToSpend.js";
 import { canIAfford } from "../application/finance/canIAfford.js";
 import { getFinancialCommandCenter } from "../application/finance/commandCenter.js";
+import { getMonthOverview } from "../application/finance/monthOverview.js";
 import { makeGetLedger, makeGetFinancialInsights } from "../application/finance/ledger.js";
 import { makeBackup } from "../application/data/backup.js";
 import { makeMigratePrefs } from "../application/settings/migratePrefs.js";
@@ -69,6 +70,7 @@ export function bootstrap() {
       getSafeToSpend,
       canIAfford,
       getFinancialCommandCenter,
+      getMonthOverview,
       getLedger: makeGetLedger({ transactions }),
       getFinancialInsights: makeGetFinancialInsights({ transactions }),
     },
