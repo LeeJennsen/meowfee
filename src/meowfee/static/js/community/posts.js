@@ -4,8 +4,9 @@
 // (optimistic) and is put back if the server says no.
 import { h, toast, fail, sheet, confirmBox } from "../core.js";
 import { empty, button, choose, glyph, segmented } from "../ui/kit.js";
-import { backLayer } from "../core/back.js";
+import { backLayer } from "../ui/shell/history.js";
 import { S, BASE, FLAIRS, REACTIONS, sapi, post, del, patchSocial, avatar, nameOf, handle, profileUrl, rich, when, pickFile, upload, report, blockPerson } from "./shared.js";
+import { navigate } from "../ui/shell/history.js";
 
 const mediaUrl = (f) => (typeof f?.url === "string" && f.url.startsWith("/social/media/") ? f.url : null);
 const isVideo = (f) => !!f?.type?.startsWith("video/");
@@ -89,7 +90,7 @@ export async function likersSheet(id, title = "Liked by", { onClose } = {}) {
   let people;
   try { people = await sapi(`/posts/${id}/likes`); } catch (e) { onClose?.(); return fail(e); }
   sheet(`${title} (${people.length})`, (close) => (people.length
-    ? h("ul.list.c-likers", people.map((x) => h("li", { style: { cursor: "pointer" }, onclick: () => { close(); location.hash = profileUrl(x); } },
+    ? h("ul.list.c-likers", people.map((x) => h("li", { style: { cursor: "pointer" }, onclick: () => { close(); navigate(profileUrl(x)); } },
       avatar(x), h("div.grow", h("b.no-i18n", x.name), h("br"), h("small.muted.no-i18n", `@${x.username}`)), h("span.c-likemoji", { "aria-label": REACTION_NAMES[x.emoji] || "Like" }, x.emoji))))
     : h("p.muted", "No likes yet")), { onClose });
 }
@@ -334,7 +335,7 @@ function commentsBox(id, data, { onCount } = {}) {
 export async function postPage(id) {
   let data;
   try { data = await sapi(`/posts/${id}`); } catch (e) { return [empty({ icon: "alert", title: "This post isn't available", text: e.message })]; }
-  const card_ = postCard(data.post, { onChange: (np) => { if (!np) location.hash = BASE; } });
+  const card_ = postCard(data.post, { onChange: (np) => { if (!np) navigate(BASE); } });
   return [h("a.c-back", { href: BASE }, glyph("back"), "Community"), card_,
     commentsBox(id, data, { onCount: (d, exact) => { data.post.comments = exact ?? data.post.comments + d; } })];
 }

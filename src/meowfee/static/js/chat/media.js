@@ -1,8 +1,9 @@
 // chat/media — images, uploads with progress, and the full-screen viewer.
 import { checkSize, sizeError } from "../core/limits.js";
-import { h, backLayer } from "../core.js";
+import { h } from "../core.js";
 import { api } from "../application/remote.js";
 import { upload } from "../application/remote.js";
+import { backLayer } from "../ui/shell/history.js";
 
 export async function compressImage(file, max = 1600, quality = 0.85) {
   if (file.type === "image/gif") return file;

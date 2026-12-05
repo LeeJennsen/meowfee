@@ -7,6 +7,7 @@
 // are page-wide, so only one pinned chat may own them at a time: the newest one. A
 // chat that was still loading when you moved on (to another chat, or another page)
 // can neither take them over late nor take them away from the chat you're on now.
+import { navigate } from "../ui/shell/history.js";
 export const wide = () => matchMedia("(min-width: 900px)").matches;
 
 const CLASSES = ["in-chat", "kb-open", "chat-split"];
@@ -87,6 +88,6 @@ export function pinChat({ split = false, onResize, el = null } = {}) {
 export function backToChats() {
   const b = document.createElement("button");
   b.type = "button"; b.className = "icon-btn chat-back"; b.setAttribute("aria-label", "All chats"); b.textContent = "‹";
-  b.addEventListener("click", () => { location.hash = "#/chat"; });
+  b.addEventListener("click", () => { navigate("#/chat"); });
   return b;
 }

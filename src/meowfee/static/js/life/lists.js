@@ -7,6 +7,7 @@ import { h, store, fail, formSheet, confirmBox, toast, money, dayKey, dateLabel,
 import { DATE_IDEAS } from "../data.js";
 import { toolPage, card, list as klist, row, empty, fab, segmented, disclosure, button, glyph, go } from "../ui/kit.js";
 import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { back } from "../ui/shell/history.js";
 
 const SECTIONS = [{ key: "all", label: "Lists", icon: "lists", cat: "together" }];
 
@@ -74,7 +75,6 @@ function listView(open, state, draw) {
   if (k === "todo") visible.sort(([a], [b]) => (a.done - b.done) || ((b.prio || 0) - (a.prio || 0)) || (a.due || "9").localeCompare(b.due || "9"));
   else visible.sort(([a], [b]) => a.done - b.done);
   const total = estimate(open);
-  const back = () => history.back();
   return toolPage({ tool: "lists", sections: SECTIONS, current: "all", cls: "life-tool lists" },
     card({ title: open.title, emoji: open.emoji || LIST_KINDS[k][0], action: { label: "Edit", icon: "edit", onclick: () => listForm(open) } },
       h("div.row", input, button("Add", addOne, { icon: "add", kind: "" })),

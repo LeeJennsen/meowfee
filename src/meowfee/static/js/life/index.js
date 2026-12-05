@@ -17,7 +17,7 @@ import { facts } from "./facts.js";
 import { period, periodMode } from "./period.js";
 import { apps } from "./apps.js";
 import { us, single } from "../app/solo.js";
-import { toolPath, sectionOf, MERGED, HOST_OF, mergedKey } from "../app/sections.js";
+import { toolPath, sectionOf, MERGED, HOST_OF, mergedKey } from "../ui/shell/sections.js";
 import { logPage, logHistory } from "./daylog.js";
 import { loadItems } from "../ui/items.js";
 import { devicePrefs } from "../application/prefs.js";
@@ -90,7 +90,7 @@ export const TOOLS = [
 ];
 
 // Every tool lives in a main section: #/life/water, #/life/calendar, #/play/library…
-// (see app/sections.js). Finance is its own section (#/finance/<section>) and reuses the
+// (see ui/shell/sections.js). Finance is its own section (#/finance/<section>) and reuses the
 // tool's page. Old #/life/<tool> and #/life/budget links are redirected by the router.
 export const toolHref = (t) => toolPath(t.key);
 const SECTION_TITLES = { life: "Life", play: "Play", today: "Today" };

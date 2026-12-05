@@ -21,11 +21,12 @@ import { dailyLog } from "../life/daylog.js";
 import { weatherWidget } from "../life/daily.js";
 import { factOfTheDay } from "../life/facts.js";
 import { newsSummary } from "../life/news.js";
-import { toolPath } from "./sections.js";
+import { toolPath } from "../ui/shell/sections.js";
 import { addItem, loadItems, saveItem } from "../ui/items.js";
 import { devicePrefs } from "../application/prefs.js";
 import { services } from "../application/services.js";
 import { skeleton } from "../ui/primitives/states.js";
+import { navigate } from "../ui/shell/history.js";
 
 // Sections people can hide from Home (Settings → Home screen). Saved to the account.
 export const HOME_SECTIONS = [
@@ -174,7 +175,7 @@ export function partnerCard(keepMap = null) {
       const mm = h("div.mini-map", { role: "link", "aria-label": "Open the map" });
       card.append(mm);
       requestAnimationFrame(() => miniMap(mm));
-      mm.addEventListener("click", () => (location.hash = "#/map"));
+      mm.addEventListener("click", () => (navigate("#/map")));
     }
   }
   return card;
@@ -243,7 +244,7 @@ export async function renderHome(view) {
       show("nudges") && store.partner ? [h("h2.section-title", `Send ${name} something`), stamps()] : null,
 
       show("news") && news.length ? [h("div.row.between", h("h2.section-title", "What's new"), h("button.btn.small.ghost", { onclick: openActivity }, "See all")),
-        h("ul.list.card.news", news.map((x) => activityRow(x, (href) => (location.hash = href))))] : null,
+        h("ul.list.card.news", news.map((x) => activityRow(x, (href) => (navigate(href)))))] : null,
 
       show("today") ? [h("h2.section-title", us("You, today", "How are you today?")),
       h("div.card",

@@ -1,9 +1,10 @@
 // chat/search — in-chat search like WhatsApp: a bar over the header with
 // ▲ ▼ to step through matches (newest first), "3 of 12", highlighted words in
 // the bubbles, filters (who sent it, what kind) and jump to a date.
-import { h, store, sheet, toast, backLayer } from "../core.js";
+import { h, store, sheet, toast } from "../core.js";
 import { threadQs } from "./thread.js";
 import { api } from "../application/remote.js";
+import { backLayer } from "../ui/shell/history.js";
 
 const FILTERS = [["", "All"], ["me", "From me"], ["them", "From partner"], ["media", "📷 Photos"], ["link", "🔗 Links"], ["file", "📄 Docs"], ["event", "📅 Events"], ["checklist", "📝 Lists"]];
 

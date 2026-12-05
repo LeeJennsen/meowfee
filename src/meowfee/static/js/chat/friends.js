@@ -26,6 +26,7 @@ import {
 import { conversation, newGroup } from "../community/chat.js";
 import { pinChat } from "./pane.js";
 import { patch } from "../application/remote.js";
+import { navigate } from "../ui/shell/history.js";
 
 /** A chat with a friend (or a group), pinned to the screen like the partner chat. */
 export async function friendChat(view, id, split = false) {
@@ -54,7 +55,7 @@ async function friendsScreen(view, params = []) {
       if (mine !== seq) return;
       const n = fr.incoming.length;
       tabs.replaceChildren(segmented([["", "Friends", "users"], ["requests", n ? `Requests (${n})` : "Requests", "bell"], ["add", "Add", "add"]], tab,
-        (v) => { location.hash = v ? `#/friends/${v}` : "#/friends"; }, { label: "Friends" }));
+        (v) => { navigate(v ? `#/friends/${v}` : "#/friends"); }, { label: "Friends" }));
       setUnread({ friends: n });
       const out = tab === "requests" ? requestsTab(fr, draw) : tab === "add" ? [addCard(draw), youCard(draw)] : friendsTab(fr, draw);
       body.replaceChildren(...out.filter(Boolean));
@@ -69,14 +70,14 @@ async function friendsScreen(view, params = []) {
   return () => off();
 }
 
-const message = (p) => async (e) => { e?.stopPropagation(); try { const c = await post(`/chats/dm/${p.id}`); location.hash = dmHref(c); } catch (err) { fail(err); } };
+const message = (p) => async (e) => { e?.stopPropagation(); try { const c = await post(`/chats/dm/${p.id}`); navigate(dmHref(c)); } catch (err) { fail(err); } };
 const answer = (path, msg, redraw) => async () => { try { await post(path); if (msg) toast(msg); redraw(); refreshUnread(); } catch (e) { fail(e); } };
 
 function friendsTab(fr, redraw) {
   if (!fr.friends.length) {
     return [empty({ icon: "users", title: "No friends yet", text: "Add people by their username. Once they accept, you can chat with them in Chat.",
-      action: { label: "Add a friend", onclick: () => { location.hash = "#/friends/add"; } } }),
-    fr.incoming.length ? card({}, h("p", `You have ${fr.incoming.length} friend request${fr.incoming.length > 1 ? "s" : ""}.`), button("See requests", () => { location.hash = "#/friends/requests"; }, { kind: "" })) : null];
+      action: { label: "Add a friend", onclick: () => { navigate("#/friends/add"); } } }),
+    fr.incoming.length ? card({}, h("p", `You have ${fr.incoming.length} friend request${fr.incoming.length > 1 ? "s" : ""}.`), button("See requests", () => { navigate("#/friends/requests"); }, { kind: "" })) : null];
   }
   const q = h("input.no-i18n", { type: "search", placeholder: `Search ${fr.friends.length} friends`, "aria-label": "Search friends", autocomplete: "off" });
   const rows = fr.friends.map((p) => {
@@ -93,13 +94,13 @@ function friendsTab(fr, redraw) {
   });
   return [
     h("div.friends-tools", fr.friends.length > 5 ? q : null,
-      h("div.row.wrap", button("Add friend", () => { location.hash = "#/friends/add"; }, { icon: "add", kind: "" }), button("New group", () => newGroup(), { icon: "users" }))),
+      h("div.row.wrap", button("Add friend", () => { navigate("#/friends/add"); }, { icon: "add", kind: "" }), button("New group", () => newGroup(), { icon: "users" }))),
     card({ title: `Friends (${fr.friends.length})`, icon: "users" }, list(rows), none),
   ];
 }
 
 function requestsTab(fr, redraw) {
-  if (!fr.incoming.length && !fr.outgoing.length) return [empty({ icon: "bell", title: "No friend requests", text: "When someone adds you, it shows up here.", action: { label: "Add a friend", onclick: () => { location.hash = "#/friends/add"; } } })];
+  if (!fr.incoming.length && !fr.outgoing.length) return [empty({ icon: "bell", title: "No friend requests", text: "When someone adds you, it shows up here.", action: { label: "Add a friend", onclick: () => { navigate("#/friends/add"); } } })];
   return [
     fr.incoming.length ? card({ title: `Wants to be friends (${fr.incoming.length})`, icon: "bell" }, list(fr.incoming.map((p) => personRow(p, {
       onclick: () => personSheet(p.username, redraw),

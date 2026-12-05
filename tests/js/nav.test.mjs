@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const { upTarget, routeKey } = await import(new URL("../../src/meowfee/static/js/app/nav.js", import.meta.url).href);
+const { upTarget, routeKey } = await import(new URL("../../src/meowfee/static/js/ui/shell/nav.js", import.meta.url).href);
 const routes = {
   home: {}, play: {}, life: {}, chat: {}, "pet/games": { back: "#/pet" },
   "play/ttt": { back: "#/play" }, "play/checkers": { back: "#/play" }, "life/money": { back: "#/life" },

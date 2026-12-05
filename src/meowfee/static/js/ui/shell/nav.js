@@ -1,4 +1,4 @@
-// app/nav — where the top bar's ‹ goes (pure: no DOM, so tests/js can run it).
+// ui/shell/nav — where the top bar's ‹ goes (pure: no DOM, so tests/js can run it).
 //
 // ‹ used to be plain history.back(). Switching from one game to another through the menu
 // left the old game behind it in history (plus the menu's own Back entry), so leaving any

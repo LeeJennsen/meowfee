@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const { redirectOf, toolPath, topOf, migrateOpenGroups, mergedKey } = await import(new URL("../../src/meowfee/static/js/app/sections.js", import.meta.url).href);
+const { redirectOf, toolPath, topOf, migrateOpenGroups, mergedKey } = await import(new URL("../../src/meowfee/static/js/ui/shell/sections.js", import.meta.url).href);
 
 export const tests = {
   "sections: old addresses land on the new ones (Wellbeing and Plans became Life)"() {

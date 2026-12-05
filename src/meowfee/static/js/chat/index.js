@@ -16,7 +16,6 @@ import {
   dateLabel,
   tsDay,
   ago,
-  backLayer,
   pageScope,
   isAbort,
   lazy,
@@ -54,6 +53,8 @@ import { T, notesMode, threadQs, inThread } from "./thread.js";
 import { api, patch, post, sendLive as send } from "../application/remote.js";
 import { devicePrefs } from "../application/prefs.js";
 import { blob } from "../application/remote.js";
+import { backLayer } from "../ui/shell/history.js";
+import { navigate } from "../ui/shell/history.js";
 
 const DEFAULT_QUICK = ["❤️", "😂", "😮", "😢", "🙏", "👍"];
 const DRAFT = "meowfee.chat.draft";
@@ -83,7 +84,7 @@ export const chatRoutes = { chat: { title: chatTitle, render: chatScreen } };
 
 async function chatScreen(view, params = []) {
   let k = tabKey(params);
-  if (k === "friends") { location.replace("#/friends"); return; }   // old links
+  if (k === "friends") { navigate("#/friends", { replace: true }); return; }   // old links
   const split = wide();
   if (!k && !split) { store.chatTab = "list"; return listScreen(view); }
   if (!k || (k === "partner" && single())) k = store.partner && !single() ? "partner" : "notes";
@@ -136,7 +137,7 @@ export async function unreadInit() {
   });
   bus.on("ws:reminder", ({ body, message_id }) => {
     navigator.vibrate?.([30, 60, 30]);
-    toast(`⏰ ${body}`, { ms: 12000, action: message_id ? { label: "Show", fn: () => { store.chatJump = message_id; if (currentRoute() === "chat" && (store.chatTab === "partner" || store.chatTab === "notes")) bus.emit("chat:jump", message_id); else location.hash = "#/chat/partner"; } } : undefined });
+    toast(`⏰ ${body}`, { ms: 12000, action: message_id ? { label: "Show", fn: () => { store.chatJump = message_id; if (currentRoute() === "chat" && (store.chatTab === "partner" || store.chatTab === "notes")) bus.emit("chat:jump", message_id); else navigate("#/chat/partner"); } } : undefined });
   });
 }
 
@@ -799,7 +800,7 @@ async function renderChat(view, split = false) {
       notesMode() ? null : [["envelope", "💌"], "Nudges", nudgeSheet],
       notesMode() || !canShareScreen() ? null : [["screen", "🖥️"], "Share my screen", () => startCall("screen")],   // phones can't share their screen
       // watching together lives in Rooms: your partner's room, or the Rooms list from your notes
-      [["watch", "🎬"], notesMode() ? "Watch & listen" : "Watch together", () => (notesMode() ? (location.hash = "#/rooms") : openPartnerRoom())],
+      [["watch", "🎬"], notesMode() ? "Watch & listen" : "Watch together", () => (notesMode() ? (navigate("#/rooms")) : openPartnerRoom())],
       canDictate ? [["mic", "🗣️"], "Dictate", () => dictate(input, paintComposer)] : null,
     ]);
   }

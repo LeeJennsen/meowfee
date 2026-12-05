@@ -12,6 +12,7 @@ import { api } from "../application/remote.js";
 import { devicePrefs } from "../application/prefs.js";
 import { setAmbient } from "../ui/ambient.js";
 import { fxGet, fxOn } from "../fx/state.js";
+import { navigate } from "../ui/shell/history.js";
 
 const KEY = "meowfee.seasons", NOW = "meowfee.season.now";
 const PERSONAL = { birthday: ["Birthday", "🎂"], anniversary: ["Anniversary", "💞"] };
@@ -74,7 +75,7 @@ export async function applySeason({ greet = true } = {}) {
     let greeted = true;
     try { greeted = !!devicePrefs.getItem(gk); if (!greeted) devicePrefs.setItem(gk, "1"); } catch {}
     if (greet && !greeted && !s.trying && s.greeting)
-      setTimeout(() => toast(s.greeting, { ms: 6000, action: { label: "Holidays", fn: () => { location.hash = "#/settings/look"; } } }), 1200);
+      setTimeout(() => toast(s.greeting, { ms: 6000, action: { label: "Holidays", fn: () => { navigate("#/settings/look"); } } }), 1200);
   }
   return s;
 }

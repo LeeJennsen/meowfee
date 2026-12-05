@@ -24,6 +24,7 @@ import {
   pet, NEEDS, needsNow, asleepNow, moodOf, lowest, feeling, looksOf, petName,
   loadPet, loadCatalog, priceOf, ownedCount, petCall, act, dayBody, loadPartnerPet, wirePet,
 } from "./state.js";
+import { navigate } from "../ui/shell/history.js";
 
 const SC = { water: ["water", "Drank enough water"], habit: ["habits", "Did a habit"], mood: ["moods", "Checked in on your mood"], sleep: ["sleep", "Logged your sleep"], exercise: ["exercise", "Moved your body"] };
 // Each need's drawn icon (the pet area's own set).
@@ -166,7 +167,7 @@ async function renderRoom(view) {
         h("div.pet-pick", all.filter((x) => x.need === k).map((x) => {
           const have = ownedCount(x.key, "care"), fx = pet.cat?.care?.[x.key]?.fx;
           return h("button.pet-pick-i" + (have ? "" : ".locked"), { type: "button", onclick: async () => {
-            if (!have) { close(); location.hash = "#/pet/shop/care"; return; }
+            if (!have) { close(); navigate("#/pet/shop/care"); return; }
             close(); room.cuddle(); s = (await act("care", x.key)) || s; refresh();
           } }, h("span.art", trusted(itemSVG(x.key))), h("b", x.name),
           h("small", have ? (careUsedUp(x.key) ? `× ${have}` : priceOf(x.key) === 0 ? "Free" : "Yours") : `🔒 ${priceOf(x.key)} coins`), h("small.fx", fxText(fx)));
@@ -315,7 +316,7 @@ async function renderShop(view, params) {
         } else if (x.cat === "care") toast(`${x.name} is ready: tap Care in the room 🧴`);
         else if (x.cat === "acc" || x.cat === "outfit") {
           if (await confirmBox(`Put it on ${looks.name} now?`, { ok: "Wear it" })) { s = (await petCall("looks", { [x.cat]: x.key })) || s; draw(); }
-        } else if (PLACEABLE.has(x.cat) || x.cat === "wall" || x.cat === "floor") toast("It's yours! Decorate your room to place it 🏡", { action: { label: "Decorate", fn: () => (location.hash = "#/pet") } });
+        } else if (PLACEABLE.has(x.cat) || x.cat === "wall" || x.cat === "floor") toast("It's yours! Decorate your room to place it 🏡", { action: { label: "Decorate", fn: () => (navigate("#/pet")) } });
         else toast(`${x.name} is in the pantry 🍙`);
       });
       // try it on before buying: the preview wears it

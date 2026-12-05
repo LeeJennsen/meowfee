@@ -62,7 +62,8 @@
 //   - Strings are plain English; add 中文 / Melayu for each new one to
 //     core/i18n-kit.js.
 //   - Keep data and calculations untouched; the kit is presentation only.
-import { toolPath } from "../app/sections.js";
+import { toolPath } from "./shell/sections.js";
+import { navigate as shellNavigate, back as shellBack } from "./shell/history.js";
 import { h, sheet, pageScope } from "../core.js";
 import { catArt } from "./brand.js";
 import { kicon, glyph } from "./primitives/icons.js";
@@ -80,7 +81,7 @@ function leadOf({ icon, emoji, lead, cat }) {
 
 // ── navigation ────────────────────────────────────────────────────────────────
 const MAX_TABS = 4;            // + More = 5, the most a phone row holds comfortably
-// Tools live under #/<section>/<tool> (app/sections.js); a place of its own (the community) can set its own address.
+// Tools live under #/<section>/<tool> (ui/shell/sections.js); a place of its own (the community) can set its own address.
 const BASES = {};
 export const setToolBase = (tool, url) => { BASES[tool] = url; };
 const base = (tool) => BASES[tool] || toolPath(tool);
@@ -115,20 +116,9 @@ const upOf = () => history.state?.kitUp;
 function navigate(url, mode, up = upOf()) {
   if (url === location.hash && mode !== "back") return;
   positions.set(location.hash, scrollY);
-  const run = () => {
-    if (mode === "back") return history.back();
-    restore = null;
-    const old = location.href, st = { kitUp: up };
-    if (mode === "replace") history.replaceState(st, "", url); else history.pushState(st, "", url);
-    dispatchEvent(new HashChangeEvent("hashchange", { oldURL: old, newURL: location.href }));
-  };
-  // A sheet that is closing still owns a history entry for a moment; go after it.
-  if (history.state?.meowfeeLayer) {
-    let done = false;
-    const once = () => { if (done) return; done = true; removeEventListener("popstate", once); setTimeout(run, 0); };
-    addEventListener("popstate", once);
-    setTimeout(once, 350);
-  } else run();
+  if (mode === "back") return shellBack();
+  restore = null;
+  shellNavigate(url, { replace: mode === "replace", state: { kitUp: up } });
 }
 
 /**

@@ -1,6 +1,6 @@
 // life/daily — live weather (Open-Meteo via the server). Outfit and alarms live in
 // life/outfit.js and life/alarms.js.
-import { toolPath } from "../app/sections.js";
+import { toolPath } from "../ui/shell/sections.js";
 import { h, store, fromKey, dateLabel } from "../core.js";
 import { toolPage, card, list, row, stats, stat } from "../ui/kit.js";
 import { api } from "../application/remote.js";

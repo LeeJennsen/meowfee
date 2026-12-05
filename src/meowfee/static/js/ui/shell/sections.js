@@ -1,4 +1,4 @@
-// app/sections — which main section each tool lives in, and where old addresses go.
+// ui/shell/sections — which main section each tool lives in, and where old addresses go.
 // Pure (no DOM), so tests/js can run it.
 //
 // Main tabs: Today · Together · Finance · Life · Play.
@@ -36,6 +36,12 @@ const TOP = { home: "today", chat: "together", friends: "together", rooms: "toge
   wellbeing: "life", plans: "life", tools: "today", settings: "today", updates: "today", faq: "today", feedback: "today" };
 export const topOf = (routeKey) => { const k = String(routeKey || "today").split("/")[0]; return TOP[k] || k; };
 
+/** Pages of the profile menu (behind your avatar): they belong to no tab, so none lights up. */
+export const MENU_PAGES = new Set(["settings", "tools", "updates", "faq", "feedback"]);
+/** The tab (or rail link) a route lights up: "life" for #/life/water, "tools" (the rail's own
+ *  link) for #/tools, nothing for Settings / Updates / Help / Feedback. */
+export const tabOf = (routeKey) => { const k = String(routeKey || "today").split("/")[0]; return MENU_PAGES.has(k) ? k : topOf(k); };
+
 /** Where an old address goes now, or null when it's current. */
 export function redirectOf(hash) {
   const h = String(hash || "");
@@ -63,4 +69,4 @@ function mergedRedirect(h) {
 
 // Sidebar groups saved before the new layout ("life", "pet") → their new sections: one
 // version, kept with the settings migrations.
-export { migrateOpenGroups } from "../application/settings/migratePrefs.js";
+export { migrateOpenGroups } from "../../application/settings/migratePrefs.js";

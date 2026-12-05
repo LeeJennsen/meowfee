@@ -39,7 +39,8 @@
   /* ── space (4px grid) ── */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
   --gutter: 16px;
-  --tap: 48px;                        /* smallest tap target */
+  --tap: 48px;                        /* a comfortable tap target */
+  --tap-min: 44px;                    /* the smallest any control may be under a finger */
 
   /* ── shape ── */
   --radius-card: 16px; --radius-ctl: 12px; --radius-pill: 999px; --radius-sheet: 20px;
@@ -47,7 +48,20 @@
 
   /* ── depth: flat, except what floats ── */
   --shadow-float: 0 8px 24px rgba(38, 34, 30, 0.08);
-  --z-base: 1; --z-sticky: 20; --z-nav: 40; --z-ambient: 45; --z-overlay: 60; --z-sheet: 70; --z-popover: 80; --z-toast: 90; --z-lock: 100;
+  /* ── layers: the one z-index ladder. Nothing uses a raw z-index; each layer is one of these.
+     Page level (stacks against the whole screen):
+       base 1 · sticky header 20 · bottom nav / rail 30 · fab 35
+       holiday ambient + the wandering pet 40 (pointer-events: none on everything it draws but the pet)
+       full-screen pages that cover the bars but stay under sheets (map navigation, reader, players) 45
+       sheet backdrop 50 · sheet 60 · modal (call, photo viewer, camera, editor) 70
+       toast + celebrations 80 (pointer-events: none) · lock screen 100
+     Local (inside a component; only order matters there): below -1, flat 0, base 1 + n,
+       map overlays 500 (inside a map: above Leaflet's panes 400, under its controls 1000),
+       scene 800 (inside an isolated scene, e.g. the pet room: above its furniture). */
+  --z-below: -1; --z-flat: 0; --z-base: 1;
+  --z-sticky-header: 20; --z-bottom-nav: 30; --z-fab: 35; --z-holiday-ambient: 40; --z-fullscreen: 45;
+  --z-sheet-backdrop: 50; --z-sheet: 60; --z-modal: 70; --z-toast: 80; --z-lock-screen: 100;
+  --z-map-overlay: 500; --z-scene: 800;
 
   /* ── motion ── */
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);

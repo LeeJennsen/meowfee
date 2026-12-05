@@ -8,6 +8,7 @@ import { startTimer } from "./clock.js";
 import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 import { api } from "../application/remote.js";
 import { devicePrefs } from "../application/prefs.js";
+import { navigate } from "../ui/shell/history.js";
 
 const SECTIONS = [
   { key: "learn", label: "Learn", icon: "school", cat: "mind" },
@@ -240,7 +241,7 @@ function focusPage(state, draw) {
   const go = (min, label, count) => {
     startTimer(min * 60000, label);
     if (count) { s[today] = n + 1; try { devicePrefs.setItem(SESS, JSON.stringify(s)); } catch {} }
-    toast(`${label}: ${min} minutes. It rings when time's up.`); location.hash = "#/life/calendar/alarms/timer";
+    toast(`${label}: ${min} minutes. It rings when time's up.`); navigate("#/life/calendar/alarms/timer");
   };
   return h("div.stack",
     card({ title: "Focus timer", icon: "focus", cls: "center" },

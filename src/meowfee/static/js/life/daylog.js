@@ -7,7 +7,7 @@ import { MOODS } from "../data.js";
 import { FACTORS } from "./moods.js";
 import { GLASS, mlOf, waterGoal } from "./water.js";
 import { trackState } from "./period.js";
-import { toolPath } from "../app/sections.js";
+import { toolPath } from "../ui/shell/sections.js";
 import { loadItems } from "../ui/items.js";
 import { api, post } from "../application/remote.js";
 

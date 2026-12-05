@@ -10,6 +10,7 @@ import { GOOD_HABITS, BAD_HABITS } from "./suggest.js";
 import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 import { habitStreak as streakOn, bestRun as bestRunOn, completion as completionOn, isDue, mondayOf } from "../application/life/model.js";
 import { services } from "../application/services.js";
+import { back } from "../ui/shell/history.js";
 
 // Today (tick off, week at a glance) · Ideas (one tap to start one). A habit opens at #/life/habits/<id>.
 const SECTIONS = [
@@ -96,8 +97,8 @@ function detail(hb, state, draw, toggle, doneOf) {
     hb.together !== false && store.partner ? h("p.muted.center", `${(store.partner?.display_name ?? "your partner")}: ${habitStreak(hb, theirs).n} ${habitStreak(hb, theirs).unit}s · ${Math.round(completion(hb, theirs) * 100)}% in 30 days`) : null,
     disclosure("More for this habit", { icon: "more" },
       h("div.row", { style: { gap: "6px" } },
-        h("button.btn.ghost.grow", { onclick: async () => { await saveItem("habit", hb.id, { paused: true }).catch(fail); toast("Paused"); history.back(); } }, "Pause"),
-        h("button.btn.line.grow", { onclick: async () => { if (await confirmBox(`Delete “${hb.name}” and its history?`, { danger: true, ok: "Delete" })) { await removeItem("habit", hb.id).catch(fail); history.back(); } } }, "Delete"))));
+        h("button.btn.ghost.grow", { onclick: async () => { await saveItem("habit", hb.id, { paused: true }).catch(fail); toast("Paused"); back(); } }, "Pause"),
+        h("button.btn.line.grow", { onclick: async () => { if (await confirmBox(`Delete “${hb.name}” and its history?`, { danger: true, ok: "Delete" })) { await removeItem("habit", hb.id).catch(fail); back(); } } }, "Delete"))));
 }
 
 function habitForm(hb = {}) {

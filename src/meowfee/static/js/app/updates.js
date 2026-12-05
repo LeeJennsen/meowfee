@@ -7,6 +7,7 @@ import { services } from "../application/services.js";
 import { segmented, empty, button } from "../ui/kit.js";
 import { api, del, patch, post } from "../application/remote.js";
 import { devicePrefs } from "../application/prefs.js";
+import { navigate } from "../ui/shell/history.js";
 
 const SEEN = "meowfee.updates.seen";
 export const KIND = { feature: ["✨", "New"], update: ["🔧", "Improved"], fix: ["🐞", "Fixed"], plan: ["🗺️", "Coming"], notice: ["📣", "Notice"] };
@@ -29,7 +30,7 @@ export async function initAnnouncements() {
   if (first) { markSeen(); return; }   // a new device: don't toast the whole history
   paintBadge();
   const fresh = items.filter((x) => x.at > seenAt() && x.kind !== "plan").sort((a, b) => b.at - a.at)[0];
-  if (fresh && !location.hash.startsWith("#/updates")) setTimeout(() => toast(`${KIND[fresh.kind]?.[0] || "✨"} ${fresh.title}`, { ms: 7000, action: { label: "See what's new", fn: () => { location.hash = "#/updates"; } } }), 2500);
+  if (fresh && !location.hash.startsWith("#/updates")) setTimeout(() => toast(`${KIND[fresh.kind]?.[0] || "✨"} ${fresh.title}`, { ms: 7000, action: { label: "See what's new", fn: () => { navigate("#/updates"); } } }), 2500);
 }
 
 export const updatesRoutes = { updates: { title: () => "Updates", render: renderUpdates } };
