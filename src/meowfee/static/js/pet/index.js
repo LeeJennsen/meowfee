@@ -6,7 +6,7 @@
 //   #/pet/style   animal, look, name, accessory and outfit
 //   #/pet/visit   your partner's pet and room (couples)
 //   #/pet/games   play with your pet, and every Meowfee game
-import { upgrade3D } from "../fx/pet3d.js";
+import { upgrade3D, keep3D } from "../fx/pet3d.js";
 import { fxGet, fxSet } from "../fx/state.js";
 import { h, fill, store, bus, toast, sheet, confirmBox } from "../core.js";
 import { petSVG, SPECIES, ACCESSORIES, OUTFITS, speciesOf, coatOf, firstCoat, validCoat, CUSTOM_RE } from "../fx/pets.js";
@@ -41,11 +41,23 @@ function bondBar(s) {
   const span = Math.max(1, (s.next_xp || 1) - (s.level_xp || 0)), p = Math.min(1, Math.max(0, ((s.xp || 0) - (s.level_xp || 0)) / span));
   return h("div.pet-bond", { title: `${s.xp} XP` }, h("small", `Bond level ${s.level}`), h("div.pet-bond-bar", { role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(p * 100), "aria-label": "Bond" }, h("i", { style: { width: `${p * 100}%` } })));
 }
-function sprite(looks, cls = "") { const el = h(`div.pet-sprite${cls}`, { "aria-hidden": "true" }); el.innerHTML = petSVG(looks.species, looks.coat, looks.acc, looks.outfit); upgrade3D(el, looks); return el; }
+/** A pet element (the drawing, with a 3D pet on top when WebGL is on). With a key it is kept
+ *  across redraws: the same element and canvas come back with the new class and looks, so the
+ *  pet never drops to its drawing and back when a page rebuilds itself. */
+function livePet(sel, looks, key = null, opts = {}) {
+  const make = () => { const el = h(sel, { "aria-hidden": "true" }); el.innerHTML = petSVG(looks.species, looks.coat, looks.acc, looks.outfit); el._looks = JSON.stringify(looks); upgrade3D(el, looks, opts); return el; };
+  if (!key) return make();
+  return keep3D(key, make, (el) => {
+    el.className = sel.split(".").slice(1).join(" ");
+    const lk = JSON.stringify(looks);
+    if (el._looks !== lk) { el._looks = lk; el.querySelector(":scope > svg")?.remove(); el.insertAdjacentHTML("afterbegin", petSVG(looks.species, looks.coat, looks.acc, looks.outfit)); el._p3.setLooks(looks); }
+  });
+}
+const sprite = (looks, cls = "", key = null) => livePet(`div.pet-sprite${cls}`, looks, key);
 function head(s) {
   const looks = looksOf(store.me);
   return h("div.pet-head",
-    sprite(looks, `.${moodOf(needsNow(s))}${asleepNow(s) ? ".sleep" : ".sit"}`),
+    sprite(looks, `.${moodOf(needsNow(s))}${asleepNow(s) ? ".sleep" : ".sit"}`, "head"),
     h("div.grow", h("h2", looks.name), h("p.pet-feel", feeling(s, looks.name)), bondBar(s)),
     coinsPill(s));
 }
@@ -405,8 +417,8 @@ async function renderStyle(view) {
   const label = (k) => (k === "species" ? speciesOf(st.species).name : k === "acc" ? ACCESSORIES[st.acc] : OUTFITS[st.outfit]);
   function draw() {
     view.querySelector(".pet-head-slot").replaceChildren(head(s));
-    const preview = h("div.pet-preview"); preview.innerHTML = petSVG(st.species, st.coat, st.acc, st.outfit);
-    upgrade3D(preview, { species: st.species, coat: st.coat, acc: st.acc, outfit: st.outfit }, { spin: true });   // drag to turn it round
+    // drag to turn it round; the same 3D pet changes clothes in place as you pick
+    const preview = livePet("div.pet-preview", { species: st.species, coat: st.coat, acc: st.acc, outfit: st.outfit }, "style-preview", { spin: true });
     name.placeholder = coatOf(st.species, st.coat).name; name.value = st.name;
     const chips = (opts, get, set) => h("div.chips", opts.map(([k, l, isLocked]) => h("button.chip" + (get() === k ? ".on" : "") + (isLocked ? ".locked" : ""), { type: "button", "aria-pressed": String(get() === k), onclick: () => { set(k); draw(); } }, l)));
     const coatChip = ([k, c]) => { const b = h("button.coat-chip" + (st.coat === k ? ".on" : ""), { type: "button", title: c.name, "aria-label": c.name, onclick: () => { st.coat = k; draw(); } }); b.innerHTML = petSVG(st.species, k, "none", "none") + `<small>${c.name.replace(/[<>&]/g, "")}</small>`; return b; };
@@ -598,7 +610,7 @@ export function petCard() {
     if (!s) return;
     const n = needsNow(s), l = looks(), k = lowest(n), asleep = asleepNow(s);
     const q = asleep ? ["cuddle", "💗", "Tuck in", () => act("pet")] : (k && n[k] < 70 && QUICK[k]) || QUICK.love;
-    const spr = sprite(l, `.${moodOf(n)}${asleep ? ".sleep" : ".sit"}`);
+    const spr = sprite(l, `.${moodOf(n)}${asleep ? ".sleep" : ".sit"}`, "card");
     box.replaceChildren(
       h("a.pet-home-go", { href: "#/pet", "aria-label": `Open ${l.name}'s room` }, spr),
       h("div.grow",

@@ -49,11 +49,19 @@ class Actor {
   }
   draw() {
     const l = this.looks;
+    this.el.dataset.species = l.species;
+    // A live 3D pet just changes its looks in place: the canvas stays, so nothing flashes.
+    if (this.p3?.alive?.()) {
+      this.el.querySelector(":scope > svg")?.remove();
+      this.el.querySelector(".rpet-name").textContent = l.name;
+      this.el.insertAdjacentHTML("afterbegin", petSVG(l.species, l.coat, l.acc, l.outfit));
+      this.p3.setLooks(l);
+      return;
+    }
     this.p3?.destroy();
     this.el.innerHTML = petSVG(l.species, l.coat, l.acc, l.outfit);
     this.el.append(h("span.rpet-name.no-i18n", l.name));
-    this.p3 = upgrade3D(this.el, l);   // the 3D pet, once it's ready (the drawing until then)
-    this.el.dataset.species = l.species;
+    this.p3 = upgrade3D(this.el, l);   // the 3D pet, once it's ready (the drawing, hidden, until then)
   }
   setLooks(l) { if (JSON.stringify(l) !== JSON.stringify(this.looks)) { this.looks = l; this.draw(); this.set(this.state); } }
   place() {
