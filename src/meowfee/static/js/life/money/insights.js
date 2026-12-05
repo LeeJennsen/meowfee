@@ -11,10 +11,15 @@ import { monthSwitch } from "../../ui/kit.js";
 import { convert, fx, txInView, monthKey } from "./shared.js";
 import { amountsHidden } from "./command.js";
 import { showCategory } from "./ledger.js";
+import { pill } from "../../ui/primitives/pills.js";
 
 export async function insights(m, state, draw, ctx) {
   state.im ||= monthKey();
-  const visible = new Set(m.expense.filter((x) => txInView(m, x)).map((x) => x.id));
+  // The wallet chosen on Overview narrows Insights too (a removable pill says so).
+  const w = state.wallet ?? null;
+  const inWallet = (x) => w == null || x.account === w || x.to_account === w;
+  const visible = new Set(m.expense.filter((x) => txInView(m, x) && inWallet(x)).map((x) => x.id));
+  const walletName = w == null ? null : m.account.find((a) => a.id === w)?.name || "Wallet";
   const i = await services.finance.getFinancialInsights({
     currency: fx.base, today: dayKey(), month: state.im, convert, masked: amountsHidden(),
     include: (t) => visible.has(t.id),
@@ -25,6 +30,7 @@ export async function insights(m, state, draw, ctx) {
     h("span.bar.ins-bar.t-" + tone, h("i", { style: { width: `${Math.round(width * 100)}%` } })));
   return h("div.insights",
     monthSwitch(state.im, (k) => { state.im = k; draw(); }, { future: false }),
+    walletName ? h("div.pills.filter-pills", pill(walletName, { onRemove: () => { state.wallet = null; draw(); } }), h("small.muted", "Only this wallet")) : null,
     h("section.card.ins-cash",
       h("div.row.between", h("h3", "Cash flow"), i.rate ? h("span.mpill.ins-rate." + i.rateTone, `Saved ${i.rate}`) : null),
       bar("Money in", i.in, i.inWidth, "in"),

@@ -27,6 +27,7 @@ function query(m, filters) {
     currency: fx.base, today: dayKey(), masked: amountsHidden(), filters, convert,
     include: (t) => visible.has(t.id) || String(t.id).startsWith("tmp:"),
     walletName: (id) => (id == null ? null : names.get(id) || null),
+    potName: (id) => (m.goal || []).find((g) => g.id === id)?.title || null,
     categoryIcon: (name) => CATEGORY_ICON[name] || (cats.find((c) => c.name === name) ? "" : "more"),
   };
 }
@@ -53,6 +54,10 @@ export async function ledgerList(m, { wallet = null, recentDays = 3, onChange } 
 
 export async function ledger(m, state, draw, ctx) {
   const f = (state.lf ||= { text: "", type: "", wallet: null, category: "", month: monthKey() });
+  // One wallet focus for all of Finance: the wallet chosen on Overview (or here, or in
+  // Insights) filters each of them until it's removed.
+  f.wallet = state.wallet ?? null;
+  const setWallet = (v) => { f.wallet = state.wallet = v ?? null; draw(); };
   ctx.setAction?.({ label: "Add", onclick: () => transactionSheet(m, { onDone: draw }) });
   const search = h("input.tool-search", { type: "search", placeholder: "Search notes, categories, tags", value: f.text, "aria-label": "Search transactions" });
   let t = 0;
@@ -62,7 +67,7 @@ export async function ledger(m, state, draw, ctx) {
   const wallets = m.account.filter((a) => !a.archived && inView(a) && !["investment", "retirement", "property"].includes(a.type));
   const active = [
     f.category ? pill(f.category, { onRemove: () => { f.category = ""; draw(); } }) : null,
-    f.wallet != null ? pill(wallets.find((a) => a.id === f.wallet)?.name || "Wallet", { onRemove: () => { f.wallet = null; draw(); } }) : null,
+    f.wallet != null ? pill(wallets.find((a) => a.id === f.wallet)?.name || "Wallet", { onRemove: () => setWallet(null) }) : null,
     f.month ? null : pill("All time", { onRemove: () => { f.month = monthKey(); draw(); } }),
   ].filter(Boolean);
   async function refill() {
@@ -71,7 +76,7 @@ export async function ledger(m, state, draw, ctx) {
     box.replaceChildren(l.groups.length
       ? incremental(l.groups, (g) => dayEl(m, g, draw), { first: 12, step: 12 })
       : emptyState({ icon: "receipt", title: "No transactions match", text: "Try another filter or month.",
-        action: active.length || f.text || f.type ? { label: "Clear filters", onclick: () => { Object.assign(f, { text: "", type: "", wallet: null, category: "", month: monthKey() }); draw(); } } : null }));
+        action: active.length || f.text || f.type ? { label: "Clear filters", onclick: () => { Object.assign(f, { text: "", type: "", wallet: null, category: "", month: monthKey() }); state.wallet = null; draw(); } } : null }));
   }
   refill();
   return h("div.ledger-page",
@@ -79,8 +84,8 @@ export async function ledger(m, state, draw, ctx) {
     h("div.ledger-search", search,
       h("button.icon-btn", { type: "button", title: "Import a statement", "aria-label": "Import a bank or e-wallet statement", onclick: () => importSheet(m, f.wallet) }, icon("download")),
       h("button.icon-btn", { type: "button", title: "Add from a bank alert", "aria-label": "Add from a bank SMS, notification or email", onclick: () => pasteAlertSheet(m) }, icon("sparkle"))),
-    segmented([["", "All"], ["expense", "Spending"], ["income", "Income"], ["transfer", "Transfers"]], f.type, (v) => { f.type = v; refill(); }, { label: "Kind of transaction", small: true }),
-    pills([[null, "Every wallet"], ...wallets.map((a) => [a.id, a.name])], { value: f.wallet, label: "Wallet", onPick: (v) => { f.wallet = v; draw(); } }),
+    segmented([["", "All"], ["expense", "Spending"], ["income", "Income"], ["transfer", "Transfers"], ["pots", "Pots"]], f.type, (v) => { f.type = v; refill(); }, { label: "Kind of transaction", small: true }),
+    pills([[null, "Every wallet"], ...wallets.map((a) => [a.id, a.name])], { value: f.wallet, label: "Wallet", onPick: (v) => setWallet(v) }),
     active.length ? h("div.pills.ledger-active", active, h("button.btn.small.ghost", { type: "button", onclick: () => { Object.assign(f, { wallet: null, category: "", month: monthKey() }); draw(); } }, "Reset")) : null,
     h("div.row.between", summary, f.month ? h("button.btn.small.ghost", { type: "button", onclick: () => { f.month = null; draw(); } }, "All time") : null),
     box);
@@ -88,6 +93,6 @@ export async function ledger(m, state, draw, ctx) {
 
 /** Open Activity filtered to one category (from Insights). */
 export function showCategory(state, category, month) {
-  state.lf = { text: "", type: "expense", wallet: null, category, month };
+  state.lf = { text: "", type: "expense", wallet: state.wallet ?? null, category, month };
 }
 

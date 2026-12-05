@@ -18,10 +18,13 @@ export function makeGetLedger({ transactions }) {
    *   include?: (t: Object) => boolean, walletName?: (id: any) => string|null, categoryIcon?: (name: string, type: string) => string,
    *   convert: (amount: number, from: string, to: string) => number, masked?: boolean }} q
    */
-  return async function getLedger({ currency, today, filters = {}, include = () => true, walletName = () => null, categoryIcon = () => "more", convert, masked = false }) {
+  return async function getLedger({ currency, today, filters = {}, include = () => true, walletName = () => null, potName = () => null, categoryIcon = () => "more", convert, masked = false }) {
     const all = (await transactions.list()).filter(include);
     const range = filters.month ? monthRange(`${filters.month}-01`) : null;
-    const list = filterTransactions(all, { text: filters.text, wallet: filters.wallet ?? undefined, category: filters.category || undefined, type: filters.type || undefined, range: range || undefined })
+    // "pots": money moved into (or out of) a savings pot, so it never looks missing.
+    const pots = filters.type === "pots";
+    const isPot = (t) => t.extra?.goal != null;
+    const list = filterTransactions(pots ? all.filter(isPot) : all, { text: filters.text, wallet: filters.wallet ?? undefined, category: filters.category || undefined, type: pots ? undefined : filters.type || undefined, range: range || undefined })
       .sort((a, b) => b.date.localeCompare(a.date));
     const toBase = inBase(convert, currency);
     const based = list.map((t) => ({ ...t, amount: toBase(t.amount), own: t.amount }));
@@ -30,10 +33,11 @@ export function makeGetLedger({ transactions }) {
       day: g.day, label: g.label,
       net: g.net.cents ? f(g.net, { sign: "always" }) : "", netTone: g.net.cents > 0 ? "in" : g.net.cents < 0 ? "out" : "",
       rows: g.items.map((t) => {
-        const where = t.type === "transfer" ? `${walletName(t.wallet) || "Outside Meowfee"} → ${walletName(t.toWallet) || "Outside Meowfee"}` : walletName(t.wallet);
+        const pot = isPot(t) ? potName(t.extra.goal) || "Savings pot" : null;
+        const where = t.type === "transfer" ? `${walletName(t.wallet) || "Outside Meowfee"} → ${walletName(t.toWallet) || pot || "Outside Meowfee"}` : walletName(t.wallet);
         return {
           id: t.id, pending: t.pending, type: t.type, category: t.category,
-          title: t.title || t.category || (t.type === "transfer" ? "Transfer" : "Spending"),
+          title: t.title || t.category || (pot ? `Into ${pot}` : t.type === "transfer" ? "Transfer" : "Spending"),
           sub: [where, t.type === "transfer" ? null : t.category, ...(t.tags || []).map((x) => "#" + x)].filter(Boolean).join(" · "),
           icon: t.type === "transfer" ? "swap" : categoryIcon(t.category, t.type),
           amount: f(t.type === "transfer" ? t.own : signed({ ...t, amount: t.own }), { sign: t.type === "transfer" ? "never" : "always" }),

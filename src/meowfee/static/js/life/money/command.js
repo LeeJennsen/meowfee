@@ -7,7 +7,8 @@
 //   · safe to spend today and the month's budget pulse
 //   · bills in the next 7 days, each with Mark paid
 //   · the latest transactions (of the chosen wallet)
-import { h, store, toast, fail, dayKey } from "../../core.js";
+import { h, store, dayKey } from "../../core.js";
+import { markPaid } from "./bills.js";
 import { services } from "../../application/services.js";
 import { devicePrefs } from "../../application/prefs.js";
 import { WALLET_TYPES } from "../../application/finance/model.js";
@@ -82,8 +83,8 @@ export async function commandCenter(m, state, draw, ctx) {
       h("span.cmd-bill-t", b.title), h("small", b.when), h("b", { "data-sensitive": "" }, b.amount),
       h("button.btn.small.ghost", { type: "button", onclick: async (e) => {
         e.currentTarget.disabled = true;
-        try { await services.finance.settleRecurringBill(b.id); toast(`${b.title}: paid, and moved to its next date`); draw(); }
-        catch (err) { fail(err); e.currentTarget.disabled = false; }
+        const btn = e.currentTarget;
+        if (!(await markPaid({ id: b.id, title: b.title, type: "expense" }, { onDone: draw }))) btn.disabled = false;
       } }, "Mark paid"))))) : null;
   const recent = await ledgerList(m, { wallet: state.wallet ?? null, recentDays: 3, onChange: draw });
   return h("div.cmd",

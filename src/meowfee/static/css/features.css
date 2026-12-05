@@ -4098,3 +4098,13 @@ html.app-hidden [data-sensitive] { filter: blur(9px); }
 .brief-i { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--bg-subtle); color: var(--ink-secondary); font-size: 18px; line-height: 0; }
 .brief-row .grow { flex: 1 1 auto; }
 .brief-row:hover { background: transparent; } .brief-row:hover .grow { color: var(--accent-brand); }
+/* The transaction sheet on a small phone (360 × 740): Add is always on screen (it rides at the
+   bottom of the sheet while the wallets and categories scroll under it), and the keypad is
+   shorter so the amount, keypad and wallets fit together. */
+.tx-sheet .tx-save { position: sticky; bottom: calc(var(--sp-2) + var(--safe-bottom)); z-index: calc(var(--z-base) + 1); margin-top: var(--sp-3); }
+.np-key.eq { min-height: var(--tap-min); }
+@media (max-height: 780px) {
+  .tx-sheet .np-key { min-height: var(--tap-min); font-size: 18px; }
+  .tx-sheet .np-grid { gap: 6px; }
+  .tx-sheet .np-display { min-height: 52px; }
+}

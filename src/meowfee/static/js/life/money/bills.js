@@ -1,7 +1,8 @@
 // life/money/bills — what repeats: bills and subscriptions on one side,
 // repeating income on the other, each grouped by whose it is (yours, your
 // partner's, shared) so a couple can see at a glance who carries what.
-import { h, store, money, fromKey, daysBetween, dateLabel, fail, toast } from "../../core.js";
+import { h, store, money, fromKey, daysBetween, dateLabel, fail } from "../../core.js";
+import { undoToast } from "../../ui/primitives/toast.js";
 import { services } from "../../application/services.js";
 import { mine } from "../common.js";
 import { catInfo, monthlyCost, pct, kpi, pill, fx, takeHomeBase, earnedByMe, toBase, hasRate, isBill } from "./shared.js";
@@ -43,12 +44,7 @@ export function bills(m, state, draw, ctx) {
 
   // The server records it for its date, runs its payday transfers and moves
   // it to the next date, once, even if both of you tap at the same moment.
-  const postNow = async (r) => {
-    try {
-      const { transfers: moved } = await services.finance.settleRecurringBill(r.id);
-      toast(r.type === "income" ? `Recorded ${r.title} as received${moved ? `, and ${moved} auto-transfer${moved > 1 ? "s" : ""} made` : ""}` : `Recorded ${r.title} as paid`);
-    } catch (e) { fail(e); }
-  };
+  const postNow = (r) => markPaid(r);
 
   const row = (r) => {
     const n = r.next ? daysBetween(new Date(), fromKey(r.next)) : null;
@@ -115,4 +111,21 @@ export function bills(m, state, draw, ctx) {
       klist(Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => krow({ emoji: catInfo(m, c).emoji, title: c, value: money(v), valueSub: pct(v / out) })))) : null,
 
     stopped.length ? disclosure(`Stopped (${stopped.length})`, { icon: "clock" }, klist(stopped.sort(soonest).map(row))) : null);
+}
+
+/**
+ * Mark a bill paid (or income received) now, with the 4-second Undo: the server records it
+ * and moves it to its next date; Undo removes what it posted and makes it due again.
+ * Used by Overview's upcoming bills, Bills & income and Today's briefing.
+ */
+export async function markPaid(r, { onDone } = {}) {
+  try {
+    const { transfers: moved, undo } = await services.finance.settleRecurringBill(r.id);
+    onDone?.();
+    const text = r.type === "income"
+      ? `Recorded ${r.title} as received${moved ? `, and ${moved} auto-transfer${moved > 1 ? "s" : ""} made` : ""}`
+      : `${r.title}: paid, and moved to its next date`;
+    if (await undoToast(text)) { try { await undo(); onDone?.(); } catch (e) { fail(e); } }
+    return true;
+  } catch (e) { fail(e); return false; }
 }
