@@ -183,6 +183,8 @@ const SOUNDS = {
 };
 /** play("send" | "receive" | "success" | "error" | "tap" | "open" | "pet" | "treat" | "cat:meow" …) */
 export function play(name) {
+  // the moments worth celebrating (saved, sent): the holiday theme joins in (app/seasons)
+  if (name === "success" || name === "send") dispatchEvent(new CustomEvent("meowfee:action", { detail: name }));
   if (inCall || !soundPrefs().effects || document.visibilityState !== "visible") return;
   const k = soundPrefs().custom_fx?.[name];   // your own sound for this moment
   if (k && isCustom(k)) { audio(); playCustomOnce(k); return; }
