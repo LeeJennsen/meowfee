@@ -2,9 +2,22 @@
 // four tabs (Overview · Transactions · Budget · Accounts) and More, a grouped
 // list of every other section, one tap away. Each section has its own URL
 // (#/finance/<key>), so Back and links from Home and search keep working.
-import { h, api, post, loadItems, bus, store, dayKey, saveItem, scope, pageScope, lazy } from "../../core.js";
+import { bus, store, dayKey, scope, pageScope, lazy } from "../../core.js";
 import { mine } from "../common.js";
-import { loadMoney, mySalary, payroll, monthKey, monthLabel, missingRates, view, loadFx, loadQuotes, livePrice, canEdit, cfgOf } from "./shared.js";
+import {
+  loadMoney,
+  mySalary,
+  payroll,
+  monthKey,
+  monthLabel,
+  missingRates,
+  view,
+  loadFx,
+  loadQuotes,
+  livePrice,
+  canEdit,
+  cfgOf,
+} from "./shared.js";
 import { toolPage, sectionKey, setToolBase, go as kitGo, keep, banner, segmented, fab } from "../../ui/kit.js";
 import { cashflow } from "./forecast.js";
 import { moneyDate, moneyDateDue } from "./moneydate.js";
@@ -14,6 +27,9 @@ import { plan } from "./plan.js";
 import { investments } from "./invest.js";
 import { debts } from "./debts.js";
 import { settingsSheet } from "./forms.js";
+import { loadItems, saveItem } from "../../ui/items.js";
+import { api, post } from "../../application/remote.js";
+import { devicePrefs } from "../../application/prefs.js";
 // Sections whose code loads the first time they're opened. Overview and Activity (the usual
 // first views) and what they use (forecast, plan, debts, investments) load with Money.
 let liveBoard = null;   // the market board's module, once opened (to stop its refresh)
@@ -135,7 +151,7 @@ const VIEW_KEY = "meowfee.money.view";
 function viewSwitch(state, draw) {
   const p = store.partner?.display_name || "Partner";
   const opts = [["all", "Everything", "users"], ["me", "Mine", "user"], ["ours", "Ours", "heart"], ["partner", `${p}'s`, "user"]];
-  return segmented(opts, state.scope, (k) => { state.scope = k; try { localStorage.setItem(VIEW_KEY, k); } catch {} draw(); }, { label: "Whose money", small: true });
+  return segmented(opts, state.scope, (k) => { state.scope = k; try { devicePrefs.setItem(VIEW_KEY, k); } catch {} draw(); }, { label: "Whose money", small: true });
 }
 
 export async function money(params, state, draw) {
@@ -144,7 +160,7 @@ export async function money(params, state, draw) {
   const m = await loadMoney();
   const key = params?.[0] === "more" ? "more" : sectionKey(params, SECTIONS);
   state.month ||= monthKey();
-  if (!state.scope) { try { state.scope = localStorage.getItem(VIEW_KEY) || "all"; } catch { state.scope = "all"; } }
+  if (!state.scope) { try { state.scope = devicePrefs.getItem(VIEW_KEY) || "all"; } catch { state.scope = "all"; } }
   view.scope = state.scope;
   settingsOpen = () => settingsSheet(m);
   let action = null;

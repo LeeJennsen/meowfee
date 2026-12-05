@@ -2,162 +2,39 @@
 // for the next 60 days from paydays (early, late or waiting to be confirmed),
 // bills and auto-transfers; "safe to spend" per day until the next payday;
 // and "can I afford this?". One engine, used by Overview and Cash flow.
-import { h, store, money, sheet, fromKey, dayKey, dateLabel, daysBetween } from "../../core.js";
-import { mine } from "../common.js";
-import { accountBalance, curOf, toBase, convert, fx, isLiquid, isLiability, inView, view, earnedByMe, setAsideAmount, paydayOf, txDay, amt, isSpend, cfgOf, kpi, debtOwed, ACCOUNT_TYPES, accountIcon, monthStats, monthKey, shareFor, isBill } from "./shared.js";
+import { h, store, money, sheet, fromKey, dayKey, dateLabel } from "../../core.js";
+
+import {
+  accountBalance,
+  curOf,
+  toBase,
+  convert,
+  fx,
+  isLiquid,
+  isLiability,
+  inView,
+  view,
+  amt,
+  kpi,
+  accountIcon,
+  engine,
+  financeContext,
+} from "./shared.js";
 import { card, kicon, glyph, button, empty } from "../../ui/kit.js";
-import { addPeriod } from "../../domain/finance/recurring.js";
+import { makeForecast } from "../../application/finance/model.js";
 import { services } from "../../application/services.js";
 
-export const HORIZON = 60;
-// The next date in a schedule, keeping the day of the month (31st -> 30th -> 31st).
-const step = (key, every, anchor) => addPeriod(key, every, anchor);
-// Dates a repeating item happens on from today to `end`. Anything already due
-// (waiting to be confirmed, delayed, or about to post) is expected today, or
-// on the day it was delayed to.
-function occurrences(r, today, end) {
-  if (!r.next || r.active === false) return [];
-  const anchor = Number(r.anchor_day) || fromKey(r.next).getDate();
-  const out = [];
-  let k = r.next, guard = 0;
-  const hold = r.hold_until && r.hold_until > today ? r.hold_until : null;
-  while (k <= end && guard++ < 120) {
-    if (r.until && k > r.until) break;
-    let when = k < today ? today : k;
-    if (hold && out.length === 0) when = hold > when ? hold : when;
-    if (when <= end) out.push(when);
-    k = step(k, r.every || "monthly", anchor);
-  }
-  return out;
-}
+// The arithmetic is in domain/finance/forecast.js.
+const forecast = makeForecast(engine, financeContext);
+export const { HORIZON, events, projections, lowBalanceWarnings, usualDaily } = forecast;
 
-// Every expected movement in the next `days` days, in each account's own currency.
-export function events(m, days = HORIZON) {
-  const today = dayKey(), end = dayKey(new Date(Date.now() + days * 864e5));
-  const visible = m.recurring.filter((r) => mine(r) || !r.private);
-  const out = [];
-  for (const r of visible) {
-    if (r.type === "transfer") {
-      const inc = r.after ? paydayOf(m, r) : null;
-      if (r.after && (!inc || inc.active === false)) continue;
-      const dates = r.after ? occurrences(inc, today, end).filter((d) => (!r.until || d <= r.until) && (!r.since || d >= r.since)) : occurrences(r, today, end);
-      const { amount, currency } = setAsideAmount(m, r);
-      if (r.active === false) continue;
-      for (const d of dates) out.push({ date: d, kind: "transfer", title: r.title, amount, currency, from: r.account, to: r.to_account, r });
-    } else {
-      for (const d of occurrences(r, today, end)) {
-        out.push({ date: d, kind: r.type === "income" ? "income" : "bill", title: r.title, amount: r.amount || 0, currency: r.currency || fx.base,
-          from: r.type === "income" ? null : r.account, to: r.type === "income" ? r.account : null, r, waiting: r.type === "income" && r.auto === false });
-      }
-    }
-  }
-  // Same day: money arrives before it goes out (salary first, then its set-asides).
-  const order = { income: 0, transfer: 1, bill: 2 };
-  return out.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind]);
-}
-
-// Each account's balance day by day (own currency), with its lowest point.
-export function projections(m, days = HORIZON) {
-  const evs = events(m, days), today = dayKey();
-  const accs = m.account.filter((a) => !a.archived && inView(a) && !isLiability(a) && isLiquid(a));
-  return accs.map((a) => {
-    const cur = curOf(a);
-    let bal = accountBalance(m, a);
-    const start = bal, pts = [[today, bal]];
-    const moves = [];
-    for (const e of evs) {
-      let delta = 0;
-      if (e.to === a.id) delta += convert(e.amount, e.currency, cur);
-      if (e.from === a.id) delta -= convert(e.amount, e.currency, cur);
-      if (!delta) continue;
-      bal += delta;
-      pts.push([e.date, bal]);
-      moves.push({ ...e, delta, after: bal });
-    }
-    const low = pts.reduce((lo, p) => (p[1] < lo[1] ? p : lo), pts[0]);
-    return { a, cur, start, end: bal, pts, moves, low: { date: low[0], balance: low[1] } };
-  });
-}
-
-// Worries worth flagging: an account going below zero (or below your buffer) before money comes in.
-export function lowBalanceWarnings(m, within = 21) {
-  const buffer = cfgOf(m).low_balance ?? 100, today = dayKey(), limit = dayKey(new Date(Date.now() + within * 864e5));
-  const out = [];
-  for (const p of projections(m)) {
-    const first = p.pts.find(([d, b]) => d <= limit && b < convert(buffer, fx.base, p.cur));
-    if (!first) continue;
-    const below0 = p.pts.find(([d, b]) => d <= limit && b < 0);
-    const hit = below0 || first;
-    const nextIn = p.moves.find((x) => x.delta > 0 && x.date > hit[0]);
-    out.push({ a: p.a, cur: p.cur, date: hit[0], balance: hit[1], negative: !!below0, today: hit[0] === today, payday: nextIn?.date || null, payTitle: nextIn?.title || "" });
-  }
-  return out;
-}
-
-// ── safe to spend ──────────────────────────────────────────────────────────
-// For a view (me / ours / partner / all): spendable money now, minus bills and
-// money set aside before the next payday, divided by the days left.
+// Safe to spend for a view: the domain gathers the inputs, the application layer picks the
+// pace (budget pace with a monthly budget, payday pace otherwise) and formats it.
 export function safeToSpend(m, scope = view.scope, extra = 0) {
-  const today = dayKey();
-  // Money set aside isn't spendable: accounts a goal counts, or that an auto-transfer fills.
-  const setAside = new Set([...m.goal.filter((g) => !g.done).flatMap((g) => g.accounts || []),
-    ...m.recurring.filter((r) => r.type === "transfer" && r.active !== false && r.to_account).map((r) => r.to_account)]);
-  const spendable = m.account.filter((a) => !a.archived && isLiquid(a) && !isLiability(a) && inView(a, scope) && !setAside.has(a.id));
-  const ids = new Set(spendable.map((a) => a.id));
-  const evs = events(m, 62);
-  // Next payday for the people in this view.
-  const incomeIn = (e) => e.kind === "income" && (scope === "all" || (scope === "ours" ? ids.has(e.to) : scope === "me" ? earnedByMe(e.r) : !earnedByMe(e.r)));
-  const pay = evs.find(incomeIn);
-  const endOfMonth = (() => { const d = new Date(); return dayKey(new Date(d.getFullYear(), d.getMonth() + 1, 0)); })();
-  const until = pay ? pay.date : endOfMonth;
-  const days = Math.max(1, daysBetween(fromKey(today), fromKey(until)) + (pay ? 0 : 1));
-  const balance = spendable.reduce((t, a) => t + toBase(accountBalance(m, a), curOf(a)), 0);
-  let committed = 0;
-  const lines = [];
-  for (const e of evs) {
-    if (e.date >= until) break;
-    let out = 0;
-    if (e.kind === "bill") {
-      const ownBill = e.from != null ? ids.has(e.from) : scope === "all" || (scope === "me" ? mine(e.r) : scope === "partner" ? !mine(e.r) : e.r.split === "shared");
-      if (ownBill) out = toBase(e.amount, e.currency) * (e.from == null && e.r.split === "shared" && (scope === "me" || scope === "partner") ? 0.5 : 1);
-    } else if (e.kind === "transfer" && ids.has(e.from) && !ids.has(e.to)) out = toBase(e.amount, e.currency);
-    else if (e.kind === "income" && ids.has(e.to) && e.date < until) out = -toBase(e.amount, e.currency); // other money arriving before payday
-    if (out) { committed += out; lines.push({ ...e, base: out }); }
-  }
-  // Card balances will be paid from this money: they're already spent.
-  const cards = m.account.filter((a) => !a.archived && a.type === "card" && inView(a, scope));
-  for (const a of cards) {
-    const owed = toBase(debtOwed(m, a), curOf(a));
-    if (owed > 0.005) { committed += owed; lines.push({ title: `${a.name} balance to pay`, date: today, base: owed, kind: "card" }); }
-  }
-  // Today's spending at its real cash cost, from these accounts and cards
-  // (the whole bill, even if half of it is your partner's to settle up).
-  const cashIds = new Set([...ids, ...cards.map((a) => a.id)]);
-  const spentToday = m.expense.filter((x) => isSpend(x) && txDay(x) === today && cashIds.has(x.account)).reduce((t, x) => t + amt(x), 0);
-  const buffer = cfgOf(m).safe_buffer || 0;
-  const free = balance - committed - buffer - extra;
-  const daily = free / days;
-  const dailyStart = (free + spentToday) / days;
-  // The pace to show: budget pace when there's a monthly budget, this payday pace otherwise
-  // (application/finance/getSafeToSpend.js does the maths, in whole sen/cents).
-  const budget = budgetInputs(m, scope, today);
-  const pace = services.finance.getSafeToSpend({ currency: fx.base, today, budget,
-    payday: { balance, committed, buffer, extra, spentToday, days } });
-  return { balance, committed, buffer, free, days, daily, dailyStart, spentToday, leftToday: dailyStart - spentToday, until, pay, lines, accounts: spendable, cards, pace, budget };
-}
-
-// Budget pace inputs: the month's category budgets, what's been spent in those categories,
-// and repeating bills in them still to come. null when no budget is set.
-function budgetInputs(m, scope, today) {
-  const cats = new Set(m.budget.map((b) => b.cat));
-  const total = m.budget.reduce((t, b) => t + (b.amount || 0), 0);
-  if (!(total > 0)) return null;
-  const st = monthStats(m, monthKey(), scope);
-  const spentToDate = [...cats].reduce((t, c) => t + (st.byCat[c] || 0), 0);
-  const spentToday = m.expense.filter((x) => isSpend(x) && txDay(x) === today && cats.has(x.cat || "Other")).reduce((t, x) => t + shareFor(x, scope), 0);
-  const bills = m.recurring.filter((r) => isBill(r) && r.active !== false && cats.has(r.cat || "Other") && inView(r, scope))
-    .map((r) => ({ type: "expense", amount: toBase(r.amount || 0, r.currency), every: r.every, next: r.next, until: r.until, active: true }));
-  return { total, spentToDate, spentToday, bills };
+  const s = forecast.safeToSpendInputs(m, scope, extra);
+  const pace = services.finance.getSafeToSpend({ currency: fx.base, today: dayKey(), budget: s.budget,
+    payday: { balance: s.balance, committed: s.committed, buffer: s.buffer, extra, spentToday: s.spentToday, days: s.days } });
+  return { ...s, pace };
 }
 
 // The card at the top of Overview.
@@ -212,18 +89,6 @@ function explainBudget(s) {
     h("p.muted", "With a monthly budget set, the pace follows your budget. Without one, it follows the money in your accounts until payday. Change budgets in Finance › Budget.")));
 }
 
-// What you usually spend a day on day-to-day things (last 60 days, at real
-// cash cost, leaving out bills that repeat and money moved between accounts).
-export function usualDaily(m, scope = view.scope) {
-  const since = dayKey(new Date(Date.now() - 60 * 864e5)), today = dayKey();
-  const accs = new Set(m.account.filter((a) => !a.archived && (isLiquid(a) || a.type === "card") && inView(a, scope)).map((a) => a.id));
-  const list = m.expense.filter((x) => isSpend(x) && !x.recurring && txDay(x) >= since && txDay(x) < today && accs.has(x.account));
-  if (!list.length) return null;
-  const first = list.reduce((d, x) => (txDay(x) < d ? txDay(x) : d), today);
-  const days = Math.max(14, daysBetween(fromKey(first), fromKey(today)));
-  return list.reduce((t, x) => t + amt(x), 0) / days;
-}
-
 export function affordSheet(m, scope = view.scope) {
   // Bank accounts and e-wallets first (the usual way to pay), cards after.
   const payFrom = m.account.filter((a) => !a.archived && inView(a, scope) && ((isLiquid(a) && !isLiability(a)) || a.type === "card"))
@@ -232,32 +97,13 @@ export function affordSheet(m, scope = view.scope) {
     const amt_ = h("input", { type: "number", min: 0, step: "any", inputmode: "decimal", placeholder: `Price (${fx.base})`, "aria-label": "Price" });
     const from = h("select", { "aria-label": "Pay from" }, payFrom.map((a) => h("option", { value: a.id }, a.name)));
     const out = h("div.afford-out");
-    const usual = usualDaily(m, scope);
     const check = () => {
       const v = Number(amt_.value) || 0;
       if (!v) return out.replaceChildren();
-      const before = safeToSpend(m, scope), after = safeToSpend(m, scope, v);
-      const per = Math.max(0, after.dailyStart), until = dateLabel(after.until);
-      // The account it's paid from: does it dip below zero before money comes in?
-      const acc = m.account.find((a) => a.id === Number(from.value));
-      let dip = null;
-      if (acc && acc.type !== "card") {
-        const pr = projections(m).find((p) => p.a.id === acc.id);
-        if (pr) {
-          const cost = convert(v, fx.base, pr.cur);
-          const lowest = pr.pts.filter(([d]) => d < after.until || !after.pay).reduce((lo, p) => (p[1] < lo[1] ? p : lo), pr.pts[0]);
-          if (lowest[1] - cost < 0) dip = { name: acc.name, date: lowest[0], bal: lowest[1] - cost, cur: pr.cur };
-        }
-      }
-      const verdict = after.free < 0 ? "no" : usual == null ? (per >= before.dailyStart * 0.6 ? "yes" : "maybe") : per >= usual ? "yes" : per >= usual * 0.6 ? "maybe" : "no-ish";
-      const head = { yes: "Yes", maybe: "Yes, if you spend less than usual", "no-ish": "Not really", no: "Not before payday" }[verdict];
-      out.replaceChildren(h("div.afford." + ({ yes: "yes", maybe: "maybe", "no-ish": "no", no: "no" }[verdict]),
-        h("b", head),
-        after.free < 0 ? h("p", `You'd be ${money(-after.free)} short of the bills, card balances and set-asides due by ${until}.`)
-          : h("p", `After it you'd have ${money(per)} a day until ${until} (now ${money(Math.max(0, before.dailyStart))}).`),
-        usual != null && after.free >= 0 ? h("p.muted", `You usually spend about ${money(usual)} a day on everyday things.${verdict === "maybe" ? ` You'd need to keep to ${money(per)}.` : verdict === "no-ish" ? ` That's well under it: wait for payday or use savings you've set aside.` : ""}`) : null,
-        dip ? h("p.warn-text", `${dip.name} would go down to ${money(dip.bal, dip.cur)} on ${dateLabel(dip.date)}${acc ? " (after its bills)" : ""}. Pay from another account or move money in first.`) : null,
-        acc?.type === "card" ? h("p.muted", "On the card it's counted now, because you'll pay the card from this money.") : null));
+      const acc = m.account.find((a) => a.id === Number(from.value)) || null;
+      const r = services.finance.canIAfford({ forecast, m, scope, price: v, currency: fx.base, today: dayKey(), account: acc, convert, dateLabel });
+      out.replaceChildren(h("div.afford." + r.tone, h("b", r.head), h("p", r.summary),
+        r.usual ? h("p.muted", r.usual) : null, r.dip ? h("p.warn-text", r.dip) : null, r.card ? h("p.muted", r.card) : null));
     };
     amt_.addEventListener("input", check); from.addEventListener("change", check);
     return h("div.stack", h("div.grid2", amt_, from), out,

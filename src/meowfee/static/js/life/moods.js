@@ -3,12 +3,13 @@
 // you; a 30-day trend; which factors come with better or worse days; how
 // mood relates to your sleep and exercise; and a gentle "check on them"
 // when your partner has had a couple of low days.
-import { h, store, loadItems, addItem, saveItem, dayKey, dateLabel, sheet, toast, fail } from "../core.js";
+import { h, store, dayKey, dateLabel, sheet, toast, fail } from "../core.js";
 import { MOODS } from "../data.js";
 import { sendNudge } from "../app.js";
 import { mine, itemDay } from "./common.js";
 import { daysBack, avg, round, lineChart, heatmap, correlation, addDays, trend, multiChips, monthOf } from "./kit.js";
 import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, monthSwitch, banner } from "../ui/kit.js";
+import { addItem, loadItems, saveItem } from "../ui/items.js";
 
 // Today (check in, trend) · Patterns (what goes with better days) · Calendar (months, notes). See ui/kit.js.
 const SECTIONS = [

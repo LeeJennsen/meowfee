@@ -1,11 +1,12 @@
 // life/notes — Notes: your diary entries, memos and voice memos in one list, by type
 // (text or voice) and by who sees them (private or shared). Each opens in its own tool
 // (#/plans/notes/diary, …/memos, …/voice); the items keep their kinds.
-import { h, store, loadItems, ago } from "../core.js";
+import { h, store, ago } from "../core.js";
 import { diaryForm, diaryView } from "./diary.js";
 import { memoForm } from "./memos.js";
 import { toolPath } from "../app/sections.js";
 import { us } from "../app/solo.js";
+import { loadItems } from "../ui/items.js";
 
 const TYPES = [["all", "All"], ["text", "Text"], ["checklist", "Checklist"], ["voice", "Voice"]];
 // A memo with "- [ ]" lines is a checklist (Memos draws them as checkboxes).

@@ -1,5 +1,5 @@
 // life/index
-import { h, clear, bus, store, loadItems, dayKey, fromKey, daysBetween, money, lazy } from "../core.js";
+import { h, clear, bus, store, dayKey, fromKey, daysBetween, money, lazy } from "../core.js";
 import { toolIcon, icon } from "../app/icons.js";
 import { themeSet, lookGet } from "../app/theme.js";
 import { calendar, startsOn } from "./calendar.js";
@@ -19,6 +19,8 @@ import { apps } from "./apps.js";
 import { us, single } from "../app/solo.js";
 import { toolPath, sectionOf, MERGED, HOST_OF, mergedKey } from "../app/sections.js";
 import { logPage, logHistory } from "./daylog.js";
+import { loadItems } from "../ui/items.js";
+import { devicePrefs } from "../application/prefs.js";
 
 // Tools whose code loads the first time they're opened (not at startup). The ones Today and the
 // daily log use (calendar, food, water, moods, period, news…) are imported above as usual.
@@ -186,13 +188,13 @@ export const toolsIn = (keys) => keys.map((k) => TOOLS.find((t) => t.key === k))
 const PIN_KEY = "meowfee.pins";
 // One-time: Finance left Life (it has its own section now), so drop it from Life pins.
 try {
-  const v = JSON.parse(localStorage.getItem(PIN_KEY));
-  if (Array.isArray(v) && v.includes("budget")) localStorage.setItem(PIN_KEY, JSON.stringify(v.filter((k) => k !== "budget")));
+  const v = JSON.parse(devicePrefs.getItem(PIN_KEY));
+  if (Array.isArray(v) && v.includes("budget")) devicePrefs.setItem(PIN_KEY, JSON.stringify(v.filter((k) => k !== "budget")));
 } catch {}
 export function pins() {
   // Finance has its own section now, so it's never a Life pin (pins also sync from other devices)
   // and a pinned tool that was merged (Diary, Photos…) shows as its new home (Notes, Memories…)
-  try { const v = JSON.parse(localStorage.getItem(PIN_KEY)); if (Array.isArray(v)) return [...new Set(v.filter((k) => k !== "budget").map(mergedKey))]; } catch {}
+  try { const v = JSON.parse(devicePrefs.getItem(PIN_KEY)); if (Array.isArray(v)) return [...new Set(v.filter((k) => k !== "budget").map(mergedKey))]; } catch {}
   return single() ? ["calendar", "lists", "habits"] : ["story", "calendar", "lists"];
 }
 // How often each tool is opened on this device, so simple mode can show the
@@ -200,14 +202,14 @@ export function pins() {
 const USE_KEY = "meowfee.tools.used";
 function usage() {
   let u = {};
-  try { u = JSON.parse(localStorage.getItem(USE_KEY)) || {}; } catch {}
+  try { u = JSON.parse(devicePrefs.getItem(USE_KEY)) || {}; } catch {}
   // a merged tool's opens count for its new home (Diary → Notes)
   const out = {};
   for (const [k, n] of Object.entries(u)) out[mergedKey(k)] = (out[mergedKey(k)] || 0) + n;
   return out;
 }
-function rawUsage() { try { return JSON.parse(localStorage.getItem(USE_KEY)) || {}; } catch { return {}; } }
-function noteUse(key) { const u = rawUsage(); u[key] = (u[key] || 0) + 1; try { localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch {} }
+function rawUsage() { try { return JSON.parse(devicePrefs.getItem(USE_KEY)) || {}; } catch { return {}; } }
+function noteUse(key) { const u = rawUsage(); u[key] = (u[key] || 0) + 1; try { devicePrefs.setItem(USE_KEY, JSON.stringify(u)); } catch {} }
 /** Pinned tools first, then the most used: what simple mode shows up front. */
 export function topTools(n = 6) {
   const u = usage(), p = pins();
@@ -217,7 +219,7 @@ export function topTools(n = 6) {
 function togglePin(key) {
   const p = pins();   // already mapped to the merged tools
   const next = p.includes(key) ? p.filter((k) => k !== key) : [...p, key];
-  try { localStorage.setItem(PIN_KEY, JSON.stringify(next)); } catch {}
+  try { devicePrefs.setItem(PIN_KEY, JSON.stringify(next)); } catch {}
   return next;
 }
 

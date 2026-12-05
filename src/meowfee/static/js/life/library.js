@@ -6,8 +6,10 @@
 //   Radio        internet radio stations from your country or anywhere
 // Everything comes through the server (services/library.py). Audio plays in a small
 // player at the bottom that keeps going while you use the rest of the app.
-import { h, api, toast, fail, sheet, store } from "../core.js";
+import { h, toast, fail, sheet, store } from "../core.js";
 import { toolPage, sectionKey, empty, button, segmented } from "../ui/kit.js";
+import { api } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const SECTIONS = [
   { key: "books", label: "Books", icon: "book", cat: "fun" },
@@ -29,8 +31,8 @@ const NOTE = {
 };
 const RADIO_COUNTRIES = [["MY", "Malaysia"], ["SG", "Singapore"], ["ID", "Indonesia"], ["TH", "Thailand"], ["PH", "Philippines"], ["JP", "Japan"], ["KR", "Korea"], ["CN", "China"], ["IN", "India"], ["GB", "UK"], ["US", "USA"], ["AU", "Australia"], ["FR", "France"]];
 const READ = "meowfee.reading";
-const reading = () => { try { return JSON.parse(localStorage.getItem(READ)) || {}; } catch { return {}; } };
-const setReading = (v) => { try { localStorage.setItem(READ, JSON.stringify(v)); } catch {} };
+const reading = () => { try { return JSON.parse(devicePrefs.getItem(READ)) || {}; } catch { return {}; } };
+const setReading = (v) => { try { devicePrefs.setItem(READ, JSON.stringify(v)); } catch {} };
 const mins = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : `${Math.max(1, Math.round(s / 60))} min`);
 
 export async function library(params, state, draw) {
@@ -109,8 +111,8 @@ async function openReader(it) {
   const el = h("div.reader", { role: "dialog", "aria-label": it.title });
   const page = h("div.reader-page", h("div.chat-loading", h("span.spinner"), "Opening the book…"));
   const bar = h("i");
-  let size = Number(localStorage.getItem(FONT)) || 19;
-  const setSize = (n) => { size = Math.max(14, Math.min(30, n)); page.style.fontSize = `${size}px`; try { localStorage.setItem(FONT, String(size)); } catch {} };
+  let size = Number(devicePrefs.getItem(FONT)) || 19;
+  const setSize = (n) => { size = Math.max(14, Math.min(30, n)); page.style.fontSize = `${size}px`; try { devicePrefs.setItem(FONT, String(size)); } catch {} };
   const close = () => { save(); el.remove(); document.body.classList.remove("reading"); removeEventListener("keydown", key); };
   const save = () => {
     const max = page.scrollHeight - page.clientHeight;

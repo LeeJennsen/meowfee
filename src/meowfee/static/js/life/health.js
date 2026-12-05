@@ -3,11 +3,13 @@
 // replaces a doctor or pharmacist, and the screen says so. In the Android app the week's
 // medicine times are also scheduled on the phone (exact local notifications with Taken /
 // In 10 min, app/localnotify), so they come on time with the app closed and no network.
-import { h, store, post, toast, fail, sheet, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem, upsertItem, bus, dayKey, fromKey, dateLabel } from "../core.js";
+import { h, store, toast, fail, sheet, formSheet, confirmBox, upsertItem, bus, dayKey, fromKey, dateLabel } from "../core.js";
 import { lineChart } from "./kit.js";
-import { toolPage, sectionKey, card, list as klist, row, stats, stat, empty, fab, banner, button, glyph, kicon } from "../ui/kit.js";
+import { toolPage, sectionKey, card, list as klist, row, empty, fab, banner, button, glyph, kicon } from "../ui/kit.js";
 import { isNative, plugin } from "../core/native.js";
 import { syncLocal, noteId, debounce, MED_BASE, MED_SPAN } from "../app/localnotify.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { post } from "../application/remote.js";
 
 // Today (doses due) · Medicines (your list, common ones) · Fever (temperature and symptoms) · Guide (self-care). See ui/kit.js.
 const SECTIONS = [

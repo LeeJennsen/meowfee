@@ -1,10 +1,32 @@
 // life/money/fees — every fee and tax: what you've paid, what's hidden, what
 // keeps costing you each year, and a checklist of the usual suspects.
-import { h, money, bars, toast, fail, addItem, dayKey } from "../../core.js";
+import { h, money, bars, toast, fail, dayKey } from "../../core.js";
 import { mine } from "../common.js";
 import { card, segmented, disclosure, glyph, button } from "../../ui/kit.js";
-import { FEE_TYPES, txDay, isSpend, myShare, amt, curOf, fx, toBase, portfolio, isLiability, accountBalance, monthlyCost, cfgOf, saveCfg,
-  mySalary, payroll, pct, kpi, pill, debtOwed, inView, txInView, shareFor } from "./shared.js";
+import {
+  FEE_TYPES,
+  txDay,
+  isSpend,
+  amt,
+  curOf,
+  fx,
+  toBase,
+  portfolio,
+  isLiability,
+  monthlyCost,
+  cfgOf,
+  saveCfg,
+  mySalary,
+  payroll,
+  pct,
+  kpi,
+  pill,
+  debtOwed,
+  inView,
+  txInView,
+  shareFor,
+} from "./shared.js";
+import { addItem } from "../../ui/items.js";
 
 // Typical ranges, not quotes. Sources: bank tariff sheets (e.g. HSBC, Standard
 // Chartered, Hong Leong, Alliance Bank Malaysia), Bank Indonesia and IRAS/CPF

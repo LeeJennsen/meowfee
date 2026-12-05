@@ -1,12 +1,30 @@
 // life/money/goals — goals with deadlines, projections and the money set aside for them.
-import { h, money, fromKey, daysBetween, saveItem, fail, burst, sheet, dateLabel } from "../../core.js";
+import { h, money, fromKey, daysBetween, fail, burst, sheet, dateLabel } from "../../core.js";
 import { mine } from "../common.js";
-import { goalSaved, futureValue, neededMonthly, curOf, fx, toBase, convert, pct, kpi, pill, inView, canEdit, ownerPill, monthlyCost, isActiveTransfer, txDay } from "./shared.js";
+import {
+  goalSaved,
+  futureValue,
+  neededMonthly,
+  curOf,
+  fx,
+  toBase,
+  convert,
+  pct,
+  kpi,
+  pill,
+  inView,
+  canEdit,
+  ownerPill,
+  monthlyCost,
+  isActiveTransfer,
+  txDay,
+} from "./shared.js";
 import { describe, setAsideForm } from "./setaside.js";
 import { txRow } from "./overview.js";
 import { transactionForm } from "./forms.js";
 import { goalForm, contributeForm, GOAL_TEMPLATES } from "./forms.js";
 import { card, list as klist, row as krow, kicon, button } from "../../ui/kit.js";
+import { saveItem } from "../../ui/items.js";
 
 // Auto-transfers that feed a goal: tagged with it, or paying into an account it counts.
 const feeders = (m, g) => m.recurring.filter((r) => isActiveTransfer(m, r) && (mine(r) || !r.private) && (r.goal === g.id || (g.accounts || []).includes(r.to_account)));

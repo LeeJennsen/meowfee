@@ -6,8 +6,10 @@
 // Dates come from the server (/api/seasons, built from the public holiday calendars) and
 // are kept for a day. Setting: meowfee.theme.season = "auto" (default) | "off" | <id>
 // (try one now). theme-boot.js applies today's season before first paint.
-import { api, store, toast, dayKey } from "../core.js";
+import { store, toast, dayKey } from "../core.js";
 import { themeGet } from "./theme.js";
+import { api } from "../application/remote.js";
+import { devicePrefs, sessionPrefs } from "../application/prefs.js";
 
 const KEY = "meowfee.seasons", NOW = "meowfee.season.now";
 // id -> decorations that drift down (emoji), and for personal days a name
@@ -21,7 +23,7 @@ export const DECOR = {
 };
 const PERSONAL = { birthday: ["Birthday", "🎂"], anniversary: ["Anniversary", "💞"] };
 
-function cached() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } }
+function cached() { try { return JSON.parse(devicePrefs.getItem(KEY) || "null"); } catch { return null; } }
 
 async function calendar() {
   const country = (store.me?.profile?.country || "MY").toUpperCase();
@@ -30,7 +32,7 @@ async function calendar() {
   try {
     const r = await api(`/api/seasons?country=${encodeURIComponent(country)}`, { quiet: true });
     const out = { day: dayKey(), country, items: r.items || [], all: r.all || [] };
-    try { localStorage.setItem(KEY, JSON.stringify(out)); } catch {}
+    try { devicePrefs.setItem(KEY, JSON.stringify(out)); } catch {}
     return out;
   } catch { return c || { items: [], all: [] }; }
 }
@@ -91,19 +93,19 @@ export async function applySeason({ greet = true } = {}) {
   const cal = await calendar();
   const s = pickSeason(cal);
   const root = document.documentElement;
-  try { localStorage.setItem(NOW, JSON.stringify({ id: s?.id || null, day: dayKey() })); } catch {}
+  try { devicePrefs.setItem(NOW, JSON.stringify({ id: s?.id || null, day: dayKey() })); } catch {}
   if (!s) { delete root.dataset.season; current = null; document.getElementById("season-fx")?.remove(); return null; }
   const changed = current !== s.id;
   root.dataset.season = s.id;
   current = s.id;
   if (changed) {
     let shown = false;
-    try { shown = sessionStorage.getItem("meowfee.season.fx") === s.id; sessionStorage.setItem("meowfee.season.fx", s.id); } catch {}
+    try { shown = sessionPrefs.getItem("meowfee.season.fx") === s.id; sessionPrefs.setItem("meowfee.season.fx", s.id); } catch {}
     if (!shown || s.trying) sprinkle(s.id);
     // the greeting: once a year per season (and once on a birthday)
     const gk = `meowfee.season.greeted.${s.id}.${dayKey().slice(0, s.id === "birthday" || s.id === "anniversary" ? 10 : 4)}`;
     let greeted = true;
-    try { greeted = !!localStorage.getItem(gk); if (!greeted) localStorage.setItem(gk, "1"); } catch {}
+    try { greeted = !!devicePrefs.getItem(gk); if (!greeted) devicePrefs.setItem(gk, "1"); } catch {}
     if (greet && !greeted && !s.trying && s.greeting)
       setTimeout(() => toast(`${s.emoji} ${s.greeting}`, { ms: 6000, action: { label: "Holiday themes", fn: () => { location.hash = "#/settings/look"; } } }), 1200);
   }

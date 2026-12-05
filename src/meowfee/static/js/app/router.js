@@ -1,5 +1,5 @@
 // app/router
-import { h, $, clear, api, store, bus, connect, fail, loadItems, scope, setPageScope, warmLazy, holdFrames, dayKey } from "../core.js";
+import { h, $, clear, store, bus, connect, scope, setPageScope, warmLazy, holdFrames, dayKey } from "../core.js";
 import { fxGet } from "../fx/state.js";
 import { initOffline } from "../ui/offline.js";
 import { loadMoney } from "../life/money/shared.js";
@@ -43,6 +43,9 @@ import { upTarget } from "./nav.js";
 import { redirectOf, topOf, migrateOpenGroups } from "./sections.js";
 import { renderTogether, playTop, openProfileMenu } from "./hubs.js";
 import { services } from "../application/services.js";
+import { loadItems } from "../ui/items.js";
+import { api } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 // The main sections. Each opens into its tools in the menu (see SUBS).
@@ -137,13 +140,13 @@ const SUBS = {
 };
 const OPEN_KEY = "meowfee.side.open";
 // Sections saved open before the new layout ("life", "pet") open their new sections.
-const openGroups = () => { try { return migrateOpenGroups(JSON.parse(localStorage.getItem(OPEN_KEY)) || []); } catch { return []; } };
+const openGroups = () => { try { return migrateOpenGroups(JSON.parse(devicePrefs.getItem(OPEN_KEY)) || []); } catch { return []; } };
 function toggleGroup(k, el) {
   const open = !el.classList.contains("open");
   el.classList.toggle("open", open);
   el.querySelector(".side-toggle")?.setAttribute("aria-expanded", String(open));
   const s = new Set(openGroups()); open ? s.add(k) : s.delete(k);
-  try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch {}
+  try { devicePrefs.setItem(OPEN_KEY, JSON.stringify([...s])); } catch {}
 }
 function sidebar() {
   const sameClose = (e) => { if (e.currentTarget.getAttribute("href") === location.hash) closeDrawer(); };

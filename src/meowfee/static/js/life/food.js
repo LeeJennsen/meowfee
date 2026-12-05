@@ -1,29 +1,13 @@
 // life/food
-import {
-  h,
-  api,
-  clear,
-  store,
-  toast,
-  fail,
-  sheet,
-  formSheet,
-  loadItems,
-  addItem,
-  removeItem,
-  saveItem,
-  dayKey,
-  fromKey,
-  bars,
-  donut,
-  lastNDays,
-} from "../core.js";
+import { h, clear, store, toast, fail, sheet, formSheet, dayKey, fromKey, donut, lastNDays } from "../core.js";
 import { FOODS } from "../data.js";
 import { dayNav, itemDay, mine } from "./common.js";
 import { daysBack, streak, bestStreak, avg, lineChart, addDays } from "./kit.js";
-import { toolPage, sectionKey, keep, card, list as klist, row, stats, stat, empty, fab, segmented, disclosure, button, glyph } from "../ui/kit.js";
+import { toolPage, sectionKey, keep, card, list as klist, row, stats, stat, empty, fab, segmented, button, glyph } from "../ui/kit.js";
 import { planDay } from "./suggest.js";
 import { compressImage } from "../chat/media.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { api } from "../application/remote.js";
 
 // Today (the day's meals) · Plan (healthier picks) · Trends (week, streak, 14 days). See ui/kit.js.
 const SECTIONS = [

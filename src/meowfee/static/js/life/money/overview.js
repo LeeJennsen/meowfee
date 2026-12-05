@@ -1,9 +1,23 @@
 // life/money/overview — this month at a glance, with what to do next.
-import { h, store, toast, fail, confirmBox, addItem, money, moneyShort, dayKey, fromKey, daysBetween, donut, PALETTE, dateLabel } from "../../core.js";
+import {
+  h,
+  store,
+  toast,
+  fail,
+  confirmBox,
+  money,
+  moneyShort,
+  dayKey,
+  fromKey,
+  daysBetween,
+  donut,
+  PALETTE,
+  dateLabel,
+} from "../../core.js";
 import { mine, who } from "../common.js";
 import { monthStats, shiftMonth, monthLabel, balance, catInfo, netWorth, kpi, pct, pill, txDay, fx, toBase, hasRate, portfolio, goalSaved, accountBase, isLiability, curOf, takeHomeBase, ACCOUNT_TYPES, earnedByMe, earnerName,
   view, inView, viewLabel, ownerPill, txInView } from "./shared.js";
-import { debtSummary, payDebt, fmtMonths, LOAN_KINDS } from "./debts.js";
+import { debtSummary, payDebt, fmtMonths } from "./debts.js";
 import { suggestions } from "./suggest.js";
 import { allocationBars } from "./plan.js";
 import { transactionForm } from "./forms.js";
@@ -13,6 +27,8 @@ import { checkinCard } from "./coach.js";
 import { card, list, row, stat, stats, empty, monthSwitch, disclosure, banner, kicon } from "../../ui/kit.js";
 import { hasIcon } from "../../app/icons.js";
 import { accountLead } from "./typeicons.js";
+import { addItem } from "../../ui/items.js";
+import { devicePrefs } from "../../application/prefs.js";
 
 /** ‹ month › for Money pages (state.month). */
 export function monthNav(state, draw) {
@@ -209,7 +225,7 @@ function whoCard(m, state, ctx) {
     h("div.who-grid", cols.map(([k, label]) => {
       const nw = netWorth(m, k), st = monthStats(m, state.month, k);
       return h("button.who-card" + (k === view.scope ? ".on" : ""), { "aria-pressed": String(k === view.scope), onclick: () => {
-        state.scope = k; try { localStorage.setItem("meowfee.money.view", k); } catch {} ctx.redraw?.();
+        state.scope = k; try { devicePrefs.setItem("meowfee.money.view", k); } catch {} ctx.redraw?.();
       } },
         h("span.who-name", label),
         h("b.who-net" + (nw.net < 0 ? ".out" : ""), { title: money(nw.net) }, short(nw.net)), h("small.who-sub", "net worth"),

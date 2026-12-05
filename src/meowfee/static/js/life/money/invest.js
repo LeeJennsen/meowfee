@@ -5,11 +5,38 @@
 //                      property: money in, money out, and what it's worth now
 // Money moved in or out can come from / go to one of your accounts, so bank
 // balances, net worth, Plan and Reports all move with it.
-import { h, api, toast, fail, sheet, formSheet, confirmBox, addItem, saveItem, removeItem, dayKey, money, donut, PALETTE, dateLabel, bars } from "../../core.js";
+import { h, toast, fail, sheet, formSheet, confirmBox, dayKey, money, donut, PALETTE, dateLabel, bars } from "../../core.js";
 import { mine } from "../common.js";
-import { ASSETS, trackOf, portfolio, position, curOf, fx, toBase, pct, kpi, pill, currencyOptions, futureValue, cfgOf, isLiability, ACCOUNT_TYPES, hasRate, livePrice, market,
-  canEdit, ownerPill, sharingField, applySharing, linkPrivate, inView, viewLabel, view, assetIcon, assetLead } from "./shared.js";
+import {
+  ASSETS,
+  trackOf,
+  portfolio,
+  position,
+  curOf,
+  fx,
+  toBase,
+  pct,
+  kpi,
+  pill,
+  currencyOptions,
+  futureValue,
+  cfgOf,
+  isLiability,
+  ACCOUNT_TYPES,
+  hasRate,
+  livePrice,
+  market,
+  canEdit,
+  ownerPill,
+  sharingField,
+  applySharing,
+  linkPrivate,
+  viewLabel,
+  assetLead,
+} from "./shared.js";
 import { card, list, row, empty, button, glyph } from "../../ui/kit.js";
+import { addItem, removeItem, saveItem } from "../../ui/items.js";
+import { api } from "../../application/remote.js";
 
 export { ASSETS };
 const UNIT_TX = [["buy", "Buy"], ["sell", "Sell"], ["dividend", "Dividend"], ["interest", "Interest"], ["fee", "Fee"], ["tax", "Tax"], ["split", "Split"]];

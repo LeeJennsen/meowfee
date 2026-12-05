@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const X = await import(new URL("../../src/meowfee/static/js/life/exmath.js", import.meta.url).href);
+const X = await import(new URL("../../src/meowfee/static/js/domain/life/exercise.js", import.meta.url).href);
 const near = (a, b, eps = 0.05) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
 
 export const tests = {

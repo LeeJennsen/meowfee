@@ -1,26 +1,26 @@
 // life/story — your relationship on one timeline: the day you met, the moments
 // you add, and the milestones Meowfee counts for you (day 100, 1 year, …).
 // On your own it's "My story": your milestones and memories, no anniversary.
-import {
-  h,
-  store,
-  fail,
-  toast,
-  formSheet,
-  confirmBox,
-  loadItems,
-  addItem,
-  saveItem,
-  removeItem,
-  dayKey,
-  fromKey,
-  daysBetween,
-  burst,
-} from "../core.js";
+import { h, store, fail, toast, formSheet, confirmBox, dayKey, fromKey, daysBetween, burst } from "../core.js";
 import { uploadPhoto, viewPhoto } from "../chat.js";
 import { coupleSheet } from "../app.js";
 import { who } from "./common.js";
-import { toolPage, sectionKey, keep, card, list, row, stats as kstats, stat, empty, fab, segmented, button, glyph, kicon } from "../ui/kit.js";
+import {
+  toolPage,
+  sectionKey,
+  keep,
+  card,
+  list,
+  row,
+  stats as kstats,
+  stat,
+  empty,
+  fab,
+  segmented,
+  button,
+  glyph,
+  kicon,
+} from "../ui/kit.js";
 
 // Overview (days together, next milestones) · Timeline (moments and milestones) · Highlights (firsts, year in numbers).
 const SECTIONS = [
@@ -29,6 +29,7 @@ const SECTIONS = [
   { key: "highlights", label: "Highlights", icon: "star", cat: "us" },
 ];
 import { single, us } from "../app/solo.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 
 const MOMENT_EMOJI = ["💞", "☕", "💋", "🏠", "✈️", "💍", "🐱", "🎂", "🎓", "🌸", "🎬", "🌙"];
 const DAY_MARKS = [100, 200, 300, 500, 777, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000];

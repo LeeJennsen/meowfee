@@ -19,6 +19,19 @@
  * @property {(t: Transaction) => Promise<Transaction>} restore  re-create a removed one
  * @property {() => Promise<Transaction[]>} list                 newest first
  *
+ * @typedef {Object} ItemRepository   any kind of item (calendar events, habits, water, notes…)
+ * @property {(kind: string, opts?: { force?: boolean }) => Promise<Object[]>} list   newest first; cached after the first load
+ * @property {(kind: string) => Object[]|null} cached
+ * @property {(kind: string, data: Object) => Promise<Object>} create
+ * @property {(kind: string, id: any, data: Object) => Promise<Object>} update   only the given fields change
+ * @property {(kind: string, id: any) => Promise<Object|null>} remove            returns what was removed
+ * @property {(kind: string, old: Object) => Promise<Object>} restore            re-create a removed one
+ *
+ * @typedef {Object} RemotePort   the server, for requests no specific port covers yet
+ * @property {(path: string, opts?: { method?: string, body?: any, quiet?: boolean, swr?: boolean, ttl?: number, signal?: AbortSignal }) => Promise<any>} request
+ * @property {(path: string, form: FormData, opts?: { onProgress?: (loaded: number, total: number) => void, onUploaded?: () => void }) => Promise<any>} upload
+ * @property {(msg: Object, opts?: { queueIfDown?: boolean }) => void} live   a message on the live connection
+ *
  * @typedef {Object} RecurringRepository
  * @property {(id: any) => Promise<{ posted: any[] }>} settle    record this occurrence and move to the next date (server-side, once)
  *
@@ -28,6 +41,7 @@
  * @property {() => string} csvUrl
  *
  * @typedef {Object} SettingsRepository  device settings (the meowfee.* keys)
+ * @property {(key: string) => string|null} get
  * @property {() => Object<string,string>} readAll
  * @property {(prefs: Object<string,string>) => void} writeAll   replaces every meowfee.* key (backups excepted)
  * @property {(key: string, value: string) => void} set
@@ -73,7 +87,9 @@ export const PORTS = {
   TransactionRepository: ["create", "update", "remove", "restore", "list"],
   RecurringRepository: ["settle"],
   BackupRepository: ["exportAll", "importAll", "csvUrl"],
-  SettingsRepository: ["readAll", "writeAll", "set", "remove"],
+  ItemRepository: ["list", "cached", "create", "update", "remove", "restore"],
+  RemotePort: ["request", "upload", "live"],
+  SettingsRepository: ["get", "readAll", "writeAll", "set", "remove"],
   ClockPort: ["now", "today", "hour"],
   HapticsPort: ["impactLight", "impactMedium", "notifySuccess"],
   NotificationPort: ["schedule", "cancel", "requestPermission"],

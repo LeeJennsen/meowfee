@@ -4,8 +4,10 @@
 // anxiety check-in with trends, short self-help guides and crisis lines by country.
 // Entries are `calm` items: always private to their author (never shared with a partner).
 // Not a substitute for professional help, and it says so.
-import { h, store, toast, fail, sheet, confirmBox, loadItems, addItem, removeItem, dayKey, dateLabel } from "../core.js";
+import { h, store, toast, fail, sheet, confirmBox, dayKey, dateLabel } from "../core.js";
 import { toolPage, sectionKey, card, list, row, stats, stat, empty, button, segmented, disclosure } from "../ui/kit.js";
+import { addItem, loadItems, removeItem } from "../ui/items.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const SECTIONS = [
   { key: "now", label: "Now", icon: "calm", cat: "words" },
@@ -15,8 +17,8 @@ const SECTIONS = [
   { key: "help", label: "Get help", icon: "phone", cat: "words" },
 ];
 const PREFS = "meowfee.calm";
-const prefs = () => { try { return { haptics: true, sound: false, country: "", ...JSON.parse(localStorage.getItem(PREFS) || "{}") }; } catch { return { haptics: true, sound: false, country: "" }; } };
-const setPref = (k, v) => { try { localStorage.setItem(PREFS, JSON.stringify({ ...prefs(), [k]: v })); } catch {} };
+const prefs = () => { try { return { haptics: true, sound: false, country: "", ...JSON.parse(devicePrefs.getItem(PREFS) || "{}") }; } catch { return { haptics: true, sound: false, country: "" }; } };
+const setPref = (k, v) => { try { devicePrefs.setItem(PREFS, JSON.stringify({ ...prefs(), [k]: v })); } catch {} };
 
 const DISCLAIMER = "Calm is for self-help. It isn't a diagnosis or a substitute for a doctor, counsellor or therapist. If you might hurt yourself or someone else, call your local emergency number now.";
 

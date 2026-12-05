@@ -1,6 +1,6 @@
 // life/insights — the two of you in numbers, side by side, over a chosen period.
 // On your own: your numbers, plainly, with no empty partner column.
-import { h, api, store, money, fromKey, bars, loadItems, dayKey } from "../core.js";
+import { h, store, money, fromKey, bars, dayKey } from "../core.js";
 import { daysBack, avg, round, correlation } from "./kit.js";
 import { waterGoal, mlOf } from "./water.js";
 import { MOODS } from "../data.js";
@@ -9,6 +9,8 @@ import { toolPage, sectionKey, keep, card, list, row, stats, stat, segmented, di
 import { avatarFill } from "../app/layout.js";
 import { tapProfile } from "../app/profile.js";
 import { spendBetween } from "./money/shared.js";
+import { loadItems } from "../ui/items.js";
+import { api } from "../application/remote.js";
 
 // Overview (wellbeing, you and your partner) · Trends (moods, messages) · Data (all time, export). See ui/kit.js.
 const SECTIONS = [

@@ -2,6 +2,7 @@
 // Everything lives in one synced setting, meowfee.theme, and lands as data-* on <html>.
 // theme-boot.js applies the same attributes before first paint; keep the two in step.
 import { THEMES } from "../data.js";
+import { devicePrefs } from "../application/prefs.js";
 
 // Personal appearance: the first value of each list is the default.
 export const LOOK_OPTIONS = {
@@ -30,7 +31,7 @@ export function ensureCalmFonts() {
 }
 
 // ── theme ──────────────────────────────────────────────────────────────────
-export function themeGet() { try { return JSON.parse(localStorage.getItem("meowfee.theme") || "{}"); } catch { return {}; } }
+export function themeGet() { try { return JSON.parse(devicePrefs.getItem("meowfee.theme") || "{}"); } catch { return {}; } }
 /** The appearance options with defaults filled in. */
 export function lookGet(t = themeGet()) { return Object.fromEntries(Object.keys(LOOK_OPTIONS).map((k) => [k, pick(t, k)])); }
 export function themeSet(t) {
@@ -41,7 +42,7 @@ export function themeSet(t) {
   if (cur.mode !== "dark") cur.mode = "light";
   if (cur.icons !== before) queueMicrotask(() => dispatchEvent(new CustomEvent("meowfee:look")));
   if ((cur.season || "auto") !== (themeGet().season || "auto")) queueMicrotask(() => dispatchEvent(new CustomEvent("meowfee:season")));
-  try { localStorage.setItem("meowfee.theme", JSON.stringify(cur)); } catch {}
+  try { devicePrefs.setItem("meowfee.theme", JSON.stringify(cur)); } catch {}
   const mode = cur.mode;
   // Themes from before the redesign (rose, ocean, …) fall back to the default pair.
   const th = THEMES.find((x) => x[0] === cur.theme) || THEMES[0];

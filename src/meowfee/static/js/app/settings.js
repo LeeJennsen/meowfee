@@ -4,9 +4,6 @@ import {
   $,
   clear,
   fill,
-  api,
-  post,
-  patch,
   store,
   bus,
   disconnect,
@@ -15,14 +12,8 @@ import {
   sheet,
   confirmBox,
   formSheet,
-  initial,
   defaultCurrency,
   ago,
-  del,
-  loadItems,
-  addItem,
-  saveItem,
-  removeItem,
   dateLabel,
   isNative,
 } from "../core.js";
@@ -42,7 +33,19 @@ import { syncLive, syncPets } from "./native.js";
 import { mediaPrefs, setMediaPrefs } from "./mediadock.js";
 import { setMyMusic, FX_EVENTS, anyRingTone } from "../fx/sound.js";
 import { uploadChatFile } from "../chat/media.js";
-import { soundPrefs, setSound, play, MUSIC_STYLES, setMusicStyle, SOUND_PACKS, previewPack, petVoice, ringTone, RINGTONES, RINGBACKS } from "../fx/sound.js";
+import {
+  soundPrefs,
+  setSound,
+  play,
+  MUSIC_STYLES,
+  setMusicStyle,
+  SOUND_PACKS,
+  previewPack,
+  petVoice,
+  ringTone,
+  RINGTONES,
+  RINGBACKS,
+} from "../fx/sound.js";
 import { LANGS, lang, setLang } from "../core/i18n.js";
 import { cycleSettingRow } from "../life/period.js";
 import { rerender, updatePill, startApp } from "./router.js";
@@ -164,6 +167,9 @@ export function renderSettings(view) {
 const GENDERS = [["", "Prefer not to say"], ["male", "Male"], ["female", "Female"], ["other", "Other"]];
 import { REGIONS, regionName } from "../core/regions.js";
 import { services } from "../application/services.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { api, del, patch, post } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 export { REGIONS, regionName };   // (older imports)
 const regionOptions = (blank) => [["", blank], ...REGIONS.map((c) => [c, regionName(c)]).sort((x, y) => x[1].localeCompare(y[1]))];
 const genderLabel = (g) => GENDERS.find((x) => x[0] === g)?.[1] || "";
@@ -477,7 +483,7 @@ function lookPage(view) {
       h("label.field", h("span", "Currency"), (() => {
         const sel = h("select", ["USD", "EUR", "GBP", "MYR", "SGD", "IDR", "PHP", "THB", "JPY", "KRW", "CNY", "HKD", "TWD", "AUD", "INR", "VND", "CAD"].map((c) =>
           h("option", { selected: defaultCurrency() === c }, c)));
-        sel.addEventListener("change", () => { try { localStorage.setItem("meowfee.currency", sel.value); } catch {} toast("Currency set"); });
+        sel.addEventListener("change", () => { try { devicePrefs.setItem("meowfee.currency", sel.value); } catch {} toast("Currency set"); });
         return sel;
       })())),
   );
@@ -842,7 +848,6 @@ function backgroundRow(view) {
     p.wallpaper && !p.wall_off ? h("label.field", h("span", "Dim the photo so text stays easy to read"), dim)
       : h("small.muted", p.wallpaper ? "Tap “Your photo” above to use it again." : "A photo goes behind everything instead of the pattern. Only you see it."));
 }
-
 
 // Your pet has its own place now (#/pet): its looks are under Pet → Style.
 export function catSheet() { location.hash = "#/pet/style"; }

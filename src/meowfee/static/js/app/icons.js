@@ -6,6 +6,7 @@
 //   toolIcon(key, emoji)     → the icon for a Life tool / game / place in the user's
 //                              chosen icon style: line, soft colour tile, or the emoji.
 import { h } from "../core.js";
+import { devicePrefs } from "../application/prefs.js";
 
 // ── little geometry helpers (keep hearts, flowers and stars identical everywhere) ──
 const n = (v) => +v.toFixed(2);
@@ -299,7 +300,7 @@ const CAT_OF = Object.fromEntries(Object.entries(ICON_CATS).flatMap(([c, ks]) =>
 export const ICON_STYLES = ["line", "soft", "emoji"];
 
 function iconStyle() {
-  try { const s = JSON.parse(localStorage.getItem("meowfee.theme") || "{}").icons; return ICON_STYLES.includes(s) ? s : "line"; } catch { return "line"; }
+  try { const s = JSON.parse(devicePrefs.getItem("meowfee.theme") || "{}").icons; return ICON_STYLES.includes(s) ? s : "line"; } catch { return "line"; }
 }
 
 /**

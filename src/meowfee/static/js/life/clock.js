@@ -5,9 +5,10 @@
 import { h, toast, sheet } from "../core.js";
 import { card, list as klist, row, empty, button, kicon } from "../ui/kit.js";
 import { anyRingTone as ringTone } from "../fx/sound.js";
+import { devicePrefs } from "../application/prefs.js";
 
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const load = (k, d) => { try { return JSON.parse(devicePrefs.getItem(k)) ?? d; } catch { return d; } };
+const keep = (k, v) => { try { devicePrefs.setItem(k, JSON.stringify(v)); } catch {} };
 const pad = (n, w = 2) => String(Math.floor(n)).padStart(w, "0");
 /** Repeats fn while el is on screen (stops by itself when you leave the page). */
 function live(el, fn, ms = 1000) {

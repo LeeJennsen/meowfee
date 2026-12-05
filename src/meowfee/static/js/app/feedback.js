@@ -1,6 +1,7 @@
 // app/feedback — send feedback (bug, idea, question) and follow your tickets.
 // Admins also get every ticket from everyone, with status and a reply.
-import { h, fill, api, post, patch, store, toast, fail, ago } from "../core.js";
+import { h, fill, store, toast, fail, ago } from "../core.js";
+import { api, patch, post } from "../application/remote.js";
 
 const CATS = [["bug", "🐞", "Bug"], ["idea", "💡", "Idea"], ["question", "❓", "Question"], ["other", "💬", "Other"]];
 const STATUS = { open: "Open", in_progress: "In progress", done: "Done", closed: "Closed" };

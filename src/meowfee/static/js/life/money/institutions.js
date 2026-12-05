@@ -2,8 +2,10 @@
 // logos (read from each one's website by your own Meowfee server), the picker in
 // the account form, and linking transactions that were saved before an account
 // existed ("eWallet Cash Out … to GO+" imported as spending, before GO+ was added).
-import { h, api, sheet, toast, fail, money, dateLabel, loadItems, bus } from "../../core.js";
+import { h, sheet, toast, fail, money, dateLabel, bus } from "../../core.js";
 import { fx } from "./shared.js";
+import { loadItems } from "../../ui/items.js";
+import { api } from "../../application/remote.js";
 
 const COUNTRY = { MYR: "MY", SGD: "SG", IDR: "ID", THB: "TH", PHP: "PH", VND: "VN", BND: "BN", HKD: "HK", INR: "IN", AUD: "AU", GBP: "GB", USD: "US", CNY: "CN" };
 export const COUNTRIES = {

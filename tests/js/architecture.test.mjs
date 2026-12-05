@@ -6,15 +6,22 @@
 //   bootstrap/    may import anything except screens
 //   screens       (app/, life/, chat/, ui/ … everything else) never import adapters/ or
 //                 bootstrap/: they reach use cases through application/services.js
-//                 (app.js, the entry point, is the one module that starts bootstrap)
+//                 (app.js, the entry point, is the one module that starts bootstrap), and never
+//                 import domain/ directly either: application/ is their way in
+//   Today & Life  (app/, life/) also never call the server, write items or touch device
+//                 storage themselves: application/remote.js, ui/items.js, application/prefs.js
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../src/meowfee/static/js");
 const LAYERS = ["domain", "application", "adapters", "bootstrap"];
 const INFRA = ["core", "vendor"];   // shared plumbing (api, store, socket…) adapters may use
+// The Android/Capacitor bridges still live in app/; they move into adapters/native with the
+// shell in Milestone 3. Until then they're the only Today/Life-area files allowed platform I/O.
+const NATIVE_BRIDGES = new Set(["app/native.js", "app/localnotify.js", "app/permissions.js", "app/updates.js"]);
 
 function walk(dir) {
   const out = [];
@@ -85,8 +92,49 @@ export const tests = {
     assert.deepEqual(violations((from, to) => layerOf(from) === "screens" && from !== "app.js" && (to.startsWith("adapters/") || to.startsWith("bootstrap/"))), []);
     assert.deepEqual(violations((from, to) => from === "app.js" && to.startsWith("adapters/")), []);
   },
+  "architecture: screens reach domain/ only through application/"() {
+    assert.deepEqual(violations((from, to) => layerOf(from) === "screens" && to.startsWith("domain/")), []);
+  },
+  "architecture: Today and Life screens do no I/O of their own (server, item writes, storage, fetch)"() {
+    const IO = new Set(["api", "post", "patch", "del", "addItem", "saveItem", "removeItem", "restoreItem", "loadItems", "send"]);
+    const bad = [];
+    for (const f of files) {
+      const r = rel(f);
+      if (!/^(app|life)\//.test(r) || NATIVE_BRIDGES.has(r)) continue;
+      const raw = readFileSync(f, "utf8"), src = code(raw);
+      for (const m of raw.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
+        const to = rel(resolve(dirname(f), m[2]));
+        if (!["core.js", "core/api.js", "core/store.js"].includes(to)) continue;
+        for (const n of m[1].split(",").map((x) => x.trim().split(/\s+as\s+/)[0]).filter(Boolean)) if (IO.has(n)) bad.push(`${r} imports ${n} from ${to}`);
+      }
+      for (const [name, re] of [["localStorage", /\blocalStorage\b/], ["sessionStorage", /\bsessionStorage\b/], ["indexedDB", /\bindexedDB\b/], ["fetch", /(?<![\w.])fetch\s*\(/], ["XMLHttpRequest", /\bXMLHttpRequest\b/]]) {
+        if (re.test(src)) bad.push(`${r} uses ${name}`);
+      }
+    }
+    assert.deepEqual(bad, []);
+  },
   "architecture: core/ (infrastructure) never imports use cases, adapters or bootstrap"() {
     assert.deepEqual(violations((from, to) => layerOf(from) === "infra" && (to.startsWith("application/") || to.startsWith("bootstrap/") || to.startsWith("adapters/"))), []);
+  },
+  "architecture: every module parses and links as an ES module (duplicate names, imports of names that don't exist)"() {
+    // Parse only, never run: one child process with vm.SourceTextModule over every file.
+    const list = files.filter((f) => !rel(f).startsWith("vendor/") && rel(f) !== "theme-boot.js");
+    // Then link them all (still without running): every named import must exist in the module it names.
+    const script = `const vm = require("node:vm"), fs = require("node:fs"), path = require("node:path"); const bad = [], mods = new Map();
+      const ctx = vm.createContext({});
+      const get = (f) => { if (!mods.has(f)) mods.set(f, new vm.SourceTextModule(fs.readFileSync(f, "utf8"), { identifier: f, context: ctx })); return mods.get(f); };
+      const external = () => new vm.SyntheticModule([], () => {}, { context: ctx });
+      (async () => {
+        for (const f of JSON.parse(process.argv[1])) { try { get(f); } catch (e) { bad.push(f + ": " + e.message); } }
+        for (const f of JSON.parse(process.argv[1])) {
+          if (!mods.has(f) || mods.get(f).status !== "unlinked") continue;   // linked already as a dependency
+          try { await mods.get(f).link((spec, ref) => (spec.startsWith(".") ? get(path.resolve(path.dirname(ref.identifier), spec)) : external())); }
+          catch (e) { bad.push(f + ": " + e.message); }
+        }
+        process.stdout.write(JSON.stringify([...new Set(bad)]));
+      })();`;
+    const out = execFileSync(process.execPath, ["--experimental-vm-modules", "--no-warnings", "-e", script, JSON.stringify(list)], { encoding: "utf8", maxBuffer: 1 << 24 });
+    assert.deepEqual(JSON.parse(out).map((x) => x.replace(ROOT + sep, "")), []);
   },
   "architecture: every import resolves to a file"() {
     const missing = files.flatMap((f) => importsOf(f, { types: false }).filter((to) => !to.startsWith("..") && !files.some((x) => rel(x) === to)).map((to) => `${rel(f)} → ${to}`));

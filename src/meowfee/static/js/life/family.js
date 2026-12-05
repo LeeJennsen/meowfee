@@ -8,7 +8,7 @@
 // branch or living/deceased. Each person can have a phone number, videos and voice
 // recordings, and a link to one of your friends. Trees can be imported (Word, GEDCOM, JSON)
 // and merged; the tree's logic and layout live in life/familytree.js.
-import { h, store, toast, fail, sheet, confirmBox, trustedHTML, esc, api, post, patch, del } from "../core.js";
+import { h, store, toast, fail, sheet, confirmBox, trustedHTML, esc } from "../core.js";
 import { toolPage, sectionKey, empty, button, list as klist, row, choose } from "../ui/kit.js";
 import { uploadChatFile, compressImage } from "../chat/media.js";
 import { startRecording, voicePlayer } from "../chat/voice.js";
@@ -16,6 +16,8 @@ import { clock } from "../chat/format.js";
 import { plainIcon } from "../app/icons.js";
 import { sapi, post as socialPost, chatHref, avatar as friendAvatar } from "../community/shared.js";
 import { W, HGT, VGAP, graph, relationsTo, relText, layout, around } from "./familytree.js";
+import { api, del, patch, post } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 // A branch picked from Everyone, carried to the tree page (each page starts with fresh state).
 let pendingBranch = null;
@@ -127,8 +129,8 @@ const dirty = (all) => { cache.tree = null; if (all) cache.trees = null; };
 const savePerson = async (id, body) => { const r = await patch(`${base()}/people/${id}`, body); dirty(); return r; };
 const addPerson = async (body) => { const r = await post(`${base()}/people`, body); dirty(); return r; };
 const removePerson = async (id) => { await del(`${base()}/people/${id}`); dirty(); };
-const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const lsGet = (k) => { try { return devicePrefs.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { devicePrefs.setItem(k, v); } catch {} };
 function openTree(id) { lsSet(TREE_KEY, String(id)); dirty(true); }
 
 // ── colours ─────────────────────────────────────────────────────────────────

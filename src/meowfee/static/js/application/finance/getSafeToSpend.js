@@ -21,7 +21,7 @@ export function getSafeToSpend({ currency, today, masked = false, payday, budget
   const daysLeft = daysBetween(today, end) + 1;
   const budgetIn = budget && budget.total > 0 ? {
     monthlyBudget: M(budget.total),
-    spentToDate: M(budget.spentToDate),
+    spentToDate: M((budget.spentToDate || 0) + (payday.extra || 0)),   // "Can I afford it?": the purchase counts as spent
     spentToday: M(budget.spentToday),
     upcomingBills: upcomingTotal((budget.bills || []).map((b) => ({ ...b, amount: M(b.amount) })), today, end, currency),
     daysLeft,

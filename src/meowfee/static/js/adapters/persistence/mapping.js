@@ -40,6 +40,5 @@ export function toItem(t) {
     if (k === "amount") { out.amount = toDecimal(v); out.currency = v.currency; continue; }
     out[FIELD[k] || k] = v;
   }
-  if (out.to_account === null && out.type !== "transfer") delete out.to_account;
   return out;
 }

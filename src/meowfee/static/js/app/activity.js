@@ -1,17 +1,19 @@
 // app/activity — what your partner has been up to, with an unread count on the
 // bell. "Seen" is remembered per device.
-import { h, api, store, bus, sheet, ago, initial } from "../core.js";
+import { h, store, bus, sheet, ago, initial } from "../core.js";
 import { metaOf, titleOf } from "./kinds.js";
+import { api } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const SEEN_KEY = "meowfee.activity.seen";
 const QUIET = new Set(["score", "place", "water", "budget", "fincfg", "account", "salary", "watch", "gift"]);
 let feed = [];
 
-const seenAt = () => { try { return Number(localStorage.getItem(SEEN_KEY)) || 0; } catch { return 0; } };
+const seenAt = () => { try { return Number(devicePrefs.getItem(SEEN_KEY)) || 0; } catch { return 0; } };
 export const unseenCount = () => feed.filter((x) => x.updated_at > seenAt()).length;
 
 function markSeen() {
-  try { localStorage.setItem(SEEN_KEY, String(Date.now() / 1000)); } catch {}
+  try { devicePrefs.setItem(SEEN_KEY, String(Date.now() / 1000)); } catch {}
   bus.emit("activity");
 }
 

@@ -1,12 +1,14 @@
 // life/water — drinks through the day in ml: quick cups, drink types, undo,
 // a goal from your weight (about 35 ml per kg) unless you set one, a pace
 // line for the day, your streak, a month heatmap and the two of you this week.
-import { h, store, fail, loadItems, addItem, saveItem, dayKey, burst, toast, sheet, patch } from "../core.js";
+import { h, store, fail, dayKey, burst, toast, sheet } from "../core.js";
 import { sendNudge } from "../app.js";
 import { mine } from "./common.js";
 import { daysBack, streak, bestStreak, avg, round, lineChart, heatmap, trend, monthOf } from "./kit.js";
 import { toolPage, sectionKey, keep, card, list, row, stats, stat, fab, segmented, monthSwitch, button, kicon, glyph } from "../ui/kit.js";
 import { partnerName } from "../app/solo.js";
+import { addItem, loadItems, saveItem } from "../ui/items.js";
+import { patch } from "../application/remote.js";
 
 // [key, emoji (Classic emoji icons), label, line icon]
 const KINDS = [["water", "💧", "Water", "water"], ["tea", "🍵", "Tea", "cup"], ["coffee", "☕", "Coffee", "cup"], ["milk", "🥛", "Milk", "glass"], ["juice", "🧃", "Juice", "glass"], ["other", "🥤", "Other", "glass"]];

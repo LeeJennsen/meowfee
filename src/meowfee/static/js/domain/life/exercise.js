@@ -1,4 +1,4 @@
-// life/exmath — the Exercise tool's pure maths (no DOM, tested with node in tests/js):
+// domain/life/exercise — the Exercise tool's pure maths (no DOM, tested with node in tests/js):
 // activity types and their METs (Compendium of Physical Activities), calories,
 // pace and speed, strength volume / estimated 1RM / records, weekly minutes vs
 // WHO, muscle balance, and a weekly plan built from your body and your goal.

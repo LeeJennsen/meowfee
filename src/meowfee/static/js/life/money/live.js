@@ -3,10 +3,33 @@
 // watchlist with price alerts. Prices refresh every minute while you look;
 // some exchanges are delayed by about 15 minutes. Also where tax-rule updates
 // are checked and applied.
-import { h, api, store, money, sheet, addItem, saveItem, toast, fail, scope, pageScope } from "../../core.js";
+import { h, store, money, sheet, toast, fail, scope, pageScope } from "../../core.js";
 import { mine } from "../common.js";
-import { fx, market, loadQuotes, quotePrice, convert, livePrice, position, curOf, inView, pct, kpi, ruleState, saveCfg, cfgOf, ASSETS, trackOf, canEdit, isLiability, assetIcon, assetLead } from "./shared.js";
+import {
+  fx,
+  market,
+  loadQuotes,
+  quotePrice,
+  convert,
+  livePrice,
+  position,
+  curOf,
+  inView,
+  pct,
+  kpi,
+  ruleState,
+  saveCfg,
+  cfgOf,
+  ASSETS,
+  trackOf,
+  canEdit,
+  isLiability,
+  assetIcon,
+  assetLead,
+} from "./shared.js";
 import { card, kicon, glyph, segmented, button, banner, disclosure, empty } from "../../ui/kit.js";
+import { addItem, saveItem } from "../../ui/items.js";
+import { api } from "../../application/remote.js";
 
 // ── what the boards show ───────────────────────────────────────────────────
 const CURS = ["USD", "SGD", "EUR", "GBP", "JPY", "CNY", "AUD", "HKD", "IDR", "THB", "KRW", "INR", "MYR", "CHF", "NZD", "TWD"];
@@ -444,5 +467,4 @@ export async function rulesCard(m, draw) {
     feed.problems?.length ? disclosure(`${feed.problems.length} change${feed.problems.length > 1 ? "s" : ""} couldn't be used`, {}, h("ul", feed.problems.map((p) => h("li", h("small", p))))) : null,
     applied && !fresh ? button("Go back to the built-in rules", async () => { await saveCfg(m, { rules_official: {}, rules_feed_version: 0 }).catch(fail); ruleState.official = {}; draw(); }, { icon: "undo" }) : null);
 }
-
 

@@ -3,12 +3,13 @@
 // maybank", "rm20 kopi yesterday", "1.2k rent". Meowfee shows what it understood
 // before saving, and "More details" opens the full form already filled in.
 // A receipt photo can fill it too (when the server can read receipts).
-import { h, api, store, sheet, money, toast, fail, dayKey, dateLabel } from "../../core.js";
+import { h, store, sheet, money, toast, fail, dayKey, dateLabel } from "../../core.js";
 import { services } from "../../application/services.js";
 import { mine } from "../common.js";
 import { categories, cfgOf, fx, curOf, canEdit, isLiability } from "./shared.js";
 import { transactionForm } from "./forms.js";
 import { glyph } from "../../ui/kit.js";
+import { api } from "../../application/remote.js";
 
 const CURS = { rm: "MYR", myr: "MYR", "s$": "SGD", sgd: "SGD", rp: "IDR", idr: "IDR", usd: "USD", "$": "USD", "us$": "USD", eur: "EUR", "€": "EUR", gbp: "GBP", "£": "GBP", thb: "THB", jpy: "JPY", "¥": "JPY" };
 const WORDS = [

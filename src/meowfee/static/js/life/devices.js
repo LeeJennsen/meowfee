@@ -3,11 +3,13 @@
 // remote shutter: the camera takes a photo or records a video (saved privately to Photos) when a
 // camera remote, watch media button, volume/keyboard key or gamepad button is pressed, when you
 // say "cheese", or when your partner/friend presses their button (you allow each photo or video).
-import { h, api, bus, store, toast, fail, confirmBox, addItem, dayKey } from "../core.js";
+import { h, bus, store, toast, fail, confirmBox, dayKey } from "../core.js";
 import { card, button, segmented, banner } from "../ui/kit.js";
 import { uploadPhoto } from "../chat/media.js";
 import { toolPath } from "../app/sections.js";
 import { recType, clock } from "../ui/camera.js";
+import { addItem } from "../ui/items.js";
+import { api } from "../application/remote.js";
 
 const hasBT = () => !!navigator.bluetooth;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

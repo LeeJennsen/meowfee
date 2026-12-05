@@ -4,11 +4,12 @@
 import { h, toast } from "../core.js";
 import { parseLink, makePlayer } from "../players.js";
 import { mediaPlaying } from "../fx/sound.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const KEY = "meowfee.media";
-const prefs = () => { try { return { keep: false, loop: false, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch { return { keep: false, loop: false }; } };
+const prefs = () => { try { return { keep: false, loop: false, ...(JSON.parse(devicePrefs.getItem(KEY)) || {}) }; } catch { return { keep: false, loop: false }; } };
 export const mediaPrefs = prefs;
-export function setMediaPrefs(p) { try { localStorage.setItem(KEY, JSON.stringify({ ...prefs(), ...p })); } catch {} }
+export function setMediaPrefs(p) { try { devicePrefs.setItem(KEY, JSON.stringify({ ...prefs(), ...p })); } catch {} }
 
 let dock = null, cur = null;   // cur: { el?, player?, title, kind, pinned, home? }
 

@@ -2,9 +2,10 @@
 // where to buy it, how much you want it and for which occasion; mark what you
 // got. Theirs: reserve a gift, mark it bought and given. Reservations are
 // your own private notes, so your partner never sees what's coming.
-import { h, store, fail, formSheet, loadItems, addItem, saveItem, removeItem, money, dayKey, dateLabel, toast, confirmBox, burst } from "../core.js";
+import { h, store, fail, formSheet, money, dayKey, dateLabel, toast, confirmBox, burst } from "../core.js";
 import { mine } from "./common.js";
-import { toolPage, card, list as klist, row as krow, stats, stat, empty, fab, segmented, disclosure, banner, kicon } from "../ui/kit.js";
+import { toolPage, card, list as klist, row as krow, stats, stat, empty, fab, segmented } from "../ui/kit.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 
 const SECTIONS = [{ key: "all", label: "Wishlist", icon: "wishes", cat: "together" }];
 const PRIORITY = { 3: ["⭐⭐⭐", "Must-have"], 2: ["⭐⭐", "Would love"], 1: ["⭐", "Nice to have"] };

@@ -2,11 +2,12 @@
 // at last month together, check bills, goals and debts, plan next month,
 // share wins and worries, and pick one thing to change. Each of you ticks
 // the steps; when both have finished, it's done for the month.
-import { h, store, money, addItem, saveItem, toast, fail, burst, dateLabel } from "../../core.js";
+import { h, store, money, toast, fail, burst, dateLabel } from "../../core.js";
 import { mine } from "../common.js";
-import { monthKey, shiftMonth, monthLabel, monthStats, goalSaved, curOf, debtOwed, isLiability, toBase, pct, kpi } from "./shared.js";
+import { monthKey, shiftMonth, monthStats, goalSaved, curOf, debtOwed, isLiability, toBase, pct, kpi } from "./shared.js";
 import { checkinData } from "./coach.js";
 import { card, monthSwitch, kicon, glyph } from "../../ui/kit.js";
+import { addItem, saveItem } from "../../ui/items.js";
 
 // [key, icon, title, hint, section to open, emoji for the "Classic emoji" style]
 const STEPS = [

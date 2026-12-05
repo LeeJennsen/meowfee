@@ -4,7 +4,7 @@
 // calorie, protein, water and sleep targets, fits workouts into your free
 // time, suggests meals, and each week checks what you logged against it.
 // Calculated on the server (services/bodyplan.py). General guidance only.
-import { h, store, api, patch, toast, fail, formSheet, loadItems, dayKey, dateLabel } from "../core.js";
+import { h, store, toast, fail, formSheet, dayKey, dateLabel } from "../core.js";
 import { EXERCISES } from "../data.js";
 import { itemDay, mine } from "./common.js";
 import { multiChips, round } from "./kit.js";
@@ -12,6 +12,8 @@ import { todayCalories } from "./food.js";
 import { mlOf } from "./water.js";
 import { planDay } from "./suggest.js";
 import { toolPage, sectionKey, card, list, row, stats, stat, empty, fab, banner } from "../ui/kit.js";
+import { loadItems } from "../ui/items.js";
+import { api, patch } from "../application/remote.js";
 
 const SECTIONS = [
   { key: "today", label: "Today", icon: "target", cat: "body" },

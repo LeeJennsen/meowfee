@@ -61,4 +61,4 @@ function mergedRedirect(h) {
 
 // Sidebar groups saved before the new layout ("life", "pet") → their new sections: one
 // version, kept with the settings migrations.
-export { migrateOpenGroups } from "../domain/prefs/migrations.js";
+export { migrateOpenGroups } from "../application/settings/migratePrefs.js";

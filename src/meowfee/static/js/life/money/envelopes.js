@@ -3,10 +3,32 @@
 // spending in an envelope's categories comes out of it; leftovers and
 // overspending roll into next month. Plus "age of money": how many days, on
 // average, your money sat before you spent it.
-import { h, store, money, sheet, addItem, saveItem, removeItem, toast, fail, confirmBox } from "../../core.js";
+import { h, store, money, sheet, toast, fail, confirmBox } from "../../core.js";
 import { mine } from "../common.js";
-import { monthKey, shiftMonth, monthLabel, monthStats, categories, isSpend, shareFor, txDay, amt, inView, view, canEdit, toBase, curOf, isLiquid, isLiability, viewLabel, lastMonths, kpi, earnedByMe, accountBalance } from "./shared.js";
+import {
+  monthKey,
+  shiftMonth,
+  monthStats,
+  categories,
+  isSpend,
+  shareFor,
+  txDay,
+  amt,
+  inView,
+  view,
+  canEdit,
+  toBase,
+  curOf,
+  isLiquid,
+  isLiability,
+  viewLabel,
+  lastMonths,
+  kpi,
+  earnedByMe,
+  accountBalance,
+} from "./shared.js";
 import { card, empty, banner, monthSwitch, kicon, glyph } from "../../ui/kit.js";
+import { addItem, removeItem, saveItem } from "../../ui/items.js";
 
 const scopeOf = (e) => (e.joint ? "all" : mine(e) ? "me" : "partner"); // whose spending an envelope pays for
 const months = (from, to) => { const out = []; for (let k = from; k <= to && out.length < 240; k = shiftMonth(k, 1)) out.push(k); return out; };

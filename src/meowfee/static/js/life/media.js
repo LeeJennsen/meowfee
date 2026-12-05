@@ -3,9 +3,12 @@
 // results for an hour; this page starts jobs, shows their progress and hands the files back.
 // Download · Convert · Unlock · My files. Polling (every 1.5 s) runs only while a job is running and stops
 // when you leave the page; it updates the progress bars in place, so nothing you typed is lost.
-import { h, api, confirmBox, toast, trackTransfer, backend, isNative } from "../core.js";
+import { h, confirmBox, toast, trackTransfer } from "../core.js";
+import { upload as upload_ } from "../application/remote.js";
 import { toolPage, sectionKey, card, list, row, empty, segmented, banner, button } from "../ui/kit.js";
 import { formKit, busy } from "../core/forms.js";
+import { api } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const SECTIONS = [
   { key: "download", label: "Download", icon: "download", cat: "day" },
@@ -17,8 +20,8 @@ const SECTIONS = [
 const running = (j) => j.status === "queued" || j.status === "running";
 const mb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const LAST = "meowfee.media";
-const saved = () => { try { return JSON.parse(localStorage.getItem(LAST)) || {}; } catch { return {}; } };
-const remember = (patch) => { try { localStorage.setItem(LAST, JSON.stringify({ ...saved(), ...patch })); } catch {} };
+const saved = () => { try { return JSON.parse(devicePrefs.getItem(LAST)) || {}; } catch { return {}; } };
+const remember = (patch) => { try { devicePrefs.setItem(LAST, JSON.stringify({ ...saved(), ...patch })); } catch {} };
 
 function expiresIn(iso) {
   const min = Math.round((Date.parse(iso) - Date.now()) / 60000);
@@ -35,31 +38,18 @@ function kindOf(file) {
   return null;
 }
 
-// Upload with progress (fetch can't report it). Rejects with an Error that carries .field like api() does.
+// Upload with progress (through the RemotePort; fetch can't report upload progress). Rejects
+// with an Error that carries .field like api() does.
 function upload(file, format, onProgress, { url = "/api/media/convert", field = "format" } = {}) {
-  return new Promise((resolve, reject) => {
-    const fd = new FormData();
-    fd.append(field, format);   // the target format (convert) or the password (unlock): sent in the body, never in the URL
-    fd.append("file", file, file.name);
-    const t = trackTransfer(file.name);   // shown at the top of the screen, even if you leave this page
-    const x = new XMLHttpRequest();
-    x.open("POST", backend(url));
-    x.withCredentials = isNative;
-    x.setRequestHeader("x-meowfee", "1");
-    x.upload.onprogress = (e) => { if (!e.lengthComputable) return; const p = Math.round((e.loaded / e.total) * 100); onProgress(p); t.progress(p, `Uploading · ${mb(e.loaded)} of ${mb(e.total)}`); };
-    x.upload.onload = () => t.progress(100, "Uploaded. Starting…");
-    x.onerror = x.onabort = x.ontimeout = () => { t.fail("No connection"); const e = new Error("Can't reach the server. Check your connection and try again."); e.status = 0; reject(e); };
-    x.onload = () => {
-      let b = {};
-      try { b = JSON.parse(x.responseText); } catch {}
-      if (x.status >= 200 && x.status < 300) { t.done("Uploaded. Converting now: see My files"); return resolve(b); }
-      t.fail(typeof b.detail === "string" ? b.detail : "That didn't work");
-      const e = new Error(typeof b.detail === "string" ? b.detail : "That didn't work. Try again.");
-      e.status = x.status; e.field = b.field || null;
-      reject(e);
-    };
-    x.send(fd);
-  });
+  const fd = new FormData();
+  fd.append(field, format);   // the target format (convert) or the password (unlock): sent in the body, never in the URL
+  fd.append("file", file, file.name);
+  const t = trackTransfer(file.name);   // shown at the top of the screen, even if you leave this page
+  return upload_(url, fd, {
+    onProgress: (loaded, total) => { const p = Math.round((loaded / total) * 100); onProgress(p); t.progress(p, `Uploading · ${mb(loaded)} of ${mb(total)}`); },
+    onUploaded: () => t.progress(100, "Uploaded. Starting…"),
+  }).then((b) => { t.done("Uploaded. Converting now: see My files"); return b; },
+    (e) => { t.fail(e.status === 0 ? "No connection" : e.message); throw e; });
 }
 
 // One job as a row: title, status line, progress bar while it runs, and Download / Delete.

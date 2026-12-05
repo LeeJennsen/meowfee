@@ -1,10 +1,11 @@
 // app/search — one box that finds anything: tools, plans, notes, messages.
-import { h, api, sheet, ago, tsDay, dateLabel, nameOf } from "../core.js";
+import { h, sheet, ago, tsDay, dateLabel, nameOf } from "../core.js";
 import { toolIcon } from "./icons.js";
 import { TOOLS, toolHref } from "../life.js";
 import { metaOf, titleOf } from "./kinds.js";
-import { calc, fmt } from "../domain/calc/calcmath.js";
+import { calc, fmt } from "../application/tools/calculator.js";
 import { toolPath } from "./sections.js";
+import { api } from "../application/remote.js";
 
 // Quick sums right in the search box ("12*7.5", "(250+90)/3", "15% of 80" is for Solve):
 // the answer shows on top, with the full solver one tap away.

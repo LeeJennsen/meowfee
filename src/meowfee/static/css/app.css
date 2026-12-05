@@ -2941,3 +2941,12 @@ html.native, html.native body, .native * { -webkit-user-select: none; user-selec
 .native-update-card img { display: block; margin: 0 auto 12px; border-radius: 16px; }
 .native-update-card h2 { margin: 0 0 8px; }
 .native-update-card p { margin: 0 0 20px; color: var(--ink-soft); }
+
+/* Today's briefing (restyled with the MUJI shell in Milestone 3) */
+.briefing { padding: 4px 14px; }
+.brief-row { display: flex; align-items: baseline; gap: 12px; padding: 10px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--line); min-width: 0; }
+.brief-row:first-child { border-top: 0; }
+.brief-row .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brief-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.brief-row b.warn { color: var(--warn); }
+.brief-row b.bad { color: var(--bad); }

@@ -70,6 +70,9 @@ export const tests = {
     assert.equal(plain(v.text.pace), "RM 96.87/day comfortable pace");
     assert.match(v.text.period, /16 days left this month/);
     assert.equal(v.text.over, null);
+    const afford = getSafeToSpend({ currency: "MYR", today: "2026-12-16", payday: { balance: 5000, committed: 0, days: 14, extra: 160 },
+      budget: { total: 3000, spentToDate: 1200, spentToday: 0, bills: [] } });
+    assert.equal(afford.daily.cents, Math.floor((3000 - 1200 - 160) * 100 / 16));   // a purchase counts against the budget too
     const none = getSafeToSpend({ currency: "MYR", today: "2026-12-16", payday: { balance: 100, committed: 400, days: 5 }, budget: null });
     assert.equal(none.mode, "payday");
     assert.equal(plain(none.text.daily), "RM 0.00");

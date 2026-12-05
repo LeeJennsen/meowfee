@@ -2,8 +2,10 @@
 // in your own sections (rename, colour, emoji, drag to reorder), with site icons fetched safely
 // by the server, notes, search, pins on Home, quick-add suggestions and JSON import/export.
 // Stored as items "applink" and "appsection" (private unless you share one with your partner).
-import { h, api, toast, fail, sheet, confirmBox, formSheet, loadItems, addItem, saveItem, removeItem } from "../core.js";
+import { h, toast, fail, sheet, confirmBox, formSheet } from "../core.js";
 import { button, empty } from "../ui/kit.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
+import { api } from "../application/remote.js";
 
 const BAD = /^(javascript|data|vbscript|file|blob|about|chrome|view-source):/i;
 /** A link we're willing to save and open: https, or an app link (whatsapp://, tel:, mailto:…). */

@@ -2,12 +2,14 @@
 // (mood, water, sleep, food, exercise, weight, medicines, symptoms, period, habits, a
 // note). It reads the day from GET /api/day/<date> and saves through
 // POST /api/day/<date>/batch; each card links to its full tool for more.
-import { h, api, post, store, bus, fail, toast, dayKey, fromKey, upsertItem, loadItems } from "../core.js";
+import { h, store, bus, fail, toast, dayKey, fromKey, upsertItem } from "../core.js";
 import { MOODS } from "../data.js";
 import { FACTORS } from "./moods.js";
 import { GLASS, mlOf, waterGoal } from "./water.js";
 import { trackState } from "./period.js";
 import { toolPath } from "../app/sections.js";
+import { loadItems } from "../ui/items.js";
+import { api, post } from "../application/remote.js";
 
 const SYMPTOMS = ["Headache", "Tiredness", "Cough", "Sore throat", "Runny nose", "Fever", "Stomach ache", "Nausea", "Body aches", "Dizziness"];
 const FLOWS = [["spotting", "Spotting"], ["light", "Light"], ["medium", "Medium"], ["heavy", "Heavy"]];

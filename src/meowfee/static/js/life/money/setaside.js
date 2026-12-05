@@ -2,11 +2,12 @@
 // joint education account", "25% of my salary to the home-loan account", or
 // on a set date. The server posts them together with the income they follow,
 // once, so balances, goals and debts all move on their own.
-import { h, store, money, formSheet, addItem, saveItem, removeItem, toast, fail, confirmBox, dayKey, dateLabel } from "../../core.js";
+import { h, store, money, formSheet, toast, fail, confirmBox, dayKey, dateLabel } from "../../core.js";
 import { mine } from "../common.js";
 import { ACCOUNT_TYPES, isLiability, canEdit, linkPrivate, fx, currencyOptions, curOf, setAsideAmount, paydayOf, nextRun, monthlyCost,
   isAutoTransfer, earnedByMe } from "./shared.js";
 import { card, list as klist, row as krow, kicon, glyph } from "../../ui/kit.js";
+import { addItem, removeItem, saveItem } from "../../ui/items.js";
 
 // Common reasons to set money aside, each with a sensible name.
 export const PURPOSES = [
@@ -149,5 +150,4 @@ export function setAsideForm(m, r = {}, preset = {}) {
     if (await confirmBox(`Stop and delete ${r.title}? Transfers already made stay.`, { danger: true, ok: "Delete" })) { await removeItem("recurring", r.id).catch(fail); close(); }
   } }, "Delete") : null });
 }
-
 

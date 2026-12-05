@@ -11,8 +11,26 @@
 //   change anything. Intimacy is never shared.
 // • Two people who both track each see "Me" and the other's name as tabs.
 // Predictions come from your own history and aren't contraception.
-import { h, store, api, post, del, patch, toast, fail, sheet, confirmBox, loadItems, addItem, saveItem, dayKey, fromKey, dateLabel } from "../core.js";
-import { toolPage, sectionKey, keep, card, list, row, stats, stat, empty, fab, segmented, monthSwitch, banner, button, glyph, kicon } from "../ui/kit.js";
+import { h, store, toast, fail, sheet, confirmBox, dayKey, fromKey, dateLabel } from "../core.js";
+import {
+  toolPage,
+  sectionKey,
+  keep,
+  card,
+  list,
+  row,
+  stats,
+  stat,
+  empty,
+  fab,
+  segmented,
+  monthSwitch,
+  banner,
+  button,
+  kicon,
+} from "../ui/kit.js";
+import { addItem, loadItems, saveItem } from "../ui/items.js";
+import { api, del, patch, post } from "../application/remote.js";
 
 // Today (phase, next period, log) · Calendar (log or change days) · Stats (cycle lengths, symptoms). Settings and
 // sharing open from the banner. Consent, sharing and the partner view are unchanged. See ui/kit.js.

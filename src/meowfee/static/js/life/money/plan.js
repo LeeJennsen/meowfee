@@ -1,9 +1,26 @@
 // life/money/plan — how take-home is split (50/30/20 and friends), the
 // emergency fund, and category budgets with pace and roll-over.
-import { h, toast, fail, addItem, money, store } from "../../core.js";
-import { view, takeHomeBase, monthStats, monthKey, shiftMonth, monthLabel, lastMonths, catInfo, categories, avgSpend, netWorth, cfgOf, saveCfg, pct, kpi } from "./shared.js";
+import { h, toast, fail, money, store } from "../../core.js";
+import {
+  view,
+  takeHomeBase,
+  monthStats,
+  monthKey,
+  shiftMonth,
+  monthLabel,
+  lastMonths,
+  catInfo,
+  categories,
+  avgSpend,
+  netWorth,
+  cfgOf,
+  saveCfg,
+  pct,
+  kpi,
+} from "./shared.js";
 import { budgetForm, settingsSheet } from "./forms.js";
 import { card, segmented, empty, kicon } from "../../ui/kit.js";
+import { addItem } from "../../ui/items.js";
 
 export const PLANS = {
   "50/30/20": { label: "50 / 30 / 20", split: { needs: 0.5, wants: 0.3, savings: 0.2 }, about: "Half on needs, 30% on wants, 20% saved. The classic starting point." },

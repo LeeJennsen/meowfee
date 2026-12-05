@@ -1,9 +1,11 @@
 // life/news — headlines for your country or the world, from Google News RSS
 // fetched by the server (/api/news), so your phone never contacts Google.
 // Top · World · your country · Topics · Search. The news itself is not translated.
-import { h, api, ago, store, pageScope } from "../core.js";
+import { h, ago, store, pageScope } from "../core.js";
 import { lang } from "../core/i18n.js";
 import { toolPage, sectionKey, keep, list, row, empty, segmented, button, banner } from "../ui/kit.js";
+import { api } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 import { REGIONS, regionName } from "../core/regions.js";   // (a leaf: no import cycle through Settings)
 
 // Your country (a two-letter code from Settings), else Malaysia.
@@ -17,8 +19,8 @@ const SECTIONS = [
 ];
 const TOPICS = [["BUSINESS", "Business"], ["TECHNOLOGY", "Tech"], ["SPORTS", "Sports"], ["ENTERTAINMENT", "Entertainment"], ["SCIENCE", "Science"], ["HEALTH", "Health"]];
 const LS = "meowfee.news";
-const saved = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } };
-const remember = (patch) => { try { localStorage.setItem(LS, JSON.stringify({ ...saved(), ...patch })); } catch {} };
+const saved = () => { try { return JSON.parse(devicePrefs.getItem(LS)) || {}; } catch { return {}; } };
+const remember = (patch) => { try { devicePrefs.setItem(LS, JSON.stringify({ ...saved(), ...patch })); } catch {} };
 const newsLang = () => (["ms", "zh"].includes(lang()) ? lang() : "en");
 // fresh: Refresh was tapped, so ask Google again instead of using the server's recent copy.
 let fresh = false;

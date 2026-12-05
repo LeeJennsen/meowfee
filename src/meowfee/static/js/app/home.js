@@ -1,25 +1,6 @@
 // app/home — your day at a glance (and your person's, when you have one).
 import { toolIcon } from "./icons.js";
-import {
-  h,
-  fill,
-  store,
-  bus,
-  toast,
-  fail,
-  sheet,
-  formSheet,
-  ago,
-  initial,
-  loadItems,
-  addItem,
-  saveItem,
-  dayKey,
-  fromKey,
-  daysBetween,
-  money,
-  tsDay,
-} from "../core.js";
+import { h, fill, store, bus, toast, fail, sheet, formSheet, ago, dayKey, fromKey, daysBetween, money, tsDay } from "../core.js";
 import { NUDGES, STATUSES, MOODS, DAILY_QUESTIONS, DATE_IDEAS } from "../data.js";
 import { startsOn } from "../life/calendar.js";
 import { nextCountdownDate } from "../life/countdowns.js";
@@ -40,10 +21,13 @@ import { weatherWidget } from "../life/daily.js";
 import { factOfTheDay } from "../life/facts.js";
 import { newsSummary } from "../life/news.js";
 import { toolPath } from "./sections.js";
+import { addItem, loadItems, saveItem } from "../ui/items.js";
+import { devicePrefs } from "../application/prefs.js";
+import { services } from "../application/services.js";
 
 // Sections people can hide from Home (Settings → Home screen). Saved to the account.
 export const HOME_SECTIONS = [
-  ["partner", "Partner card"], ["pet", "Your pet"], ["log", "Daily Log"], ["weather", "Weather & outfit"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
+  ["briefing", "Today's briefing"], ["partner", "Partner card"], ["pet", "Your pet"], ["log", "Daily Log"], ["weather", "Weather & outfit"], ["nudges", "Send something"], ["news", "What's new"], ["today", "You, today"],
   ["question", "Today's question"], ["upcoming", "Coming up"], ["numbers", "Your day in numbers"], ["fact", "Fun fact"], ["headlines", "News headlines"], ["tools", "Tool shortcuts"], ["idea", "Date idea"],
 ];
 // Cards that start hidden (switch them on in Settings → Appearance → Today screen).
@@ -59,25 +43,25 @@ export function homeSections() {
 const HIDE_KEY = "meowfee.home.hidden";
 export function homeHidden() {
   let v = null;
-  try { v = JSON.parse(localStorage.getItem(HIDE_KEY)); } catch {}
+  try { v = JSON.parse(devicePrefs.getItem(HIDE_KEY)); } catch {}
   // once per device: cards new in the Today layout that start hidden join the hidden list
   // (kept with your other choices, so switching one on sticks)
   try {
-    if (!localStorage.getItem("meowfee.home.v2")) {
+    if (!devicePrefs.getItem("meowfee.home.v2")) {
       const list = Array.isArray(v) ? v : [];
       const add = OFF_AT_FIRST.filter((k) => !list.includes(k));
-      localStorage.setItem("meowfee.home.v2", "1");
-      if (add.length) { v = [...list, ...add]; localStorage.setItem(HIDE_KEY, JSON.stringify(v)); }
+      devicePrefs.setItem("meowfee.home.v2", "1");
+      if (add.length) { v = [...list, ...add]; devicePrefs.setItem(HIDE_KEY, JSON.stringify(v)); }
     }
     // once: News headlines started hidden before; they're on by default now (you can still hide them)
-    if (!localStorage.getItem("meowfee.home.v3")) {
-      localStorage.setItem("meowfee.home.v3", "1");
-      if (Array.isArray(v) && v.includes("headlines")) { v = v.filter((k) => k !== "headlines"); localStorage.setItem(HIDE_KEY, JSON.stringify(v)); }
+    if (!devicePrefs.getItem("meowfee.home.v3")) {
+      devicePrefs.setItem("meowfee.home.v3", "1");
+      if (Array.isArray(v) && v.includes("headlines")) { v = v.filter((k) => k !== "headlines"); devicePrefs.setItem(HIDE_KEY, JSON.stringify(v)); }
     }
   } catch {}
   return Array.isArray(v) ? v : [...OFF_AT_FIRST];
 }
-export function setHomeHidden(list) { try { localStorage.setItem(HIDE_KEY, JSON.stringify(list)); } catch {} }
+export function setHomeHidden(list) { try { devicePrefs.setItem(HIDE_KEY, JSON.stringify(list)); } catch {} }
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -259,6 +243,7 @@ export async function renderHome(view) {
       hero.el,
       cafeSub(),
       pinnedApps(),
+      show("briefing") ? await briefingCard() : null,
       show("partner") ? (store.partner ? partnerCard() : linkCard(draw)) : null,
       store.partner ? cycleSlot() : null,
       show("pet") ? (petBox ||= petCard()) : null,
@@ -324,9 +309,29 @@ export async function renderHome(view) {
     if (sub) sub.replaceWith(cafeSub());
   };
   const offs = [bus.on("live", refreshPartner), bus.on("mylocation", refreshPartner),
-    bus.on("items", ({ kind }) => { if (["mood", "answer", "event", "countdown", "food", "expense", "exercise", "sleep"].includes(kind)) draw(); }),
+    bus.on("items", ({ kind }) => { if (["mood", "answer", "event", "countdown", "food", "expense", "exercise", "sleep", "habit", "alarm", "recurring", "budget"].includes(kind)) draw(); }),
     bus.on("profile", draw), bus.on("activity", () => { if (!homeHidden().includes("news")) draw(); })];
   return () => { offs.forEach((o) => o()); hero.unmount.then((f) => f?.()); };
+}
+
+// The calm daily briefing: safe-to-spend pace, bills due in the next 48 hours, today's habits
+// and the alarms still to ring (application/today/getTodayBriefing.js puts it together).
+async function briefingCard() {
+  try {
+    const [{ loadMoney, fx }, { safeToSpend }] = await Promise.all([import("../life/money/shared.js"), import("../life/money/forecast.js")]);
+    const [m, habits, alarms] = await Promise.all([loadMoney(), loadItems("habit").catch(() => []), loadItems("alarm").catch(() => [])]);
+    const s = safeToSpend(m, "all");
+    const b = services.today.getTodayBriefing({ today: dayKey(), now: new Date(), currency: fx.base, myId: store.me.id,
+      pace: s.accounts.length || s.budget ? s.pace : null, recurring: m.recurring, habits, alarms });
+    if (b.empty && !b.alarms.length) return null;
+    const line = (href, label, value, tone = "") => h("a.brief-row", { href }, h("span.grow", label), h("b" + (tone ? "." + tone : ""), value));
+    return [h("h2.section-title", "Today's briefing"),
+      h("div.card.briefing",
+        b.money ? line("#/finance", "Safe to spend", b.money.text, b.money.tone === "good" ? "" : b.money.tone) : null,
+        ...b.bills.map((x) => line("#/finance/bills", `${x.title} · ${x.when}`, x.amount, x.overdue ? "warn" : "")),
+        b.routineText ? line(toolPath("habits"), "Habits", b.routineText) : null,
+        ...b.alarms.map((a) => line(toolPath("alarms"), `⏰ ${a.label}`, a.time)))];
+  } catch { return null; }
 }
 
 export async function todayCard() {

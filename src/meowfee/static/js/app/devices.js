@@ -1,9 +1,10 @@
 // app/devices — which camera, microphone and speaker calls use (per device).
 import { h, toast, fail } from "../core.js";
+import { devicePrefs as prefStore } from "../application/prefs.js";
 
 const KEY = "meowfee.devices";
-export function devicePrefs() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
-function save(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {} }
+export function devicePrefs() { try { return JSON.parse(prefStore.getItem(KEY)) || {}; } catch { return {}; } }
+function save(p) { try { prefStore.setItem(KEY, JSON.stringify(p)); } catch {} }
 export const canPickSpeaker = typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
 
 /** getUserMedia constraints with your chosen devices ("ideal": falls back if one is unplugged). */

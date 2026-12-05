@@ -3,7 +3,9 @@
 //    drawer on phones (opened from the ☰ button)
 //  - bars that slide away while you scroll down and come back when you scroll up
 //  - your own photos: profile picture (both of you see it) and app background
-import { h, store, api, initial, backLayer } from "../core.js";
+import { h, store, initial, backLayer } from "../core.js";
+import { api } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const root = document.documentElement;
 const SIDE_KEY = "meowfee.side";
@@ -71,7 +73,7 @@ export function pickImage() {
 const wide = () => matchMedia("(min-width: 900px)").matches;
 export function setSideCollapsed(on) {
   root.classList.toggle("side-collapsed", on);
-  try { localStorage.setItem(SIDE_KEY, on ? "collapsed" : "open"); } catch {}
+  try { devicePrefs.setItem(SIDE_KEY, on ? "collapsed" : "open"); } catch {}
 }
 let drawerRelease = null;
 export function toggleSidebar() {
@@ -87,7 +89,7 @@ export function closeDrawer() {
 // ── bars that get out of the way while scrolling ───────────────────────────
 let barsOn = false;
 export function initLayout() {
-  try { root.classList.toggle("side-collapsed", localStorage.getItem(SIDE_KEY) === "collapsed"); } catch {}
+  try { root.classList.toggle("side-collapsed", devicePrefs.getItem(SIDE_KEY) === "collapsed"); } catch {}
   if (barsOn) return;
   barsOn = true;
   let last = scrollY, ticking = false;

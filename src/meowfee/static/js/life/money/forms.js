@@ -1,5 +1,5 @@
 // life/money/forms — every add/edit sheet for money.
-import { h, store, toast, fail, sheet, formSheet, confirmBox, addItem, saveItem, removeItem, dayKey, dateLabel, burst, money } from "../../core.js";
+import { h, store, toast, fail, sheet, formSheet, confirmBox, dayKey, dateLabel, burst, money } from "../../core.js";
 import { services } from "../../application/services.js";
 import { mine } from "../common.js";
 import { rulesSheet } from "./rules.js";
@@ -7,7 +7,30 @@ import { segmented, kicon, glyph } from "../../ui/kit.js";
 import { setAsideForm } from "./setaside.js";
 import { instPicker, relinkPrompt } from "./institutions.js";
 import { countries, ruleState, suggestRelief } from "./shared.js";
-import { ACCOUNT_TYPES, FEE_TYPES, CURRENCIES, MANUAL_ONLY, categories, cfgOf, saveCfg, isLiability, accountBalance, addPeriod, currencyOptions, fx, curOf, missingRates, canEdit, sharingOf, sharingFields, sharingField, applySharing, linkPrivate, revealLinked } from "./shared.js";
+import {
+  ACCOUNT_TYPES,
+  FEE_TYPES,
+  CURRENCIES,
+  MANUAL_ONLY,
+  categories,
+  cfgOf,
+  saveCfg,
+  isLiability,
+  accountBalance,
+  addPeriod,
+  currencyOptions,
+  fx,
+  curOf,
+  missingRates,
+  canEdit,
+  sharingOf,
+  sharingFields,
+  sharingField,
+  applySharing,
+  linkPrivate,
+  revealLinked,
+} from "./shared.js";
+import { addItem, removeItem, saveItem } from "../../ui/items.js";
 
 const delBtn = (label, kind, id, close, msg) => h("button.btn.line.block", {
   type: "button", style: { marginBottom: "10px" },
@@ -163,10 +186,11 @@ export function transactionForm(m, x = {}, preset = {}) {
         note = auto ? "Saved. It will repeat automatically." : "Saved. Meowfee will ask you on each payday.";
       }
     }
-    if (x.id) await saveItem("expense", x.id, out);
+    const { type: tt, amount, currency, date, account, to_account, cat, title, split, tags, ...extra } = out;
+    const input = { type: tt, amount, currency, date, wallet: account, toWallet: to_account, category: cat, title, split, tags, extra };
+    if (x.id) await services.finance.updateOrDeleteTransaction.edit(x.id, input, dayKey());
     else {
-      const { type: tt, amount, currency, date, account, to_account, cat, title, split, tags, ...extra } = out;
-      await services.finance.recordTransaction({ type: tt, amount, currency, date, wallet: account, toWallet: to_account, category: cat, title, split, tags, extra });
+      await services.finance.recordTransaction(input);
       if (out.goal) burst("🐷", 8);
     }
     if (note) toast(note);

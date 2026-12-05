@@ -2,10 +2,11 @@
 // favourites, yours, theirs; newest, oldest or most loved; search captions;
 // photos grouped by month; edit captions and albums; select several to move
 // or delete; a slideshow; and "on this day".
-import { h, store, bus, toast, fail, formSheet, confirmBox, loadItems, saveItem, removeItem, dayKey, tsDay, dateLabel, sheet } from "../core.js";
+import { h, store, bus, toast, fail, formSheet, confirmBox, dayKey, tsDay, dateLabel, sheet } from "../core.js";
 import { uploadPhoto, viewPhoto } from "../chat.js";
 import { mine, who } from "./common.js";
 import { toolPage, card, stats, stat, empty, fab, segmented, button, glyph, incremental } from "../ui/kit.js";
+import { loadItems, removeItem, saveItem } from "../ui/items.js";
 
 const SECTIONS = [{ key: "all", label: "Album", icon: "photos", cat: "us" }];
 

@@ -1,3 +1,4 @@
+import "./bootstrap/start.js";   // first: wires the use cases and migrates settings before any screen loads
 // Meowfee entry point. The app lives in ./app/; this re-exports it (other screens
 // import from here) and starts it.
 export * from "./app/session.js";
@@ -10,9 +11,7 @@ import "./app/update.js";   // error messages instead of silent failures; picks 
 import { boot } from "./app/session.js";
 import { initFx } from "./fx/index.js";
 import { i18nReady } from "./core/i18n.js";
-import { bootstrap } from "./bootstrap/main.js";
 
-bootstrap();   // adapters, use cases and settings migrations (bootstrap/main.js)
 initFx();
 // Not in English: the translation tables first (they started loading already), so the first
 // screen comes up translated. In English this is immediate.

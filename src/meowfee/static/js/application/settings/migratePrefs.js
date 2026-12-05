@@ -29,3 +29,6 @@ export function makeMigratePrefs({ settings, clock, logger }, steps = MIGRATIONS
   };
 }
 
+
+/** For the sidebar: groups saved before the current sections, read the same way the migration rewrites them. */
+export { migrateOpenGroups } from "../../domain/prefs/migrations.js";

@@ -2,9 +2,10 @@
 // occasion and style, a full outfit (top, bottom or dress, layer, shoes,
 // accessories, extras) with the reason for each piece, colours that go together,
 // fabric advice, and your own wardrobe so it suggests what you actually own.
-import { h, store, toast, fail, sheet, formSheet, confirmBox, loadItems, addItem, saveItem, removeItem, dayKey, fromKey, dateLabel } from "../core.js";
+import { h, store, toast, fail, formSheet, confirmBox, dayKey, fromKey, dateLabel } from "../core.js";
 import { myWeather } from "./daily.js";
 import { toolPage, sectionKey, keep, card, list, row, empty, fab, button, glyph, kicon } from "../ui/kit.js";
+import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 
 // Today (the suggestion) · Wardrobe (what you own) · History (what you wore). See ui/kit.js.
 const SECTIONS = [

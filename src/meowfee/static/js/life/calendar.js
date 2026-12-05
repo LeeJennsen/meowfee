@@ -4,13 +4,16 @@
 // occurrences skipped; reminders that reach your phone; free time you both
 // have; and everything with a date elsewhere in the app (holidays, birthdays, your
 // cycle, countdowns, paydays and bills, reminders). All shown until you hide a kind.
-import { h, store, fail, formSheet, confirmBox, loadItems, addItem, saveItem, dayKey, fromKey, dateLabel, nameOf, pad, sheet, toast, api, patch } from "../core.js";
+import { h, store, fail, formSheet, confirmBox, dayKey, fromKey, dateLabel, nameOf, sheet, toast } from "../core.js";
 import { EVENT_COLORS } from "../data.js";
 import { mine } from "./common.js";
 import { addDays } from "./kit.js";
 import { cycleInfo, trackState } from "./period.js";
 import { lookGet } from "../app/theme.js";
-import { toolPage, card, list, row, empty, fab, segmented, monthSwitch, disclosure, button, glyph } from "../ui/kit.js";
+import { toolPage, card, list, row, fab, segmented, monthSwitch, disclosure, button, glyph } from "../ui/kit.js";
+import { addItem, loadItems, saveItem } from "../ui/items.js";
+import { api, patch } from "../application/remote.js";
+import { devicePrefs } from "../application/prefs.js";
 
 const SECTIONS = [{ key: "plans", label: "Calendar", icon: "calendar", cat: "us" }];
 // ‹ label › for a week (monthSwitch is for whole months).
@@ -50,8 +53,8 @@ function iconOf(e) {
 const catTone = (e) => LAYERS.find((x) => x[0] === layerOf(e))?.[3] || "us";
 // Hidden kinds, remembered on this device: layer keys and "cat:<category>".
 const HIDE_KEY = "meowfee.cal.hide";
-const hiddenGet = () => { try { const v = JSON.parse(localStorage.getItem(HIDE_KEY)); return new Set(Array.isArray(v) ? v : []); } catch { return new Set(); } };
-const hiddenSave = (set) => { try { localStorage.setItem(HIDE_KEY, JSON.stringify([...set])); } catch {} };
+const hiddenGet = () => { try { const v = JSON.parse(devicePrefs.getItem(HIDE_KEY)); return new Set(Array.isArray(v) ? v : []); } catch { return new Set(); } };
+const hiddenSave = (set) => { try { devicePrefs.setItem(HIDE_KEY, JSON.stringify([...set])); } catch {} };
 const emojiStyle = () => lookGet().icons === "emoji";
 const colorOf = (e) => e.color || catOf(e)?.[3] || "var(--me)";
 const MONTHS = (a, b) => (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
