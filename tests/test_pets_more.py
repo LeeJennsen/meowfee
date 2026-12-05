@@ -137,3 +137,75 @@ def test_new_things_have_art_and_voices():
         assert k == "none" or re.search(rf"\b{k}: ", fx), k
     for k in pets.OUTFIT_PRICE:
         assert k == "none" or re.search(rf"\b{k}: ", fx), k
+
+
+def test_complete_sets_and_limited_holiday_sets(monkeypatch):
+    """Sets: both pieces in one go at a discount (owned pieces come off), then free to mix.
+    Holiday sets (and their pieces) are only on sale in their season, and stay yours after."""
+    from meowfee.services import seasons
+
+    from .conftest import H, user
+
+    monkeypatch.setattr(pets, "START_COINS", 1000)
+    on: set[str] = set()
+
+    async def active(country="MY", today=None):
+        return set(on)
+
+    monkeypatch.setattr(seasons, "active", active)
+    c = user("petsets")
+    c.post("/api/couple", headers=H)
+    cat = c.get("/api/pet/catalog").json()
+    assert cat["sets"]["chef"]["price"] == 43  # 50 x 0.85 = 42.5, rounded up like the app shows it
+    assert cat["sets"]["royal"]["price"] == round(
+        (pets.ACC_PRICE["crown"] + pets.OUTFIT_PRICE["gown"]) * 0.85
+    )
+    assert cat["sets"]["xmas"]["season"] == ["christmas", "newyear"] and cat["limited"]["wintercozy"] == [
+        "christmas",
+        "newyear",
+    ]
+    coins = c.get("/api/pet").json()["coins"]
+
+    # an everyday set: both pieces, for less than the two apart
+    s = c.post("/api/pet/buy-set", json={"set": "royal"}, headers=H).json()
+    assert s["inventory"]["acc:crown"] == 1 and s["inventory"]["outfit:gown"] == 1
+    assert s["coins"] == coins - cat["sets"]["royal"]["price"]
+    assert c.post("/api/pet/buy-set", json={"set": "royal"}, headers=H).status_code == 409  # already yours
+    # owning one piece already: only the other is paid for (at the set's discount)
+    c.post("/api/pet/buy", json={"item": "tophat", "cat": "acc"}, headers=H)
+    before = c.get("/api/pet").json()["coins"]
+    s = c.post("/api/pet/buy-set", json={"set": "gent"}, headers=H).json()
+    assert s["coins"] == before - round(pets.OUTFIT_PRICE["tuxedo"] * 0.85)
+    # then mix and match freely: a set's hat with another set's outfit
+    assert c.post("/api/pet/looks", json={"acc": "crown", "outfit": "tuxedo"}, headers=H).status_code == 200
+
+    # holiday: closed out of season, singly or as a set
+    assert c.post("/api/pet/buy-set", json={"set": "xmas"}, headers=H).status_code == 409
+    assert c.post("/api/pet/buy", json={"item": "wintercozy", "cat": "outfit"}, headers=H).status_code == 409
+    on.add("christmas")
+    s = c.post("/api/pet/buy-set", json={"set": "xmas"}, headers=H).json()
+    assert s["inventory"]["acc:santahat"] == 1 and s["inventory"]["outfit:wintercozy"] == 1
+    on.clear()  # the season ends: it's still in the wardrobe and can be worn
+    assert (
+        c.post("/api/pet/looks", json={"acc": "santahat", "outfit": "wintercozy"}, headers=H).status_code
+        == 200
+    )
+    # the songkok was always sold; the Raya set's outfit is the limited piece
+    assert c.post("/api/pet/buy", json={"item": "songkok", "cat": "acc"}, headers=H).status_code == 200
+    assert c.post("/api/pet/buy", json={"item": "bajumelayu", "cat": "outfit"}, headers=H).status_code == 409
+    assert c.post("/api/pet/buy-set", json={"set": "nope"}, headers=H).status_code == 404
+
+
+def test_sakura_season_and_whats_on_today(monkeypatch):
+    import asyncio
+    from datetime import date
+
+    from meowfee.services import holidays, seasons
+
+    async def offline(code, year=None):
+        raise OSError("offline")
+
+    monkeypatch.setattr(holidays, "holidays", offline)
+    assert asyncio.run(seasons.active("MY", date(2027, 4, 1))) == {"sakura"}
+    assert "christmas" in asyncio.run(seasons.active("MY", date(2026, 12, 20)))
+    assert asyncio.run(seasons.active("MY", date(2027, 7, 1))) == set()

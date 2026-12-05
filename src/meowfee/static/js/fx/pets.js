@@ -169,12 +169,14 @@ export const ACCESSORIES = {
   glasses: "Round glasses", shades: "Sunglasses", headphones: "Headphones", party: "Party hat", bandana: "Bandana", halo: "Halo", songkok: "Songkok",
   cap: "Baseball cap", beanie: "Beanie", bowtie: "Bow tie", eyepatch: "Pirate patch", flowercrown: "Flower crown", cowboy: "Cowboy hat", chef: "Chef's hat",
   devil: "Little horns", monocle: "Monocle", tophat: "Top hat", grad: "Graduation cap", witch: "Witch hat", pearls: "Pearl necklace", tiara: "Tiara",
+  santahat: "Santa hat", lantern: "Red lantern", sakura: "Sakura blossom", pumpkin: "Pumpkin cap", ketupat: "Ketupat charm",
 };
 export const OUTFITS = {
   none: "No outfit", tee: "T-shirt", hoodie: "Hoodie", sweater: "Striped sweater", raincoat: "Raincoat", dress: "Dress", kimono: "Kimono",
   cape: "Hero cape", sailor: "Sailor suit", baju: "Baju Melayu", overalls: "Overalls", pajamas: "Pajamas", tuxedo: "Tuxedo", santa: "Santa suit",
   jersey: "Sports jersey", apron: "Apron", tutu: "Tutu", hawaiian: "Hawaiian shirt", labcoat: "Lab coat", puffer: "Puffer jacket", bee: "Bee costume",
   jacket: "Leather jacket", ninja: "Ninja suit", cheongsam: "Cheongsam", wizard: "Wizard robe", gown: "Ball gown", armor: "Knight armour", astronaut: "Space suit",
+  wintercozy: "Winter cozy knit", tangsuit: "Tang suit", bajumelayu: "Baju Melayu & sampin", yukata: "Sakura yukata", vampire: "Vampire cloak",
 };
 const A = "fill:var(--me)", A2 = "fill:var(--you)";
 const ACC_SVG = {
@@ -205,6 +207,12 @@ const ACC_SVG = {
   witch: `<g class="acc"><ellipse cx="47" cy="13" rx="14" ry="2.7" fill="#3b2f55"/><path d="M40 13 51 -4 54 13z" fill="#3b2f55"/><path d="M40.8 10.8h12.6" stroke-width="1.6" style="stroke:var(--me)"/></g>`,
   pearls: `<g class="acc" fill="#fbf7f2" stroke="#d9cfc4" stroke-width=".5">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => { const a = Math.PI * (0.15 + i * 0.0875); return `<circle cx="${(47 - 11 * Math.cos(a)).toFixed(1)}" cy="${(30 + 6 * Math.sin(a)).toFixed(1)}" r="1.3"/>`; }).join("")}</g>`,
   tiara: `<g class="acc"><path d="M39 12.5l2-4 3 2.5 3-5.5 3 5.5 3-2.5 2 4z" fill="#e3e9f2" stroke="#a8b4c8" stroke-width=".7"/><circle cx="47" cy="8" r="1.3" style="${A}"/></g>`,
+  // limited-time holiday pieces
+  santahat: `<g class="acc"><path d="M37 14q9-15 19-3z" fill="#d63b3b"/><path d="M51 6q7-3 9 4" stroke="#d63b3b" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="60" cy="10.5" r="2.3" fill="#fff"/><path d="M35.5 14.5q11.5-5 23 0v3q-11.5-5-23 0z" fill="#fff"/></g>`,
+  lantern: `<g class="acc"><path d="M57.5 3v4" stroke="#c99a35" stroke-width=".8"/><rect x="55.3" y="6.4" width="4.4" height="1.5" rx=".4" fill="#f6cf52"/><ellipse cx="57.5" cy="11.6" rx="4.3" ry="4.4" fill="#e8473b"/><path d="M57.5 7.4v8.4M54.6 8.6q-1.4 3 0 6M60.4 8.6q1.4 3 0 6" stroke="#b5303f" stroke-width=".5" fill="none"/><rect x="55.3" y="15.4" width="4.4" height="1.5" rx=".4" fill="#f6cf52"/><path d="M57.5 17v4" stroke="#f6cf52" stroke-width=".9"/></g>`,
+  sakura: `<g class="acc">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="${(39 + 3.2 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(12 + 3.2 * Math.sin(a * Math.PI / 180)).toFixed(1)}" rx="2.4" ry="1.7" transform="rotate(${a} ${(39 + 3.2 * Math.cos(a * Math.PI / 180)).toFixed(1)} ${(12 + 3.2 * Math.sin(a * Math.PI / 180)).toFixed(1)})" fill="#ffc4d8"/>`).join("")}<circle cx="39" cy="12" r="1.3" fill="#e88aa8"/></g>`,
+  pumpkin: `<g class="acc"><ellipse cx="47" cy="9" rx="7.5" ry="5" fill="#e8862e"/><path d="M44 4.5q-1.5 4.5 0 9M50 4.5q1.5 4.5 0 9M47 4v10" stroke="#c76a1c" stroke-width=".7" fill="none"/><path d="M47 4.3q0-2.4 2-3.2" stroke="#4f7a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>`,
+  ketupat: `<g class="acc"><path d="M57 6l5 5-5 5-5-5z" fill="#7fae4a" stroke="#5a8a34" stroke-width=".6"/><path d="M54.5 8.5l5 5M59.5 8.5l-5 5" stroke="#c8d86a" stroke-width=".8"/><path d="M57 16v4" stroke="#7fae4a" stroke-width=".8"/></g>`,
 };
 /** An accessory's drawing, in the sprite's coordinates (head at 47,24, r13). */
 export const accSVG = (k) => ACC_SVG[k] || "";
@@ -238,6 +246,11 @@ export function outfitSVG(k, id) {
     wizard: `<rect x="12" y="27" width="40" height="26" fill="#4b3a8f" ${clip}/>${[[18, 34], [28, 44], [40, 35], [22, 46], [44, 45]].map(([x, y]) => `<path d="M${x} ${y - 1.6}l.6 1.1 1.2.2-.9.8.2 1.2-1.1-.6-1.1.6.2-1.2-.9-.8 1.2-.2z" fill="#f6cf52" ${clip}/>`).join("")}<rect x="12" y="40" width="40" height="1.6" fill="#f6cf52" ${clip}/>`,
     gown: `<rect x="12" y="27" width="40" height="12" fill="${M}" ${clip}/><path d="M12 38q19 9 38 0l4 11q-23 8-46 0z" fill="${M}"/><path d="M26 29l14 9" stroke="${Y}" stroke-width="2"/><path d="M13 44q19 7 38 0" stroke="#fff" stroke-width=".9" fill="none" opacity=".7"/>`,
     armor: `<rect x="12" y="27" width="40" height="26" fill="#b9c2cc" ${clip}/>${[33, 39, 45].map((y) => `<path d="M12 ${y}h40" stroke="#8a96a3" stroke-width="1" ${clip}/>`).join("")}${[[20, 36], [30, 36], [40, 36], [25, 42], [35, 42]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" fill="#6f7b88"/>`).join("")}<rect x="12" y="29" width="40" height="2" fill="${M}" ${clip}/>`,
+    wintercozy: `<rect x="12" y="27" width="40" height="26" fill="#c8483f" ${clip}/><rect x="12" y="31" width="40" height="3" fill="#ffffff" ${clip}/><rect x="12" y="44" width="40" height="2.6" fill="#2f6b4a" ${clip}/>${[[18, 39], [28, 38], [38, 40], [46, 37]].map(([x, y]) => `<path d="M${x - 1.6} ${y}h3.2M${x} ${y - 1.6}v3.2M${x - 1.1} ${y - 1.1}l2.2 2.2M${x + 1.1} ${y - 1.1}l-2.2 2.2" stroke="#fff" stroke-width=".6" ${clip}/>`).join("")}`,
+    tangsuit: `<rect x="12" y="27" width="40" height="26" fill="#c0282d" ${clip}/><path d="M33 28q3 3 7 2" stroke="#f6cf52" stroke-width="1.4" fill="none"/>${[32, 36, 40, 44].map((y) => `<path d="M35 ${y}h5M37.5 ${y - 1}v2" stroke="#f6cf52" stroke-width=".9"/>`).join("")}${[[19, 36], [25, 46]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="none" stroke="#f6cf52" stroke-width=".6" opacity=".7" ${clip}/>`).join("")}`,
+    bajumelayu: `<rect x="12" y="27" width="40" height="26" fill="#2f8a6a" ${clip}/><rect x="12" y="41" width="40" height="9" fill="#1f5a44" ${clip}/>${[0, 1, 2, 3, 4, 5].map((i) => `<path d="M${13 + i * 7} 41l3.5 9" stroke="#f6cf52" stroke-width=".6" opacity=".8" ${clip}/>`).join("")}<rect x="12" y="41" width="40" height="1" fill="#f6cf52" ${clip}/><circle cx="37" cy="31" r=".9" fill="#f6cf52"/><circle cx="37" cy="34.5" r=".9" fill="#f6cf52"/>`,
+    yukata: `<rect x="12" y="27" width="40" height="26" fill="#f3d5e2" ${clip}/><path d="M32 28l6 12M38 28l-6 12" stroke="#7a4f9a" stroke-width="1.3"/><rect x="12" y="38" width="40" height="5" fill="#7a4f9a" ${clip}/>${[[18, 32], [26, 47], [44, 33], [41, 48], [20, 46]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#e88aa8" ${clip}/>`).join("")}`,
+    vampire: `<rect x="12" y="27" width="40" height="26" fill="#1f1a24" ${clip}/><path d="M28 27l4 7 4-7 4 7 4-7" fill="#8a1f2b"/><path d="M36 30v18" stroke="#8a1f2b" stroke-width=".8"/><circle cx="36" cy="33" r="1" fill="#f6cf52"/>`,
     astronaut: `<rect x="12" y="27" width="40" height="26" fill="#f4f4f6" ${clip}/><rect x="30" y="32" width="9" height="7" rx="1.5" fill="#d9dde6" stroke="#a8afbd" stroke-width=".6"/><circle cx="32.5" cy="35.5" r="1" fill="${M}"/><circle cx="36.5" cy="35.5" r="1" fill="${Y}"/><rect x="12" y="44" width="40" height="2" fill="${M}" ${clip}/>`,
   };
   return o[k] || "";

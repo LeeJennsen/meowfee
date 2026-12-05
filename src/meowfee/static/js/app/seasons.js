@@ -80,6 +80,13 @@ export async function applySeason({ greet = true } = {}) {
   return s;
 }
 
+/** The seasons on today (the holiday sets on sale): their ids, and each one's name, emoji and end. */
+export async function seasonsOnToday(today = dayKey()) {
+  const cal = await calendar();
+  const on = (cal.items || []).filter((s) => s.start <= today && today <= s.end);
+  return { ids: new Set(on.map((s) => s.id)), byId: Object.fromEntries(on.map((s) => [s.id, s])) };
+}
+
 /** For Settings: every season you can try. */
 export async function seasonChoices() {
   const cal = await calendar();

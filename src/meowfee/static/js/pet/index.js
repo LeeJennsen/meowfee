@@ -26,6 +26,8 @@ import {
   loadPet, loadCatalog, priceOf, ownedCount, petCall, act, dayBody, loadPartnerPet, wirePet,
 } from "./state.js";
 import { navigate } from "../ui/shell/history.js";
+import { seasonsOnToday } from "../app/seasons.js";
+import { listSets, setFor, setStatus } from "../application/pets/sets.js";
 
 const SC = { water: ["water", "Drank enough water"], habit: ["habits", "Did a habit"], mood: ["moods", "Checked in on your mood"], sleep: ["sleep", "Logged your sleep"], exercise: ["exercise", "Moved your body"] };
 // Each need's drawn icon (the pet area's own set).
@@ -264,26 +266,55 @@ const NEED_NAME = Object.fromEntries(NEEDS.map(([k, l]) => [k, l]));
 const fxText = (fx = {}) => Object.entries(fx).map(([k, v]) => `${v > 0 ? "+" : "−"}${Math.abs(v)} ${NEED_NAME[k] || k}`).join(" · ");
 const careUsedUp = (k) => !!pet.cat?.care?.[k]?.use;
 
+// ── complete sets ─────────────────────────────────────────────────────────────
+// An accessory and an outfit that go together, in one tap (domain/pets/sets). Holiday sets are
+// limited: on sale while their season is on, marked as such, and kept once bought.
+const setsCtx = (today) => ({ price: (c, k) => priceOf(k, c), owns: (c, k) => !!ownedCount(k, c), on: today.ids });
+/** Is this accessory/outfit a holiday piece out of its season (and not yours)? Then it isn't offered. */
+const offSeason = (key, cat, today) => { const l = pet.cat?.limited?.[key]; return !!l && !l.some((s) => today.ids.has(s)) && !ownedCount(key, cat); };
+function setBadge(x, today) {
+  if (!x.limited) return null;
+  const s = (pet.cat?.sets?.[x.key]?.season || []).map((id) => today.byId[id]).find(Boolean);
+  return h("span.set-badge", { title: s ? `Until ${s.end}` : "Limited-time holiday set" }, `${s?.emoji || "🎁"} Limited-Time Holiday`);
+}
+function setCard(x, looks, today, { on = false, onclick }) {
+  const art = h("span.art"); art.innerHTML = petSVG(looks.species, looks.coat, x.acc, x.outfit);
+  const s = (pet.cat?.sets?.[x.key]?.season || []).map((id) => today.byId[id]).find(Boolean);
+  return h("button.set-card" + (on ? ".on" : "") + (x.limited ? ".limited" : "") + (x.owned ? ".owned" : ""), { type: "button", "aria-pressed": String(on), onclick },
+    setBadge(x, today), art, h("b", x.name),
+    h("small", `${ACCESSORIES[x.acc] || x.acc} + ${OUTFITS[x.outfit] || x.outfit}`),
+    x.owned ? h("span.price.free", "✓ In your wardrobe")
+      : h("span.price", petIcon("coin", "🪙"), String(x.cost), x.cost < x.full ? h("s.muted", ` ${x.full}`) : null),
+    x.limited && s && !x.owned ? h("small.muted", `On sale until ${s.end.slice(5).replace("-", "/")}`) : null);
+}
+
 // ── shop ──────────────────────────────────────────────────────────────────────
 async function renderShop(view, params) {
   const offPage = inPage(view);
   let s = await base(view);
-  let cat = params[0] && CATS.some(([k]) => k === params[0]) ? params[0] : "food";
+  const today = await seasonsOnToday();
+  const SHOP_CATS = [["sets", "Sets", "✨"], ...CATS];
+  let cat = params[0] && SHOP_CATS.some(([k]) => k === params[0]) ? params[0] : "food";
   const headBox = h("div"), chips = h("div.chips.pet-cats", { role: "tablist" }), grid = h("div.pet-shop");
   view.append(headBox, tabs("shop"), chips, grid, h("p.center.muted", h("small", "Coins come from caring for your pet, looking after yourself, the daily present and games. There's nothing to buy with real money.")));
   const looks = looksOf(store.me);
   function draw() {
     headBox.replaceChildren(head(s));
     const keep = chips.scrollLeft;
-    chips.replaceChildren(...CATS.map(([k, l, e]) => h("button.chip" + (cat === k ? ".on" : ""), { type: "button", role: "tab", "aria-selected": String(cat === k), onclick: () => { cat = k; draw(); } }, `${e} ${l}`)));
+    chips.replaceChildren(...SHOP_CATS.map(([k, l, e]) => h("button.chip" + (cat === k ? ".on" : ""), { type: "button", role: "tab", "aria-selected": String(cat === k), onclick: () => { cat = k; draw(); } }, `${e} ${l}`)));
     chips.scrollLeft = keep;
     requestAnimationFrame(() => { const on = chips.querySelector(".on"); if (on && (on.offsetLeft < chips.scrollLeft || on.offsetLeft + on.offsetWidth > chips.scrollLeft + chips.clientWidth)) chips.scrollLeft = on.offsetLeft - 12; });
     let list;
+    if (cat === "sets") {
+      const sets = listSets(pet.cat?.sets, setsCtx(today));
+      grid.replaceChildren(...sets.map((x) => setCard(x, looks, today, { onclick: () => (x.available ? buySetSheet(x) : x.owned ? navigate("#/pet/style") : null) })));
+      return;
+    }
     if (cat === "species") {
       list = Object.entries(SPECIES).map(([k, x]) => ({ key: k, name: `${x.icon} ${x.name}`, cat, price: priceOf(k, cat), own: ownedCount(k, cat) }));
     } else if (cat === "acc" || cat === "outfit") {
       const names = cat === "acc" ? ACCESSORIES : OUTFITS;
-      list = Object.entries(names).filter(([k]) => k !== "none").map(([k, name]) => ({ key: k, name, cat, price: priceOf(k, cat), own: ownedCount(k, cat) }));
+      list = Object.entries(names).filter(([k]) => k !== "none" && !offSeason(k, cat, today)).map(([k, name]) => ({ key: k, name, cat, price: priceOf(k, cat), own: ownedCount(k, cat) }));
     } else {
       list = itemsIn(cat).map((x) => ({ key: x.key, name: x.name, desc: x.desc, cat, price: priceOf(x.key, cat), own: ownedCount(x.key, cat) }));
     }
@@ -300,6 +331,22 @@ async function renderShop(view, params) {
         h("span.art", art), h("b", x.name), h("small", ownedTxt || " "),
         x.price > 0 ? h("span.price" + (s.coins < x.price ? ".short" : ""), petIcon("coin", "🪙"), String(x.price)) : h("span.price.free", "✓"));
     }));
+  }
+  function buySetSheet(x) {
+    sheet(x.name, (close) => {
+      const art = h("div.pet-buy-art"); art.innerHTML = petSVG(looks.species, looks.coat, x.acc, x.outfit);
+      upgrade3D(art, { ...looks, acc: x.acc, outfit: x.outfit }, { spin: true });
+      const go = h("button.btn.block", { type: "button", disabled: s.coins < x.cost }, s.coins >= x.cost ? `Buy the set for ${x.cost} coins` : "Not enough coins yet");
+      go.addEventListener("click", async () => {
+        const r = await petCall("buy-set", { set: x.key });
+        if (!r) return;
+        s = r; close(); sfx("success"); draw();
+        if (await confirmBox(`Put the whole ${x.name} look on ${looks.name} now?`, { ok: "Wear it" })) { s = (await petCall("looks", { acc: x.acc, outfit: x.outfit })) || s; draw(); }
+      });
+      return h("div.stack", art, setBadge(x, today), h("p.muted.center", `${ACCESSORIES[x.acc]} + ${OUTFITS[x.outfit]}${x.cost < x.full ? " · the piece you have already comes off" : ""}. Mix and match each piece freely after.`),
+        x.limited ? h("p.center", h("small", "A limited-time holiday set: on sale while the holiday lasts, and yours to keep.")) : null,
+        h("p.center", "You have ", h("b", String(s.coins)), " coins"), go);
+    });
   }
   function buySheet(x) {
     let qty = 1;
@@ -347,7 +394,8 @@ async function renderStyle(view) {
   const offPage = inPage(view);
   let s = await base(view);
   const p = looksOf(store.me);
-  const st = { species: p.species, coat: p.coat, acc: p.acc, outfit: p.outfit, name: store.me.profile?.cat_name || "" };
+  const st = { species: p.species, coat: p.coat, acc: p.acc, outfit: p.outfit, name: store.me.profile?.cat_name || "", tab: "sets" };
+  const today = await seasonsOnToday();
   const body = h("div.stack.pet-maker");
   view.append(h("div.pet-head-slot"), tabs("style"), body);
   const name = h("input", { type: "text", maxlength: 20, placeholder: "Name" });
@@ -362,15 +410,18 @@ async function renderStyle(view) {
     name.placeholder = coatOf(st.species, st.coat).name; name.value = st.name;
     const chips = (opts, get, set) => h("div.chips", opts.map(([k, l, isLocked]) => h("button.chip" + (get() === k ? ".on" : "") + (isLocked ? ".locked" : ""), { type: "button", "aria-pressed": String(get() === k), onclick: () => { set(k); draw(); } }, l)));
     const coatChip = ([k, c]) => { const b = h("button.coat-chip" + (st.coat === k ? ".on" : ""), { type: "button", title: c.name, "aria-label": c.name, onclick: () => { st.coat = k; draw(); } }); b.innerHTML = petSVG(st.species, k, "none", "none") + `<small>${c.name.replace(/[<>&]/g, "")}</small>`; return b; };
-    const lookChips = (cat, names) => chips(Object.entries(names).map(([k, l]) => [k, ownedCount(k, cat) ? l : `🔒 ${l} · ${priceOf(k, cat)}`, !ownedCount(k, cat)]), () => st[cat], (k) => { st[cat] = k; });
+    const lookChips = (cat, names) => chips(Object.entries(names).filter(([k]) => !offSeason(k, cat, today)).map(([k, l]) => [k, ownedCount(k, cat) ? l : `🔒 ${l} · ${priceOf(k, cat)}${pet.cat?.limited?.[k] ? " 🎁" : ""}`, !ownedCount(k, cat)]), () => st[cat], (k) => { st[cat] = k; });
     const coats = Object.entries(speciesOf(st.species).coats);
     const mine = store.me.profile?.cat_coat;
     if (mine && CUSTOM_RE.test(mine)) coats.unshift([mine, { ...coatOf(st.species, mine), name: "From photo" }]);
-    // try-on: what's locked, and buying it
+    // try-on: what's locked, and buying it (both pieces of a set: the set, at its price)
     const need = locked();
+    const asSet = setFor(pet.cat?.sets, st.acc, st.outfit), setNow = asSet ? setStatus(asSet, pet.cat.sets[asSet], setsCtx(today)) : null;
     const tryBar = need.length ? h("div.pet-tryon",
       h("div.grow", h("b", `Trying on: ${need.map(label).join(", ")}`), h("br"), h("small.muted", `You have ${s.coins} coins`)),
-      h("div.row", need.map((k) => {
+      h("div.row.wrap", setNow?.available && need.some((k) => k !== "species")
+        ? h("button.btn.small" + (s.coins >= setNow.cost ? "" : ".ghost"), { type: "button", disabled: s.coins < setNow.cost, onclick: () => buySet(setNow, true) }, `Buy the ${setNow.name} set · ${setNow.cost}`) : null,
+      need.map((k) => {
         const price = priceOf(st[k], k);
         return h("button.btn.small" + (s.coins >= price ? "" : ".ghost"), { type: "button", disabled: s.coins < price, onclick: () => buy(k) }, `Buy ${label(k)} · ${price}`);
       }))) : null;
@@ -385,12 +436,33 @@ async function renderStyle(view) {
       h("label.field", h("span", "Name"), name),
       h("div.field", h("span", "Animal"), chips(Object.entries(SPECIES).map(([k, x]) => [k, ownedCount(k, "species") ? `${x.icon} ${x.name}` : `🔒 ${x.icon} ${x.name} · ${priceOf(k, "species")}`, !ownedCount(k, "species")]), () => st.species, (k) => { st.species = k; st.coat = firstCoat(k); petVoice(k, "meow"); })),
       h("div.field", h("span", "Look"), h("div.coat-grid", coats.map(coatChip))),
-      h("div.field", h("span", "Accessory"), lookChips("acc", ACCESSORIES)),
-      h("div.field", h("span", "Outfit"), lookChips("outfit", OUTFITS)),
-      h("small.muted", "Accessories and outfits use your theme's colours. Tap a 🔒 one to try it on first. Your partner sees your pet too."),
+      h("div.style-tabs.chips", { role: "tablist", "aria-label": "Wardrobe" }, [["sets", "✨ Sets"], ["acc", "🎀 Accessories"], ["outfit", "👕 Outfits"]].map(([k, l]) =>
+        h("button.chip" + (st.tab === k ? ".on" : ""), { type: "button", role: "tab", "aria-selected": String(st.tab === k), onclick: () => { st.tab = k; draw(); } }, l))),
+      st.tab === "sets" ? setsPanel()
+        : st.tab === "acc" ? h("div.field", h("span", "Accessory"), lookChips("acc", ACCESSORIES))
+          : h("div.field", h("span", "Outfit"), lookChips("outfit", OUTFITS)),
+      h("small.muted", st.tab === "sets" ? "A set puts a matching accessory and outfit on in one tap. Mix and match each piece freely after, in Accessories and Outfits. 🎁 Limited-time holiday sets are on sale while the holiday lasts."
+        : "Accessories and outfits use your theme's colours. Tap a 🔒 one to try it on first. Your partner sees your pet too."),
       h("div.grid2",
         h("button.btn.ghost", { type: "button", onclick: () => petVoice(st.species, ["meow", "trill", "purr", "mrrow"][Math.floor(Math.random() * 4)]) }, "Hear it"),
         h("button.btn", { type: "button", onclick: save, disabled: need.length > 0, title: need.length ? "Buy what you're trying on first, or pick something else" : null }, need.length ? "🔒 Buy to save" : "Save")));
+  }
+  function setsPanel() {
+    const sets = listSets(pet.cat?.sets, setsCtx(today)), looks = { species: st.species, coat: st.coat };
+    const pick = sets.find((x) => x.acc === st.acc && x.outfit === st.outfit);
+    return h("div.stack",
+      h("div.set-grid", sets.map((x) => setCard(x, looks, today, { on: x === pick, onclick: () => { st.acc = x.acc; st.outfit = x.outfit; draw(); } }))),
+      pick ? (pick.owned
+        ? h("button.btn.block", { type: "button", onclick: save }, `Wear the ${pick.name} look`)
+        : h("button.btn.block", { type: "button", disabled: !pick.available || s.coins < pick.cost, onclick: () => buySet(pick, true) },
+          s.coins >= pick.cost ? `Buy & wear · ${pick.cost} coins` : `Not enough coins yet · ${pick.cost}`)) : null);
+  }
+  async function buySet(x, wear = false) {
+    const r = await petCall("buy-set", { set: x.key });
+    if (!r) return;
+    s = r; sfx("success");
+    st.acc = x.acc; st.outfit = x.outfit;
+    if (wear) { await save(); toast(`${x.name}: on, and in your wardrobe for good`); } else draw();
   }
   async function buy(k) {
     const r = await petCall("buy", { item: st[k], cat: k });

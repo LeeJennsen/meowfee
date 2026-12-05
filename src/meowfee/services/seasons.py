@@ -33,6 +33,7 @@ SEASONS: dict[str, tuple[str, str, str]] = {
     "sgday": ("National Day", "🇸🇬", "Happy National Day, Singapore!"),
     "idday": ("Hari Kemerdekaan", "🇮🇩", "Dirgahayu Republik Indonesia!"),
     "midautumn": ("Mid-Autumn Festival", "🥮", "Happy Mid-Autumn Festival"),
+    "sakura": ("Sakura Festival", "🌸", "Happy cherry blossom season! Time for hanami"),
     "halloween": ("Halloween", "🎃", "Happy Halloween"),
     "deepavali": ("Deepavali", "🪔", "Happy Deepavali! May your home be full of light"),
     "christmas": ("Christmas", "🎄", "Merry Christmas!"),
@@ -88,6 +89,7 @@ def _fixed(year: int, country: str) -> list[tuple[str, date, date]]:
     out = [
         ("newyear", date(year - 1, 12, 31), date(year, 1, 1)),
         ("valentine", date(year, 2, 7), date(year, 2, 14)),
+        ("sakura", date(year, 3, 22), date(year, 4, 12)),  # cherry blossoms, the hanami weeks
         ("halloween", date(year, 10, 24), date(year, 10, 31)),
         ("christmas", date(year, 12, 1), date(year, 12, 26)),
         ("easter", easter(year) - timedelta(days=2), easter(year) + timedelta(days=1)),
@@ -167,3 +169,11 @@ async def calendar(country: str = "MY", today: date | None = None) -> dict[str, 
         "items": out,
         "all": [{"id": k, "name": v[0], "emoji": v[1]} for k, v in SEASONS.items()],
     }
+
+
+async def active(country: str = "MY", today: date | None = None) -> set[str]:
+    """The seasons on today (their themes, and the holiday sets on sale)."""
+    today = today or date.today()
+    cal = await calendar(country, today)
+    t = today.isoformat()
+    return {x["id"] for x in cal["items"] if x["start"] <= t <= x["end"]}
