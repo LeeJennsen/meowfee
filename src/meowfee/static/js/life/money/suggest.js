@@ -17,7 +17,7 @@ const RELIEF_TIPS = {
   sspn: "SSPN savings for a child",
 };
 
-// Each suggestion: icon = a drawn icon name (app/icons.js), emoji = what the "Classic emoji" style shows.
+// Each suggestion: icon = a drawn icon name (ui/primitives/icons.js), emoji = what the "Classic emoji" style shows.
 const ICON_NAME = { "⏰": "clock", "⏱️": "clock", "⚠️": "alert", "🚨": "alert", "⛓️": "chain", "🚗": "chain", "📉": "trending", "🌟": "sparkle", "💸": "coins", "🐷": "coins",
   "🏷️": "receipt", "🧾": "receipt", "📝": "doc", "📱": "wallet", "🗓️": "bills", "🧮": "calculator", "⚖️": "scale", "💱": "swap", "💳": "creditcard", "🔍": "fees", "🔒": "lock" };
 

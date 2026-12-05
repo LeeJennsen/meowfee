@@ -3,7 +3,30 @@
 // GIFs, stickers (packs, text, your own), effects, polls, events, checklists,
 // view once, pins, stars, reminders, disappearing messages, link previews,
 // formatting, drafts, quick replies, multi-select, offline outbox and send later.
-import { h, clear, api, post, patch, store, bus, send, toast, fail, sheet, confirmBox, timeOf, dateLabel, tsDay, ago, initial, backLayer, pageScope, isAbort, lazy, backend, CREDENTIALS } from "../core.js";
+import {
+  h,
+  clear,
+  api,
+  post,
+  patch,
+  store,
+  bus,
+  send,
+  toast,
+  fail,
+  sheet,
+  confirmBox,
+  timeOf,
+  dateLabel,
+  tsDay,
+  ago,
+  backLayer,
+  pageScope,
+  isAbort,
+  lazy,
+  backend,
+  CREDENTIALS,
+} from "../core.js";
 import { currentRoute, updateBadge, rerender } from "../app.js";
 import { inbox } from "./inbox.js";
 import { pinChat, wide, backToChats } from "./pane.js";
@@ -16,7 +39,7 @@ import { useEmoji, emojiPicker } from "./emoji.js";
 import { queue, pending, onOutbox, retry, discard, confirm, newId } from "./outbox.js";
 import { chatInfo, WALLPAPERS } from "./info.js";
 import { startCall, canShareScreen } from "./calls.js";
-import { plainIcon } from "../app/icons.js";
+import { plainIcon } from "../ui/primitives/icons.js";
 import { avatarFill } from "../app/layout.js";
 import { tapProfile } from "../app/profile.js";
 import { playLink } from "../app/mediadock.js";

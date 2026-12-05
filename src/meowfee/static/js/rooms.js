@@ -10,7 +10,7 @@ import { h, api, post, patch, del, store, bus, send, toast, fail, sheet, confirm
 import { empty, button, segmented } from "./ui/kit.js";
 import { parseLink, makePlayer, ytChip } from "./players.js";
 import { avatar } from "./community/shared.js";
-import { plainIcon } from "./app/icons.js";
+import { plainIcon } from "./ui/primitives/icons.js";
 import { mediaPlaying } from "./fx/sound.js";
 
 const VIS = {
@@ -143,7 +143,7 @@ async function roomScreen(view, id) {
     view.append(empty({ icon: "rooms", title: "Can't open this room", text: e.message, action: { label: "All rooms", onclick: () => { location.hash = "#/rooms"; } } }));
     return;
   }
-  document.querySelector(".topbar .title").textContent = room.name;
+  document.querySelector(".appbar .title").textContent = room.name;
   const me = store.me.id;
   const R = { player: null, src: null, title: "", quiet: 0, people: room.people, sharing: room.state.sharing || null, stream: null, pcs: new Map(), call: { on: false, local: null, pcs: new Map(), tiles: new Map(), muted: false, camOff: false, members: new Set(room.state.call || []) }, remote: null, chat: room.state.chat || [], queue: room.state.queue || [], unread: 0, gone: false };
   const tell = (m) => send({ t: "room", room: id, ...m });

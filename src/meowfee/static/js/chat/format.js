@@ -2,7 +2,7 @@
 //   *bold*  _italic_  ~strike~  `code`  ||spoiler||  ```block```  > quote  - list  1. list
 // Links become safe external links. Text of one to three emoji is shown large.
 import { h } from "../core.js";
-import { plainIcon } from "../app/icons.js";
+import { plainIcon } from "../ui/primitives/icons.js";
 
 // A call in the chat ("Video call · 2m 10s", "Missed voice call"): the phone or video
 // camera icon follows the icon style in Settings; the stored text's own emoji is dropped.

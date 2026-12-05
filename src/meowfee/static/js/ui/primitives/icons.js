@@ -1,12 +1,14 @@
-// app/icons — Meowfee's own line icons, drawn for this app (no third-party paths).
-// Grid: 24×24, live area 2–22, stroke 1.8 = currentColor, round caps and joins.
+// ui/primitives/icons — Meowfee's one icon set, drawn for this app (no third-party paths).
+// Grid: 24×24, live area 2–22, stroke 1.6 = currentColor, round caps and joins, everywhere:
+// tabs, rail, buttons, rows, categories, pets.
 // Shapes marked class="f" get a soft fill in the "filled" variant (the active tab).
 //
 //   icon(name, { filled })   → <span class="i"><svg>…</svg></span>   (dock, top bar, buttons)
-//   toolIcon(key, emoji)     → the icon for a Life tool / game / place in the user's
-//                              chosen icon style: line, soft colour tile, or the emoji.
-import { h } from "../core.js";
-import { devicePrefs } from "../application/prefs.js";
+//   toolIcon(key, emoji)     → the icon for a tool / game / place (the emoji only when no
+//                              drawing exists yet, e.g. a custom category's own emoji)
+//   glyph(name), kicon(name) → the same icons in controls and list rows
+//   petIcon(name)            → the pet area's icons
+import { h } from "../../core/dom.js";
 
 // ── little geometry helpers (keep hearts, flowers and stars identical everywhere) ──
 const n = (v) => +v.toFixed(2);
@@ -270,13 +272,20 @@ export const ICON_EMOJI = {
 PATHS.finance = PATHS.budget;   // Finance in the menu uses the tool's drawing
 export const ICON_NAMES = Object.keys(PATHS);
 // The main sections reuse existing drawings.
-Object.assign(PATHS, { today: PATHS.sun, together: PATHS.heart, wellbeing: PATHS.moods, plans: PATHS.life, tools: PATHS.grid, notes: PATHS.diary || PATHS.memos, memories: PATHS.story || PATHS.photos });
+Object.assign(PATHS, {
+  send: '<path class="f" d="M4 11.6 20 4.5l-5.8 15-3.1-6.4z"/><path d="m11.1 13.1 4-4"/>',
+  trash: '<path d="M4.5 6.5h15M9.5 6.5V4.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.7"/><path class="f" d="M6.5 6.5l.9 12.2a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5l.9-12.2"/><path d="M10.2 10.5v6M13.8 10.5v6"/>',
+  profile: '<circle class="f" cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.9-3.7 3.9-6 7.5-6s6.6 2.3 7.5 6"/>',
+  shield: '<path class="f" d="M12 3.5 5 6.3v5.2c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6.3z"/><path d="m9.2 12.2 2 2 3.8-4"/>',
+  inbox: '<path d="M3.5 13.5 6 5.5h12l2.5 8v5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/><path class="f" d="M3.5 13.5h5l1.2 2.3h4.6l1.2-2.3h5"/>',
+});
+Object.assign(PATHS, { finance: PATHS.budget, menu: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>', today: PATHS.sun, together: PATHS.heart, wellbeing: PATHS.moods, plans: PATHS.life, tools: PATHS.grid, notes: PATHS.diary || PATHS.memos, memories: PATHS.story || PATHS.photos });
 export const hasIcon = (name) => Object.hasOwn(PATHS, name);
 
 function svg(name, filled) {
   let body = PATHS[name] || "";
   body = filled ? body.replaceAll(' class="f"', ' class="f" fill="currentColor" fill-opacity=".22"') : body;
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">${body}</svg>`;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">${body}</svg>`;
 }
 
 /** A line icon. `filled` adds a soft fill (use it for the active tab). */
@@ -286,51 +295,62 @@ export function icon(name, { filled = false } = {}) {
   return el;
 }
 
-// ── icon styles for tools, games and places ────────────────────────────────
-// Soft colour tiles: one pastel per group, the same groups as the Life hub.
-export const ICON_CATS = {
-  us: ["story", "calendar", "countdowns", "photos", "letters", "insights"],
-  together: ["budget", "lists", "habits", "wishes", "community"],
-  body: ["plan", "health", "period", "food", "exercise", "sleep", "water", "weight"],
-  words: ["diary", "memos", "moods", "calm"],
-  day: ["weather", "news", "media", "outfit", "alarms", "calc"],
-  play: ["pet", "ttt", "c4", "draw", "memory", "wyr", "cards", "rps", "word", "chess", "checkers", "reversi", "gomoku", "dots", "congkak", "battleship", "snakes", "ludo", "scramble", "trivia", "sudoku", "g2048", "mines"],
-};
-const CAT_OF = Object.fromEntries(Object.entries(ICON_CATS).flatMap(([c, ks]) => ks.map((k) => [k, c])));
-export const ICON_STYLES = ["line", "soft", "emoji"];
-
-function iconStyle() {
-  try { const s = JSON.parse(devicePrefs.getItem("meowfee.theme") || "{}").icons; return ICON_STYLES.includes(s) ? s : "line"; } catch { return "line"; }
-}
-
+// ── tools, games and places ─────────────────────────────────────────────────
 /**
- * The icon for a Life tool, game or place, in the user's icon style.
- * key: the tool/game key ("water", "ttt", "home"…); emoji: today's emoji, used for
- * the "Classic emoji" style and for any key without a drawn icon.
- * Sizes follow the surrounding font-size (1em line icon, 1.4em soft tile).
+ * The icon for a Life tool, game or place. key: the tool/game key ("water", "ttt", "home"…);
+ * emoji: shown only for a key with no drawing yet (custom categories bring their own).
+ * Sizes follow the surrounding font-size.
  */
-export function toolIcon(key, emoji = "", { style, cat } = {}) {
-  const s = ICON_STYLES.includes(style) ? style : iconStyle();
-  if (s === "emoji" || !hasIcon(key)) return h("span.ticon.ticon-emoji", { "aria-hidden": "true" }, emoji || ICON_EMOJI[key] || "");
-  const el = h(`span.ticon.ticon-${s}`, { "aria-hidden": "true", "data-cat": cat || CAT_OF[key] || "us" });
+export function toolIcon(key, emoji = "") {
+  if (!hasIcon(key)) return h("span.ticon.ticon-emoji", { "aria-hidden": "true" }, emoji || ICON_EMOJI[key] || "");
+  const el = h("span.ticon.ticon-line", { "aria-hidden": "true" });
   el.innerHTML = svg(key, false);
   return el;
 }
+/** A plain drawn icon for buttons that have their own background. */
+export const plainIcon = (key, emoji = ICON_EMOJI[key] || "") => (hasIcon(key) ? icon(key) : toolIcon(key, emoji));
+/** A main place (today, together, finance…): tabs, rail, menus. */
+export const placeIcon = (key, opts = {}) => (hasIcon(key) ? icon(key, opts) : toolIcon(key));
 
-/**
- * A plain drawn icon (never a coloured tile) in the user's icon style: the line drawing,
- * or the emoji for "Classic emoji". For buttons that already have their own background.
- */
-export function plainIcon(key, emoji = ICON_EMOJI[key] || "") {
-  return iconStyle() === "emoji" || !hasIcon(key) ? h("span.ticon.ticon-emoji", { "aria-hidden": "true" }, emoji) : icon(key);
+/** An icon in a list row or tile (with an optional accessible label). Unknown names fall back to the emoji. */
+export function kicon(name, { emoji, label } = {}) {
+  const el = toolIcon(hasIcon(name) ? name : "", emoji || "");
+  el.classList.add("k-ic");
+  if (label) { el.removeAttribute("aria-hidden"); el.setAttribute("role", "img"); el.setAttribute("aria-label", label); }
+  return el;
 }
+/** A small icon inside a control (a chevron, the + on a button, a segment's icon). */
+export const glyph = (name, opts = {}) => kicon(name, opts);
 
-/** A main place (home, chat, life, play…) in the user's icon style: tabs, side menu. */
-export function placeIcon(key, opts = {}) {
-  const s = iconStyle();
-  if (s === "line" || !hasIcon(key)) return s === "emoji" && ICON_EMOJI[key] ? h("span.ticon.ticon-emoji", { "aria-hidden": "true" }, ICON_EMOJI[key]) : icon(key, opts);
-  return toolIcon(key, ICON_EMOJI[key] || "", { style: s, cat: "us" });
+// ── the pet area (same grid and stroke) ──────────────────────────────────────
+const PET = {
+  talk: '<path class="f" d="M5 6.5 7 3l2.6 3h4.8L17 3l2 3.5V13a7 7 0 0 1-14 0z"/><path d="M9.5 11h.01M14.5 11h.01" stroke-width="2.4"/><path d="M10.5 14.5c.8.8 2.2.8 3 0"/><path d="M20.5 17.5c.9.7 1.5 1.7 1.5 2.8M3.5 17.5c-.9.7-1.5 1.7-1.5 2.8"/>',
+  feed: '<path class="f" d="M3.5 12.5h17l-1.6 5.6a2 2 0 0 1-1.9 1.4H7a2 2 0 0 1-1.9-1.4z"/><circle cx="9" cy="9.5" r="1.6"/><circle cx="12.5" cy="8" r="1.6"/><circle cx="15.5" cy="10" r="1.4"/>',
+  play: '<circle class="f" cx="11" cy="11" r="7"/><path d="M5.5 8.5c3 1.2 7.8.8 11.3-2.4M4.6 12.6c4.4.9 9.6-.4 12.9-4.4M6.6 16.4c3.8-.2 7.6-2.4 10.2-6"/><path d="M16 16.5c2 1 3.4 2.6 4 4"/>',
+  bathe: '<circle class="f" cx="9" cy="14" r="5"/><circle cx="16.5" cy="8" r="3"/><circle cx="18.5" cy="15.5" r="1.8"/><circle cx="10" cy="5" r="1.4"/><path d="M7 12.5a2.2 2.2 0 0 1 2-1.6"/>',
+  cuddle: '<path class="f" d="M12 19.5s-7.5-4.3-7.5-9.6A4 4 0 0 1 12 7.6a4 4 0 0 1 7.5 2.3c0 5.3-7.5 9.6-7.5 9.6z"/><path d="M9.2 11.2c.8-1 2-1 2.8 0"/>',
+  sleep: '<path class="f" d="M18.5 14.6A7.4 7.4 0 1 1 9.4 5.5a7.8 7.8 0 0 0 9.1 9.1z"/><path d="M15 3.5h3l-3 3.4h3"/>',
+  wake: '<circle class="f" cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
+  shop: '<path class="f" d="M5 8.5h14l-1 11a1.5 1.5 0 0 1-1.5 1.4h-9A1.5 1.5 0 0 1 6 19.5z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/>',
+  style: '<path class="f" d="M12 11.5 5.2 7.4a1.6 1.6 0 0 0-2.4 1.4v5.4a1.6 1.6 0 0 0 2.4 1.4zM12 11.5l6.8-4.1a1.6 1.6 0 0 1 2.4 1.4v5.4a1.6 1.6 0 0 1-2.4 1.4z"/><circle cx="12" cy="11.5" r="1.8"/>',
+  visit: '<path class="f" d="M4 11 12 4.5l8 6.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M12 17.2s-3-1.8-3-3.8a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2-3 3.8-3 3.8z"/>',
+  games: '<path class="f" d="M7.5 8.5h9a4.5 4.5 0 0 1 4.3 5.8l-.6 2a2.6 2.6 0 0 1-4.5.9L14.2 15H9.8l-1.5 2.2a2.6 2.6 0 0 1-4.5-.9l-.6-2A4.5 4.5 0 0 1 7.5 8.5z"/><path d="M8.5 11v3M7 12.5h3M15.5 12h.01M17 13.5h.01"/>',
+  room: '<path class="f" d="M3.5 19.5v-6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v6"/><path d="M6 11.5V9a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2.5M3.5 16.5h17M5 19.5v1.5M19 19.5v1.5"/>',
+  decorate: '<path class="f" d="M14.5 4.5l5 5-8.2 8.2-5-5z"/><path d="M6.3 12.7 4 20l7.3-2.3M12.5 6.5l5 5"/>',
+  gift: '<rect class="f" x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9C10.5 6 7.5 5 7.5 7c0 1.2 2 2 4.5 2zM12 9c1.5-3 4.5-4 4.5-2 0 1.2-2 2-4.5 2z"/>',
+  laser: '<circle class="f" cx="17" cy="7" r="2.6"/><path d="M3.5 20.5 14.8 9.2"/><path d="M17 2.5v1.2M21.5 7h-1.2M20.2 3.8l-.9.9"/>',
+  bulb: '<path class="f" d="M12 3.5a6 6 0 0 0-3.5 10.9V17h7v-2.6A6 6 0 0 0 12 3.5z"/><path d="M9.5 20h5"/>',
+  care: '<path class="f" d="M8 9h8v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z"/><path d="M10 9V6h4v3M12 4V2.5h3M12 13.4a1.6 1.6 0 0 0-2.6.7c0 1.3 2.6 2.6 2.6 2.6s2.6-1.3 2.6-2.6a1.6 1.6 0 0 0-2.6-.7z"/>',
+  star: '<path class="f" d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  coin: '<circle class="f" cx="12" cy="12" r="8"/><path d="M12 7.5v9M14.5 9.3c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.3 5 4 0 1.1-1.1 1.9-2.5 1.9-1.1 0-2-.4-2.5-1.2"/>',
+};
+// Fallbacks for a pet icon with no drawing yet.
+const PET_EMOJI = { talk: "🗣️", feed: "🍚", play: "🧶", bathe: "🫧", cuddle: "💗", sleep: "🌙", wake: "☀️", shop: "🛍️", style: "🎀", visit: "🏡",
+  games: "🎮", room: "🛋️", decorate: "🖌️", gift: "🎁", laser: "🔴", bulb: "💡", coin: "🪙", care: "🧴", star: "🌟" };
+/** An icon for the pet area (a line drawing; the emoji only if there's no drawing). */
+export function petIcon(name, emoji = "") {
+  if (!PET[name]) return h("span.pi.pi-emoji", { "aria-hidden": "true" }, emoji || PET_EMOJI[name] || "");
+  const el = h("span.pi", { "aria-hidden": "true" });
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">${PET[name]}</svg>`;
+  return el;
 }
-
-/** The user's icon style right now: "line", "soft" or "emoji". */
-export const currentIconStyle = () => iconStyle();

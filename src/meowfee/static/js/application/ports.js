@@ -31,6 +31,7 @@
  * @property {(path: string, opts?: { method?: string, body?: any, quiet?: boolean, swr?: boolean, ttl?: number, signal?: AbortSignal }) => Promise<any>} request
  * @property {(path: string, form: FormData, opts?: { onProgress?: (loaded: number, total: number) => void, onUploaded?: () => void }) => Promise<any>} upload
  * @property {(msg: Object, opts?: { queueIfDown?: boolean }) => void} live   a message on the live connection
+ * @property {(path: string, body: Object) => void} beacon   a small POST that survives the page closing
  *
  * @typedef {Object} RecurringRepository
  * @property {(id: any) => Promise<{ posted: any[] }>} settle    record this occurrence and move to the next date (server-side, once)
@@ -59,8 +60,25 @@
  *
  * @typedef {Object} NotificationPort
  * @property {(n: { id: number, title: string, body: string, at: number }) => Promise<void>} schedule
+ * @property {(base: number, list: Object[], opts?: { ask?: boolean }) => Promise<boolean>} syncLocal   the phone's scheduled ones of a kind become exactly `list`
+ * @property {(fn: (actionId: string, extra: Object) => void) => void} onAction   the buttons on them (Snooze, Taken…), and plain taps
  * @property {(ids: number[]) => Promise<void>} cancel
  * @property {() => Promise<boolean>} requestPermission
+ *
+ * @typedef {Object} NativeAppPort   the Android app around the web app (no-ops in a browser)
+ * @property {(hooks: Object) => void} init   Back button, status bar, keyboard, links, updates, permission guards
+ * @property {(partnerName: string) => void} syncLive
+ * @property {() => void} syncPets
+ * @property {() => Promise<void>} checkUpdate
+ * @property {(url: string) => void} openExternal
+ * @property {(fn: () => void) => void} onResume
+ * @property {() => Object|null} live   the always-on status / screen pets service, if this build has it
+ *
+ * @typedef {Object} PermissionsPort
+ * @property {() => boolean} available
+ * @property {() => Promise<Object|null>} state
+ * @property {(names: string[]) => Promise<Object|null>} ask
+ * @property {() => void} openSettings
  *
  * @typedef {Object} FilePort
  * @property {(name: string, data: Object) => Promise<void>} saveJson
@@ -88,11 +106,13 @@ export const PORTS = {
   RecurringRepository: ["settle"],
   BackupRepository: ["exportAll", "importAll", "csvUrl"],
   ItemRepository: ["list", "cached", "create", "update", "remove", "restore"],
-  RemotePort: ["request", "upload", "live"],
+  RemotePort: ["request", "upload", "live", "beacon"],
   SettingsRepository: ["get", "readAll", "writeAll", "set", "remove"],
   ClockPort: ["now", "today", "hour"],
   HapticsPort: ["impactLight", "impactMedium", "notifySuccess"],
-  NotificationPort: ["schedule", "cancel", "requestPermission"],
+  NotificationPort: ["schedule", "syncLocal", "onAction", "cancel", "requestPermission"],
+  NativeAppPort: ["init", "syncLive", "syncPets", "checkUpdate", "openExternal", "onResume", "live"],
+  PermissionsPort: ["available", "state", "ask", "openSettings"],
   FilePort: ["saveJson", "download", "pickText"],
   ClipboardPort: ["readText", "writeText"],
   SecurityPort: ["onBackground", "isLocked"],

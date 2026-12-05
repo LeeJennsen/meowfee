@@ -26,7 +26,7 @@ export function pushState(extra = {}) {
   const msg = {
     t: "state",
     app_state: document.visibilityState === "visible" ? "active" : "background",
-    screen: document.querySelector(".topbar .title")?.textContent || "",
+    screen: document.querySelector(".appbar .title")?.textContent || "",
     activity: autoActivity() || (st && (!st.until || st.until > Date.now() / 1000) ? st : null),
     ...extra,
   };

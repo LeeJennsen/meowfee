@@ -62,7 +62,7 @@ export async function plan(params, state, draw) {
         bar("Protein", d.p, p.protein, "g", "#3b82f6"), bar("Water", ml, tw.water_ml, "ml", "#38bdf8")),
       h("small.muted", `${Math.round(Math.max(0, left))} kcal left (${Math.round(d.burned)} earned back from exercise).`)),
     card({ title: "Workout", icon: "exercise" }, tw.workout
-      ? row({ emoji: emojiOf(tw.workout.activity), title: `${tw.workout.activity} · ${tw.workout.minutes} min`, sub: `${tw.workout.start}–${tw.workout.end} · about ${tw.workout.kcal} kcal`, value: "Log", onclick: () => { location.hash = "#/wellbeing/exercise"; } })
+      ? row({ emoji: emojiOf(tw.workout.activity), title: `${tw.workout.activity} · ${tw.workout.minutes} min`, sub: `${tw.workout.start}–${tw.workout.end} · about ${tw.workout.kcal} kcal`, value: "Log", onclick: () => { location.hash = "#/life/exercise"; } })
       : h("p.muted", "A rest day. Rest is when your body adapts; a short walk is still a good idea.")),
     reviewCard(rv),
     stats([stat("Sleep goal", `${p.sleep} h`, { sub: `bed ${prefs.bed || "23:00"} · wake ${prefs.wake || "07:00"}` }),

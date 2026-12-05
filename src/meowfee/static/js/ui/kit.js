@@ -57,7 +57,7 @@
 //     sections. No h2 inside a tool, no emoji in titles.
 //   - Small icons inside controls (a + on a button, an icon-btn) use glyph(name):
 //     like kicon(), but never a soft-colour tile.
-//   - Row icons: icon: "<icon name>" (see app/icons.js ICON_NAMES) or emoji: x.emoji
+//   - Row icons: icon: "<icon name>" (see ui/primitives/icons.js ICON_NAMES) or emoji: x.emoji
 //     for something the user picked. lead: <node> for anything else (avatar, chart).
 //   - Strings are plain English; add 中文 / Melayu for each new one to
 //     core/i18n-kit.js.
@@ -65,32 +65,11 @@
 import { toolPath } from "../app/sections.js";
 import { h, sheet, pageScope } from "../core.js";
 import { catArt } from "./brand.js";
-import { toolIcon, hasIcon, currentIconStyle } from "../app/icons.js";
+import { kicon, glyph } from "./primitives/icons.js";
+export { kicon, glyph };
 
 // ── icons ─────────────────────────────────────────────────────────────────────
 
-/**
- * An icon in the user's style (line, soft colour tile or emoji).
- * name: an icon from app/icons.js; emoji: what to show in the emoji style (defaults
- * to the icon's own); cat: soft-colour group ("us", "together", "body", "words",
- * "day", "play"). Unknown names fall back to the emoji.
- */
-export function kicon(name, { emoji, cat = "together", label } = {}) {
-  const el = toolIcon(hasIcon(name) ? name : "", emoji || "", { cat });
-  el.classList.add("k-ic");
-  if (label) { el.removeAttribute("aria-hidden"); el.setAttribute("role", "img"); el.setAttribute("aria-label", label); }
-  return el;
-}
-/**
- * A small icon inside a control (a chevron, the + on a button, a segment's icon): in
- * the soft-colour style it is drawn as a plain line icon, a tile would be too busy.
- */
-export function glyph(name, opts = {}) {
-  if (currentIconStyle() !== "soft" || !hasIcon(name)) return kicon(name, opts);
-  const el = toolIcon(name, "", { style: "line" });
-  el.classList.add("k-ic");
-  return el;
-}
 // What goes in a row's or tile's icon slot: an icon name, the user's own emoji, or a node.
 function leadOf({ icon, emoji, lead, cat }) {
   if (lead instanceof Node) return lead;
@@ -347,35 +326,7 @@ export function fab({ label = "Add", icon = "add", onclick } = {}) {
   return h("button.fab.k-fab", { type: "button", onclick, "aria-label": label }, glyph(icon), h("span.k-fab-l", label));
 }
 
-/**
- * A segmented control: 2–5 views of the same thing. options: [[value, label, icon?], …].
- * Arrow keys move the choice (radio group). Many options scroll sideways.
- */
-export function segmented(options, value, onChange, { label = "View", small = false, cls = "" } = {}) {
-  // Show the new choice straight away (callers that redraw anyway don't mind), then tell them.
-  const pick = (v) => {
-    if (v === value) return;
-    value = v;
-    el.querySelectorAll(".k-seg-b").forEach((b, i) => { const on = options[i][0] === v; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; });
-    onChange(v);
-  };
-  const onKey = (e) => {
-    const i = options.findIndex(([v]) => v === value);
-    const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1 }[e.key];
-    if (to == null) return;
-    e.preventDefault();
-    const next = options[(to + options.length) % options.length][0];
-    segFocus = label;
-    pick(next);
-  };
-  const el = h("div.k-seg" + (options.length > 5 ? ".scroll" : "") + (small ? ".small" : "") + (cls ? "." + cls : ""), { role: "radiogroup", "aria-label": label, onkeydown: onKey },
-    options.map(([v, l, ic]) => h("button.k-seg-b", {
-      type: "button", role: "radio", "aria-checked": String(v === value), tabindex: v === value ? "0" : "-1", onclick: () => pick(v),
-    }, ic ? glyph(ic) : null, h("span", l))));
-  if (segFocus === label) requestAnimationFrame(() => { segFocus = null; el.querySelector("[aria-checked=true]")?.focus({ preventScroll: true }); });
-  return el;
-}
-let segFocus = null;
+export { segmented } from "./primitives/segmented.js";
 
 const monthLabelOf = (mk) => { const [y, m] = mk.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString([], { month: "long", year: "numeric" }); };
 const shift = (mk, n) => { const [y, m] = mk.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };

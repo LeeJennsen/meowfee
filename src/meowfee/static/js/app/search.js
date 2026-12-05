@@ -1,6 +1,6 @@
 // app/search — one box that finds anything: tools, plans, notes, messages.
 import { h, sheet, ago, tsDay, dateLabel, nameOf } from "../core.js";
-import { toolIcon } from "./icons.js";
+import { toolIcon } from "../ui/primitives/icons.js";
 import { TOOLS, toolHref } from "../life.js";
 import { metaOf, titleOf } from "./kinds.js";
 import { calc, fmt } from "../application/tools/calculator.js";

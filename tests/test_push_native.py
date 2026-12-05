@@ -251,7 +251,7 @@ def test_firebase_service_posts_lockscreen_and_full_screen_calls():
 
 
 def test_local_notification_ids_match_between_js_and_java():
-    js = (ROOT / "src/meowfee/static/js/app/localnotify.js").read_text()
+    js = (ROOT / "src/meowfee/static/js/domain/life/notifyIds.js").read_text()
     java = (ROOT / "android/app/src/main/java/com/meowfee/app/MeowfeeFirebaseService.java").read_text()
 
     def nums(src, *names):
@@ -275,9 +275,13 @@ def test_web_code_wiring():
     assert "resumeNativePush" in (js / "app/native.js").read_text()
     for f in ("life/alarms.js", "life/health.js"):
         src = (js / f).read_text()
-        assert 'from "../app/localnotify.js"' in src and "syncLocal(" in src
+        # the screens schedule through the NotificationPort (adapters/native/localnotify.js)
+        assert "services.device.notifications.syncLocal(" in src
+        assert 'from "../application/life/model.js"' in src  # the shared notification ids
         assert "isNative" in src
-    ln = (js / "app/localnotify.js").read_text()
+    ln = (js / "adapters/native/localnotify.js").read_text()
     assert 'plugin("LocalNotifications")' in ln and "allowWhileIdle: true" in ln
+    notif = (js / "adapters/native/notifications.js").read_text()
+    assert "syncLocal" in notif and "onAction" in notif
     cfg = json.loads((ROOT / "capacitor.config.json").read_text())
     assert cfg["plugins"]["LocalNotifications"]["smallIcon"] == "ic_stat_meowfee"

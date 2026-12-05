@@ -350,7 +350,7 @@ export function renderTalk(view) {
       h("button.tc-act", { type: "button", onclick: call }, "🐾", h("small", K.word)),
       h("button.tc-act", { type: "button", onclick: nap }, "😴", h("small", "Nap")));
     if (!L.playing && !L.speaking) status.textContent = idleText();
-    const title = document.querySelector(".topbar .title");
+    const title = document.querySelector(".appbar .title");
     if (title && stage.isConnected && location.hash.startsWith("#/pet/talk")) title.textContent = `Talk to ${looks.name}`;
   }
   paintListen();

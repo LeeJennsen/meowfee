@@ -178,7 +178,10 @@ export async function money(params, state, draw) {
   const theirs = m.salary.find((x) => !mine(x));
   try { ctx.partnerPay = theirs ? await payroll(theirs) : null; } catch { ctx.partnerPay = null; }
   ctx.paysFor = (scope = view.scope) => (scope === "me" ? [ctx.pay] : scope === "partner" ? [ctx.partnerPay] : [ctx.pay, ctx.partnerPay]).filter(Boolean);
-  const sec = SECTIONS.find((s) => s.key === key);
+  // A section that is a sheet (Settings), reached by its address (#/finance/settings, from the
+  // Settings hub): Overview underneath, the sheet open on top.
+  let sec = SECTIONS.find((s) => s.key === key);
+  if (sec && !sec.render) { sec = SECTIONS[0]; setTimeout(() => settingsSheet(m), 0); }
   // Live prices for investments before anything adds them up.
   const syms = tickers(m);
   if (syms.length) { await loadQuotes(syms); savePrices(m); }

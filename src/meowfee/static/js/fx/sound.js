@@ -58,7 +58,7 @@ function audio() {
 addEventListener("pointerdown", () => {
   const p = soundPrefs();
   if (p.effects || p.music) audio();
-  if (p.music && !current && document.querySelector(".topbar")) startMusic();
+  if (p.music && !current && document.querySelector(".appbar")) startMusic();
 }, { passive: true });
 
 // One soft note: sine + a quiet octave, quick attack, gentle decay.
@@ -558,7 +558,7 @@ export function setInCall(on) {
   if (inCall === on) return;
   inCall = on;
   if (on) stopMusic();
-  else if (soundPrefs().music && document.querySelector(".topbar")) setTimeout(startMusic, 600);
+  else if (soundPrefs().music && document.querySelector(".appbar")) setTimeout(startMusic, 600);
 }
 export function startMusic() {
   const a = bus2(); if (!a || current || inCall) return;

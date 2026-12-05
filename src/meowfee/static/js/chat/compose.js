@@ -2,7 +2,7 @@
 // your friends): the 📎 grid, sending photos & videos (caption, view once, HD, doodle),
 // voice notes (pause, review), "send with effect", your location and dictation.
 import { h, toast, fail, sheet, lazy } from "../core.js";
-import { plainIcon } from "../app/icons.js";
+import { plainIcon } from "../ui/primitives/icons.js";
 import { startRecording, voicePlayer, waveform } from "./voice.js";
 import { clock } from "./format.js";
 // The photo editor (doodles, stickers, edit photo) loads the first time it's opened.

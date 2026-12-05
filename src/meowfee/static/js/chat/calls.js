@@ -1,5 +1,5 @@
 // chat/calls — voice and video calls (WebRTC, signalled over the Meowfee socket).
-import { plainIcon } from "../app/icons.js";
+import { plainIcon } from "../ui/primitives/icons.js";
 import { h, $, clear, post, store, bus, send, toast, fail } from "../core.js";
 import { mediaConstraints, useSpeaker } from "../app/devices.js";
 import { avatarFill } from "../app/layout.js";

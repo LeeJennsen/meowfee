@@ -8,8 +8,9 @@
 //                 bootstrap/: they reach use cases through application/services.js
 //                 (app.js, the entry point, is the one module that starts bootstrap), and never
 //                 import domain/ directly either: application/ is their way in
-//   Today & Life  (app/, life/) also never call the server, write items or touch device
-//                 storage themselves: application/remote.js, ui/items.js, application/prefs.js
+//   app/, life/, ui/ never call the server, write items, touch device storage or call a
+//                 Capacitor plugin themselves: application/remote.js, ui/items.js,
+//                 application/prefs.js, services.device.* (adapters/native)
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -19,9 +20,6 @@ import { execFileSync } from "node:child_process";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../src/meowfee/static/js");
 const LAYERS = ["domain", "application", "adapters", "bootstrap"];
 const INFRA = ["core", "vendor"];   // shared plumbing (api, store, socket…) adapters may use
-// The Android/Capacitor bridges still live in app/; they move into adapters/native with the
-// shell in Milestone 3. Until then they're the only Today/Life-area files allowed platform I/O.
-const NATIVE_BRIDGES = new Set(["app/native.js", "app/localnotify.js", "app/permissions.js", "app/updates.js"]);
 
 function walk(dir) {
   const out = [];
@@ -95,19 +93,19 @@ export const tests = {
   "architecture: screens reach domain/ only through application/"() {
     assert.deepEqual(violations((from, to) => layerOf(from) === "screens" && to.startsWith("domain/")), []);
   },
-  "architecture: Today and Life screens do no I/O of their own (server, item writes, storage, fetch)"() {
+  "architecture: Today, Life, the shell and the primitives do no I/O of their own (server, item writes, storage, fetch, native plugins) — no exceptions"() {
     const IO = new Set(["api", "post", "patch", "del", "addItem", "saveItem", "removeItem", "restoreItem", "loadItems", "send"]);
     const bad = [];
     for (const f of files) {
       const r = rel(f);
-      if (!/^(app|life)\//.test(r) || NATIVE_BRIDGES.has(r)) continue;
+      if (!/^(app|life|ui)\//.test(r)) continue;
       const raw = readFileSync(f, "utf8"), src = code(raw);
       for (const m of raw.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
         const to = rel(resolve(dirname(f), m[2]));
         if (!["core.js", "core/api.js", "core/store.js"].includes(to)) continue;
         for (const n of m[1].split(",").map((x) => x.trim().split(/\s+as\s+/)[0]).filter(Boolean)) if (IO.has(n)) bad.push(`${r} imports ${n} from ${to}`);
       }
-      for (const [name, re] of [["localStorage", /\blocalStorage\b/], ["sessionStorage", /\bsessionStorage\b/], ["indexedDB", /\bindexedDB\b/], ["fetch", /(?<![\w.])fetch\s*\(/], ["XMLHttpRequest", /\bXMLHttpRequest\b/]]) {
+      for (const [name, re] of [["localStorage", /\blocalStorage\b/], ["sessionStorage", /\bsessionStorage\b/], ["indexedDB", /\bindexedDB\b/], ["fetch", /(?<![\w.])fetch\s*\(/], ["XMLHttpRequest", /\bXMLHttpRequest\b/], ["a Capacitor plugin", /(?<![\w.])plugin\s*\(/]]) {
         if (re.test(src)) bad.push(`${r} uses ${name}`);
       }
     }

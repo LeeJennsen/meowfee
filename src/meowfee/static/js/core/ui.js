@@ -1,44 +1,15 @@
 // core/ui
-import { add, h } from "./dom.js";
-import { backLayer } from "./back.js";
+import { h } from "./dom.js";
 import { play } from "../fx/sound.js";
 
 // ── UI primitives ──────────────────────────────────────────────────────────
-// `action`: {label, fn} adds a button (e.g. Undo) and keeps the toast up longer.
-export function toast(text, { big = false, ms = 2600, action } = {}) {
-  const t = h("div.toast" + (big ? ".big" : "") + (action ? ".has-action" : ""), { role: "status" }, text,
-    action ? h("button.toast-act", { onclick: () => { t.remove(); action.fn(); } }, action.label) : null);
-  document.getElementById("toasts").append(t);
-  setTimeout(() => t.remove(), action ? Math.max(ms, 6000) : ms);
-}
-export function fail(e) { if (e?.name === "AbortError") return;   // cancelled on purpose (you left the page)
-  play("error"); toast("⚠️ " + (e?.message || e)); }
+// The sheet and toasts are the primitives in ui/primitives/ (one source for every screen).
+import { sheet } from "../ui/primitives/sheet.js";
+import { toast, undoToast } from "../ui/primitives/toast.js";
+export { sheet, toast, undoToast };
 
-export function sheet(title, build, { onClose } = {}) {
-  const box = h("div.sheet", h("div.grab"), title ? h("h2", title) : null);
-  const bg = h("div.sheet-bg", { onclick: (e) => { if (e.target === bg) close(); } }, box);
-  let closed = false, gone;
-  // close.closed: a promise that resolves once the sheet has gone (to open the next one after it)
-  close.closed = new Promise((r) => (gone = r));
-  const release = backLayer(() => close(true));   // phone Back closes the sheet, not the page
-  play("open");
-  function close(fromBack) {
-    if (closed) return; closed = true;
-    bg.remove(); onClose?.(); document.removeEventListener("keydown", onKey);
-    if (fromBack !== true) release();
-    gone();
-  }
-  function onKey(e) { if (e.key === "Escape") close(); }
-  document.addEventListener("keydown", onKey);
-  const content = build(close);
-  add(box, [content]);
-  // Opened from something full-screen (a photo, a call): show on top of it, not hidden behind.
-  const over = [...document.querySelectorAll(".viewer, .call, .sheet-bg")].map((e) => Number(getComputedStyle(e).zIndex) || 0);
-  if (over.length) bg.style.zIndex = String(Math.max(60, ...over) + 1);
-  document.body.append(bg);
-  setTimeout(() => box.querySelector("input:not([type=hidden]),textarea")?.focus(), 250);
-  return close;
-}
+export function fail(e) { if (e?.name === "AbortError") return;   // cancelled on purpose (you left the page)
+  play("error"); toast(String(e?.message || e)); }
 
 export function confirmBox(text, { ok = "Yes", danger = false } = {}) {
   return new Promise((resolve) => {

@@ -1,34 +1,15 @@
 // app/settings
-import {
-  h,
-  $,
-  clear,
-  fill,
-  store,
-  bus,
-  disconnect,
-  toast,
-  fail,
-  sheet,
-  confirmBox,
-  formSheet,
-  defaultCurrency,
-  ago,
-  dateLabel,
-  isNative,
-} from "../core.js";
+import { h, $, clear, fill, store, bus, disconnect, toast, fail, sheet, confirmBox, formSheet, ago, dateLabel, isNative } from "../core.js";
 import { lockSupported, lockEnabled, lockAfter, setPin, setLockAfter, clearPin } from "./lock.js";
 import { homeSections, homeHidden, setHomeHidden } from "./home.js";
-import { THEMES } from "../data.js";
 import { seasonChoices } from "./seasons.js";
 import { dashboard } from "./dashboard.js";
 import { segmented } from "../ui/kit.js";
 import { authScreen, logout, refreshMe, providerButton } from "./session.js";
-import { themeGet, themeSet, lookGet, ensureCalmFonts } from "./theme.js";
-import { toolIcon } from "./icons.js";
-import { avatarFill, uploadPicture, removePicture, pickImage, applyWallpaper, safeMedia } from "./layout.js";
+import { themeGet, themeSet, lookGet } from "./theme.js";
+import { icon } from "../ui/primitives/icons.js";
+import { avatarFill, uploadPicture, pickImage } from "./layout.js";
 import { devicesCard } from "./devices.js";
-import { plugin } from "../core/native.js";
 import { syncLive, syncPets } from "./native.js";
 import { mediaPrefs, setMediaPrefs } from "./mediadock.js";
 import { setMyMusic, FX_EVENTS, anyRingTone } from "../fx/sound.js";
@@ -126,8 +107,9 @@ export const settingsRoutes = Object.fromEntries([
   ["look", "Appearance", lookPage], ["admin", "Admin", adminPage], ["sound", "Sound & notifications", soundPage], ["privacy", "Privacy & data", privacyPage],
 ].map(([k, title, render]) => [`settings/${k}`, { title: () => title, back: "#/settings", render: (view) => render(view) }]));
 
+// One row: a drawn icon (by name), what it is, a short line about it.
 const row = (ic, title, sub, href) => h(typeof href === "string" ? "a.set-row" : "button.set-row", typeof href === "string" ? { href } : { onclick: href },
-  h("span.ic", ic), h("span.tx", h("b", title), sub ? h("small", sub) : null), h("span.chev", "›"));
+  h("span.ic", icon(ic)), h("span.tx", h("b", title), sub ? h("small", sub) : null), h("span.chev", icon("chevron")));
 const group = (title, ...rows) => h("div.card.set-group", title ? h("h4", title) : null, rows);
 
 export function renderSettings(view) {
@@ -136,28 +118,31 @@ export function renderSettings(view) {
   const done = [prof.gender, prof.birthday, prof.nationality, acc.email].filter(Boolean).length;
   fill(view,
     h("div.card", h("div.set-hero",
-      h("button.avatar.lg.av-edit", { onclick: () => changePicture("avatar", view), "aria-label": "Change profile picture", title: "Change profile picture" }, avatarFill(me), h("i.av-cam", "📷")),
+      h("button.avatar.lg.av-edit", { onclick: () => changePicture("avatar", view), "aria-label": "Change profile picture", title: "Change profile picture" }, avatarFill(me), h("i.av-cam", icon("camera"))),
       h("div.grow", h("h2", me.display_name), h("small", [`@${me.username}`, acc.email].filter(Boolean).join(" · "))),
       h("a.btn.small.ghost", { href: "#/settings/profile" }, "Edit"))),
-    done < 4 ? h("a.card.row", { href: "#/settings/profile", style: { textDecoration: "none", color: "inherit" } },
-      h("span", { style: { fontSize: "1.5rem" } }, "📝"),
-      h("div.grow", h("b", "Finish your profile"), h("br"), h("small.muted", "Add your email, gender, birthday and nationality.")), h("span.chev", "›")) : null,
-    group("Account",
-      row("👤", "Personal info", "Name, gender, birthday, nationality, address", "#/settings/profile"),
-      row("🔑", "Sign-in & security", [acc.email ? "Email" : null, acc.linked?.length ? acc.linked.map((x) => x.provider[0].toUpperCase() + x.provider.slice(1)).join(", ") : null, "password, devices, app lock"].filter(Boolean).join(" · "), "#/settings/account")),
+    done < 4 ? h("a.card.row.set-nudge", { href: "#/settings/profile" },
+      h("div.grow", h("b", "Finish your profile"), h("br"), h("small.muted", "Add your email, gender, birthday and nationality.")), h("span.chev", icon("chevron"))) : null,
+    group("You",
+      row("profile", "Personal info", "Name, gender, birthday, nationality, address", "#/settings/profile"),
+      row("lock", "Sign-in & privacy lock", [acc.email ? "Email" : null, acc.linked?.length ? acc.linked.map((x) => x.provider[0].toUpperCase() + x.provider.slice(1)).join(", ") : null, "password, devices, PIN lock"].filter(Boolean).join(" · "), "#/settings/account")),
     group(store.partner ? "You & your partner" : "Share Meowfee",
-      row("💞", store.partner ? `Linked with ${store.partner.display_name}` : "Link a partner", store.partner ? "Couple name, anniversary, uncouple" : "Optional: chat, plan and play together", "#/settings/partner"),
-      store.partner ? row("📍", "What you share", "Location, battery, activity, last seen", sharingSheet) : null),
-    group("Preferences",
-      row("🎨", "Appearance", "Look, colours, background, language, Today screen", "#/settings/look"),
-      row("🔔", "Sound & notifications", "Alerts, sounds, music, call devices", "#/settings/sound")),
-    group("Privacy",
-      row("🛡️", "Privacy & data", "Location history, download or delete your data", "#/settings/privacy")),
-    group("Help & feedback",
-      row("💌", "Send feedback", "Report a bug, suggest an idea, see replies", "#/feedback")),
-    store.account?.role === "admin" ? group("Admin", row("🧑‍✈️", "Run this Meowfee", "Accounts, numbers, suspend misuse", "#/settings/admin"),
-      row("📥", "All feedback", "Every ticket from everyone", "#/feedback/all")) : null,
-    h("div.card", h("h3", "📲 Install"), h("p.muted", "Add Meowfee to your home screen: in Chrome tap ⋮ → “Install app”; in Safari tap Share → “Add to Home Screen”.")),
+      row("heart", store.partner ? `Linked with ${store.partner.display_name}` : "Link a partner", store.partner ? "Couple name, anniversary, uncouple" : "Optional: chat, plan and play together", "#/settings/partner"),
+      store.partner ? row("map", "What you share", "Location, battery, activity, last seen", sharingSheet) : null),
+    group("Money",
+      row("budget", "Wallets, categories & budget", "Currencies, categories, fields, assumptions", "#/finance/settings"),
+      row("bank", "Accounts & savings pots", "Balances, cards, loans, goals", "#/finance/accounts")),
+    group("Look & feel",
+      row("sun", "Appearance", "Light or dark, text, motion, holidays, Today screen", "#/settings/look"),
+      row("bell", "Notifications, alarms & sound", "Alerts, sounds, music, call devices", "#/settings/sound")),
+    group("Privacy & data",
+      row("shield", "Privacy & data", "Location history, back up, restore, download or delete", "#/settings/privacy")),
+    group("Help",
+      row("feedback", "Send feedback", "Report a bug, suggest an idea, see replies", "#/feedback"),
+      row("faq", "Help & FAQ", "How things work", "#/faq")),
+    store.account?.role === "admin" ? group("Admin", row("chart", "Run this Meowfee", "Accounts, numbers, suspend misuse", "#/settings/admin"),
+      row("inbox", "All feedback", "Every ticket from everyone", "#/feedback/all")) : null,
+    h("div.card", h("h3", "Install"), h("p.muted", "Add Meowfee to your home screen: in Chrome tap ⋮ → “Install app”; in Safari tap Share → “Add to Home Screen”.")),
     h("button.btn.ghost.block", { onclick: logout }, "Sign out"),
     h("p.center.muted", h("small", "Meowfee · your data stays on your own server")),
   );
@@ -169,7 +154,7 @@ import { REGIONS, regionName } from "../core/regions.js";
 import { services } from "../application/services.js";
 import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 import { api, del, patch, post } from "../application/remote.js";
-import { devicePrefs } from "../application/prefs.js";
+
 export { REGIONS, regionName };   // (older imports)
 const regionOptions = (blank) => [["", blank], ...REGIONS.map((c) => [c, regionName(c)]).sort((x, y) => x[1].localeCompare(y[1]))];
 const genderLabel = (g) => GENDERS.find((x) => x[0] === g)?.[1] || "";
@@ -357,63 +342,31 @@ function seasonCard(t, again) {
       h("div.season-pick", all.map((x) => chip(x.id, x.name, h("span", x.emoji)))),
       h("small.muted", "Christmas, Chinese New Year, Hari Raya, Deepavali, Mid-Autumn, Wesak, Halloween, Valentine's, national days, and your birthdays and anniversary. Dates follow your country's holiday calendar."));
   }).catch(() => body.replaceChildren(h("small.muted", "Couldn't load the holiday calendar.")));
-  return h("div.card", h("h3", "Holiday themes"),
-    h("p.muted", h("small", "Meowfee dresses up for the holidays: festive colours, a ribbon, and a few decorations when you open it.")), body);
+  return h("div.card", h("h3", "Holidays"),
+    h("p.muted", h("small", "On holidays the accent colour changes, the holiday layer drifts quietly, and the pets dress up.")), body);
 }
 
-// Background patterns: [key, name]. "auto" is the style's own paper.
-const BG_PATTERNS = [["auto", "Style's own"], ["plain", "Plain"], ["dots", "Dot paper"], ["grid", "Grid"], ["lined", "Lined"],
-  ["gingham", "Gingham"], ["stripes", "Stripes"], ["hearts", "Hearts"], ["stars", "Stars"], ["waves", "Waves"], ["linen", "Linen"], ["wood", "Oak grain"]];
-const LOOK_PRESETS = [
-  ["muji", "Muji café", "White paper and light oak, line icons, rounded corners. The default.",
-    { look: "calm", theme: "muji", icons: "line", font: "auto", size: "m", density: "comfy", corners: "round", contrast: "normal", hub: "cards", bg: "auto" }],
-  ["calm", "Calm", "Soft pastel paper, round letters, line icons.",
-    { look: "calm", theme: "kinari", icons: "line", font: "auto", size: "m", density: "comfy", corners: "round", contrast: "normal", hub: "cards" }],
-  ["clear", "Clear & simple", "Your phone's font, tidy lists, less decoration",
-    { look: "calm", icons: "line", font: "clean", size: "m", density: "compact", corners: "soft", contrast: "normal", hub: "list" }],
-  ["big", "Big & easy to read", "Larger, very clear text, stronger contrast, colour icons",
-    { look: "calm", icons: "soft", font: "readable", size: "l", density: "comfy", corners: "round", contrast: "more", hub: "list" }],
-  ["playful", "Playful", "Candy café, bubbly letters, colour icons",
-    { look: "cafe", icons: "soft", font: "playful", size: "m", density: "comfy", corners: "round", contrast: "normal", hub: "cards" }],
-];
+// Fonts for easier reading (self-hosted, css/features.css); "auto" is Plus Jakarta Sans.
 const LOOK_FONTS = [
-  ["auto", "Rounded", "Soft, round letters (the look's own)"],
-  ["clean", "Clean", "Your phone's own font"],
+  ["auto", "Plus Jakarta Sans", "Meowfee's own: calm and clear"],
   ["readable", "Extra clear", "Atkinson Hyperlegible: letters that are hard to mix up"],
   ["easy", "Easy reading", "Lexend: roomy letters, often easier with dyslexia"],
-  ["playful", "Playful", "Fredoka: round and friendly"],
 ];
-const fontSample = (k, look) => ({
-  auto: look === "cafe" ? `"M PLUS Rounded 1c", sans-serif` : `"Zen Maru Gothic", "M PLUS Rounded 1c", sans-serif`,
-  clean: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-  readable: `"Atkinson Hyperlegible", sans-serif`, easy: `"Lexend", sans-serif`, playful: `"Fredoka", sans-serif`,
-})[k];
-const SAMPLE_ICONS = [["story", "💞"], ["budget", "💰"], ["water", "💧"], ["period", "🌸"], ["diary", "📔"], ["alarms", "⏰"]];
+const FONT_SAMPLE = { auto: "var(--font-sans)", readable: `"Atkinson Hyperlegible", sans-serif`, easy: `"Lexend", sans-serif` };
 
-// Reduce motion also turns the effects off, and puts them back as they were after.
+// Reduce motion also turns the ambient layer off (and puts it back after).
 function setMotion(on) {
   const t = themeGet();
-  if (on && t.motion !== "reduce") { themeSet({ motion: "reduce", fxBefore: fxGet().level }); fxSet({ level: "off" }); }
-  else if (!on && t.motion === "reduce") { themeSet({ motion: "auto" }); if (t.fxBefore && t.fxBefore !== "off") fxSet({ level: t.fxBefore }); }
+  if (on && t.motion !== "reduce") { themeSet({ motion: "reduce", fxBefore: fxGet().ambient }); fxSet({ ambient: "off" }); }
+  else if (!on && t.motion === "reduce") { themeSet({ motion: "auto" }); if (t.fxBefore !== "off") fxSet({ ambient: "on" }); }
 }
 
 function lookPage(view) {
   const t = themeGet();
   const o = lookGet(t);
-  const current = THEMES.some((x) => x[0] === t.theme) ? t.theme : THEMES[0][0];
   const again = () => lookPage(clear(view));
   const set = (p) => { themeSet(p); again(); };
-  ensureCalmFonts();   // so the "Rounded" sample shows in its own font
-  const swatch = ([k, l, a, b, paper]) => h("button" + (current === k ? ".on" : ""), {
-    onclick: async () => { themeSet({ theme: k }); again(); patch("/api/me", { profile: { theme: k } }).catch(() => {}); },
-  }, h("i.venn", h("b", { style: { background: a } }), h("b", { style: { background: b } })), h("i.paper", { style: { background: paper } }), l);
-  const look = t.look === "cafe" ? "cafe" : "calm";
-  const presetOn = (p) => Object.entries(p).every(([k, v]) => (k === "look" ? look : k === "theme" ? current : o[k]) === v);
-  // a row of choices; each is a button with a title, a hint and an optional sample
-  const choice = (key, k, title, hint, sample) => h("button.ap-opt" + (o[key] === k ? ".on" : ""), { "aria-pressed": String(o[key] === k), onclick: () => set({ [key]: k }) },
-    sample || null, h("b", title), hint ? h("small", hint) : null);
-  const chipRow = (key, list) => h("div.chips", list.map(([k, l]) =>
-    h("button.chip" + (o[key] === k ? ".on" : ""), { "aria-pressed": String(o[key] === k), onclick: () => set({ [key]: k }) }, l)));
+  const seg = (key, options, value, label) => segmented(options, value, (v) => set({ [key]: v }), { label });
   const toggle = (on, title, sub, change, disabled = false) => {
     const i = h("input", { type: "checkbox", checked: on, disabled, "aria-label": title });
     i.addEventListener("change", () => { change(i.checked); again(); });
@@ -421,71 +374,25 @@ function lookPage(view) {
   };
   const systemReduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   fill(view,
-    h("div.card", h("h3", "Language"),
-      h("div.chips.no-i18n", LANGS.map(([k, l]) => h("button.chip" + (lang() === k ? ".on" : ""), { onclick: () => lang() !== k && setLang(k) }, l))),
-      h("small.muted", "Every screen, menu and button. Things people write (messages, notes, names) stay as written.")),
-    h("div.card", h("h3", "Quick styles"), h("p.muted", h("small", "One tap sets the look, icons, font and layout together. You can still change each one below.")),
-      h("div.ap-presets", LOOK_PRESETS.map(([k, name, desc, p]) => h("button.ap-preset" + (presetOn(p) ? ".on" : ""), {
-        "aria-pressed": String(presetOn(p)),
-        onclick: () => { themeSet(p); if (p.theme) patch("/api/me", { profile: { theme: p.theme } }).catch(() => {}); if (k === "calm" || k === "muji") setMotion(false); again(); },
-      }, h("span.ap-dots", SAMPLE_ICONS.slice(0, 3).map(([ik, em]) => toolIcon(ik, em, { style: p.icons }))),
-        h("b", { style: { fontFamily: fontSample(p.font, p.look) } }, name), h("small", desc))))),
-    h("div.card", h("h3", "Preview"),
-      h("div.ap-preview",
-        h("div.ap-icons", SAMPLE_ICONS.map(([ik, em]) => toolIcon(ik, em))),
-        h("h3", "Today"),
-        h("p", "This is how text looks across Meowfee. Pick what feels easy on your eyes."),
-        h("div.ap-row", h("button.btn.small", { type: "button" }, "Button"), h("span.chip.on", "Chosen"), h("span.chip", "Not chosen")))),
-    h("div.card", h("h3", "Theme"),
-      h("p.muted", h("small", "Style, colours and light or dark. Your icons, text, layout and background stay as you set them.")),
-      h("div.theme-group", "Style"),
-      h("div.look-pick", [["calm", "Calm notebook", "Soft paper and quiet colours"], ["cafe", "Candy café", "Glossy candy buttons and café colours"]]
-        .map(([k, name, desc]) => h("button" + (look === k ? ".on" : ""), { "aria-pressed": String(look === k), onclick: () => { themeSet({ look: k }); again(); } }, h("b", name), h("small", desc)))),
-      h("div.theme-group", "Colours"),
-      h("div.theme-swatches", THEMES.filter((x) => x[5] === "pastel").map(swatch)),
-      h("div.theme-swatches", THEMES.filter((x) => x[5] === "cafe").map(swatch)),
-      h("div.theme-group", "Light or dark"),
-      h("div.chips", [["light", "☀️ Light"], ["dark", "🌙 Dark"]].map(([k, l]) =>
-        h("button.chip" + ((t.mode || "light") === k ? ".on" : ""), { "aria-pressed": String((t.mode || "light") === k), onclick: () => { themeSet({ mode: k }); again(); } }, l)))),
+    h("div.card", h("h3", "Light or dark"),
+      seg("mode", [["light", "Kinari (light)", "sun"], ["dark", "Kissaten (dark)", "moon"]], t.mode === "dark" ? "dark" : "light", "Light or dark"),
+      h("small.muted", "Warm unbleached paper by day; walnut and espresso in the evening.")),
     seasonCard(t, again),
-    h("div.card", h("h3", "Background"),
-      h("div.ap-bgs",
-        // Your own photo is one of the choices: picking a pattern switches to it (the photo
-        // stays saved), and picking the photo again switches back.
-        photoBg() ? h("button.ap-bg" + (photoOn() ? ".on" : ""), { "aria-pressed": String(photoOn()), onclick: () => usePhotoBg(true, again) },
-          h("span.ap-bg-sample.photo", { style: { backgroundImage: `url("${photoBg()}")` } }), h("small", "Your photo")) : null,
-        BG_PATTERNS.map(([k, name]) => { const on = o.bg === k && !photoOn(); return h("button.ap-bg" + (on ? ".on" : ""), { "aria-pressed": String(on),
-          onclick: () => { set({ bg: k }); if (photoOn()) usePhotoBg(false, again); } },
-        h("span.ap-bg-sample", { "data-sample": k === "auto" ? (look === "cafe" ? "gingham" : current === "muji" ? "linen" : "dots") : k }), h("small", name)); })),
-      backgroundRow(view, again)),
-    h("div.card", h("h3", "Icons"),
-      h("div.ap-opts.three",
-        choice("icons", "line", "Line", "Simple drawings in your theme colour", h("span.ap-sample", SAMPLE_ICONS.slice(0, 3).map(([ik, em]) => toolIcon(ik, em, { style: "line" })))),
-        choice("icons", "soft", "Soft colour", "The drawings on pastel tiles", h("span.ap-sample", SAMPLE_ICONS.slice(0, 3).map(([ik, em]) => toolIcon(ik, em, { style: "soft" })))),
-        choice("icons", "emoji", "Classic emoji", "The original emoji", h("span.ap-sample", SAMPLE_ICONS.slice(0, 3).map(([ik, em]) => toolIcon(ik, em, { style: "emoji" })))))),
     h("div.card", h("h3", "Text"),
-      h("div.theme-group", "Font"),
-      h("div.ap-opts", LOOK_FONTS.map(([k, name, hint]) => choice("font", k, name, hint, h("span.ap-font.no-i18n", { style: { fontFamily: fontSample(k, look) } }, "Aa 123")))),
+      h("div.ap-opts", LOOK_FONTS.map(([k, name, hint]) => h("button.ap-opt" + (o.font === k ? ".on" : ""), { "aria-pressed": String(o.font === k), onclick: () => set({ font: k }) },
+        h("span.ap-font.no-i18n", { style: { fontFamily: FONT_SAMPLE[k] } }, "Aa 123"), h("b", name), h("small", hint)))),
       h("div.theme-group", "Text size"),
-      h("div.ap-opts.four", [["s", "Small", .85], ["m", "Default", 1], ["l", "Large", 1.2], ["xl", "Extra large", 1.4]].map(([k, name, z]) =>
-        choice("size", k, name, null, h("span.ap-a.no-i18n", { style: { fontSize: `${z * 1.2}rem` } }, "A"))))),
-    h("div.card", h("h3", "Layout"),
-      h("div.theme-group", "Spacing"), chipRow("density", [["comfy", "Comfortable"], ["compact", "Compact"]]),
-      h("div.theme-group", "Corners"), chipRow("corners", [["round", "Round"], ["soft", "Soft"], ["sharp", "Sharp"]]),
-      h("div.theme-group", "Tool lists"), chipRow("hub", [["cards", "Cards"], ["list", "List"]]),
+      seg("size", [["s", "Small"], ["m", "Default"], ["l", "Large"], ["xl", "Extra large"]], o.size, "Text size")),
+    h("div.card", h("h3", "Comfort"),
       h("ul.list.ap-switches",
         toggle(o.motion === "reduce" || systemReduced, "Reduce motion",
-          systemReduced ? "Your phone asks apps to reduce motion, so Meowfee does too." : "Fewer animations and no moving effects.", (on) => setMotion(on), systemReduced),
+          systemReduced ? "Your phone asks apps to reduce motion, so Meowfee does too." : "Sheets and pages appear without moving, and the holiday layer rests.", (on) => setMotion(on), systemReduced),
         toggle(o.contrast === "more", "Stronger contrast", "Darker grey text and clearer lines.", (on) => themeSet({ contrast: on ? "more" : "normal" })))),
     effectsCard(view, again),
     homeCard(view),
-    h("div.card", h("h3", "💱 Money"),
-      h("label.field", h("span", "Currency"), (() => {
-        const sel = h("select", ["USD", "EUR", "GBP", "MYR", "SGD", "IDR", "PHP", "THB", "JPY", "KRW", "CNY", "HKD", "TWD", "AUD", "INR", "VND", "CAD"].map((c) =>
-          h("option", { selected: defaultCurrency() === c }, c)));
-        sel.addEventListener("change", () => { try { devicePrefs.setItem("meowfee.currency", sel.value); } catch {} toast("Currency set"); });
-        return sel;
-      })())),
+    h("div.card", h("h3", "Language"),
+      h("div.chips.no-i18n", LANGS.map(([k, l]) => h("button.chip" + (lang() === k ? ".on" : ""), { onclick: () => lang() !== k && setLang(k) }, l))),
+      h("small.muted", "Every screen, menu and button. Things people write (messages, notes, names) stay as written.")),
   );
 }
 
@@ -504,7 +411,7 @@ function soundPage(view) {
 
 // Android app only: 24/7 battery, GPS and screen sharing, and your partner's status always on the shade.
 function liveCard(view) {
-  const L = plugin("MeowfeeLive");
+  const L = services.device.native.live();
   if (!L) return null;
   const card = h("div.card", h("h3", "💗 Always-on partner status"), h("p.muted", "Loading…"));
   const redraw = () => soundPage(clear(view));
@@ -633,7 +540,7 @@ export function passwordSheet() {
 // Android app only: the same pets over other apps while Meowfee is in the background
 // (ShimejiOverlay.java). Needs Android's "Display over other apps".
 function overlayRow() {
-  const L = plugin("MeowfeeLive");
+  const L = services.device.native.live();
   if (!L) return null;
   const inp = h("input", { type: "checkbox", "aria-label": "Pets over other apps" });
   const note = h("small.muted");
@@ -669,32 +576,21 @@ function overlayRow() {
 
 function effectsCard(view) {
   const fx = fxGet();
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const levels = [["full", "✨ Full café"], ["gentle", "🌸 Gentle"], ["off", "🍃 Still"]];
-  const cats = h("input", { type: "checkbox", checked: fx.cats });
+  const amb = h("input", { type: "checkbox", checked: fx.ambient === "on", disabled: fx.reduced, "aria-label": "Holiday layer" });
+  amb.addEventListener("change", () => { fxSet({ ambient: amb.checked ? "on" : "off" }); rerender(); });
+  const cats = h("input", { type: "checkbox", checked: fx.cats, "aria-label": "Pets on screen" });
   cats.addEventListener("change", () => { fxSet({ cats: cats.checked }); cats.checked ? startCats() : stopCats(); });
-  return h("div.card", h("h3", "✨ Effects"),
-    reduced ? h("p.muted", "Your phone asks apps to reduce motion, so effects are off.") : h("div.chips", levels.map(([k, l]) =>
-      h("button.chip" + (fx.level === k ? ".on" : ""), { onclick: () => { fxSet({ level: k }); if (k === "full") confetti(60); rerender(); } }, l))),
-    h("small", "Full adds the 3D café, drifting petals and a sparkle trail (uses more battery). Gentle keeps tap effects and the pets, and is the smoothest. Still turns motion off."),
-    h("div.theme-group", "3D effects"),
-    fx.level === "off" ? h("small.muted", "Off while motion is off.") : h("div.chips", [["on", "🧊 On"], ["lite", "🪶 Lighter"], ["off", "▭ Off"]].map(([k, l]) =>
-      h("button.chip" + (fx.d3 === k ? ".on" : ""), { "aria-pressed": String(fx.d3 === k), onclick: () => { fxSet({ d3: k }); rerender(); } }, l))),
-    h("small", "Pages and sheets move in 3D, bursts and petals have depth, and your pet is a 3D model you can spin. Lighter keeps it smooth on older phones."),
-    h("div.theme-group", "Glow"),
-    h("div.chips", [["off", "Off"], ["soft", "🌙 Soft"], ["neon", "💡 Neon"]].map(([k, l]) =>
-      h("button.chip" + (fx.glow === k ? ".on" : ""), { "aria-pressed": String(fx.glow === k), onclick: () => { fxSet({ glow: k }); rerender(); } }, l))),
-    h("small", "Soft: gentle halos in your theme's colours. Neon: bright glowing outlines and text, best in dark mode."),
-    h("ul.list", { style: { marginTop: "8px" } }, h("li",
-      h("span", { style: { fontSize: "1.5rem" } }, "🐈"),
-      h("div.grow", h("b", "Pets on screen"), h("br"), h("small", "Drag to carry, flick to throw, tap to pet, hold for commands")),
-      h("label.switch", cats, h("span"))),
-    overlayRow(),
-    h("li",
-      h("span", { style: { fontSize: "1.5rem" } }, "🎀"),
-      h("div.grow", h("b", "Your pet"), h("br"),
-        h("small", `${store.me.profile?.cat_name || coatOf(store.me.profile?.cat_species || "cat", store.me.profile?.cat_coat).name}: its room, care, shop and looks are in Pet.`)),
-      h("a.btn.ghost", { href: "#/pet" }, "Open"))));
+  return h("div.card", h("h3", "Little touches"),
+    h("ul.list.ap-switches",
+      h("li", h("div.grow", h("b", "Holiday layer"), h("br"),
+        h("small.muted", fx.reduced ? "Resting while motion is reduced." : "Soft snow, drifting blossoms or lantern glow on holidays. Light on battery, never in the way.")),
+        h("label.switch", amb, h("span"))),
+      h("li", h("div.grow", h("b", "Pets on screen"), h("br"), h("small.muted", "Drag to carry, flick to throw, tap to pet, hold for commands")),
+        h("label.switch", cats, h("span"))),
+      overlayRow(),
+      h("li", h("div.grow", h("b", "Your pet"), h("br"),
+        h("small.muted", `${store.me.profile?.cat_name || coatOf(store.me.profile?.cat_species || "cat", store.me.profile?.cat_coat).name}: its room, care, shop and looks are in Play.`)),
+        h("a.btn.small.ghost", { href: "#/pet" }, "Open"))));
 }
 
 // Sound effects and ambient music (made live in the browser; saved on this device).
@@ -814,42 +710,18 @@ function musicPicker() {
   return box;
 }
 
-// Your own photos: profile picture (your partner sees it) and app background (only you).
+// Your profile picture (your partner sees it).
 async function changePicture(kind, view) {
   const file = await pickImage();
   if (!file) return;
   try {
-    toast(kind === "avatar" ? "Uploading your picture…" : "Setting your background…");
+    toast("Uploading your picture…");
     await uploadPicture(kind, file);
-    if (kind === "wallpaper") applyWallpaper();
-    toast(kind === "avatar" ? "Profile picture updated" : "Background updated");
+    toast("Profile picture updated");
     rerender();
   } catch (e) { fail(e); }
 }
 
-const photoBg = () => safeMedia(store.me?.profile?.wallpaper);
-const photoOn = () => !!photoBg() && !store.me?.profile?.wall_off;
-function usePhotoBg(on, again) {
-  store.me.profile = { ...(store.me.profile || {}), wall_off: on ? 0 : 1 };
-  applyWallpaper(); again?.();
-  patch("/api/me", { profile: { wall_off: on ? 0 : 1 } }).catch(fail);
-}
-
-function backgroundRow(view) {
-  const p = store.me.profile || {};
-  const dim = h("input", { type: "range", min: 0.1, max: 0.9, step: 0.05, value: p.wall_dim ?? 0.55, "aria-label": "Photo dimming" });
-  dim.addEventListener("input", () => { store.me.profile = { ...p, wall_dim: Number(dim.value) }; applyWallpaper(); });
-  dim.addEventListener("change", () => patch("/api/me", { profile: { wall_dim: Number(dim.value) } }).catch(fail));
-  return h("div.stack",
-    h("div.theme-group", "Your photo"),
-    h("div.chips",
-      h("button.chip", { onclick: () => changePicture("wallpaper", view) }, p.wallpaper ? "Change photo" : "Use my photo"),
-      p.wallpaper ? h("button.chip", { onclick: async () => { await removePicture("wallpaper").catch(fail); applyWallpaper(); rerender(); } }, "Remove photo") : null),
-    p.wallpaper && !p.wall_off ? h("label.field", h("span", "Dim the photo so text stays easy to read"), dim)
-      : h("small.muted", p.wallpaper ? "Tap “Your photo” above to use it again." : "A photo goes behind everything instead of the pattern. Only you see it."));
-}
-
-// Your pet has its own place now (#/pet): its looks are under Pet → Style.
 export function catSheet() { location.hash = "#/pet/style"; }
 
 // ── app lock ───────────────────────────────────────────────────────────────

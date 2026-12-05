@@ -1,6 +1,6 @@
 // life/index
 import { h, clear, bus, store, dayKey, fromKey, daysBetween, money, lazy } from "../core.js";
-import { toolIcon, icon } from "../app/icons.js";
+import { toolIcon, icon } from "../ui/primitives/icons.js";
 import { themeSet, lookGet } from "../app/theme.js";
 import { calendar, startsOn } from "./calendar.js";
 import { budget } from "./budget.js";
@@ -89,13 +89,13 @@ export const TOOLS = [
   { key: "wishes", icon: "🎁", name: "Wishlist", get desc() { return us("Gift ideas for each other", "Things you'd love, and gift ideas"); }, render: wishes },
 ];
 
-// Every tool lives in a main section: #/wellbeing/water, #/plans/calendar, #/play/library…
+// Every tool lives in a main section: #/life/water, #/life/calendar, #/play/library…
 // (see app/sections.js). Finance is its own section (#/finance/<section>) and reuses the
 // tool's page. Old #/life/<tool> and #/life/budget links are redirected by the router.
 export const toolHref = (t) => toolPath(t.key);
-const SECTION_TITLES = { wellbeing: "Wellbeing", plans: "Plans & Memories", play: "Play", today: "Today" };
+const SECTION_TITLES = { life: "Life", play: "Play", today: "Today" };
 // A merged tool's page (Calendar, Notes, Memories, Lists) has a row of tabs for the tools
-// inside it; #/plans/<host>/<tool>/… opens one of them.
+// inside it; #/life/<host>/<tool>/… opens one of them.
 function mergedTabs(host, on) {
   const kids = MERGED[host] || [];
   const label = (k) => TOOLS.find((t) => t.key === k)?.name || k;
@@ -113,9 +113,8 @@ function hostRoute(t, sec) {
 }
 export const lifeRoutes = {
   tools: { title: () => "All tools", render: (v, p) => hub(v, p) },
-  wellbeing: { title: () => "Wellbeing", render: (v) => hub(v, null, { section: "wellbeing", top: logHistory() }) },
-  "wellbeing/log": { title: () => "Daily Log", back: "#/wellbeing", render: logPage },
-  plans: { title: () => "Plans & Memories", render: (v) => hub(v, null, { section: "plans" }) },
+  life: { title: () => "Life", render: (v) => hub(v, null, { section: "life", top: logHistory() }) },
+  "life/log": { title: () => "Daily Log", back: "#/life", render: logPage },
   finance: { title: () => "Finance", render: (v, p) => withRefresh(v, p, TOOLS.find((t) => t.key === "budget")) },
   ...Object.fromEntries(TOOLS.filter((t) => t.key !== "budget" && !HOST_OF[t.key]).map((t) => {
     const sec = sectionOf(t.key);
@@ -158,25 +157,25 @@ export async function withRefresh(view, params, tool) {
 // Tools grouped by section and what they're about (the All tools page, and each
 // section's own page). On your own there's no "Us": the same tools under plain names.
 export const SECTION_GROUPS = {
-  wellbeing: [
-    ["Daily check-ins", ["moods", "water", "sleep", "food", "exercise", "weight", "habits"]],
-    ["Body & health", ["plan", "health", "period", "calm"]],
-    ["Trends", ["insights"]],
-  ],
-  plans: [
+  life: [
+    ["Check-ins", ["moods", "water", "sleep", "food", "exercise", "weight", "habits"]],
     ["Plans", ["calendar", "lists"]],
+    ["Body & health", ["plan", "health", "period", "calm"]],
     ["Notes & memories", ["notes", "memories", "family"]],
+    ["Trends", ["insights"]],
   ],
   play: [["Discover", ["news", "library", "learn", "facts", "calc"]]],
   // News is also a Today card (on by default). My apps, Devices and the Media Converter are
   // also in your profile menu.
   today: [["Daily helpers", ["weather", "outfit", "apps", "devices", "media"]]],
 };
+// The Tools hub (#/tools, from your profile menu and search): utilities first, then every
+// Life tool, so one search finds anything.
 export const TOOL_GROUPS = [
-  ["Wellbeing", [...SECTION_GROUPS.wellbeing.flatMap(([, k]) => k)]],
-  ["Plans & Memories", [...SECTION_GROUPS.plans.flatMap(([, k]) => k)]],
-  ["Discover", SECTION_GROUPS.play[0][1]],
-  ["Daily helpers", SECTION_GROUPS.today[0][1]],
+  ["Utilities", ["calc", "media", "devices", "apps"]],
+  ["Daily helpers", ["weather", "outfit", "news"]],
+  ["Discover", ["library", "learn", "facts"]],
+  ...SECTION_GROUPS.life,
 ];
 const SOLO_GROUPS = TOOL_GROUPS;
 export const toolGroups = () => (single() ? SOLO_GROUPS : TOOL_GROUPS);

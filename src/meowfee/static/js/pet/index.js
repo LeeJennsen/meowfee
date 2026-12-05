@@ -18,7 +18,7 @@ import { mountRoom } from "./room.js";
 import { PET_GAMES } from "./games.js";
 import { photoMaker } from "./photo.js";
 import { safeMedia, removePicture } from "../app/layout.js";
-import { petIcon } from "./icons.js";
+import { petIcon } from "../ui/primitives/icons.js";
 import { renderTalk } from "./talk.js";
 import {
   pet, NEEDS, needsNow, asleepNow, moodOf, lowest, feeling, looksOf, petName,
@@ -26,7 +26,7 @@ import {
 } from "./state.js";
 
 const SC = { water: ["💧", "Drank enough water"], habit: ["🔥", "Did a habit"], mood: ["🙂", "Checked in on your mood"], sleep: ["😴", "Logged your sleep"], exercise: ["🏃", "Moved your body"] };
-const SC_LINK = { water: "#/wellbeing/water", habit: "#/wellbeing/habits", mood: "#/wellbeing/moods", sleep: "#/wellbeing/sleep", exercise: "#/wellbeing/exercise" };
+const SC_LINK = { water: "#/life/water", habit: "#/life/habits", mood: "#/life/moods", sleep: "#/life/sleep", exercise: "#/life/exercise" };
 
 // ── shared bits ─────────────────────────────────────────────────────────────
 function coinsPill(s) { return h("a.pet-coins", { href: "#/pet/shop", title: "Coins: spend them in the shop" }, petIcon("coin", "🪙"), h("b", String(s.coins ?? 0))); }

@@ -38,34 +38,39 @@ export const MIGRATIONS = [
   },
 ];
 
-/**
- * Registered by Milestone 3 with the new look (here so it's written and tested next to the
- * others). Colour themes → Kinari light / Evening Kissaten dark; "Mocha night" → dark;
- * café look and emoji icons retired; the old full / gentle / off motion → ambient on / off;
- * Wellbeing and Plans sidebar groups → Life.
+/*
+ * v2 (Milestone 3, the MUJI look): colour themes → Kinari light / Evening Kissaten dark
+ * ("night" themes → dark); café look, icon styles, corners, spacing and background patterns
+ * retired; the clean/playful fonts → the look's own; effects (full / gentle / off, 3D, glow)
+ * → ambient on / off, keeping "pets on screen"; Wellbeing and Plans sidebar groups → Life.
  */
-export const M3_MIGRATIONS = [
-  {
-    to: 2,
-    name: "MUJI look and the Life tab",
-    run(p) {
-      const out = { ...p };
-      if (out["meowfee.theme"] != null) {
-        const t = json(out["meowfee.theme"], {});
-        const dark = t.mode === "dark" || t.theme === "night" || t.theme === "mocha-night";
-        const { look, theme, ...rest } = t;
-        out["meowfee.theme"] = JSON.stringify({ ...rest, theme: "kinari", mode: dark ? "dark" : "light", icons: "line" });
-      }
-      if (out["meowfee.fx"] != null) out["meowfee.fx"] = out["meowfee.fx"] === "off" ? "off" : "on";
-      if (out["meowfee.side.open"] != null) {
-        const g = migrateOpenGroups(json(out["meowfee.side.open"], []));
-        const life = g.includes("wellbeing") || g.includes("plans");
-        out["meowfee.side.open"] = JSON.stringify([...new Set(g.filter((k) => k !== "wellbeing" && k !== "plans").concat(life ? ["life"] : []))]);
-      }
-      return out;
-    },
+const RETIRED_LOOK = ["look", "theme", "icons", "corners", "density", "bg"];
+MIGRATIONS.push({
+  to: 2,
+  name: "MUJI look and the Life tab",
+  run(p) {
+    const out = { ...p };
+    if (out["meowfee.theme"] != null) {
+      const t = json(out["meowfee.theme"], {});
+      const dark = t.mode === "dark" || /night/.test(String(t.theme || ""));
+      const next = Object.fromEntries(Object.entries(t).filter(([k]) => !RETIRED_LOOK.includes(k)));
+      if (!["auto", "readable", "easy"].includes(next.font)) delete next.font;
+      out["meowfee.theme"] = JSON.stringify({ ...next, mode: dark ? "dark" : "light" });
+    }
+    if (out["meowfee.fx"] != null) {
+      const f = json(out["meowfee.fx"], out["meowfee.fx"]);
+      const level = typeof f === "object" && f ? f.level : f;
+      const ambient = level === "off" ? "off" : "on";
+      out["meowfee.fx"] = JSON.stringify({ ambient, cats: typeof f === "object" && f ? f.cats !== false : true });
+    }
+    if (out["meowfee.side.open"] != null) {
+      const g = migrateOpenGroups(json(out["meowfee.side.open"], []));
+      const life = g.includes("wellbeing") || g.includes("plans");
+      out["meowfee.side.open"] = JSON.stringify([...new Set(g.filter((k) => k !== "wellbeing" && k !== "plans").concat(life ? ["life"] : []))]);
+    }
+    return out;
   },
-];
+});
 
 /** The version settings are at (0 when never migrated). */
 export const versionOf = (p) => Number.parseInt(p[VERSION_KEY], 10) || 0;

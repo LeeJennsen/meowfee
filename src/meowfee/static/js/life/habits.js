@@ -11,7 +11,7 @@ import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 import { habitStreak as streakOn, bestRun as bestRunOn, completion as completionOn, isDue, mondayOf } from "../application/life/model.js";
 import { services } from "../application/services.js";
 
-// Today (tick off, week at a glance) · Ideas (one tap to start one). A habit opens at #/wellbeing/habits/<id>.
+// Today (tick off, week at a glance) · Ideas (one tap to start one). A habit opens at #/life/habits/<id>.
 const SECTIONS = [
   { key: "today", label: "Today", icon: "habits", cat: "together" },
   { key: "ideas", label: "Ideas", icon: "bulb", cat: "together" },

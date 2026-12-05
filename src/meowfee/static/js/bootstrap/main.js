@@ -25,6 +25,8 @@ import { browserFiles } from "../adapters/native/files.js";
 import { browserClipboard } from "../adapters/native/clipboard.js";
 import { browserSecurity } from "../adapters/native/security.js";
 import { nativeNotifications } from "../adapters/native/notifications.js";
+import { nativeApp } from "../adapters/native/app.js";
+import { nativePermissions } from "../adapters/native/permissions.js";
 import { store } from "../core/store.js";
 import { defaultCurrency } from "../core/format.js";
 
@@ -41,6 +43,8 @@ export function bootstrap() {
   const clipboard = assertPort("ClipboardPort", browserClipboard());
   const security = assertPort("SecurityPort", browserSecurity());
   const notifications = assertPort("NotificationPort", nativeNotifications());
+  const native = assertPort("NativeAppPort", nativeApp());
+  const permissions = assertPort("PermissionsPort", nativePermissions());
   const settings = assertPort("SettingsRepository", localSettings());
   const session = assertPort("SettingsRepository", localSettings(globalThis.sessionStorage));
   const transactions = assertPort("TransactionRepository", restTransactions({ baseCurrency: () => store.baseCurrency || defaultCurrency() }));
@@ -68,7 +72,7 @@ export function bootstrap() {
     session: { get: session.get, set: session.set, remove: session.remove },
     data: makeBackup({ backup, files, clock }),
     settings: { migratePrefs: makeMigratePrefs({ settings, clock, logger }), get: settings.get, set: settings.set, remove: settings.remove },
-    device: { haptics, clipboard, security, notifications, clock },
+    device: { haptics, clipboard, security, notifications, clock, native, permissions },
     // After sign-in: send saves made offline (the server needs the session for them).
     sync: { start: startOutbox },
   });

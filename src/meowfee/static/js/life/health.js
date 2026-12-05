@@ -2,12 +2,14 @@
 // and a plain-language self-care guide. General information only: it never
 // replaces a doctor or pharmacist, and the screen says so. In the Android app the week's
 // medicine times are also scheduled on the phone (exact local notifications with Taken /
-// In 10 min, app/localnotify), so they come on time with the app closed and no network.
+// In 10 min, adapters/native/localnotify), so they come on time with the app closed and no network.
 import { h, store, toast, fail, sheet, formSheet, confirmBox, upsertItem, bus, dayKey, fromKey, dateLabel } from "../core.js";
 import { lineChart } from "./kit.js";
 import { toolPage, sectionKey, card, list as klist, row, empty, fab, banner, button, glyph, kicon } from "../ui/kit.js";
-import { isNative, plugin } from "../core/native.js";
-import { syncLocal, noteId, debounce, MED_BASE, MED_SPAN } from "../app/localnotify.js";
+import { isNative } from "../core/native.js";
+import { noteId, MED_BASE, MED_SPAN } from "../application/life/model.js";
+import { debounce } from "../core/events.js";
+import { services } from "../application/services.js";
 import { addItem, loadItems, removeItem, saveItem } from "../ui/items.js";
 import { post } from "../application/remote.js";
 
@@ -110,7 +112,7 @@ export function medicineNotes(meds, doses, from = new Date()) {
     const how = { before: "before food", with: "with food", after: "after food" }[m.with_food] || "";
     const body = [m.dose || "", how, m.reason ? `for ${m.reason}` : ""].filter(Boolean).join(" · ") || "Time for your medicine";
     const note = (id, at, slot) => ({ id, at, channelId: "reminders", actionTypeId: "med", body,
-      title: `${m.emoji || "💊"} ${m.name || "Medicine"} · ${slot}`, extra: { medicine: m.id, slot, url: "/#/wellbeing/health" } });
+      title: `${m.emoji || "💊"} ${m.name || "Medicine"} · ${slot}`, extra: { medicine: m.id, slot, url: "/#/life/health" } });
     if (m.snooze && m.snooze * 1000 > from.getTime()) out.push(note(noteId(MED_BASE, MED_SPAN, m.id, LOCAL_DAYS * SLOTS), new Date(m.snooze * 1000), m.snooze_slot || ""));
     if (m.prn || !m.times?.length) continue;
     for (let d = 0; d < LOCAL_DAYS; d++) {
@@ -129,7 +131,7 @@ export function medicineNotes(meds, doses, from = new Date()) {
 
 const syncMeds = debounce(async (ask) => {
   if (!store.me || !store.items.medicine) return;
-  try { await syncLocal(MED_BASE, medicineNotes(store.items.medicine.filter(isMine), (store.items.dose || []).filter(isMine)), { ask }); }
+  try { await services.device.notifications.syncLocal(MED_BASE, medicineNotes(store.items.medicine.filter(isMine), (store.items.dose || []).filter(isMine)), { ask }); }
   catch (e) { console.warn("couldn't schedule medicines on the phone", e); }
 });
 
@@ -142,7 +144,7 @@ export function watchMedicines() {
   bus.on("items", (e) => { if (e?.kind === "medicine" || e?.kind === "dose") syncMeds(e.kind === "medicine" && !e.remote); });
   const replan = () => store.me && Promise.all([loadItems("medicine"), loadItems("dose")]).then(() => syncMeds(false)).catch(() => {});
   replan();
-  plugin("App")?.addListener("resume", replan);   // a week ahead from now, every time it's opened
+  services.device.native.onResume(replan);   // a week ahead from now, every time it's opened
 }
 
 // ── the screen ──────────────────────────────────────────────────────────────

@@ -17,18 +17,17 @@ const OLD = {
   "voi.lang": "ms", "voi.currency": "MYR", "meowfee.currency": "SGD",          // the newer name wins
   "meowfee.side.open": JSON.stringify(["life", "pet", "finance"]),
   "meowfee.theme": JSON.stringify({ theme: "sakura", mode: "light", look: "cafe", icons: "emoji", size: "l" }),
-  "meowfee.fx": "gentle", "other.app.key": "untouched",
+  "meowfee.fx": JSON.stringify({ level: "gentle", d3: "on", glow: "neon", cats: false }), "other.app.key": "untouched",
 };
 
 export const tests = {
   "prefs v1: voi.* names move over, old sidebar groups are rewritten"() {
-    const { prefs, from, to, ran } = P.migrate(OLD);
-    assert.equal(from, 0); assert.equal(to, 1); assert.equal(ran.length, 1);
+    const { prefs, ran } = P.migrate(OLD, P.MIGRATIONS.filter((m) => m.to === 1));
+    assert.equal(ran.length, 1);
     assert.equal(prefs["meowfee.lang"], "ms");
     assert.equal(prefs["meowfee.currency"], "SGD");
     assert.ok(!Object.keys(prefs).some((k) => k.startsWith("voi.")));
     assert.deepEqual(JSON.parse(prefs["meowfee.side.open"]), ["wellbeing", "plans", "play", "finance"]);
-    assert.equal(prefs["meowfee.theme"], OLD["meowfee.theme"]);   // the look changes in Milestone 3, not now
     assert.equal(prefs[P.VERSION_KEY], "1");
   },
   "prefs: running again changes nothing (idempotent)"() {
@@ -36,22 +35,25 @@ export const tests = {
     const twice = P.migrate(once);
     assert.deepEqual(twice.prefs, once);
     assert.deepEqual(twice.ran, []);
-    assert.deepEqual(P.MIGRATIONS[0].run(P.MIGRATIONS[0].run(OLD)), P.MIGRATIONS[0].run(OLD));
+    for (const m of P.MIGRATIONS) assert.deepEqual(m.run(m.run(OLD)), m.run(OLD), `step ${m.to}`);
   },
-  "prefs v2 (Milestone 3): colour themes → Kinari / Kissaten, café look and emoji icons retired"() {
-    const v1 = P.migrate(OLD).prefs;
-    const { prefs } = P.migrate(v1, [...P.MIGRATIONS, ...P.M3_MIGRATIONS]);
-    assert.deepEqual(JSON.parse(prefs["meowfee.theme"]), { mode: "light", icons: "line", size: "l", theme: "kinari" });
-    assert.equal(prefs["meowfee.fx"], "on");
+  "prefs v2 (Milestone 3): one look, light or dark; effects become the ambient switch; Life replaces Wellbeing and Plans"() {
+    const { prefs, from, to, ran } = P.migrate(OLD);
+    assert.equal(from, 0); assert.equal(to, 2); assert.equal(ran.length, 2);
+    assert.deepEqual(JSON.parse(prefs["meowfee.theme"]), { size: "l", mode: "light" });   // sakura, café, emoji icons gone; text size kept
+    assert.deepEqual(JSON.parse(prefs["meowfee.fx"]), { ambient: "on", cats: false });
     assert.deepEqual(JSON.parse(prefs["meowfee.side.open"]), ["play", "finance", "life"]);
-    const night = P.M3_MIGRATIONS[0].run({ "meowfee.theme": JSON.stringify({ theme: "night" }), "meowfee.fx": "off" });
-    assert.equal(JSON.parse(night["meowfee.theme"]).mode, "dark");
-    assert.equal(night["meowfee.fx"], "off");
+    const v2 = P.MIGRATIONS.find((m) => m.to === 2);
+    const night = v2.run({ "meowfee.theme": JSON.stringify({ theme: "mocha-night", font: "playful" }), "meowfee.fx": JSON.stringify({ level: "off" }) });
+    assert.deepEqual(JSON.parse(night["meowfee.theme"]), { mode: "dark" });
+    assert.deepEqual(JSON.parse(night["meowfee.fx"]), { ambient: "off", cats: true });
+    assert.deepEqual(JSON.parse(v2.run({ "meowfee.theme": JSON.stringify({ mode: "dark", font: "readable" }) })["meowfee.theme"]), { mode: "dark", font: "readable" });
+    assert.deepEqual(JSON.parse(v2.run({ "meowfee.fx": "full" })["meowfee.fx"]), { ambient: "on", cats: true });   // an older plain value
   },
   "migratePrefs: snapshot first, then migrate; other apps' keys untouched"() {
     const storage = memoryStorage(OLD);
     const r = makeMigratePrefs({ settings: localSettings(storage), clock })();
-    assert.equal(r.to, 1);
+    assert.equal(r.to, 2);
     const after = storage.dump();
     const snap = JSON.parse(after["meowfee.backup.v0"]);
     assert.equal(snap.version, 0);

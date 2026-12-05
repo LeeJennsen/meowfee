@@ -1,7 +1,7 @@
 // app/seasons — Meowfee dresses up for the holidays: Christmas, Chinese New Year, Hari Raya,
 // Deepavali, Halloween, Valentine's, Mid-Autumn, Wesak, national days… and your own and
-// your partner's birthdays and your anniversary. Colours change, a few decorations drift
-// down when you open the app, and the day gets a greeting.
+// your partner's birthdays and your anniversary. The accent colour changes, a quiet holiday
+// layer drifts behind the content (ui/ambient.js), the pets dress up, and the day gets a greeting.
 //
 // Dates come from the server (/api/seasons, built from the public holiday calendars) and
 // are kept for a day. Setting: meowfee.theme.season = "auto" (default) | "off" | <id>
@@ -9,18 +9,11 @@
 import { store, toast, dayKey } from "../core.js";
 import { themeGet } from "./theme.js";
 import { api } from "../application/remote.js";
-import { devicePrefs, sessionPrefs } from "../application/prefs.js";
+import { devicePrefs } from "../application/prefs.js";
+import { setAmbient } from "../ui/ambient.js";
+import { fxGet, fxOn } from "../fx/state.js";
 
 const KEY = "meowfee.seasons", NOW = "meowfee.season.now";
-// id -> decorations that drift down (emoji), and for personal days a name
-export const DECOR = {
-  christmas: ["❄️", "❄", "✨", "🎄", "⭐"], newyear: ["✨", "🎆", "🎉", "⭐"], cny: ["🧧", "🏮", "🍊", "✨"],
-  valentine: ["💕", "💗", "💖", "🌹"], ramadan: ["🌙", "✨", "⭐"], raya: ["🌙", "✨", "🕌", "⭐"],
-  easter: ["🐣", "🌸", "🥚", "🐰"], vesak: ["🪷", "✨", "🕯️"], haji: ["✨", "🌙", "⭐"],
-  merdeka: ["🇲🇾", "✨", "🎉"], sgday: ["🇸🇬", "✨", "🎆"], idday: ["🇮🇩", "✨", "🎉"],
-  midautumn: ["🏮", "🥮", "🌕", "🐇"], halloween: ["🎃", "🦇", "👻", "🍬"], deepavali: ["🪔", "✨", "🌼", "🎇"],
-  birthday: ["🎈", "🎉", "🎂", "🎁"], anniversary: ["💞", "💕", "🌹", "✨"],
-};
 const PERSONAL = { birthday: ["Birthday", "🎂"], anniversary: ["Anniversary", "💞"] };
 
 function cached() { try { return JSON.parse(devicePrefs.getItem(KEY) || "null"); } catch { return null; } }
@@ -63,51 +56,25 @@ export function pickSeason(cal, pref = themeGet().season || "auto", today = dayK
   return on[0] || null;
 }
 
-function reduced() {
-  return document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/** A few decorations drift down once (about 15 seconds), over everything, never in the way of a tap. */
-export function sprinkle(id, n = 16) {
-  if (reduced() || !DECOR[id]) return;
-  document.getElementById("season-fx")?.remove();
-  const layer = document.createElement("div");
-  layer.id = "season-fx"; layer.setAttribute("aria-hidden", "true");
-  const set = DECOR[id];
-  for (let i = 0; i < n; i++) {
-    const s = document.createElement("span");
-    s.textContent = set[i % set.length];
-    s.style.left = `${Math.random() * 100}%`;
-    s.style.fontSize = `${14 + Math.random() * 16}px`;
-    s.style.animationDelay = `${Math.random() * 6}s`;
-    s.style.animationDuration = `${7 + Math.random() * 6}s`;
-    s.style.setProperty("--drift", `${(Math.random() - .5) * 120}px`);
-    layer.append(s);
-  }
-  document.body.append(layer);
-  setTimeout(() => layer.remove(), 20000);
-}
-
 let current = null;
 export async function applySeason({ greet = true } = {}) {
   const cal = await calendar();
   const s = pickSeason(cal);
   const root = document.documentElement;
   try { devicePrefs.setItem(NOW, JSON.stringify({ id: s?.id || null, day: dayKey() })); } catch {}
-  if (!s) { delete root.dataset.season; current = null; document.getElementById("season-fx")?.remove(); return null; }
+  if (!s) { delete root.dataset.season; current = null; setAmbient(null); return null; }
   const changed = current !== s.id;
   root.dataset.season = s.id;
   current = s.id;
+  const fx = fxGet();
+  setAmbient(fx.ambient === "on" ? s.id : null, { weak: fx.weak });   // the quiet holiday layer, for as long as the holiday lasts
   if (changed) {
-    let shown = false;
-    try { shown = sessionPrefs.getItem("meowfee.season.fx") === s.id; sessionPrefs.setItem("meowfee.season.fx", s.id); } catch {}
-    if (!shown || s.trying) sprinkle(s.id);
     // the greeting: once a year per season (and once on a birthday)
     const gk = `meowfee.season.greeted.${s.id}.${dayKey().slice(0, s.id === "birthday" || s.id === "anniversary" ? 10 : 4)}`;
     let greeted = true;
     try { greeted = !!devicePrefs.getItem(gk); if (!greeted) devicePrefs.setItem(gk, "1"); } catch {}
     if (greet && !greeted && !s.trying && s.greeting)
-      setTimeout(() => toast(`${s.emoji} ${s.greeting}`, { ms: 6000, action: { label: "Holiday themes", fn: () => { location.hash = "#/settings/look"; } } }), 1200);
+      setTimeout(() => toast(s.greeting, { ms: 6000, action: { label: "Holidays", fn: () => { location.hash = "#/settings/look"; } } }), 1200);
   }
   return s;
 }
@@ -122,6 +89,7 @@ export async function seasonChoices() {
 
 export function initSeasons() {
   applySeason();
+  fxOn(() => applySeason({ greet: false }));   // the holiday layer switched on or off
   addEventListener("meowfee:season", () => applySeason({ greet: false }));
   // past midnight with the app open: tomorrow's season
   setInterval(() => { if (cached()?.day !== dayKey()) applySeason(); }, 30 * 60 * 1000);

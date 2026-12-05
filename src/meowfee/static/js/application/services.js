@@ -15,7 +15,8 @@
  *   session: { get: (k: string) => string|null, set: (k: string, v: string) => void, remove: (k: string) => void },
  *   device: { haptics: import("./ports.js").HapticsPort, clipboard: import("./ports.js").ClipboardPort,
  *     security: import("./ports.js").SecurityPort, notifications: import("./ports.js").NotificationPort,
- *     clock: import("./ports.js").ClockPort },
+ *     clock: import("./ports.js").ClockPort, native: import("./ports.js").NativeAppPort,
+ *     permissions: import("./ports.js").PermissionsPort },
  *   sync: { start: () => void },
  * }}
  */

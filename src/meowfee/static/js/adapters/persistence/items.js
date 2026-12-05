@@ -30,6 +30,13 @@ export function restRemote() {
   return {
     request: (path, opts) => api(path, opts),
     live: (msg, opts) => send(msg, opts),
+    // A small POST that still goes out while the page is closing (usage counts).
+    beacon(path, body) {
+      try {
+        fetch(backend(path), { method: "POST", keepalive: true, credentials: isNative ? "include" : "same-origin",
+          headers: { "content-type": "application/json", "x-meowfee": "1" }, body: JSON.stringify(body) }).catch(() => {});
+      } catch {}
+    },
     // A form upload with progress (XMLHttpRequest: fetch can't report upload progress).
     upload(path, form, { onProgress, onUploaded } = {}) {
       return new Promise((resolve, reject) => {

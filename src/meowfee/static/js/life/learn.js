@@ -240,7 +240,7 @@ function focusPage(state, draw) {
   const go = (min, label, count) => {
     startTimer(min * 60000, label);
     if (count) { s[today] = n + 1; try { devicePrefs.setItem(SESS, JSON.stringify(s)); } catch {} }
-    toast(`${label}: ${min} minutes. It rings when time's up.`); location.hash = "#/plans/calendar/alarms/timer";
+    toast(`${label}: ${min} minutes. It rings when time's up.`); location.hash = "#/life/calendar/alarms/timer";
   };
   return h("div.stack",
     card({ title: "Focus timer", icon: "focus", cls: "center" },

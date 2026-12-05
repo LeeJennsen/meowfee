@@ -1,6 +1,6 @@
 // life/notes — Notes: your diary entries, memos and voice memos in one list, by type
 // (text or voice) and by who sees them (private or shared). Each opens in its own tool
-// (#/plans/notes/diary, …/memos, …/voice); the items keep their kinds.
+// (#/life/notes/diary, …/memos, …/voice); the items keep their kinds.
 import { h, store, ago } from "../core.js";
 import { diaryForm, diaryView } from "./diary.js";
 import { memoForm } from "./memos.js";

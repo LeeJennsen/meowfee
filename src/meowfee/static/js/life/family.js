@@ -13,7 +13,7 @@ import { toolPage, sectionKey, empty, button, list as klist, row, choose } from 
 import { uploadChatFile, compressImage } from "../chat/media.js";
 import { startRecording, voicePlayer } from "../chat/voice.js";
 import { clock } from "../chat/format.js";
-import { plainIcon } from "../app/icons.js";
+import { plainIcon } from "../ui/primitives/icons.js";
 import { sapi, post as socialPost, chatHref, avatar as friendAvatar } from "../community/shared.js";
 import { W, HGT, VGAP, graph, relationsTo, relText, layout, around } from "./familytree.js";
 import { api, del, patch, post } from "../application/remote.js";
@@ -581,7 +581,7 @@ function personSheet(p, ctx) {
     const branchBtn = ctx.state ? button("Show their branch", () => {
       ctx.state.focus = p.id; ctx.state.hl = p.id; ctx.state.view = null; close();
       // from Everyone, switch to the tree so the branch is actually shown
-      if (/^#\/plans\/family\/(list|everyone)/.test(location.hash)) { pendingBranch = p.id; location.hash = "#/plans/family"; } else ctx.draw();
+      if (/^#\/plans\/family\/(list|everyone)/.test(location.hash)) { pendingBranch = p.id; location.hash = "#/life/family"; } else ctx.draw();
     }, { icon: "tree" }) : null;
     const status = isDead(p) ? "Deceased" : p.living === "living" || (!p.living && !p.died) ? "" : "Not known if living";
     const about = (p.about || "").split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);

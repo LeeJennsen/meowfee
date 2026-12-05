@@ -6,7 +6,7 @@ import { BASE, CHATS, chatHref, dmHref, presenceText, openPerson, sapi, post, de
 import { voicePlayer } from "../chat/voice.js";
 import { clock, fileSize, fileIcon, rich, plain, emojiCount, callLine } from "../chat/format.js";
 import { startCall } from "../chat/calls.js";
-import { plainIcon } from "../app/icons.js";
+import { plainIcon } from "../ui/primitives/icons.js";
 import { catArt } from "../ui/brand.js";
 import { compressImage, imageSize, videoMeta, viewPhoto, viewGallery } from "../chat/media.js";
 import { useEmoji, emojiPicker } from "../chat/emoji.js";

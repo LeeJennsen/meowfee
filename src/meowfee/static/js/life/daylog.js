@@ -212,22 +212,22 @@ export function logPage(view, params = []) {
   const isToday = day >= dayKey();
   view.append(
     h("div.row.between.dl-nav",
-      h("a.btn.small.ghost", { href: `#/wellbeing/log/${shift(-1)}`, "aria-label": "The day before" }, "‹"),
+      h("a.btn.small.ghost", { href: `#/life/log/${shift(-1)}`, "aria-label": "The day before" }, "‹"),
       h("h2.section-title", niceDay(day)),
-      isToday ? h("span.btn.small.ghost", { "aria-hidden": "true", style: { visibility: "hidden" } }, "›") : h("a.btn.small.ghost", { href: `#/wellbeing/log/${shift(1)}`, "aria-label": "The day after" }, "›")),
+      isToday ? h("span.btn.small.ghost", { "aria-hidden": "true", style: { visibility: "hidden" } }, "›") : h("a.btn.small.ghost", { href: `#/life/log/${shift(1)}`, "aria-label": "The day after" }, "›")),
     dailyLog(day));
 }
 
 /** The last days at a glance, for Wellbeing: tap one to open it. */
 export function logHistory(days = 7) {
   const list = h("ul.list.card.dl-history");
-  const box = h("section", h("div.row.between", h("h2.section-title", "Daily Log"), h("a.btn.small", { href: "#/wellbeing/log" }, "Log today")), list);
+  const box = h("section", h("div.row.between", h("h2.section-title", "Daily Log"), h("a.btn.small", { href: "#/life/log" }, "Log today")), list);
   const keys = Array.from({ length: days }, (_, i) => dayKey(new Date(Date.now() - i * 864e5)));
   list.append(...keys.map((k) => {
     const sum = h("small.muted", "…");
     const paint = (d) => { const s = daySummary(d); sum.textContent = s.length ? s.join("  ") : "Nothing logged"; };
     getDaySwr(k, paint).then(paint).catch(() => { sum.textContent = ""; });
-    return h("li", h("a.dl-day", { href: `#/wellbeing/log/${k}` }, h("b", niceDay(k)), sum));
+    return h("li", h("a.dl-day", { href: `#/life/log/${k}` }, h("b", niceDay(k)), sum));
   }));
   return box;
 }

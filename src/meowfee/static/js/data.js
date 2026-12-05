@@ -1,19 +1,6 @@
 // Built-in content: themes, moods, foods, exercises, questions, prompts.
 
 // [key, name, accent, second accent, paper, group]. The first one is the default.
-export const THEMES = [
-  ["muji", "Muji café", "#d8c3a5", "#b8946b", "#f6f3ee", "pastel"],
-  ["kinari", "Kinari", "#d4a5ae", "#a7bca0", "#f5f3ef", "pastel"], ["sakuramochi", "Sakura mochi", "#e8a3b5", "#b9c9a2", "#fbf4f5", "pastel"],
-  ["yomogi", "Yomogi", "#9cbf8f", "#e3b5a4", "#f2f5ef", "pastel"], ["sora", "Sora", "#9dbbd8", "#f0c6b5", "#f1f5f8", "pastel"],
-  ["yuzu", "Yuzu", "#e0cb74", "#a9c2b0", "#f8f6ec", "pastel"], ["fuji", "Fuji", "#b9a6d9", "#e9b6c3", "#f5f3f8", "pastel"],
-  ["momo", "Momo", "#f0b49b", "#a9c4c7", "#fbf5f1", "pastel"], ["hinoki", "Hinoki", "#c2ad86", "#9fb79c", "#f3f1eb", "pastel"],
-  ["kumo", "Kumo", "#a9b2c3", "#d8b4bd", "#f3f4f6", "pastel"], ["ajisai", "Ajisai", "#9ea7dd", "#d2a8d6", "#f3f3f9", "pastel"],
-  ["umi", "Umi", "#8fc1b5", "#f2c3a6", "#f0f6f5", "pastel"], ["hakka", "Hakka", "#a3d1b3", "#c9b3e0", "#f2f8f4", "pastel"],
-  ["kuri", "Kuri", "#c39b84", "#a8b8a0", "#f6f2ee", "pastel"],
-  ["strawberry", "Strawberry milk", "#f0679a", "#e8a25e", "#fff6f8", "cafe"], ["sakura", "Sakura", "#f58fb3", "#b28ee0", "#fff7fb", "cafe"],
-  ["peach", "Peach soda", "#ff8a7a", "#ffb74d", "#fff8f4", "cafe"], ["matcha", "Matcha latte", "#6fb886", "#f0679a", "#f8fbf5", "cafe"],
-  ["blueberry", "Blueberry", "#7c9cf0", "#f0679a", "#f7f8ff", "cafe"], ["mocha", "Mocha", "#c08562", "#f0679a", "#fbf6f2", "cafe"],
-];
 
 export const NUDGES = [
   ["❤️", "Love you"], ["🤗", "Hug"], ["😘", "Kiss"], ["💭", "Thinking of you"],

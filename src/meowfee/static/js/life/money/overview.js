@@ -25,7 +25,7 @@ import { paydayPrompts } from "./paydays.js";
 import { safeCard, lowBalanceWarnings } from "./forecast.js";
 import { checkinCard } from "./coach.js";
 import { card, list, row, stat, stats, empty, monthSwitch, disclosure, banner, kicon } from "../../ui/kit.js";
-import { hasIcon } from "../../app/icons.js";
+import { hasIcon } from "../../ui/primitives/icons.js";
 import { accountLead } from "./typeicons.js";
 import { addItem } from "../../ui/items.js";
 import { devicePrefs } from "../../application/prefs.js";

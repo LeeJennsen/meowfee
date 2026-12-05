@@ -26,7 +26,7 @@
 import { h, clear, store, bus, send, toast, sheet, api, burst, loadItems, addItem } from "../core.js";
 import { play } from "../fx/sound.js";
 import { glyph } from "../ui/kit.js";
-import { toolIcon } from "../app/icons.js";
+import { toolIcon } from "../ui/primitives/icons.js";
 
 export const LEVELS = [["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]];
 const LEVEL_KEY = "meowfee.games.level";

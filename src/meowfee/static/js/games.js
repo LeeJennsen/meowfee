@@ -2,7 +2,7 @@
 // three levels, on one phone, or live with your partner or any friend); solo games keep a
 // shared leaderboard (games/scores.js). Game logic lives in games/logic/* as pure functions.
 import { h, clear, store, bus, send, toast, fail, sheet, post, loadItems, addItem, burst, pageScope, warmLater } from "./core.js";
-import { toolIcon } from "./app/icons.js";
+import { toolIcon } from "./ui/primitives/icons.js";
 import { glyph, empty as kEmpty } from "./ui/kit.js";
 import { MEMORY_EMOJI, WOULD_YOU_RATHER, DAILY_QUESTIONS } from "./data.js";
 import { uploadPhoto } from "./chat.js";

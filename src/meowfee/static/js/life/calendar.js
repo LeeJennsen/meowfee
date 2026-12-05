@@ -9,7 +9,6 @@ import { EVENT_COLORS } from "../data.js";
 import { mine } from "./common.js";
 import { addDays } from "./kit.js";
 import { cycleInfo, trackState } from "./period.js";
-import { lookGet } from "../app/theme.js";
 import { toolPage, card, list, row, fab, segmented, monthSwitch, disclosure, button, glyph } from "../ui/kit.js";
 import { addItem, loadItems, saveItem } from "../ui/items.js";
 import { api, patch } from "../application/remote.js";
@@ -55,7 +54,6 @@ const catTone = (e) => LAYERS.find((x) => x[0] === layerOf(e))?.[3] || "us";
 const HIDE_KEY = "meowfee.cal.hide";
 const hiddenGet = () => { try { const v = JSON.parse(devicePrefs.getItem(HIDE_KEY)); return new Set(Array.isArray(v) ? v : []); } catch { return new Set(); } };
 const hiddenSave = (set) => { try { devicePrefs.setItem(HIDE_KEY, JSON.stringify([...set])); } catch {} };
-const emojiStyle = () => lookGet().icons === "emoji";
 const colorOf = (e) => e.color || catOf(e)?.[3] || "var(--me)";
 const MONTHS = (a, b) => (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
 
@@ -225,8 +223,8 @@ async function dueDates() {
   return out;
 }
 // Tapping an automatic entry opens where it came from.
-const SOURCE = { period: "#/wellbeing/period", memo: "#/plans/notes/memos", list: "#/plans/lists", goal: "#/finance/goals", letter: "#/plans/memories/letters",
-  countdown: "#/plans/calendar/countdowns", money: "#/finance/bills" };
+const SOURCE = { period: "#/life/period", memo: "#/life/notes/memos", list: "#/life/lists", goal: "#/finance/goals", letter: "#/life/memories/letters",
+  countdown: "#/life/calendar/countdowns", money: "#/finance/bills" };
 function openSource(e) { if (SOURCE[e.src]) location.hash = SOURCE[e.src]; }
 // The next few things after the chosen day (up to 60 days ahead), one row each;
 // a multi-day entry (a period, a trip) shows once, on its first day.
@@ -344,7 +342,7 @@ function openEvent(e, k) {
 export function eventForm(e = {}) {
   formSheet(e.id ? "Edit plan" : "New plan", [
     { name: "title", label: "What", value: e.title, required: true, placeholder: "Dinner date, Dentist, Movie…" },
-    { name: "category", label: "Kind", type: "chips", value: e.category || "other", options: CATEGORIES.map(([k, em, l]) => [k, emojiStyle() ? `${em} ${l}` : l]) },
+    { name: "category", label: "Kind", type: "chips", value: e.category || "other", options: CATEGORIES.map(([k, em, l]) => [k, l]) },
     { name: "date", label: "Date", type: "date", value: e.date || dayKey(), required: true },
     { name: "end_date", label: "Until (for plans over several days)", type: "date", value: e.end_date || "" },
     { name: "time", label: "Start time (blank = all day)", type: "time", value: e.time || "" },

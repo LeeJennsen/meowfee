@@ -1,40 +1,26 @@
-// app/localnotify — alarms and medicine reminders scheduled on the phone itself (Android app).
+// adapters/native/localnotify — alarms and medicine reminders scheduled on the phone itself (Android app).
 //
 // In the app, life/alarms.js and life/health.js hand their upcoming rings here, and Android's
 // exact alarms post them on the minute, with no network and even after a restart. The server
 // still pushes them too (FCM); MeowfeeFirebaseService skips its copy when the local one is
 // already on screen, because both use the ids below. In a browser everything here is a no-op:
 // alarms and medicines keep coming by Web Push.
-import { post, toast } from "../core.js";
-import { isNative, plugin } from "../core/native.js";
+import { isNative, plugin } from "../../core/native.js";
+import { GROUP } from "../../domain/life/notifyIds.js";
 
-// Notification ids: one block per alarm / medicine. Keep in step with MeowfeeFirebaseService.java.
-export const ALARM_BASE = 100_000_000, ALARM_SPAN = 16;
-export const MED_BASE = 200_000_000, MED_SPAN = 64;
-const GROUP = 100_000_000;   // every id of a kind lies in [base, base + GROUP)
-
-/** The id for slot `n` of item `id` (null if the item id is too large for its block). */
-export function noteId(base, span, id, n) {
-  if (!(id >= 0) || !(n >= 0) || n >= span) return null;
-  const x = base + id * span + n;
-  return x < base + GROUP ? x : null;
-}
+// What a tap on a notification's button does (snooze, taken…) is decided by the screens:
+// they register it with onNotificationAction (services.device.notifications.onAction).
+let onAction = () => {};
+export const onNotificationAction = (fn) => { onAction = fn; };
 
 let ready = null;
 function setup(ln) {
   return (ready ||= (async () => {
     await ln.registerActionTypes({ types: [
-      { id: "alarm", actions: [{ id: "snooze", title: "😴 Snooze" }, { id: "stop", title: "Stop", destructive: true }] },
-      { id: "med", actions: [{ id: "taken", title: "✅ Taken" }, { id: "msnooze", title: "⏰ In 10 min" }] },
+      { id: "alarm", actions: [{ id: "snooze", title: "Snooze" }, { id: "stop", title: "Stop", destructive: true }] },
+      { id: "med", actions: [{ id: "taken", title: "Taken" }, { id: "msnooze", title: "In 10 min" }] },
     ] }).catch(() => {});
-    ln.addListener("localNotificationActionPerformed", ({ actionId, notification }) => {
-      const x = notification?.extra || {};
-      if (actionId === "snooze" && x.alarm) return post(`/api/alarms/${x.alarm}/snooze`).then(() => toast("Snoozed")).catch(() => {});
-      if (actionId === "stop") return;
-      if (actionId === "taken" && x.medicine) return post(`/api/medicines/${x.medicine}/dose`, { slot: x.slot || "" }).then(() => toast("Taken ✅")).catch(() => {});
-      if (actionId === "msnooze" && x.medicine) return post(`/api/medicines/${x.medicine}/snooze?minutes=10&slot=${encodeURIComponent(x.slot || "")}`).then(() => toast("Reminding you in 10 min")).catch(() => {});
-      if (x.url?.startsWith("/#/")) location.hash = x.url.slice(2);   // tapped: open that page
-    });
+    ln.addListener("localNotificationActionPerformed", ({ actionId, notification }) => onAction(actionId, notification?.extra || {}));
   })());
 }
 
@@ -50,7 +36,7 @@ async function allowed(ln, ask) {
     try { asked = localStorage.getItem("meowfee.exactAsked") === "1"; } catch {}
     if (ex?.exact_alarm && ex.exact_alarm !== "granted" && !asked) {
       try { localStorage.setItem("meowfee.exactAsked", "1"); } catch {}
-      toast("Allow “Alarms & reminders” for Meowfee, so alarms ring on the minute");
+      onAction("exact-alarms-needed", {});
       ln.changeExactNotificationSetting?.().catch(() => {});
     }
   }
@@ -84,8 +70,3 @@ export async function syncLocal(base, list, { ask = false } = {}) {
   return true;
 }
 
-/** Calls fn soon, once per burst (several item changes in a row sync once). */
-export function debounce(fn, ms = 400) {
-  let t = 0;
-  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
-}
