@@ -20,6 +20,7 @@ import { icon } from "../../ui/primitives/icons.js";
 import { accountBalance, curOf, toBase, fx, inView, view, isLiability, goalSaved, monthStats, monthKey, netWorth } from "./shared.js";
 import { monthSwitch } from "../../ui/kit.js";
 import { showCategory } from "./ledger.js";
+import { syncPill } from "./sync.js";
 import { safeToSpend } from "./forecast.js";
 import { transactionSheet } from "./txsheet.js";
 import { ledgerList } from "./ledger.js";
@@ -137,7 +138,7 @@ export async function commandCenter(m, state, draw, ctx) {
       } }, "Mark paid"))))) : null;
   const recent = await ledgerList(m, { wallet: state.wallet ?? null, recentDays: 3, onChange: draw });
   return h("div.cmd",
-    h("div.cmd-top", monthSwitch(state.month, (k) => { state.month = k; draw(); }) ),
+    h("div.cmd-top", monthSwitch(state.month, (k) => { state.month = k; draw(); }), syncPill(m, ctx)),
     wallets, hero, summary, thisMonth ? pulse : null, bva, bills, actions, pots,
     h("section.cmd-recent", h("div.row.between", h("h2.section-title", "Latest"), h("button.btn.small.ghost", { type: "button", onclick: () => ctx.go("tx") }, "All activity")), recent));
 }

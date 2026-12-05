@@ -17,7 +17,8 @@ const accName = (a) => `${a.emoji ? a.emoji + " " : ""}${a.name}${a.joint ? " (o
 // "GRAB*RIDE KL 1234" -> "GRAB RIDE": the words that name the merchant, for a remembered rule.
 const keyOf = (desc) => (desc || "").toUpperCase().replace(/[^A-Z&' ]+/g, " ").split(/\s+/).filter((w) => w.length > 1).slice(0, 2).join(" ");
 
-export function importSheet(m, accountId = null) {
+/** `dropped`: a file already chosen (dragged onto Auto-Sync's import card), read straight away. */
+export function importSheet(m, accountId = null, { dropped = null } = {}) {
   const accounts = m.account.filter((a) => canEdit(a) && !a.archived);
   if (!accounts.length) return toast("Add the account first (in Accounts), then import its statement");
   sheet("Import a statement", (close) => {
@@ -48,6 +49,9 @@ export function importSheet(m, accountId = null) {
       bytes = await f.arrayBuffer(); fname = f.name; mapping = null; table = "";
       read();
     });
+    if (dropped) {
+      try { const dt = new DataTransfer(); dt.items.add(dropped); file.files = dt.files; file.dispatchEvent(new Event("change")); } catch {}
+    }
     accSel.addEventListener("change", () => { mapping = null; table = ""; read(); });
     return h("div.stack.import",
       h("label.field", h("span", "Into account"), accSel),

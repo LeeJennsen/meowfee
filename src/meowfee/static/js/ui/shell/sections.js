@@ -48,6 +48,7 @@ export function redirectOf(hash) {
   if (h === "" || h === "#" || h === "#/") return null;
   if (/^#\/home(\/|$)/.test(h)) return h.replace(/^#\/home/, "#/today");
   if (h.startsWith("#/life/budget")) return h.replace("#/life/budget", "#/finance");
+  if (/^#\/life\/money(\/|$)/.test(h)) return h.replace("#/life/money", "#/finance");
   // The two sections that became Life.
   const old = /^#\/(wellbeing|plans)(\/.*)?$/.exec(h);
   if (old) return redirectOf(`#/life${old[2] || ""}`) || `#/life${old[2] || ""}`;

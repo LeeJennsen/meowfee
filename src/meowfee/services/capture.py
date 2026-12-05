@@ -152,6 +152,20 @@ async def _remember(link: CaptureLink | None, event: dict[str, Any]) -> None:
     link.recent = {"events": ev[:KEEP_EVENTS]}
 
 
+def _mark_synced(raw_accounts: list[Item], acc_id: int, text: str, now: Any) -> None:
+    """The account an alert landed on: when it last synced and, when the person turned on
+    "Auto-update wallet balance" for it, the balance the alert reported (the app reconciles)."""
+    raw = next((a for a in raw_accounts if a.id == acc_id), None)
+    if raw is None:
+        return
+    data = {**(raw.data or {}), "synced_at": now.isoformat()}
+    bal = alerts.reported_balance(text) if data.get("auto_balance") else None
+    if bal is not None:
+        data["reported_balance"], data["reported_at"] = bal, now.isoformat()
+    raw.data = data
+    raw.updated_at = now
+
+
 # ── adding one ─────────────────────────────────────────────────────────────
 async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "", app: str = "",
                  card_name: str = "", link: CaptureLink | None = None, account: int | None = None,
@@ -206,6 +220,7 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
         x = next(i for i in expenses if i.id == pv["match"]["id"])
         x.data = {**(x.data or {}), "capture_ref": ref}
         x.updated_at = now
+        _mark_synced(raw_accounts, acc_id, text, now)
         await _remember(link, {"source": source, "result": "linked", "text": excerpt, "id": x.id})
         await ctx.db.commit()
         return {"added": False, "linked": x.id, "reason": "Matched a transaction you already added"}
@@ -246,6 +261,7 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
         link.count = (link.count or 0) + 1
         link.last_used_at = now
     await ctx.db.flush()
+    _mark_synced(raw_accounts, acc_id, text, now)
     await _remember(link, {"source": source, "result": "added", "text": excerpt, "id": item.id})
     await ctx.db.commit()
     await notify_couple(ctx, cid, {"t": "items", "kind": "expense", "by": user.id, "action": "reload"})
