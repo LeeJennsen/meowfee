@@ -30,9 +30,9 @@ export const { HORIZON, events, projections, lowBalanceWarnings, usualDaily } = 
 
 // Safe to spend for a view: the domain gathers the inputs, the application layer picks the
 // pace (budget pace with a monthly budget, payday pace otherwise) and formats it.
-export function safeToSpend(m, scope = view.scope, extra = 0) {
+export function safeToSpend(m, scope = view.scope, extra = 0, { masked = false } = {}) {
   const s = forecast.safeToSpendInputs(m, scope, extra);
-  const pace = services.finance.getSafeToSpend({ currency: fx.base, today: dayKey(), budget: s.budget,
+  const pace = services.finance.getSafeToSpend({ currency: fx.base, today: dayKey(), budget: s.budget, masked,
     payday: { balance: s.balance, committed: s.committed, buffer: s.buffer, extra, spentToday: s.spentToday, days: s.days } });
   return { ...s, pace };
 }

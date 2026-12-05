@@ -19,13 +19,13 @@ export function keyAction(e, { typing = false, sheetOpen = false } = {}) {
 /**
  * @param {{ tabs: string[], openSearch: () => void, quickAdd: () => void }} p
  */
-export function initKeys({ tabs, openSearch, quickAdd }) {
+export function initKeys({ tabs, openSearch, quickAdd, go }) {   // go: ui/shell/history navigate
   addEventListener("keydown", (e) => {
     const a = keyAction(e, { typing: typingIn(document.activeElement), sheetOpen: !!document.querySelector(".sheet-bg:not(.closing)") });
     if (!a) return;
     e.preventDefault();
     if (a.search) openSearch();
-    else if (a.tab != null && tabs[a.tab]) location.hash = `#/${tabs[a.tab]}`;
+    else if (a.tab != null && tabs[a.tab]) go(`#/${tabs[a.tab]}`);
     else if (a.quickAdd) quickAdd();
   });
   pullToSearch(openSearch);

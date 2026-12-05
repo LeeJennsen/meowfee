@@ -1,17 +1,13 @@
-/*  ── base definitions merged from features.css (zero specificity: everything else wins) ──  */
-
+/* ── base definitions merged from features.css (each selector defined once: these are the
+   declarations the rules below don’t set; a :where() one is a default any feature rule overrides) ── */
 .pm-row .pm-i .i { width: 24px; height: 24px; }
-
 .pm-row .pm-i .ticon { width: 24px; height: 24px; }
-
 @media (prefers-reduced-motion: reduce) {
 
  .tabbar { transition: none; } }
-
 @media (prefers-reduced-motion: reduce) {
 
  .rail { transition: none; } }
-
 @media (prefers-reduced-motion: reduce) {
 
  #app { transition: none; } }
@@ -94,7 +90,7 @@ html.bars-hidden .appbar { transform: translateY(-100%); }
     border-radius: var(--radius-pill); border: 1px solid var(--border-hairline); background: var(--bg-subtle);
     color: var(--ink-secondary); font: 500 14px/1 var(--font-sans); cursor: pointer; margin: var(--sp-2) 0;
   }
-  .rail-search kbd, .rail-key { margin-left: auto; font: 500 11px/1 var(--font-sans); color: var(--ink-muted); border: 1px solid var(--border-hairline); border-radius: 6px; padding: 3px 5px; }
+  .rail-search kbd, .rail-key { margin-left: auto; font: 500 11px/1 var(--font-sans); color: var(--ink-secondary); border: 1px solid var(--border-hairline); border-radius: 6px; padding: 3px 5px; }
   .rail-nav { display: grid; gap: 2px; }
   .rail-link {
     position: relative; display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: 0 var(--sp-3);
@@ -182,7 +178,7 @@ html.bars-hidden .subnav { top: var(--safe-top); }
 .subnav-row { display: flex; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
 .subnav-row::-webkit-scrollbar { display: none; }
 .subnav-pill {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 var(--sp-4);
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap-min); padding: 0 var(--sp-4);
   border: 1px solid var(--border-hairline); border-radius: var(--radius-pill); background: var(--bg-surface);
   color: var(--ink-secondary); font: 500 14px/1 var(--font-sans); white-space: nowrap; text-decoration: none; cursor: pointer;
   transition: background var(--dur-pill) var(--ease-pill), color var(--dur-pill) var(--ease-pill);

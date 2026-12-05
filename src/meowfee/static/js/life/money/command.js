@@ -34,7 +34,7 @@ function inputs(m, state) {
     });
   const pots = (m.goal || []).filter((g) => !g.done && inView(g, scope))
     .map((g) => ({ id: g.id, name: g.title || g.name || "Goal", saved: goalSaved(m, g), target: g.target || null, currency: curOf(g) }));
-  const s = safeToSpend(m, scope);
+  const s = safeToSpend(m, scope, 0, { masked: amountsHidden() });   // the eye hides the pace too
   const budgetTotal = (m.budget || []).reduce((t, b) => t + (b.amount || 0), 0);
   const st = monthStats(m, monthKey(), scope);
   const budgeted = new Set((m.budget || []).map((b) => b.cat));

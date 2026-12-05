@@ -323,11 +323,31 @@ async function briefingCard() {
     if (b.empty && !b.alarms.length) return null;
     const line = (href, ic, label, value, tone = "") => h("a.brief-row", { href },
       h("span.brief-i", icon(ic)), h("span.grow", label), h("b" + (tone ? "." + tone : ""), { "data-sensitive": ic === "budget" || ic === "bills" ? "" : null }, value));
+    // A row with its own one-tap action: the label opens the item, the button does it here.
+    const actRow = (href, ic, label, value, act, tone = "") => h("div.brief-row.has-act",
+      h("a.brief-link", { href }, h("span.brief-i", icon(ic)), h("span.grow", label),
+        value ? h("b" + (tone ? "." + tone : ""), { "data-sensitive": ic === "bills" ? "" : null }, value) : null),
+      act);
+    const paidBtn = (x) => h("button.btn.small.ghost.brief-act", { type: "button", "aria-label": `Mark ${x.title} paid`,
+      onclick: async (e) => {
+        const btn = e.currentTarget; btn.disabled = true;
+        const { markPaid } = await import("../life/money/bills.js");
+        if (!(await markPaid({ id: x.id, title: x.title, type: "expense" }))) btn.disabled = false;
+      } }, "Paid");
+    const tick = (r) => {
+      const hb = habits.find((x) => x.id === r.id);
+      return h("button.brief-tick" + (r.done ? ".on" : ""), { type: "button", "aria-pressed": String(r.done), "aria-label": `${r.name}: ${r.done ? "done (tap to undo)" : "mark done"}`,
+        onclick: async (e) => {
+          const btn = e.currentTarget; btn.disabled = true;
+          try { await services.life.toggleDailyRoutine(hb, store.me.id, dayKey()); } catch (err) { fail(err); btn.disabled = false; }
+        } }, icon("check"));
+    };
     return [h("h2.section-title", "Today's briefing"),
       h("div.card.briefing",
         b.money ? line("#/finance", "budget", "Safe to spend", b.money.text, b.money.tone === "good" ? "" : b.money.tone) : null,
-        ...b.bills.map((x) => line("#/finance", "bills", `${x.title} · ${x.when}`, x.amount, x.overdue ? "warn" : "")),
+        ...b.bills.map((x) => actRow("#/finance/bills", "bills", [h("span.brief-t", x.title), h("small.brief-when" + (x.overdue ? ".warn" : ""), x.when)], x.amount, paidBtn(x))),
         b.routineText ? line(toolPath("habits"), "habits", "Habits", b.routineText) : null,
+        ...b.routines.map((r) => actRow(toolPath("habits"), "habits", `${r.emoji} ${r.name}`, null, tick(r))),
         ...b.alarms.map((a) => line(toolPath("alarms"), "alarms", a.label, a.time)))];
   } catch { return null; }
 }

@@ -1,97 +1,49 @@
-/*  ── base definitions merged from features.css (zero specificity: everything else wins) ──  */
-
+/* ── base definitions merged from features.css (each selector defined once: these are the
+   declarations the rules below don’t set; a :where() one is a default any feature rule overrides) ── */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
 *::before { pointer-events: none; }
-
 *::after { pointer-events: none; }
-
 h1 { font-family: var(--display); margin: 0 0 .4em; color: var(--ink); }
-
 .card { position: relative; transition: transform .25s ease-out; }
-
-:where(.card) { padding: 18px 18px 16px; margin-bottom: 16px; }
-
+:where(.card) { padding: var(--card-pad); margin-bottom: var(--card-gap); }
 .section-title { font-family: var(--display); display: flex; align-items: center; gap: 8px; }
-
-.section-title::before { color: var(--me); font-size: .9em; animation: beat 1.6s infinite; }
-
+.section-title::before { color: var(--me); font-size: .9em; width: 14px; height: 2px; border-radius: 2px; background: var(--me); animation: none; }
 label.field > span { display: block; margin-bottom: 6px; }
-
 select { width: 100%; outline: none; transition: border-color .2s, box-shadow .2s; }
-
 .chip { flex: none; position: relative; overflow: hidden; }
-
-.chip.on { transform: translateY(-1px); }
-
+.chip.on { transform: none; }
 .readouts b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.1rem; line-height: 1.35; color: var(--me-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
 .slip { padding: 20px 18px 16px; margin-bottom: 16px; position: relative; overflow: hidden; transition: transform .25s ease-out; }
-
 .tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px 10px; position: relative; overflow: hidden; color: var(--ink); text-decoration: none; font-size: .76rem; font-weight: 800; text-align: center; }
-
 @media (prefers-reduced-motion: reduce) {
 
  * { animation: none; transition: none; } }
-
 @media (prefers-reduced-motion: reduce) {
 
  *::before { animation: none; transition: none; } }
-
 @media (prefers-reduced-motion: reduce) {
 
  *::after { animation: none; transition: none; } }
-
 .tool-tile { position: relative; }
-
 .kpi { padding: 10px 12px; min-width: 0; }
-
-.kpi b { display: block; font-family: var(--display); font-weight: 400; font-size: clamp(.95rem, 4.4vw, 1.2rem); line-height: 1.3; color: var(--ink); word-break: keep-all; overflow-wrap: normal; }
-
-.kpi b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-
-.kpi b { text-overflow: clip; }
-
+.kpi b { display: block; font-family: var(--display); font-weight: 400; font-size: clamp(.95rem, 4.4vw, 1.2rem); line-height: 1.3; color: var(--ink); word-break: keep-all; white-space: nowrap; overflow: hidden; overflow-wrap: normal; text-overflow: clip; }
 .safe-big { font-size: 1.9rem; font-weight: 800; line-height: 1.15; }
-
 .seg { margin: 14px 0; }
-
 .brief-row b { flex: 1 1 auto; text-align: right; }
-
-:where(.card) { padding: 15px 15px 13px; margin-bottom: 12px; }
-
-.section-title::before { width: 14px; height: 2px; border-radius: 2px; background: var(--me); animation: none; }
-
-.chip.on { transform: none; }
-
 @media (min-width: 700px) {
 
  .sheet-bg { padding: 24px; } }
-
 .k-sub { margin: 2px 0 0; }
-
 .k-note { white-space: nowrap; }
-
 a.k-row-main { cursor: pointer; border-radius: var(--r-ctl, 12px); }
-
 .k-val { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; max-width: 48%; }
-
 .k-empty { flex-direction: column; align-items: center; }
-
-.k-seg { margin: 0 0 12px; max-width: 100%; }
-
-.k-seg { min-width: 0; overflow-x: auto; scrollbar-width: none; }
-
+.k-seg { margin: 0 0 12px; max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .k-seg-b { min-width: max-content; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 12px; white-space: nowrap; }
-
 :root[data-motion="reduce"] * { animation: none; transition: none; scroll-behavior: auto; }
-
 :root[data-motion="reduce"] *::before { animation: none; transition: none; scroll-behavior: auto; }
-
 :root[data-motion="reduce"] *::after { animation: none; transition: none; scroll-behavior: auto; }
-
 .ticon { vertical-align: middle; }
-
 .ticon-line { color: var(--me-strong); }
 
 /* primitives — the single source of the building blocks every screen uses (js/ui/primitives).
@@ -118,7 +70,8 @@ h3 { margin: 0 0 .5em; line-height: 1.3; font-size: var(--fs-body); font-weight:
 small, .muted, .k-sub, .k-note { font-size: var(--fs-caption); color: var(--ink-secondary); }
 a { color: var(--accent-brand); }
 /* Numbers line up: money, counters, percentages, timers, dates. */
-.num, .money, .amount, .kpi b, .k-val, .safe-big, .readouts b, time, .brief-row b, .np-display, [data-num] { font-variant-numeric: tabular-nums; }
+.num, .money, .amount, .kpi b, .k-val, .safe-big, .readouts b, time, .brief-row b, .np-display, [data-num],
+[data-sensitive], .hero-num, .ledger-amt, .cmd-pace-n, .badge, .mpill, .timer, .countdown, .pct, .ins-cat, .dl-day small, .alarm-time { font-variant-numeric: tabular-nums; }
 .hero-num { font-size: var(--fs-hero); font-weight: var(--fw-hero); letter-spacing: var(--ls-hero); font-variant-numeric: tabular-nums; }
 ::selection { background: var(--accent-brand-soft); }
 hr { border: 0; border-top: 1px solid var(--border-hairline); }
@@ -317,7 +270,7 @@ a.card, a.btn, a.tile, a.tab, a.rail-link, a.pm-row, a.set-row, a.brief-row, a.k
    the same selectors, later). Game boards keep their cells: a 9 × 9 grid can't fit 44px cells. */
 @media (pointer: coarse) {
   .btn, .btn.small, .chip, .pill, .k-seg-b, .k-seg.small .k-seg-b, .k-act, .k-month-b, .hub-view,
-  .toast-act, .room-tool, .pet-coins, .dl-day, .cmd-wallet, .icon-btn, .appbar .back, .subnav-pill { min-height: var(--tap-min); }
+  .toast-act, .room-tool, .pet-coins, .dl-day, .cmd-wallet, .icon-btn, .appbar .back { min-height: var(--tap-min); }
   .btn, .btn.small, .chip, .pill, .k-seg-b, .k-act, .k-month-b, .hub-view, .toast-act, .room-tool,
   .icon-btn, .appbar .back { min-width: var(--tap-min); }
   .toast-act, .room-tool, .pet-coins { display: inline-flex; align-items: center; justify-content: center; }
@@ -327,3 +280,12 @@ a.card, a.btn, a.tile, a.tab, a.rail-link, a.pm-row, a.set-row, a.brief-row, a.k
   .faq-go::after, .today-days::after, .pet-home-name::after, .k-crumb::after {
     content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--tap-min); transform: translateY(-50%); }
 }
+
+/* Buttons never shrink below their label in a row (it was cut: "Ad", "Answe"), and a
+   segmented control that scrolls lets each choice keep its full name. */
+.btn { flex-shrink: 0; }
+.k-seg.scroll .k-seg-b { flex: 1 0 auto; }
+/* A section title with its action beside it ("Daily Log · Log today", "Latest · All activity"):
+   one line, centred on each other. */
+.row:has(> .section-title) { align-items: center; margin-bottom: var(--sp-2); }
+.row > .section-title { margin-block: 0; }

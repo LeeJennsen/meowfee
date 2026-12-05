@@ -46,7 +46,7 @@ import { services } from "../application/services.js";
 import { initKeys } from "../ui/shell/keys.js";
 import { loadItems } from "../ui/items.js";
 import { api } from "../application/remote.js";
-import { navigate, back } from "../ui/shell/history.js";
+import { navigate, back, setAddress } from "../ui/shell/history.js";
 
 // ── router ─────────────────────────────────────────────────────────────────
 // The five tabs, by how often they're used in a day. Phones: a bar at the bottom (thumb
@@ -106,7 +106,7 @@ export function startApp() {
   if (!started) {
     started = true;
     addEventListener("hashchange", route);
-    initKeys({ tabs: NAV.map(([k]) => k), openSearch, quickAdd });   // 1–5, Ctrl/⌘+K, N or +, pull-down search
+    initKeys({ tabs: NAV.map(([k]) => k), openSearch, quickAdd, go: navigate });   // 1–5, Ctrl/⌘+K, N or +, pull-down search
     initCalls();
     unreadInit();
     watchLock({ onForgot: logout });
@@ -303,7 +303,7 @@ export function route({ keepScroll = false } = {}) {
   // Old addresses (Home, Life's tools, Finance under Life) land on their new place:
   // bookmarks, emails and notifications keep working.
   const moved = redirectOf(location.hash);
-  if (moved) history.replaceState(history.state, "", moved);
+  if (moved) setAddress(moved);
   if (location.hash !== shownHash) { cameFrom = shownHash; shownHash = location.hash; }
   const parts = (location.hash.slice(2) || "today").split("/");
   let key = parts[0], params = parts.slice(1);
