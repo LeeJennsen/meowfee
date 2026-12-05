@@ -154,11 +154,13 @@ function tabBar(tool, items, current, home) {
     tabs.forEach((x) => x.setAttribute("tabindex", x === t ? "0" : "-1"));
     t.focus();
   };
-  const bar = h("nav.k-tabs" + (items.length > 5 ? ".scroll" : ""), { "aria-label": "Sections" },
-    h("div.k-tabs-row", { role: "tablist", onkeydown: onKey },
+  // The same pill bar as every main section (ui/primitives/subnav), as tabs: arrow keys move
+  // between them and each one controls the panel below.
+  const bar = h("nav.k-tabs.subnav", { "aria-label": "Sections" },
+    h("div.k-tabs-row.subnav-row", { role: "tablist", onkeydown: onKey },
       items.map((s) => {
         const on = s.key === current;
-        return h("button.k-tab", {
+        return h("button.k-tab.subnav-pill", {
           type: "button", role: "tab", id: `k-tab-${tool}-${s.key}`, "aria-selected": String(on), "aria-controls": "k-panel", tabindex: on ? "0" : "-1",
           onclick: () => {
             if (on && !(s.key === "more" && !location.hash.endsWith("/more"))) return;
@@ -168,11 +170,12 @@ function tabBar(tool, items, current, home) {
             else if (current === home) navigate(urlOf(tool, s.key, home), "push", true);
             else navigate(urlOf(tool, s.key, home), "replace");
           },
-        }, h("span.k-tab-i", kicon(s.icon, { emoji: s.emoji, cat: s.cat })), h("span.k-tab-l", s.tab || s.label));
+        }, h("span.k-tab-l", s.tab || s.label));
       })));
   requestAnimationFrame(() => {
     const on = bar.querySelector("[aria-selected=true]");
-    if (bar.classList.contains("scroll") && on) bar.querySelector(".k-tabs-row").scrollLeft = on.offsetLeft - 24;
+    const row = bar.querySelector(".k-tabs-row");
+    if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
     if (tabFocus && on) { tabFocus = false; on.focus({ preventScroll: true }); }
   });
   return bar;

@@ -9,29 +9,43 @@ import { TOOLS, SECTION_GROUPS, toolsIn, toolHref } from "../life/index.js";
 import { avatarFill } from "./layout.js";
 import { single } from "./solo.js";
 import { paintBadge as paintUpdates } from "./updates.js";
+import { subnav } from "../ui/primitives/subnav.js";
 
 const tile = (href, ic, label, extra = null) => h("a.tile", { href }, h("span.i", ic), label, extra);
 
-/** Together: your partner (pinned on top) and friend chats in one inbox, then the shared places. */
+/** Together's own pages, one pill bar across them: Chats · Rooms · Map · Friends · Community. */
+export function togetherNav(current) {
+  return subnav([
+    { key: "together", label: "Chats", href: "#/together" },
+    { key: "rooms", label: "Rooms", href: "#/rooms" },
+    { key: "map", label: single() ? "My places" : "Map", href: "#/map" },
+    { key: "friends", label: "Friends", href: "#/friends" },
+    store.features?.community ? { key: "community", label: "Community", href: "#/community" } : null,
+  ].filter(Boolean), current, { label: "Together" });
+}
+
+/** Together: your partner (pinned on top) and friend chats in one inbox. */
 export function renderTogether(view) {
   const box = inbox();
-  view.append(
-    h("div.tiles.together-tiles",
-      tile("#/rooms", toolIcon("rooms", "📺"), "Rooms"),
-      tile("#/map", toolIcon("map", "📍"), single() ? "My places" : "Map & sharing"),
-      tile("#/friends", toolIcon("friends", "👋"), "Friends"),
-      store.features?.community ? tile("#/community", toolIcon("community", "🌐"), "Community") : null),
-    h("div.inbox-page.together-inbox", box.el));
+  view.append(togetherNav("together"), h("div.inbox-page.together-inbox", box.el));
   return () => box.stop();
 }
 
 /** Play: your pet up top, then Discover (books, learning, facts, the equation solver), then the games. */
 export function playTop(view) {
-  view.append(
-    petCard(),
-    h("h2.section-title", "Discover"),
+  const pet = petCard();
+  pet.classList?.add("subnav-target"); if (pet.id === "") pet.id = "play-pet";
+  const discover = h("h2.section-title.subnav-target", { id: "play-discover" }, "Discover");
+  const games = h("h2.section-title.subnav-target", { id: "play-games" }, "Games");
+  const nav = subnav([
+    { key: "pet", label: "Pet", target: pet },
+    { key: "discover", label: "Discover", target: discover },
+    { key: "games", label: "Games", target: games },
+  ], "pet", { label: "Play", spy: true });
+  view.append(nav, pet, discover,
     h("div.tiles", toolsIn(SECTION_GROUPS.play[0][1]).map((t) => tile(toolHref(t), toolIcon(t.key, t.icon), t.name))),
-    h("h2.section-title", "Games"));
+    games);
+  return () => nav.stop?.();
 }
 
 /** The menu behind your picture (top right): you and everything about the app, in one place. */

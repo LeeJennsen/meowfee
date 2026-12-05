@@ -169,3 +169,29 @@ html.bars-hidden .appbar { transform: translateY(-100%); }
 .set-group h4 { text-transform: none; }
 a.set-nudge { color: inherit; text-decoration: none; }
 a.set-nudge b { color: var(--ink-primary); }
+
+/* ── sub-navigation (ui/primitives/subnav): the one pill bar under the top bar ──
+   Finance, Together, Life, Play and every tool with sections. Sticky while the page scrolls,
+   slides sideways when it doesn't fit; the chosen pill is filled. */
+.subnav {
+  position: sticky; z-index: calc(var(--z-sticky-header) - 1); top: calc(var(--bar-h) + var(--safe-top));
+  margin: calc(-1 * var(--sp-2)) calc(-1 * var(--gutter)) var(--sp-3); padding: var(--sp-2) var(--gutter);
+  background: var(--bg-canvas); transition: top 220ms var(--ease-sheet);
+}
+html.bars-hidden .subnav { top: var(--safe-top); }
+.subnav-row { display: flex; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
+.subnav-row::-webkit-scrollbar { display: none; }
+.subnav-pill {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 var(--sp-4);
+  border: 1px solid var(--border-hairline); border-radius: var(--radius-pill); background: var(--bg-surface);
+  color: var(--ink-secondary); font: 500 14px/1 var(--font-sans); white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background var(--dur-pill) var(--ease-pill), color var(--dur-pill) var(--ease-pill);
+}
+.subnav-pill:is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]) {
+  background: var(--ink-primary); border-color: var(--ink-primary); color: var(--bg-canvas);
+}
+.subnav-pill:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 2px; }
+.subnav-pill .badge { position: static; margin-left: 2px; }
+@media (hover: hover) { .subnav-pill:not([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]):hover { color: var(--ink-primary); background: var(--bg-subtle); } }
+/* An in-page section the bar jumps to stops below the top bar and the bar itself. */
+.subnav-target { scroll-margin-top: calc(var(--bar-h) + var(--safe-top) + 64px); }

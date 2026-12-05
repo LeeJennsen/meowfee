@@ -41,7 +41,7 @@ import { initMediaDock } from "./mediadock.js";
 import { upTarget } from "../ui/shell/nav.js";
 import { redirectOf, tabOf } from "../ui/shell/sections.js";
 import { tabBar, rail, setActiveTab } from "../ui/shell/tabs.js";
-import { renderTogether, playTop, openProfileMenu } from "./hubs.js";
+import { renderTogether, playTop, openProfileMenu, togetherNav } from "./hubs.js";
 import { services } from "../application/services.js";
 import { initKeys } from "../ui/shell/keys.js";
 import { loadItems } from "../ui/items.js";
@@ -56,7 +56,13 @@ const playRoute = playRoutes.play;
 export const routes = { today: { title: () => "Today", render: renderHome }, settings: { title: () => "Settings", render: renderSettings, back: "#/today" },
   together: { title: () => "Together", render: renderTogether },
   ...settingsRoutes, ...chatRoutes, ...mapRoutes, ...lifeRoutes, ...playRoutes, ...petRoutes, ...feedbackRoutes, ...faqRoutes, ...communityRoutes, ...friendsRoutes, ...updatesRoutes, ...roomsRoutes,
-  play: { ...playRoute, render: (v, p) => { playTop(v); return playRoute.render(v, p); } } };
+  play: { ...playRoute, render: (v, p) => { const stop = playTop(v); const r = playRoute.render(v, p); return () => { stop?.(); if (typeof r === "function") r(); }; } } };
+// Together's other pages (their own first page, not a room, a profile or a sub-tab) open under
+// the same pill bar as Together itself.
+for (const k of ["rooms", "map", "friends", "community"]) {
+  const r = routes[k];
+  routes[k] = { ...r, render: (v, p, s) => { if (!p?.length) v.append(togetherNav(k)); return r.render(v, p, s); } };
+}
 
 // Live 2-player games need someone on the other side. Nothing else is locked:
 // on your own, Chat is your notes and the Map shows your places.

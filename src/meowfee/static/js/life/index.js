@@ -21,6 +21,7 @@ import { toolPath, sectionOf, MERGED, HOST_OF, mergedKey } from "../ui/shell/sec
 import { logPage, logHistory } from "./daylog.js";
 import { loadItems } from "../ui/items.js";
 import { devicePrefs } from "../application/prefs.js";
+import { subnav } from "../ui/primitives/subnav.js";
 
 // Tools whose code loads the first time they're opened (not at startup). The ones Today and the
 // daily log use (calendar, food, water, moods, period, news…) are imported above as usual.
@@ -272,6 +273,7 @@ const SUMMARIES = {
   },
 };
 
+const hubNav = new WeakMap();
 export function hub(view, _params, { filter = "", all = false, section = null, top = null } = {}) {
   const q = filter.trim().toLowerCase();
   const match = (t) => !q || `${t.name} ${t.desc}`.toLowerCase().includes(q);
@@ -301,9 +303,19 @@ export function hub(view, _params, { filter = "", all = false, section = null, t
   };
   const groups = (section ? SECTION_GROUPS[section] : toolGroups()).map(([title, keys]) => [title, toolsIn(keys).filter(match)]).filter(([, ts]) => ts.length);
   // Groups use compact rows (icon, name, one line) so the whole list fits in a few screens.
-  const grouped = groups.map(([title, ts]) => h("section", h("h2.section-title", title), h("div.tool-grid.compact", ts.map(tile))));
+  const slug = (t) => `hub-${t.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+  const grouped = groups.map(([title, ts]) => h("section.subnav-target", { id: slug(title) }, h("h2.section-title", title), h("div.tool-grid.compact", ts.map(tile))));
+  // A main section's own page (Life): one pill bar jumps between its parts (ui/primitives/subnav).
+  hubNav.get(view)?.stop?.();
+  const nav = section ? subnav([
+    top ? { key: "top", label: "Daily log", target: top } : null,
+    ...groups.map(([title]) => ({ key: slug(title), label: title, target: slug(title) })),
+  ].filter(Boolean), top ? "top" : slug(groups[0]?.[0] || ""), { label: "Sections", spy: true }) : null;
+  if (nav) hubNav.set(view, nav);
+  top?.classList?.add("subnav-target");
   const pinnedTools = toolsIn(pinned).filter(match).filter((t) => !section || sectionOf(t.key) === section);
   view.append(...[
+    nav,
     top,
     bar,
     pinnedTools.length ? h("section", h("h2.section-title", "Pinned"), h("div.tool-grid", pinnedTools.map(tile))) : null,

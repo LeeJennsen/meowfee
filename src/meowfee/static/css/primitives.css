@@ -195,6 +195,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); }
 .pill .pill-x { margin-left: 2px; opacity: 0.6; }
 .pills { display: flex; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
 .pills::-webkit-scrollbar { display: none; }
+.pills > * { flex: none; }   /* a row that scrolls: pills keep their size, never squeezed */
 
 /* ── segmented control: a sliding pill ── */
 .seg, .k-seg {
@@ -315,11 +316,12 @@ a.card, a.btn, a.tile, a.tab, a.rail-link, a.pm-row, a.set-row, a.brief-row, a.k
    Last in the cascade so it is over every denser size a feature sets (no !important needed:
    the same selectors, later). Game boards keep their cells: a 9 × 9 grid can't fit 44px cells. */
 @media (pointer: coarse) {
-  .btn, .btn.small, .chip, .pill, .k-seg-b, .k-seg.small .k-seg-b, .k-act, .k-tab, .k-month-b, .hub-view,
+  .btn, .btn.small, .chip, .pill, .k-seg-b, .k-seg.small .k-seg-b, .k-act, .k-month-b, .hub-view,
   .toast-act, .room-tool, .pet-coins, .dl-day, .cmd-wallet, .icon-btn, .appbar .back, .subnav-pill { min-height: var(--tap-min); }
-  .btn, .btn.small, .chip, .pill, .k-seg-b, .k-act, .k-tab, .k-month-b, .hub-view, .toast-act, .room-tool,
+  .btn, .btn.small, .chip, .pill, .k-seg-b, .k-act, .k-month-b, .hub-view, .toast-act, .room-tool,
   .icon-btn, .appbar .back { min-width: var(--tap-min); }
-  .toast-act, .room-tool, .pet-coins, .dl-day { display: inline-flex; align-items: center; justify-content: center; }
+  .toast-act, .room-tool, .pet-coins { display: inline-flex; align-items: center; justify-content: center; }
+  .dl-day { justify-content: center; }
   /* Links in a line of text keep their look; their tap area grows to 44px, invisibly. */
   .faq-go, .today-days, .pet-home-name, .k-crumb { position: relative; }
   .faq-go::after, .today-days::after, .pet-home-name::after, .k-crumb::after {

@@ -43,6 +43,7 @@
   --tap-min: 44px;                    /* the smallest any control may be under a finger */
 
   /* ── shape ── */
+  --card-pad: 16px; --card-gap: 12px;
   --radius-card: 16px; --radius-ctl: 12px; --radius-pill: 999px; --radius-sheet: 20px;
   --stroke-icon: 1.6;
 
