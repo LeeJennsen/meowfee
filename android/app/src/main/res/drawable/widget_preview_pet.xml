@@ -1,64 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The picker's picture of Meowfee · Snow (2×2) on Android < 12; 12+ draws layout/widget_pet.xml itself. Generated with the layouts. -->
+<!-- The picker's picture of Meowfee · Pet (2×2) on Android &lt; 12; 12+ draws layout/widget_pet.xml itself. Generated with the layouts. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:left="0dp" android:top="0dp" android:width="130dp" android:height="130dp" android:gravity="left|top">
-        <shape><solid android:color="#F6F3EC" /><stroke android:width="1dp" android:color="#E3DDD0" /><corners android:radius="22dp" /></shape>
+    <item android:left="0dp" android:top="0dp" android:width="140dp" android:height="140dp" android:gravity="left|top">
+        <shape><solid android:color="#F6F3EC" /><stroke android:width="1dp" android:color="#E2DDD2" /><corners android:radius="20dp" /></shape>
     </item>
-    <item android:left="12dp" android:top="12dp" android:width="28dp" android:height="28dp" android:gravity="left|top">
-        <shape><solid android:color="#E9DCD3" /><corners android:radius="14dp" /></shape>
+    <item android:left="14dp" android:top="16dp" android:width="56dp" android:height="5dp" android:gravity="left|top">
+        <shape><solid android:color="#6E665F" /><corners android:radius="3dp" /></shape>
     </item>
-    <item android:left="48dp" android:top="20dp" android:width="28dp" android:height="9dp" android:gravity="left|top">
-        <shape><solid android:color="#1F1B18" /><corners android:radius="4dp" /></shape>
-    </item>
-    <item android:left="82dp" android:top="18dp" android:width="36dp" android:height="14dp" android:gravity="left|top">
+    <item android:left="88dp" android:top="12dp" android:width="38dp" android:height="14dp" android:gravity="left|top">
         <shape><solid android:color="#E9DCD3" /><corners android:radius="7dp" /></shape>
     </item>
-    <item android:left="12dp" android:top="46dp" android:width="106dp" android:height="15dp" android:gravity="left|top">
-        <shape><solid android:color="#EFECE3" /><corners android:radius="8dp" /></shape>
+    <item android:left="14dp" android:top="36dp" android:width="69.44dp" android:height="11dp" android:gravity="left|top">
+        <shape><solid android:color="#1F1B18" /><corners android:radius="4dp" /></shape>
     </item>
-    <item android:left="18dp" android:top="50dp" android:width="40dp" android:height="5dp" android:gravity="left|top">
-        <shape><solid android:color="#9C9389" /><corners android:radius="3dp" /></shape>
+    <item android:left="14dp" android:top="58dp" android:width="47.04dp" android:height="4dp" android:gravity="left|top">
+        <shape><solid android:color="#6E665F" /><corners android:radius="2dp" /></shape>
     </item>
-    <item android:left="91dp" android:top="49dp" android:width="21dp" android:height="7dp" android:gravity="left|top">
+    <item android:left="99.12dp" android:top="57dp" android:width="26.88dp" android:height="6dp" android:gravity="left|top">
         <shape><solid android:color="#1F1B18" /><corners android:radius="3dp" /></shape>
     </item>
-    <item android:left="18dp" android:top="56dp" android:width="94dp" android:height="3dp" android:gravity="left|top">
-        <shape><solid android:color="#E3DDD0" /><corners android:radius="2dp" /></shape>
+    <item android:left="14dp" android:top="64dp" android:width="112dp" android:height="3dp" android:gravity="left|top">
+        <shape><solid android:color="#E2DDD2" /><corners android:radius="2dp" /></shape>
     </item>
-    <item android:left="18dp" android:top="56dp" android:width="75.2dp" android:height="3dp" android:gravity="left|top">
+    <item android:left="14dp" android:top="64dp" android:width="89.6dp" android:height="3dp" android:gravity="left|top">
         <shape><solid android:color="#7C3A2D" /><corners android:radius="2dp" /></shape>
     </item>
-    <item android:left="12dp" android:top="65dp" android:width="106dp" android:height="15dp" android:gravity="left|top">
-        <shape><solid android:color="#EFECE3" /><corners android:radius="8dp" /></shape>
+    <item android:left="14dp" android:top="75dp" android:width="47.04dp" android:height="4dp" android:gravity="left|top">
+        <shape><solid android:color="#6E665F" /><corners android:radius="2dp" /></shape>
     </item>
-    <item android:left="18dp" android:top="69dp" android:width="50dp" android:height="5dp" android:gravity="left|top">
-        <shape><solid android:color="#9C9389" /><corners android:radius="3dp" /></shape>
-    </item>
-    <item android:left="91dp" android:top="68dp" android:width="21dp" android:height="7dp" android:gravity="left|top">
+    <item android:left="99.12dp" android:top="74dp" android:width="26.88dp" android:height="6dp" android:gravity="left|top">
         <shape><solid android:color="#1F1B18" /><corners android:radius="3dp" /></shape>
     </item>
-    <item android:left="18dp" android:top="75dp" android:width="94dp" android:height="3dp" android:gravity="left|top">
-        <shape><solid android:color="#E3DDD0" /><corners android:radius="2dp" /></shape>
+    <item android:left="14dp" android:top="81dp" android:width="112dp" android:height="3dp" android:gravity="left|top">
+        <shape><solid android:color="#E2DDD2" /><corners android:radius="2dp" /></shape>
     </item>
-    <item android:left="18dp" android:top="75dp" android:width="67.68dp" android:height="3dp" android:gravity="left|top">
+    <item android:left="14dp" android:top="81dp" android:width="98.56dp" android:height="3dp" android:gravity="left|top">
         <shape><solid android:color="#7C3A2D" /><corners android:radius="2dp" /></shape>
     </item>
-    <item android:left="12dp" android:top="84dp" android:width="106dp" android:height="15dp" android:gravity="left|top">
-        <shape><solid android:color="#EFECE3" /><corners android:radius="8dp" /></shape>
-    </item>
-    <item android:left="18dp" android:top="88dp" android:width="40dp" android:height="5dp" android:gravity="left|top">
-        <shape><solid android:color="#9C9389" /><corners android:radius="3dp" /></shape>
-    </item>
-    <item android:left="91dp" android:top="87dp" android:width="21dp" android:height="7dp" android:gravity="left|top">
-        <shape><solid android:color="#1F1B18" /><corners android:radius="3dp" /></shape>
-    </item>
-    <item android:left="18dp" android:top="94dp" android:width="94dp" android:height="3dp" android:gravity="left|top">
-        <shape><solid android:color="#E3DDD0" /><corners android:radius="2dp" /></shape>
-    </item>
-    <item android:left="18dp" android:top="94dp" android:width="60.16dp" android:height="3dp" android:gravity="left|top">
-        <shape><solid android:color="#7C3A2D" /><corners android:radius="2dp" /></shape>
-    </item>
-    <item android:left="12dp" android:top="96dp" android:width="106dp" android:height="22dp" android:gravity="left|top">
+    <item android:left="14dp" android:top="104dp" android:width="112dp" android:height="22dp" android:gravity="left|top">
         <shape><solid android:color="#7C3A2D" /><corners android:radius="11dp" /></shape>
     </item>
 </layer-list>

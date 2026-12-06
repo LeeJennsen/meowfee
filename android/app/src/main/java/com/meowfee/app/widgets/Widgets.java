@@ -84,7 +84,6 @@ public final class Widgets {
         if (code == 200 && body[0] != null) e.putString("summary", body[0]).apply();
         else if (code == 401) e.remove("summary").apply();   // signed out
         draw(c);
-        if (code == 200) com.meowfee.app.LiveNotice.fetchAvatars(c, o(cached(c), "partner"));
         com.meowfee.app.LiveNotice.post(c);
         return code;
     }

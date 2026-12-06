@@ -7,7 +7,7 @@ import com.meowfee.app.R;
 
 import org.json.JSONObject;
 
-/** 4×2: name, online badge, place; battery, how far apart, weather; "Send heart" and "Chat". */
+/** 4×2: name with a distance pill, status and place; battery, weather and movement; "Send heart" and "Chat". */
 public class PartnerWidget extends BaseWidget {
     @Override int layout() { return R.layout.widget_partner; }
 
@@ -18,27 +18,28 @@ public class PartnerWidget extends BaseWidget {
     @Override
     void bind(Context c, RemoteViews v, JSONObject s) {
         JSONObject p = o(s, "partner");
+        text(v, R.id.title, "Partner");
         link(c, v, R.id.btn2, "💬 Chat", "chat");
         if (p.length() == 0) {
-            text(v, R.id.title, "Partner");
-            text(v, R.id.sub, "No partner linked yet");
+            text(v, R.id.hero, "No partner yet");
+            text(v, R.id.sub, "Link up in Together");
             text(v, R.id.badge, "");
-            show(v, R.id.rows, false);
             link(c, v, R.id.btn1, "💞 Link up", "together");
             return;
         }
-        text(v, R.id.title, s(p, "name"));
-        String place = s(p, "place");
-        text(v, R.id.sub, place.isEmpty() ? (p.isNull("speed_kmh") ? "📍 Location off" : "📍 Somewhere") : "📍 " + place);
-        text(v, R.id.badge, Widgets.status(p));
-        String bat = Widgets.battery(p), wx = Widgets.weather(p), apart = apart(p);
-        text(v, R.id.v1, bat.isEmpty() ? "—" : bat);
-        text(v, R.id.v2, apart.isEmpty() ? "—" : apart);
-        text(v, R.id.v3, wx.isEmpty() ? "—" : wx);
-        text(v, R.id.k1, "🔋 Battery");
-        text(v, R.id.k2, "📍 Apart");
-        text(v, R.id.k3, "Weather");
-        for (int id : new int[] {R.id.bar1, R.id.bar2, R.id.bar3}) show(v, id, false);
+        String place = s(p, "place"), apart = apart(p);
+        text(v, R.id.hero, s(p, "name"));
+        text(v, R.id.badge, apart.isEmpty() ? Widgets.status(p) : apart.equals("Together") ? "💞 Together" : apart + " away");
+        String status = p.optBoolean("online") ? "● Online" : Widgets.status(p);
+        text(v, R.id.sub, status + (place.isEmpty() ? "" : " · 📍 " + place));
+        String bat = Widgets.battery(p), wx = Widgets.weather(p), speed = Widgets.speed(p);
+        if (wide()) {
+            tile(v, 1, "🔋 Battery", bat.isEmpty() ? "Hidden" : bat);
+            tile(v, 2, "Weather there", wx.isEmpty() ? "—" : wx);
+            if (!speed.isEmpty()) tile(v, 3, speed.equals("Still") ? "🧍 Moving" : "🚗 Moving", speed);
+        } else if (!bat.isEmpty() || !wx.isEmpty()) {
+            tile(v, 1, bat.isEmpty() ? "🔋 Hidden" : "🔋 " + bat, wx.isEmpty() ? "—" : wx);
+        }
         button(c, v, R.id.btn1, Widgets.pingedRecently(c) ? "💗 Sent!" : "💗 Send heart", Widgets.PING);
     }
 

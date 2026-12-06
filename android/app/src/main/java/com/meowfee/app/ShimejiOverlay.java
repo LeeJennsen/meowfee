@@ -22,6 +22,7 @@ import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -67,6 +68,11 @@ final class ShimejiOverlay {
     // The soft keyboard (any app's): its height in pixels, 0 when closed. While it is open the
     // floor is its top edge and the pets let touches through, so they never cover the keys.
     int imePx;
+    // Typing with no keyboard height known (the system didn't tell this window): the pets
+    // keep to the top half of the screen instead.
+    boolean imeGuess;
+    private long lastImePoll;
+    private InputMethodManager imm;
     private View imeProbe;
     private ViewTreeObserver.OnGlobalLayoutListener imeLayout;
 
@@ -83,6 +89,7 @@ final class ShimejiOverlay {
         ctx = c;
         wm = c.getSystemService(WindowManager.class);
         dp = c.getResources().getDisplayMetrics().density;
+        imm = c.getSystemService(InputMethodManager.class);
         assets = new WebViewAssetLoader.Builder().addPathHandler("/static/", this::file).build();
     }
 
@@ -149,12 +156,53 @@ final class ShimejiOverlay {
 
     /** The keyboard opened, closed or changed height: the pets move up onto it (or back down). */
     void setIme(int px) {
+        setIme(px, false);
+    }
+
+    private void setIme(int px, boolean guess) {
         px = Math.max(0, px);
-        if (Math.abs(px - imePx) < 2 * dp) return;
+        guess = guess && px == 0;
+        boolean was = imePx > 0 || imeGuess;
+        if (Math.abs(px - imePx) < 2 * dp && guess == imeGuess) return;
         imePx = px;
+        imeGuess = guess;
         floor();
-        for (ShimejiCat c : cats()) c.setTyping(px > 0);
-        wake();
+        boolean typing = px > 0 || guess;
+        for (ShimejiCat c : cats()) c.setTyping(typing);
+        if (typing != was) wake();
+    }
+
+    /** A TYPE_APPLICATION_OVERLAY window isn't always told about another app's keyboard (MagicOS,
+     * One UI), so every tick (10 a second at most) also asks the window manager for the IME insets
+     * and the input method manager whether anything is taking text. Either one counts. */
+    private void pollIme(long now) {
+        if (now - lastImePoll < 100) return;
+        lastImePoll = now;
+        int bottom = -1;
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                bottom = wm.getCurrentWindowMetrics().getWindowInsets().getInsets(WindowInsets.Type.ime()).bottom;
+            } catch (RuntimeException ignored) {}
+        }
+        boolean accepting = false;
+        try {
+            accepting = imm != null && imm.isActive() && imm.isAcceptingText();
+        } catch (RuntimeException ignored) {}
+        if (bottom > 0) setIme(bottom, false);
+        else if (accepting) setIme(imePx, imePx == 0);   // keep a known height; else guess
+        else if (bottom == 0 && (imePx > 0 || imeGuess) && !probeSeesIme()) setIme(0, false);
+    }
+
+    /** Whether the probe window still has a keyboard over it (its own inset or visible frame). */
+    private boolean probeSeesIme() {
+        if (imeProbe == null) return false;
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsets in = imeProbe.getRootWindowInsets();
+            if (in != null && in.isVisible(WindowInsets.Type.ime())) return true;
+        }
+        Rect vis = new Rect();
+        imeProbe.getWindowVisibleDisplayFrame(vis);
+        return vis.bottom > 0 && f.pxH > 0 && f.pxH - vis.bottom - navBar() > f.pxH * 0.15f;
     }
 
     void hide() {
@@ -228,6 +276,7 @@ final class ShimejiOverlay {
         long now = SystemClock.uptimeMillis();
         float dt = Math.min(0.05f, (now - last) / 1000f);
         last = now;
+        pollIme(now);
         floor();
         if (f.sw != lastW || f.sh != lastH) {   // turned: everyone falls to the new floor
             lastW = f.sw;
@@ -283,8 +332,12 @@ final class ShimejiOverlay {
         f.sh = r.bottom / dp;
         f.rw = f.sw - W;
         f.y = f.sh - H - 4;
-        // A keyboard is open: the floor is its top edge (never above the status bar).
-        if (imePx > 0 && f.pxH > 0) f.y = Math.max(f.top + 4, Math.min(f.y, (f.pxH - imePx) / dp - H - 4));
+        // A keyboard is open: the floor sits 8dp above its top edge (never above the status bar).
+        // Typing with no height known: the top half of the screen, clear of any keyboard.
+        if (f.pxH > 0 && (imePx > 0 || imeGuess)) {
+            float ceil = imePx > 0 ? (f.pxH - imePx) / dp - H - 8 : f.pxH * 0.48f / dp - H;
+            f.y = Math.max(f.top + 4, Math.min(f.y, ceil));
+        }
         f.left = f.lw + 4;
         f.right = f.sw - W - 4;
         return f;

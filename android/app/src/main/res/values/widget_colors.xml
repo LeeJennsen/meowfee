@@ -7,7 +7,7 @@
     <color name="widget_accent">#7C3A2D</color>
     <color name="widget_ink">#1F1B18</color>
     <color name="widget_muted">#6E665F</color>
-    <color name="widget_stroke">#E3DDD0</color>
+    <color name="widget_stroke">#E2DDD2</color>
     <color name="widget_badge">#E9DCD3</color>
     <color name="widget_on_accent">#FCFBF7</color>
 </resources>

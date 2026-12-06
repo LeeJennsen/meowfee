@@ -29,3 +29,10 @@ def test_widget_summary_has_what_the_widgets_show(pair):
     assert f["month_budget"] == 600 and f["month_spend"] == 12.5 and f["month_left"] == 587.5
     assert 0 <= f["safe_today"] <= 600
     assert {"hunger", "happiness", "energy", "mood", "name"} <= set(s["pet"])
+
+
+def test_widget_summary_names_the_next_habit(pair):
+    a, _ = pair
+    a.post("/api/items/habit", json={"name": "Stretch", "emoji": "🧘"}, headers=H)
+    t = a.get("/api/widget/summary").json()["today"]
+    assert (t["habits_done"], t["habits_total"], t["next_habit"]) == (0, 1, "🧘 Stretch")

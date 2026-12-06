@@ -180,7 +180,7 @@ APPS = {
     "com.maybank2u.life": "mae", "com.maybank2u.m2umobile": "maybank", "com.cimb.cimbocto": "cimb", "com.cimbmalaysia": "cimb",
     "com.cimb.octo": "cimb", "my.com.publicbank.pbengage": "publicbank", "com.rhbgroup.rhbmobilebanking": "rhb",
     "my.com.hongleongconnect.mobileconnect": "hongleong", "com.ambank.ambankonline": "ambank", "my.com.bankislam.go": "bankislam",
-    "com.gxbank.app": "gxbank", "my.com.aeonbank": "aeonbank", "com.ryt.bank": "ryt", "my.com.tngdigital.ewallet": "tng",
+    "com.gxbank.app": "gxbank", "my.com.aeonbank": "aeonbank", "com.ryt.bank": "ryt", "my.rytbank.app": "ryt", "my.com.tngdigital.ewallet": "tng",
     "com.grabtaxi.passenger": "grabpay", "my.com.myboost": "boost", "com.shopee.my": "shopeepay", "com.setel.mobile": "setel",
     "com.bigpay.app": "bigpay", "com.dbs.sg.dbsmbanking": "dbs", "com.dbs.dbspaylah": "paylah", "com.dbs.sg.digibank": "dbs",
     "com.ocbc.mobile": "ocbc-sg", "com.uob.mighty.app": "uob-sg", "sg.trust": "trust", "com.gxs.bank": "gxs",
@@ -194,7 +194,7 @@ APPS = {
 
 # Packages we don't know exactly yet, by a word in their id (Ryt Bank ships as a YTL app).
 APP_WORDS = [
-    ("ryt", "ryt"), ("ytldigital", "ryt"), ("ytlbank", "ryt"), ("tngdigital", "tng"), ("touchngo", "tng"), ("maybank2u", "maybank"),
+    ("ryt", "ryt"), ("rytbank", "ryt"), ("ytldigital", "ryt"), ("ytlbank", "ryt"), ("tngdigital", "tng"), ("touchngo", "tng"), ("maybank2u", "maybank"),
     ("cimb", "cimb"), ("publicbank", "publicbank"), ("rhb", "rhb"), ("hongleong", "hongleong"), ("ambank", "ambank"),
     ("bankislam", "bankislam"), ("gxbank", "gxbank"), ("aeonbank", "aeonbank"), ("myboost", "boost"), ("grab", "grabpay"),
     ("shopee", "shopeepay"), ("bigpay", "bigpay"),

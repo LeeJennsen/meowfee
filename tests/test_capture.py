@@ -467,3 +467,95 @@ def test_partner_alerts_never_touch_your_account(pair):
     acc = next(x for x in a.get("/api/items/account").json() if x["id"] == tng)
     assert not acc.get("synced_at") and acc.get("reported_balance") is None
     assert all(x.get("account") != tng for x in b.get("/api/items/expense").json())
+
+
+# ── Ryt Bank's real package (my.rytbank.app) ─────────────────────────────────
+RYT_PKG = "my.rytbank.app"
+
+
+def _myt(day, h, m):
+    from datetime import datetime, timedelta, timezone
+
+    return datetime(day.year, day.month, day.day, h, m, tzinfo=timezone(timedelta(hours=8))).timestamp()
+
+
+def _ryt_sent(day, amount="5.00", at="12:51 PM"):
+    return (
+        f"Nice! Transfer settled! Hi LEE JENNSEN, You've sent RM{amount} to LEE JENNSEN on "
+        f"{day.day}/{day.month}/{day.year}, {at} (GMT+8) using your Main Account."
+    )
+
+
+def test_rytbank_package_is_ryt():
+    from meowfee.finance.alerts import app_inst
+
+    assert app_inst(RYT_PKG) == "ryt"
+    got = parse(
+        "You've received RM5.00 from LEE JENNSEN on 20/11/2026, 1:02 PM (GMT+8).", app=RYT_PKG, today=T
+    )
+    assert (got["amount"], got["merchant"], got["inst"]) == (5.0, "LEE JENNSEN", "ryt")
+    assert got["at"].isoformat() == "2026-11-20T05:02:00+00:00"
+
+
+def test_rytbank_app_transfer_pairs_with_tng_incoming(pair, client):
+    a, _ = pair
+    ryt, tng, url = _wallets(a)
+    day = date.today()
+    first = client.post(url, json={"app": RYT_PKG, "title": "Ryt Bank", "text": _ryt_sent(day)}).json()
+    assert first["added"] is True and first["type"] == "transfer"
+    (pending,) = _tx(a).values()
+    second = client.post(
+        url,
+        json={
+            "app": TNG_APP,
+            "title": "You've received money!",
+            "text": "LEE JENNSEN has transferred RM 5.00 to you.",
+            "when": _myt(day, 12, 58),
+        },
+    ).json()
+    assert second["paired"] == pending["id"]
+    (x,) = _tx(a).values()
+    assert (x["type"], x["account"], x["to_account"], x["amount"]) == ("transfer", ryt, tng, 5.0)
+    assert _balance(a, ryt) == 95.0 and _balance(a, tng) == 15.0
+
+
+def test_rytbank_app_transfer_alone_is_recorded(pair, client):
+    a, _ = pair
+    ryt, tng, url = _wallets(a)
+    day = date.today()
+    r = client.post(url, json={"app": RYT_PKG, "title": "Ryt Bank", "text": _ryt_sent(day)}).json()
+    assert r["added"] is True and r["type"] == "transfer" and r["account_name"] == "Ryt Main"
+    (x,) = _tx(a).values()
+    assert (x["type"], x["account"], x.get("to_account"), x["amount"]) == ("transfer", ryt, None, 5.0)
+    assert x["occurred_at"].startswith(f"{day.isoformat()}T04:51")
+    assert _balance(a, ryt) == 95.0 and _balance(a, tng) == 10.0
+    accs = {x["id"]: x for x in a.get("/api/items/account").json()}
+    assert accs[ryt]["synced_at"] and accs[ryt]["inst"] == "ryt"
+
+
+def test_tng_transfer_pairs_with_rytbank_app_incoming(pair, client):
+    a, _ = pair
+    ryt, tng, url = _wallets(a)
+    day = date.today()
+    out = client.post(
+        url,
+        json={
+            "app": TNG_APP,
+            "title": "DuitNow Transfer is successful!",
+            "text": "You have successfully transferred RM 5.00 to LEE JENNSEN.",
+            "when": _myt(day, 12, 50),
+        },
+    ).json()
+    assert out["added"] is True and out["type"] == "transfer"
+    (pending,) = _tx(a).values()
+    got = client.post(
+        url,
+        json={
+            "app": RYT_PKG,
+            "text": f"You've received RM5.00 from LEE JENNSEN on {day.day}/{day.month}/{day.year}, 12:51 PM (GMT+8).",
+        },
+    ).json()
+    assert got["paired"] == pending["id"]
+    (x,) = _tx(a).values()
+    assert (x["type"], x["account"], x["to_account"], x["amount"]) == ("transfer", tng, ryt, 5.0)
+    assert _balance(a, tng) == 5.0 and _balance(a, ryt) == 105.0

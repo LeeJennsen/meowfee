@@ -22,7 +22,7 @@ public final class MeowfeeTheme {
     public static final int KINARI_BG = 0xFFF6F3EC, KINARI_SURFACE = 0xFFEFECE3, KINARI_INK = 0xFF1F1B18,
         KINARI_MUTED = 0xFF6E665F, KINARI_ACCENT = 0xFF7C3A2D, KINARI_ON_ACCENT = 0xFFFCFBF7;
     public static final int KISSATEN_BG = 0xFF181512, KISSATEN_SURFACE = 0xFF221E1A, KISSATEN_INK = 0xFFF3EFE6,
-        KISSATEN_MUTED = 0xFFA89F94, KISSATEN_ACCENT = 0xFFC08C7E, KISSATEN_ON_ACCENT = 0xFF181512;
+        KISSATEN_MUTED = 0xFFA89F94, KISSATEN_ACCENT = 0xFFD4846A, KISSATEN_ON_ACCENT = 0xFF181512;
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("meowfee_theme", Context.MODE_PRIVATE);
