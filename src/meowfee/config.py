@@ -217,6 +217,12 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("MEOWFEE_NATIVE_DOWNLOAD_URL", "NATIVE_DOWNLOAD_URL"),
         description="Where a too-old Android app sends people to get the new one (store page or release)",
     )
+    native_latest_file: str = Field(
+        default="/srv/downloads/latest.json",
+        validation_alias=AliasChoices("MEOWFEE_NATIVE_LATEST_FILE", "NATIVE_LATEST_FILE"),
+        description="The newest Android release (latest.json, kept by scripts/autodeploy.sh sync_apk). "
+        "Apps older than it offer the update",
+    )
 
     # HTTP
     host: str = "0.0.0.0"

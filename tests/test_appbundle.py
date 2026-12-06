@@ -127,3 +127,23 @@ def test_app_and_web_agree_on_the_server():
     js = (root / "src/meowfee/static/js/core/native.js").read_text()
     assert cfg["appId"] == "com.meowfee.app" and cfg["webDir"] == "src/meowfee/static"
     assert re.search(r'backend: "([^"]+)"', js)[1] == cfg["plugins"]["Meowfee"]["backend"]
+
+
+def test_bundle_info_names_the_newest_android_release(client, tmp_path, monkeypatch):
+    from meowfee.api.routes import appbundle as route
+
+    latest = tmp_path / "latest.json"
+    latest.write_text(
+        json.dumps({"version": "1.25.2", "url": "/download/meowfee.apk", "published": "2026-12-06"})
+    )
+    monkeypatch.setattr(client.app.state.settings, "native_latest_file", str(latest))
+    monkeypatch.setattr(route, "_latest", (0.0, "", None))
+    info = client.get("/api/app-bundle").json()
+    assert info["latest_native"] == {
+        "version": "1.25.2",
+        "tag": "v1.25.2",
+        "url": "https://meowfee.com/download/meowfee.apk",
+        "published": "2026-12-06",
+    }
+    # no release file: nothing to offer
+    assert route.latest_native(str(tmp_path / "missing.json"), "https://x") is None

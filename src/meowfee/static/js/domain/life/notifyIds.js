@@ -3,6 +3,7 @@
 // (the phone skips the server's copy of a notification it has already shown under the same id).
 export const ALARM_BASE = 100_000_000, ALARM_SPAN = 16;
 export const MED_BASE = 200_000_000, MED_SPAN = 64;
+export const APK_BASE = 300_000_000;   // "New Meowfee APK Update Available" (app/apkupdate)
 export const GROUP = 100_000_000;   // every id of a kind lies in [base, base + GROUP)
 
 /** The id for slot `n` of item `id` (null if the item id is too large for its block). */

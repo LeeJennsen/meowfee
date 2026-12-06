@@ -4278,3 +4278,13 @@ html.app-hidden [data-sensitive] { filter: blur(9px); }
 .set-card .set-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); }
 .sheet .set-badge { justify-self: center; }
 .set-card .zzz { display: none; }
+
+/* ── a newer Android app (app/apkupdate): Today and Updates ─────────────── */
+.apk-slot:empty { display: none; }
+.apk-banner { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-card); background: var(--accent-brand-soft); border: 1px solid var(--border-hairline); color: var(--ink-primary); }
+.apk-banner b { display: block; font-weight: var(--fw-semibold); }
+.apk-banner small { color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+.apk-banner .btn { min-height: 44px; white-space: nowrap; }
+.apk-banner-i { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--bg-surface); color: var(--accent-brand); }
+.apk-banner-x { flex: none; width: 44px; height: 44px; color: var(--ink-secondary); }
+@media (max-width: 420px) { .apk-banner { flex-wrap: wrap; } .apk-banner .grow { flex: 1 1 60%; } }

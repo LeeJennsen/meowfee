@@ -8,13 +8,15 @@ import { segmented, empty, button } from "../ui/kit.js";
 import { api, del, patch, post } from "../application/remote.js";
 import { devicePrefs } from "../application/prefs.js";
 import { navigate } from "../ui/shell/history.js";
+import { apkUpdate, apkBanner } from "./apkupdate.js";
 
 const SEEN = "meowfee.updates.seen";
 export const KIND = { feature: ["✨", "New"], update: ["🔧", "Improved"], fix: ["🐞", "Fixed"], plan: ["🗺️", "Coming"], notice: ["📣", "Notice"] };
 let items = null;
 const seenAt = () => Number(devicePrefs.getItem(SEEN) || 0);
 const markSeen = () => { const top = Math.max(0, ...(items || []).map((x) => x.at)); try { devicePrefs.setItem(SEEN, String(top)); } catch {} paintBadge(); };
-const unseen = () => (items || []).filter((x) => x.at > seenAt()).length;
+// A newer Android app counts too, until it's installed or dismissed.
+const unseen = () => (items || []).filter((x) => x.at > seenAt()).length + (apkUpdate() ? 1 : 0);
 
 export function paintBadge() {
   const n = unseen();
@@ -40,7 +42,7 @@ async function renderUpdates(view) {
   let filter = "all";
   const box = h("div.stack", h("div.chat-loading", h("span.spinner"), "Loading…"));
   const tabs = h("div");
-  view.append(h("div.updates-page", h("p.muted", "New features, improvements, fixes and what's coming to Meowfee."),
+  view.append(h("div.updates-page", apkBanner(), h("p.muted", "New features, improvements, fixes and what's coming to Meowfee."),
     admin ? button("Write an announcement", () => editor(null, draw), { icon: "add", kind: "" }) : null, tabs, box));
   const before = seenAt();
   async function draw() {
