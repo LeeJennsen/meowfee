@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Meowfee · Snow (4×2). Generated with the others: same ids in every widget (BaseWidget
-     themes them: Kinari light / Evening Kissaten dark / holiday accent). The sample text is
-     the widget picker's preview on Android 12+ (android:previewLayout). -->
+<!-- Meowfee · Pet (4×2). Generated with the others: the same ids in every widget (BaseWidget
+     themes them: Kinari light / Evening Kissaten dark / holiday accent). Eyebrow and badge, a hero
+     figure with its line and bar, surface tiles, then the action pills. The sample text is the
+     preview in the widget picker on Android 12+ (android:previewLayout). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     style="@style/WidgetCard">
@@ -10,23 +11,13 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
-        <TextView android:id="@+id/icon" style="@style/WidgetIcon" android:text="🐱" />
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginLeft="8dp"
-            android:layout_marginRight="6dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-            <TextView android:id="@+id/title" style="@style/WidgetTitle" android:text="Snow" />
-            <TextView android:id="@+id/sub" style="@style/WidgetSub" android:text="" android:visibility="gone" />
-        </LinearLayout>
-        <TextView android:id="@+id/badge" style="@style/WidgetBadge" android:text="😸 happy" />
+        <TextView android:id="@+id/title" style="@style/WidgetEyebrow" android:text="Pet companion" />
+        <TextView android:id="@+id/badge" style="@style/WidgetBadge" android:text="😸 Happy" />
     </LinearLayout>
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:layout_weight="1"
         android:gravity="center_vertical"
         android:orientation="vertical">
@@ -41,21 +32,35 @@
             android:id="@+id/rows"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
-            <LinearLayout android:id="@+id/p1" style="@style/WidgetPill">
-                <TextView android:id="@+id/v1" style="@style/WidgetValue" android:textSize="18sp" android:text="80%" />
-                <TextView android:id="@+id/k1" style="@style/WidgetLabel" android:text="🍗 Hunger" />
-                <ProgressBar android:id="@+id/bar1" style="@style/WidgetBar" android:max="100" android:progress="80" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/hero" style="@style/WidgetHero" android:textSize="24sp" android:text="Mochi" />
+                <TextView android:id="@+id/sub" style="@style/WidgetSub" android:text="" android:visibility="gone" />
+                <ProgressBar android:id="@+id/hbar" style="@style/WidgetBar" android:layout_marginTop="8dp" android:progress="0" android:visibility="gone" />
             </LinearLayout>
-            <LinearLayout android:id="@+id/p2" style="@style/WidgetPill" android:layout_marginLeft="6dp">
-                <TextView android:id="@+id/v2" style="@style/WidgetValue" android:textSize="15sp" android:text="72%" />
-                <TextView android:id="@+id/k2" style="@style/WidgetLabel" android:text="💗 Happiness" />
-                <ProgressBar android:id="@+id/bar2" style="@style/WidgetBar" android:max="100" android:progress="72" />
+            <LinearLayout android:id="@+id/tiles" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginLeft="12dp" android:layout_weight="1.1" android:orientation="vertical">
+            <LinearLayout android:id="@+id/p1" style="@style/WidgetStat">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:id="@+id/k1" style="@style/WidgetTileLabel" android:text="🍗 Hunger" />
+                    <TextView android:id="@+id/v1" style="@style/WidgetTileValue" android:text="80%" />
+                </LinearLayout>
+                <ProgressBar android:id="@+id/bar1" style="@style/WidgetBar" android:progress="80" />
             </LinearLayout>
-            <LinearLayout android:id="@+id/p3" style="@style/WidgetPill" android:layout_marginLeft="6dp">
-                <TextView android:id="@+id/v3" style="@style/WidgetValue" android:textSize="15sp" android:text="64%" />
-                <TextView android:id="@+id/k3" style="@style/WidgetLabel" android:text="⚡ Energy" />
-                <ProgressBar android:id="@+id/bar3" style="@style/WidgetBar" android:max="100" android:progress="64" />
+            <LinearLayout android:id="@+id/p2" style="@style/WidgetStat" android:layout_marginTop="6dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:id="@+id/k2" style="@style/WidgetTileLabel" android:text="💗 Joy" />
+                    <TextView android:id="@+id/v2" style="@style/WidgetTileValue" android:text="88%" />
+                </LinearLayout>
+                <ProgressBar android:id="@+id/bar2" style="@style/WidgetBar" android:progress="88" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/p3" style="@style/WidgetStat" android:layout_marginTop="6dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:id="@+id/k3" style="@style/WidgetTileLabel" android:text="⚡ Energy" />
+                    <TextView android:id="@+id/v3" style="@style/WidgetTileValue" android:text="64%" />
+                </LinearLayout>
+                <ProgressBar android:id="@+id/bar3" style="@style/WidgetBar" android:progress="64" />
+            </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
@@ -63,9 +68,9 @@
         android:id="@+id/actions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="10dp"
         android:orientation="horizontal">
         <TextView android:id="@+id/btn1" style="@style/WidgetBtn" android:text="🍗 Feed" />
-        <TextView android:id="@+id/btn2" style="@style/WidgetBtnSoft" android:layout_marginLeft="6dp" android:text="🤍 Pet" />
+        <TextView android:id="@+id/btn2" style="@style/WidgetBtnSoft" android:layout_marginLeft="8dp" android:text="🤍 Pet" />
     </LinearLayout>
 </LinearLayout>

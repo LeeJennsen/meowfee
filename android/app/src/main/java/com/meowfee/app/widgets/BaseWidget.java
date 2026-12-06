@@ -17,15 +17,20 @@ import com.meowfee.app.R;
 import org.json.JSONObject;
 
 /**
- * Muji card: icon, title, subtitle and badge; stat pills (a row on 4×2, stacked on 2×2); one or
- * two buttons. Every widget layout has the same ids (they are generated together), and each is
- * themed here: Kinari light or Evening Kissaten dark, as picked in the app, with a holiday's accent.
+ * Muji card: a tracked eyebrow and a badge; one bold hero figure with its line and bar; up to
+ * three surface tiles (stacked beside the hero on 4×2, under it on 2×2); one or two action pills.
+ * Every widget layout has the same ids (they are generated together), and each is themed here:
+ * Kinari light or Evening Kissaten dark, as picked in the app, with a holiday's accent.
  */
 abstract class BaseWidget extends AppWidgetProvider {
-    private static final int[] INK = {R.id.title, R.id.v1, R.id.v2, R.id.v3};
-    private static final int[] MUTED = {R.id.sub, R.id.k1, R.id.k2, R.id.k3, R.id.empty};
-    private static final int[] PILLS = {R.id.p1, R.id.p2, R.id.p3};
-    private static final int[] BARS = {R.id.bar1, R.id.bar2, R.id.bar3};
+    private static final int[] INK = {R.id.hero, R.id.v1, R.id.v2, R.id.v3};
+    private static final int[] MUTED = {R.id.title, R.id.sub, R.id.k1, R.id.k2, R.id.k3, R.id.empty};
+    private static final int[] TILES = {R.id.p1, R.id.p2, R.id.p3};
+    private static final int[] KEYS = {R.id.k1, R.id.k2, R.id.k3};
+    private static final int[] VALUES = {R.id.v1, R.id.v2, R.id.v3};
+    private static final int[] BARS = {R.id.hbar, R.id.bar1, R.id.bar2, R.id.bar3};
+    private static final int[] TILE_BARS = {R.id.bar1, R.id.bar2, R.id.bar3};
+    private int tiles;   // how many tiles this draw shows
 
     private static final int FLAGS = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
 
@@ -36,14 +41,14 @@ abstract class BaseWidget extends AppWidgetProvider {
 
     abstract void bind(Context c, RemoteViews v, JSONObject s);
 
-    /** 4×2 (three pills in a row, two buttons) or 2×2 (pills stacked, one button). */
+    /** 4×2 (tiles beside the hero, two buttons) or 2×2 (tiles under it, one button). */
     boolean wide() {
         return false;
     }
 
-    /** How many pills the 2×2 size shows. */
-    int smallPills() {
-        return 2;
+    /** Stat lines straight on the card (the pet's bars) instead of surface tiles. */
+    boolean flat() {
+        return false;
     }
 
     final RemoteViews views(Context c) {
@@ -57,29 +62,29 @@ abstract class BaseWidget extends AppWidgetProvider {
         if (empty) {
             text(v, R.id.title, "Meowfee");
             text(v, R.id.badge, "");
-            text(v, R.id.sub, "Not signed in");
         } else {
+            tiles = 0;
+            for (int id : TILES) show(v, id, false);
+            show(v, R.id.hbar, false);
+            text(v, R.id.sub, "");
             bind(c, v, s);
-            if (!wide()) {
-                show(v, R.id.p3, smallPills() >= 3);
-                show(v, R.id.btn2, false);
-            }
+            show(v, R.id.tiles, tiles > 0);
+            if (!wide()) show(v, R.id.btn2, false);
         }
-        theme(c, v);
+        theme(c, v, flat());
         return v;
     }
 
     /** The app's theme on every part of the card. */
-    static void theme(Context c, RemoteViews v) {
+    static void theme(Context c, RemoteViews v, boolean flat) {
         boolean dk = MeowfeeTheme.dark(c);
         int ink = MeowfeeTheme.ink(c), muted = MeowfeeTheme.muted(c), accent = MeowfeeTheme.accent(c);
         v.setInt(R.id.root, "setBackgroundResource", dk ? R.drawable.widget_bg_dark : R.drawable.widget_bg_light);
-        v.setInt(R.id.icon, "setBackgroundResource", dk ? R.drawable.widget_icon_dark : R.drawable.widget_icon_light);
         v.setInt(R.id.badge, "setBackgroundResource", dk ? R.drawable.widget_badge_dark : R.drawable.widget_badge_light);
         v.setTextColor(R.id.badge, accent);
         for (int id : INK) v.setTextColor(id, ink);
         for (int id : MUTED) v.setTextColor(id, muted);
-        for (int id : PILLS) v.setInt(id, "setBackgroundResource", dk ? R.drawable.widget_pill_dark : R.drawable.widget_pill_light);
+        if (!flat) for (int id : TILES) v.setInt(id, "setBackgroundResource", dk ? R.drawable.widget_pill_dark : R.drawable.widget_pill_light);
         // Bars: the accent on Android 12+ (older phones keep widget_bar's day/night colours).
         for (int id : BARS) MeowfeeTheme.tint(v, id, accent, true);
         v.setInt(R.id.btn1, "setBackgroundResource", dk ? R.drawable.widget_btn_dark : R.drawable.widget_btn_light);
@@ -96,6 +101,19 @@ abstract class BaseWidget extends AppWidgetProvider {
 
     static void show(RemoteViews v, int id, boolean on) {
         v.setViewVisibility(id, on ? View.VISIBLE : View.GONE);
+    }
+
+    /** Tile `i` (1–3): a muted label and a bold value (no bar until tileBar). */
+    void tile(RemoteViews v, int i, String label, String value) {
+        show(v, TILES[i - 1], true);
+        text(v, KEYS[i - 1], label);
+        text(v, VALUES[i - 1], value);
+        show(v, TILE_BARS[i - 1], false);
+        tiles++;
+    }
+
+    void tileBar(RemoteViews v, int i, double value, double max) {
+        bar(v, TILE_BARS[i - 1], value, max);
     }
 
     static void bar(RemoteViews v, int id, double value, double max) {

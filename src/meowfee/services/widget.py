@@ -80,10 +80,12 @@ async def _today(ctx: Ctx, user: User, day: str, today: date) -> dict[str, Any]:
     mood = next((r.data.get("emoji") for r in rows if r.kind == "mood" and r.data.get("day") == day), None)
     ml = sum(_water_ml(r.data) for r in rows if r.kind == "water" and r.data.get("day") == day)
     habits = [r for r in rows if r.kind == "habit" and habit_due_today(r.data, today)]
-    done = sum(day in ((h.data.get("done") or {}).get(str(user.id)) or []) for h in habits)
+    left = [h for h in habits if day not in ((h.data.get("done") or {}).get(str(user.id)) or [])]
+    nxt = left[0].data if left else None
     return {
         "mood": mood, "water_cups": round(ml / CUP_ML, 1), "water_goal": round(pets._water_goal(user) / CUP_ML),
-        "habits_done": done, "habits_total": len(habits),
+        "habits_done": len(habits) - len(left), "habits_total": len(habits),
+        "next_habit": (f"{nxt.get('emoji') or ''} {nxt.get('name') or ''}".strip() or None) if nxt else None,
     }  # fmt: skip
 
 

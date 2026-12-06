@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The always-on partner notification, folded (MeowfeeLiveService/LiveNotice): system text colours -->
+<!-- The always-on notification, folded (LiveNotice): one clean line, the app's mark, the day's
+     main figure and a "+ Log" pill. System text colours (the shade draws it). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -8,38 +9,27 @@
     android:paddingTop="2dp"
     android:paddingBottom="2dp">
     <ImageView
-        android:id="@+id/them"
-        android:layout_width="38dp"
-        android:layout_height="38dp"
-        android:contentDescription="@null" />
-    <LinearLayout
+        android:id="@+id/mark"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:contentDescription="@null"
+        android:src="@mipmap/ic_launcher_round" />
+    <TextView
+        android:id="@+id/title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginLeft="10dp"
         android:layout_marginRight="8dp"
         android:layout_weight="1"
-        android:orientation="vertical">
-        <TextView
-            android:id="@+id/title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:textAppearance="@style/TextAppearance.Compat.Notification.Title" />
-        <TextView
-            android:id="@+id/line"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:textAppearance="@style/TextAppearance.Compat.Notification.Line2" />
-    </LinearLayout>
+        android:ellipsize="end"
+        android:singleLine="true"
+        android:fontFeatureSettings="tnum"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+        android:textStyle="bold" />
     <TextView
-        android:id="@+id/heart"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:background="@drawable/notif_heart"
-        android:gravity="center"
-        android:text="💗"
-        android:textSize="17sp" />
+        android:id="@+id/log"
+        style="@style/NotifButton"
+        android:background="@drawable/notif_btn"
+        android:text="+ Log"
+        android:textColor="@color/widget_on_accent" />
 </LinearLayout>

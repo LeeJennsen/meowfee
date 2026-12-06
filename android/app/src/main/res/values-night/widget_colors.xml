@@ -3,10 +3,10 @@
 <resources>
     <color name="widget_card">#181512</color>
     <color name="widget_pill">#221E1A</color>
-    <color name="widget_accent">#C08C7E</color>
+    <color name="widget_accent">#D4846A</color>
     <color name="widget_ink">#F3EFE6</color>
     <color name="widget_muted">#A89F94</color>
-    <color name="widget_stroke">#36302A</color>
+    <color name="widget_stroke">#2E2924</color>
     <color name="widget_badge">#3A2C27</color>
     <color name="widget_on_accent">#181512</color>
 </resources>
