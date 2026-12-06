@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Widgets and the live notification before the app has said which theme it uses: Kinari
+     (light, tokens.css). values-night: Evening Kissaten. After that, MeowfeeTheme decides. -->
 <resources>
-    <color name="widget_card">#FFF6F8</color>
-    <color name="widget_pill">#FFFFFF</color>
-    <color name="widget_accent">#F0679A</color>
-    <color name="widget_ink">#3D2B33</color>
-    <color name="widget_muted">#9A8088</color>
-    <color name="widget_stroke">#F6D5E0</color>
-    <color name="widget_badge">#FDE3EC</color>
-    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_card">#F6F3EC</color>
+    <color name="widget_pill">#EFECE3</color>
+    <color name="widget_accent">#7C3A2D</color>
+    <color name="widget_ink">#1F1B18</color>
+    <color name="widget_muted">#6E665F</color>
+    <color name="widget_stroke">#E3DDD0</color>
+    <color name="widget_badge">#E9DCD3</color>
+    <color name="widget_on_accent">#FCFBF7</color>
 </resources>

@@ -82,6 +82,13 @@
         <item name="android:paddingTop">6dp</item>
         <item name="android:paddingBottom">6dp</item>
     </style>
+    <!-- a 2×2 widget's pill: label and value on one line, a bar under them -->
+    <style name="WidgetPillRow" parent="WidgetPill">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_weight">0</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+    </style>
     <style name="WidgetValue">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
@@ -102,7 +109,7 @@
     </style>
     <style name="WidgetBtn">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">30dp</item>
+        <item name="android:layout_height">34dp</item>
         <item name="android:layout_weight">1</item>
         <item name="android:background">@drawable/widget_btn</item>
         <item name="android:gravity">center</item>
@@ -122,7 +129,7 @@
         <item name="android:layout_marginTop">2dp</item>
         <item name="android:singleLine">true</item>
         <item name="android:ellipsize">end</item>
-        <item name="android:textColor">#FF8A6B77</item>
+        <item name="android:textColor">@color/widget_muted</item>
         <item name="android:textSize">11sp</item>
     </style>
     <style name="NotifPill">
@@ -137,7 +144,7 @@
         <item name="android:paddingRight">4dp</item>
         <item name="android:maxLines">2</item>
         <item name="android:ellipsize">end</item>
-        <item name="android:textColor">#FF3D2B33</item>
+        <item name="android:textColor">@color/widget_ink</item>
         <item name="android:textSize">12sp</item>
     </style>
     <style name="NotifButton">
@@ -146,7 +153,7 @@
         <item name="android:gravity">center</item>
         <item name="android:singleLine">true</item>
         <item name="android:ellipsize">end</item>
-        <item name="android:textColor">#FF3D2B33</item>
+        <item name="android:textColor">@color/widget_ink</item>
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
     </style>

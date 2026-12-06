@@ -31,6 +31,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${meowfeeHost}" />
             </intent-filter>
+            <!-- widget shortcuts: meowfee://finance/add (the Finance widget's "+ Log") -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="meowfee" android:host="finance" />
+            </intent-filter>
         </activity>
 
         <!-- Automatic transactions: Meowfee opens meowfee://capture?url=…&token=… to set it up -->
@@ -95,6 +101,26 @@
         <receiver android:name=".widgets.PetWidget" android:exported="false" android:label="Meowfee · Pet">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pet_info" />
+        </receiver>
+        <receiver android:name=".widgets.FinanceWideWidget" android:exported="false" android:label="Meowfee · Finance (wide)">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_finance_wide_info" />
+        </receiver>
+        <receiver android:name=".widgets.PetWideWidget" android:exported="false" android:label="Meowfee · Pet (wide)">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pet_wide_info" />
+        </receiver>
+        <receiver android:name=".widgets.DailySmallWidget" android:exported="false" android:label="Meowfee · Daily log (small)">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_daily_small_info" />
+        </receiver>
+        <receiver android:name=".widgets.PartnerSmallWidget" android:exported="false" android:label="Meowfee · Partner (small)">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_partner_small_info" />
+        </receiver>
+        <receiver android:name=".widgets.ScheduleSmallWidget" android:exported="false" android:label="Meowfee · Schedule (small)">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_schedule_small_info" />
         </receiver>
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>

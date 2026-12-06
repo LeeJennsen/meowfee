@@ -171,12 +171,32 @@ async def _finance(ctx: Ctx, user: User, day: str) -> dict[str, Any]:
         and not r.data.get("currency")
     ]  # fmt: skip
     budget = sum(float(r.data.get("amount") or 0) for r in rows if r.kind == "budget")
+    sen = lambda v: round(v * 100)  # noqa: E731  (money adds up in whole sen)
+    today_sen = sum(sen(a) for d, a in spent if d == day)
+    month_sen = sum(sen(a) for d, a in spent if d[:7] == day[:7])
+    budget_sen = sen(budget)
     return {
         "currency": cfg.get("base_currency") or "USD",
-        "today_spend": round(sum(a for d, a in spent if d == day), 2),
-        "month_spend": round(sum(a for d, a in spent if d[:7] == day[:7]), 2),
-        "month_budget": round(budget, 2),
+        "today_spend": today_sen / 100,
+        "month_spend": month_sen / 100,
+        "month_budget": budget_sen / 100,
+        "month_left": (budget_sen - month_sen) / 100 if budget_sen else None,
+        "safe_today": safe_to_spend_today(
+            budget_sen, month_sen - today_sen, today_sen, date.fromisoformat(day)
+        )
+        / 100
+        if budget_sen
+        else None,
     }
+
+
+def safe_to_spend_today(budget_sen: int, before_today_sen: int, today_sen: int, today: date) -> int:
+    """What can still go out today (in sen) and keep the month on budget: what was left this
+    morning shared across the days left (today too), less what went out today. Never below 0."""
+    nxt = (today.replace(day=28) + timedelta(days=4)).replace(day=1)
+    days_left = (nxt - today).days
+    per_day = (budget_sen - before_today_sen) // max(1, days_left)
+    return max(0, per_day - today_sen)
 
 
 async def _pet(ctx: Ctx, user: User) -> dict[str, Any]:
@@ -186,6 +206,7 @@ async def _pet(ctx: Ctx, user: User) -> dict[str, Any]:
         "name": pets._looks(user)["name"] or "Pet",
         "mood": pets.mood_of(n),
         "hunger": round(n["hunger"]),
+        "happiness": round((n["fun"] + n["love"]) / 2),
         "energy": round(n["energy"]),
     }
 

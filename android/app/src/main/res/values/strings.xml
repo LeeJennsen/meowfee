@@ -4,9 +4,14 @@
     <string name="title_activity_main">Meowfee</string>
     <string name="package_name">com.meowfee.app</string>
     <string name="custom_url_scheme">com.meowfee.app</string>
-    <string name="widget_partner">Your partner: online, battery, speed, place and weather; send a heart</string>
-    <string name="widget_daily">Today: mood, water and habits; +1 water in one tap</string>
-    <string name="widget_schedule">Next alarm, next medicine and a countdown</string>
-    <string name="widget_finance">Today\'s spending against your budget</string>
-    <string name="widget_pet">Your pet\'s mood, hunger and energy; feed or pet it</string>
+    <string name="widget_finance">Safe to spend today and what\'s left of the month\'s budget; + Log in one tap</string>
+    <string name="widget_finance_wide">Safe to spend today, spent this month and budget left; + Log in one tap</string>
+    <string name="widget_pet">Your pet\'s mood, hunger, happiness and energy; feed it in one tap</string>
+    <string name="widget_pet_wide">Your pet\'s mood with hunger, happiness and energy bars; feed or pet it</string>
+    <string name="widget_daily">Today: habits done, water cups and what\'s next; +1 water in one tap</string>
+    <string name="widget_daily_small">Habits done and water today; +1 water in one tap</string>
+    <string name="widget_partner">Your partner: online, how far apart, battery and weather; send a heart</string>
+    <string name="widget_partner_small">Your partner: online, battery and how far apart; send a heart</string>
+    <string name="widget_schedule">Next alarm, next medicine and a countdown; take a medicine in one tap</string>
+    <string name="widget_schedule_small">Next alarm and medicine; take it in one tap</string>
 </resources>

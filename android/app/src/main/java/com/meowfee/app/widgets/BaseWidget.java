@@ -11,12 +11,22 @@ import android.view.View;
 import android.widget.RemoteViews;
 
 import com.meowfee.app.MainActivity;
+import com.meowfee.app.MeowfeeTheme;
 import com.meowfee.app.R;
 
 import org.json.JSONObject;
 
-/** Muji card: icon, title, subtitle and badge; a row of stat pills; one or two buttons. */
+/**
+ * Muji card: icon, title, subtitle and badge; stat pills (a row on 4×2, stacked on 2×2); one or
+ * two buttons. Every widget layout has the same ids (they are generated together), and each is
+ * themed here: Kinari light or Evening Kissaten dark, as picked in the app, with a holiday's accent.
+ */
 abstract class BaseWidget extends AppWidgetProvider {
+    private static final int[] INK = {R.id.title, R.id.v1, R.id.v2, R.id.v3};
+    private static final int[] MUTED = {R.id.sub, R.id.k1, R.id.k2, R.id.k3, R.id.empty};
+    private static final int[] PILLS = {R.id.p1, R.id.p2, R.id.p3};
+    private static final int[] BARS = {R.id.bar1, R.id.bar2, R.id.bar3};
+
     private static final int FLAGS = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
 
     abstract int layout();
@@ -25,6 +35,16 @@ abstract class BaseWidget extends AppWidgetProvider {
     abstract String hash();
 
     abstract void bind(Context c, RemoteViews v, JSONObject s);
+
+    /** 4×2 (three pills in a row, two buttons) or 2×2 (pills stacked, one button). */
+    boolean wide() {
+        return false;
+    }
+
+    /** How many pills the 2×2 size shows. */
+    int smallPills() {
+        return 2;
+    }
 
     final RemoteViews views(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), layout());
@@ -40,8 +60,33 @@ abstract class BaseWidget extends AppWidgetProvider {
             text(v, R.id.sub, "Not signed in");
         } else {
             bind(c, v, s);
+            if (!wide()) {
+                show(v, R.id.p3, smallPills() >= 3);
+                show(v, R.id.btn2, false);
+            }
         }
+        theme(c, v);
         return v;
+    }
+
+    /** The app's theme on every part of the card. */
+    static void theme(Context c, RemoteViews v) {
+        boolean dk = MeowfeeTheme.dark(c);
+        int ink = MeowfeeTheme.ink(c), muted = MeowfeeTheme.muted(c), accent = MeowfeeTheme.accent(c);
+        v.setInt(R.id.root, "setBackgroundResource", dk ? R.drawable.widget_bg_dark : R.drawable.widget_bg_light);
+        v.setInt(R.id.icon, "setBackgroundResource", dk ? R.drawable.widget_icon_dark : R.drawable.widget_icon_light);
+        v.setInt(R.id.badge, "setBackgroundResource", dk ? R.drawable.widget_badge_dark : R.drawable.widget_badge_light);
+        v.setTextColor(R.id.badge, accent);
+        for (int id : INK) v.setTextColor(id, ink);
+        for (int id : MUTED) v.setTextColor(id, muted);
+        for (int id : PILLS) v.setInt(id, "setBackgroundResource", dk ? R.drawable.widget_pill_dark : R.drawable.widget_pill_light);
+        // Bars: the accent on Android 12+ (older phones keep widget_bar's day/night colours).
+        for (int id : BARS) MeowfeeTheme.tint(v, id, accent, true);
+        v.setInt(R.id.btn1, "setBackgroundResource", dk ? R.drawable.widget_btn_dark : R.drawable.widget_btn_light);
+        if (MeowfeeTheme.holiday(c)) MeowfeeTheme.tint(v, R.id.btn1, accent, false);
+        v.setTextColor(R.id.btn1, MeowfeeTheme.onAccent(c));
+        v.setInt(R.id.btn2, "setBackgroundResource", dk ? R.drawable.widget_btn_soft_dark : R.drawable.widget_btn_soft_light);
+        v.setTextColor(R.id.btn2, accent);
     }
 
     static void text(RemoteViews v, int id, String t) {

@@ -39,7 +39,8 @@ public final class Widgets {
 
     static final String ACT = "com.meowfee.app.widget.ACT", EVERY = "meowfee-widgets", NOW = "meowfee-widgets-now";
     public static final String PING = "/api/widget/ping";
-    private static final Class<?>[] ALL = {PartnerWidget.class, DailyWidget.class, ScheduleWidget.class, FinanceWidget.class, PetWidget.class};
+    private static final Class<?>[] ALL = {PartnerWidget.class, DailyWidget.class, ScheduleWidget.class, FinanceWidget.class, PetWidget.class,
+        PartnerSmallWidget.class, DailySmallWidget.class, ScheduleSmallWidget.class, FinanceWideWidget.class, PetWideWidget.class};
 
     public static class Sync extends Worker {
         public Sync(@NonNull Context c, @NonNull WorkerParameters p) {
@@ -99,6 +100,11 @@ public final class Widgets {
 
     public static String base(Context c) {
         return Capture.prefs(c).getString("live_url", "https://app.meowfee.com");
+    }
+
+    /** Redraws every widget from the cached snapshot (after a theme change, say). */
+    public static void redraw(Context c) {
+        draw(c);
     }
 
     private static void draw(Context c) {

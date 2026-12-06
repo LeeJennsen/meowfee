@@ -16,12 +16,14 @@
 //   · screen pets (ShimejiOverlay): the same pets, theme, effects and sound are handed to the phone
 //     whenever Meowfee goes to the background, where they come out over other apps (Settings → Look)
 //   · notifications: the phone's FCM token goes to POST /api/push/fcm (chat/push), when they're on
+//   · theme: Kinari / Evening Kissaten and a holiday's accent go to the phone (syncTheme) whenever
+//     <html data-mode / data-season> change, so the widgets and the live notification match the app
 import { isNative, plugin, backend, olderThan, BACKEND } from "../../core/native.js";
 import { guardDevices } from "./permissions.js";
 
 let started = false;
-let hooks = { resumePush: async () => {}, needsNewApp: () => {}, petsConfig: () => null, need: async () => true };
-/** @param {{ resumePush?: () => Promise<any>, needsNewApp?: (url: string) => void, petsConfig?: () => Object|null, need?: (names: string[]) => Promise<boolean> }} h */
+let hooks = { resumePush: async () => {}, needsNewApp: () => {}, newApp: () => {}, petsConfig: () => null, need: async () => true };
+/** @param {{ resumePush?: () => Promise<any>, needsNewApp?: (url: string) => void, newApp?: (r: { installed: string, version: string|null, url: string }) => void, petsConfig?: () => Object|null, need?: (names: string[]) => Promise<boolean> }} h */
 function init(h = {}) {
   hooks = { ...hooks, ...h };
   if (!isNative || started) return;
@@ -38,7 +40,35 @@ function init(h = {}) {
   links();
   hooks.resumePush().catch(() => {});
   updates();
+  watchTheme();
   document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && syncPets());
+}
+
+// ── theme → widgets and the live notification ───────────────────────────────
+let themeTimer = 0, lastTheme = "";
+/** The app's theme as the phone needs it: light | dark, the holiday's accent (#RRGGBB) and id. */
+function themeNow() {
+  const root = document.documentElement;
+  const holiday = root.dataset.season || "";
+  const raw = holiday ? getComputedStyle(root).getPropertyValue("--accent-brand").trim() : "";
+  return { mode: root.dataset.mode === "dark" ? "dark" : "light", accent: hex(raw), holiday };
+}
+function hex(c) {
+  if (/^#[0-9a-f]{6}$/i.test(c)) return c.toUpperCase();
+  if (/^#[0-9a-f]{3}$/i.test(c)) return ("#" + c.slice(1).split("").map((x) => x + x).join("")).toUpperCase();
+  const m = c.match(/^rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/i);
+  return m ? "#" + m.slice(1, 4).map((x) => Number(x).toString(16).padStart(2, "0")).join("").toUpperCase() : "";
+}
+function syncTheme() {
+  const L = plugin("MeowfeeLive"), t = themeNow(), key = JSON.stringify(t);
+  if (!L || key === lastTheme) return;
+  lastTheme = key;
+  L.setTheme(t).catch(() => { lastTheme = ""; });   // an older app without setTheme: nothing to do
+}
+function watchTheme() {
+  syncTheme();
+  new MutationObserver(() => { clearTimeout(themeTimer); themeTimer = setTimeout(syncTheme, 300); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-season"] });
 }
 
 /** Tell the phone who is signed in (it reads the httpOnly session cookie itself); a no-op in a browser. */
@@ -103,7 +133,14 @@ function haptics() {
 function links() {
   // https://app.meowfee.com/#/chat tapped in another app (or a notification) opens here, on that page
   const App = plugin("App");
-  const go = (url) => { try { const u = new URL(url); if (u.hash.startsWith("#/")) location.hash = u.hash; } catch {} };
+  const go = (url) => {
+    try {
+      const u = new URL(url);
+      // meowfee://finance/add (a widget's shortcut) → #/finance/add
+      if (u.protocol === "meowfee:" && u.host !== "capture") location.hash = `#/${u.host}${u.pathname}`.replace(/\/+$/, "");
+      else if (u.hash.startsWith("#/")) location.hash = u.hash;
+    } catch {}
+  };
   App?.addListener("appUrlOpen", ({ url }) => go(url));
   // ...also when that tap is what started the app
   App?.getLaunchUrl().then((r) => r?.url && go(r.url)).catch(() => {});
@@ -138,6 +175,9 @@ async function checkUpdate() {
     // This app is older than the server can work with: new web code wouldn't help (it may need
     // what only a new app has). Ask for the new app; don't download anything.
     if (olderThan(native, info.min_native_version)) return askForNewApp(info.download_url);
+    // A newer app release (GitHub's newest tag): offered, never forced.
+    const latest = info.latest_native;
+    hooks.newApp({ installed: native, version: latest?.version || null, url: latest?.url || info.download_url });
     if (!info.version || info.version === (await runningVersion(U))) return;
     // Downloaded already (on an earlier start)? Otherwise fetch it now, quietly.
     const { bundles = [] } = await U.list();
