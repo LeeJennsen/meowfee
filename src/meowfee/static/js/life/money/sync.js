@@ -20,9 +20,11 @@ import { autoStatus, androidSetupUrl, autoAddSheet, pasteBox } from "./autoadd.j
 import { lastSynced } from "./syncpill.js";
 import { importSheet } from "./import.js";
 
-// The apps alerts come from, as the institutions they map to (finance/institutions.json ids).
+// The apps alerts come from, as the institutions they map to (finance/institutions.json ids),
+// with the Android packages they ship as where the id alone doesn't say.
 export const ALERT_APPS = [
-  ["mae", "Maybank MAE"], ["maybank", "Maybank2u"], ["cimb", "CIMB OCTO"], ["tng", "TNG eWallet"], ["ryt", "Ryt Bank"], ["grabpay", "GrabPay"],
+  ["mae", "Maybank MAE"], ["maybank", "Maybank2u"], ["cimb", "CIMB OCTO"], ["tng", "TNG eWallet", ["my.com.tngdigital.ewallet"]],
+  ["ryt", "Ryt Bank", ["my.rytbank.app", "com.ryt.bank", "com.ytldigitalbank.ryt"]], ["grabpay", "GrabPay"],
   ["duitnow", "DuitNow"], ["publicbank", "Public Bank"], ["rhb", "RHB"], ["hongleong", "HLB"], ["ambank", "AmBank"],
   ["boost", "Boost"], ["shopeepay", "ShopeePay"],
 ];

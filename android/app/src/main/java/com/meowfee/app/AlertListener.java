@@ -16,6 +16,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -40,8 +41,16 @@ public class AlertListener extends NotificationListenerService {
     // Bank and e-wallet apps (Ryt Bank / YTL Digital Bank, TNG, Maybank, CIMB…): their alerts may
     // print an amount without a currency ("5.00 transferred"), which is still worth sending.
     private static final Pattern BANK_APP = Pattern.compile(
-            "(?i)(^|\\.)(ryt|ytldigital|ytlbank|tngdigital|touchngo|maybank2u|cimb|publicbank|pbengage|rhb|hongleong|"
+            "(?i)(^|\\.)(rytbank|ryt|ytldigital|ytlbank|tngdigital|touchngo|maybank2u|cimb|publicbank|pbengage|rhb|hongleong|"
             + "ambank|bankislam|gxbank|aeonbank|myboost|bigpay|setel|bsn|affin|alliance)");
+    // Exact packages, by institution (finance/institutions.json ids): Ryt Bank ships as my.rytbank.app.
+    private static final Map<String, String> BANK_PACKAGES = new HashMap<>();
+    static {
+        BANK_PACKAGES.put("my.rytbank.app", "ryt");
+        BANK_PACKAGES.put("com.ryt.bank", "ryt");
+        BANK_PACKAGES.put("com.ytldigitalbank.ryt", "ryt");
+        BANK_PACKAGES.put("my.com.tngdigital.ewallet", "tng");
+    }
     private static final Pattern LOOSE_MONEY = Pattern.compile("\\d+[.,]\\d{2}\\b");
     private static final int QUEUE_MAX = 50;
     private static final long QUEUE_TTL = 3L * 24 * 60 * 60 * 1000;
@@ -75,7 +84,7 @@ public class AlertListener extends NotificationListenerService {
         String text = str(x.getCharSequence(Notification.EXTRA_BIG_TEXT));
         if (text.isEmpty()) text = str(x.getCharSequence(Notification.EXTRA_TEXT));
         String all = title + " " + text;
-        if (!MONEY.matcher(all).find() && !(BANK_APP.matcher(pkg).find() && LOOSE_MONEY.matcher(all).find())) return;
+        if (!MONEY.matcher(all).find() && !(isTrackedPackage(pkg) && LOOSE_MONEY.matcher(all).find())) return;
         String endpoint = Capture.endpoint(this);
         if (endpoint == null) return;
         String key = pkg + "|" + title + "|" + text;
@@ -163,6 +172,20 @@ public class AlertListener extends NotificationListenerService {
             // malformed: start over
             queue(c).edit().remove("q").apply();
         }
+    }
+
+    /** The institution id a bank or wallet app maps to, or null for any other app. */
+    static String institutionOf(String pkg) {
+        if (pkg == null) return null;
+        String exact = BANK_PACKAGES.get(pkg);
+        if (exact != null) return exact;
+        String p = pkg.toLowerCase();
+        if (p.startsWith("my.rytbank.") || p.startsWith("com.ytldigital") || p.contains(".rytbank")) return "ryt";
+        return BANK_APP.matcher(pkg).find() ? "bank" : null;
+    }
+
+    static boolean isTrackedPackage(String pkg) {
+        return institutionOf(pkg) != null;
     }
 
     private static String str(CharSequence c) {

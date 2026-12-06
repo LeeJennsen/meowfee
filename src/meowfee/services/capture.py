@@ -264,9 +264,11 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
             await ctx.db.commit()
             return {"added": False, "duplicate": True, "id": i.id, "reason": "Already added"}
     # Money moved between the person's own wallets: one transfer, both sides paired.
+    # Money in from your own name ("You've received RM5.00 from LEE JENNSEN") is one too,
+    # even when the bank doesn't say "transfer".
     if (
         acc
-        and parsed.get("transfer")
+        and (parsed.get("transfer") or parsed["amount"] > 0)
         and alerts.is_own_name(parsed["merchant"], _own_names(user, cfg, raw_accounts))
     ):
         return await _self_transfer(ctx, user, cid, parsed, acc, accounts, raw_accounts, expenses, ref, at,

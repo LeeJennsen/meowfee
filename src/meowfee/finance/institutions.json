@@ -24,7 +24,7 @@
     {"id": "gxbank", "name": "GXBank", "type": "bank", "country": "MY", "site": "https://www.gxbank.my/", "match": ["\\bGX ?BANK\\b"]},
     {"id": "boostbank", "name": "Boost Bank", "type": "bank", "country": "MY", "site": "https://www.myboostbank.co/", "match": ["\\bBOOST ?BANK\\b"]},
     {"id": "aeonbank", "name": "AEON Bank", "type": "bank", "country": "MY", "site": "https://www.aeonbank.com.my/", "match": ["\\bAEON ?BANK\\b"]},
-    {"id": "ryt", "name": "Ryt Bank", "type": "bank", "country": "MY", "site": "https://www.rytbank.my/", "match": ["\\bRYT\\b"]},
+    {"id": "ryt", "name": "Ryt Bank", "type": "bank", "country": "MY", "site": "https://www.rytbank.my/", "match": ["\\bRYT\\b", "\\bRYT ?BANK\\b"], "packages": ["my.rytbank.app", "com.ryt.bank", "com.ytldigitalbank.ryt"]},
     {"id": "tng", "name": "Touch 'n Go eWallet", "type": "ewallet", "country": "MY", "site": "https://www.touchngo.com.my/", "match": ["TOUCH ?'?N ?'? ?GO", "\\bTNG\\b"]},
     {"id": "tng-goplus", "name": "GO+", "type": "ewallet", "country": "MY", "site": "https://www.touchngo.com.my/", "parent": "tng", "table": "GO+", "parent_match": ["\\bE-?WALLET\\b"], "match": ["\\bGO ?\\+", "\\bGO ?PLUS\\b", "\\bGOPLUS\\b"]},
     {"id": "grabpay", "name": "GrabPay", "type": "ewallet", "country": "MY", "site": "https://www.grab.com/my/", "match": ["\\bGRAB ?PAY\\b"]},
