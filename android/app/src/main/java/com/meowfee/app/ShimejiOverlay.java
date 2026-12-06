@@ -19,6 +19,7 @@ import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -63,6 +64,11 @@ final class ShimejiOverlay {
     private long last, lastMeet;
     private float lastW, lastH;
     private View menu, laser;
+    // The soft keyboard (any app's): its height in pixels, 0 when closed. While it is open the
+    // floor is its top edge and the pets let touches through, so they never cover the keys.
+    int imePx;
+    private View imeProbe;
+    private ViewTreeObserver.OnGlobalLayoutListener imeLayout;
 
     static final class Floor {
         float y, left, right, lw, rw, top, sw, sh;
@@ -90,7 +96,65 @@ final class ShimejiOverlay {
         lastH = f.sh;
         mine = new ShimejiCat(this, m != null ? m : fallback(), false, false);
         if (t != null) theirs = new ShimejiCat(this, t, true, !partnerOnline());
+        watchKeyboard();
         resume();
+    }
+
+    // ── the keyboard ─────────────────────────────────────────────────────────
+    /** A 1-pixel-wide, see-through, untouchable window the height of the screen: the system
+     * resizes it (and hands it the IME insets on Android 11+) when a keyboard opens. */
+    private void watchKeyboard() {
+        if (imeProbe != null) return;
+        View v = new View(ctx);
+        int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(1, WindowManager.LayoutParams.MATCH_PARENT, type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSPARENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+        if (Build.VERSION.SDK_INT >= 30) {
+            v.setOnApplyWindowInsetsListener((view, in) -> {
+                boolean open = in.isVisible(WindowInsets.Type.ime());
+                setIme(open ? in.getInsets(WindowInsets.Type.ime()).bottom : 0);
+                return in;
+            });
+        }
+        // Older phones (and a second opinion): how much of the screen the probe can still see.
+        imeLayout = () -> {
+            Rect vis = new Rect();
+            v.getWindowVisibleDisplayFrame(vis);
+            if (vis.bottom <= 0 || f.pxH <= 0) return;
+            int hidden = f.pxH - vis.bottom - navBar();
+            if (Build.VERSION.SDK_INT >= 30 && hidden <= 0) return;   // the insets listener decides
+            setIme(hidden > f.pxH * 0.15f ? hidden : 0);
+        };
+        v.getViewTreeObserver().addOnGlobalLayoutListener(imeLayout);
+        if (add(v, lp)) imeProbe = v;
+    }
+
+    private void unwatchKeyboard() {
+        if (imeProbe == null) return;
+        try {
+            imeProbe.getViewTreeObserver().removeOnGlobalLayoutListener(imeLayout);
+        } catch (RuntimeException ignored) {}
+        remove(imeProbe);
+        imeProbe = null;
+        imeLayout = null;
+        imePx = 0;
+    }
+
+    private int navBar() {
+        int id = ctx.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+        return id > 0 && f.pxH > f.pxW ? ctx.getResources().getDimensionPixelSize(id) : 0;
+    }
+
+    /** The keyboard opened, closed or changed height: the pets move up onto it (or back down). */
+    void setIme(int px) {
+        px = Math.max(0, px);
+        if (Math.abs(px - imePx) < 2 * dp) return;
+        imePx = px;
+        floor();
+        for (ShimejiCat c : cats()) c.setTyping(px > 0);
+        wake();
     }
 
     void hide() {
@@ -99,6 +163,7 @@ final class ShimejiOverlay {
         if (mine != null) mine.remove();
         if (theirs != null) theirs.remove();
         mine = theirs = null;
+        unwatchKeyboard();
         shown = false;
     }
 
@@ -218,6 +283,8 @@ final class ShimejiOverlay {
         f.sh = r.bottom / dp;
         f.rw = f.sw - W;
         f.y = f.sh - H - 4;
+        // A keyboard is open: the floor is its top edge (never above the status bar).
+        if (imePx > 0 && f.pxH > 0) f.y = Math.max(f.top + 4, Math.min(f.y, (f.pxH - imePx) / dp - H - 4));
         f.left = f.lw + 4;
         f.right = f.sw - W - 4;
         return f;

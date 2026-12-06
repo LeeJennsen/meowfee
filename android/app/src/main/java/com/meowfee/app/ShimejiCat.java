@@ -210,6 +210,22 @@ final class ShimejiCat {
         js("pet.voice(" + JSONObject.quote(kind) + ")");
     }
 
+    /** A keyboard opened (or closed): touches pass through to the keys while typing, and a pet
+     * below the new floor (the keyboard's top edge) hops straight up onto it. */
+    void setTyping(boolean typing) {
+        int flags = typing ? lp.flags | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE : lp.flags & ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        ShimejiOverlay.Floor f = o.f;
+        if (typing && "drag".equals(state)) set("fall");   // let go of a pet held when the keyboard came up
+        if (y > f.y) y = f.y;
+        else if (!typing && !flying()) set("fall");          // keyboard gone: back down to the real floor
+        boolean changed = flags != lp.flags;
+        lp.flags = flags;
+        place();
+        if (changed && box.isAttachedToWindow()) try {
+            o.wm.updateViewLayout(box, lp);
+        } catch (RuntimeException ignored) {}
+    }
+
     /** The window follows the pet (centred above it), kept inside the screen; the pet is drawn at its spot in it. */
     private void place() {
         ShimejiOverlay.Floor f = o.f;
