@@ -70,7 +70,7 @@ export function importSheet(m, accountId = null, { dropped = null } = {}) {
 // The preview: what will be added, linked or skipped, each line editable.
 function review(m, pv, close, remap, retable, reread) {
   const acc = m.account.find((a) => a.id === pv.account), cur = pv.currency || curOf(acc);
-  const others = m.account.filter((a) => a.id !== pv.account && !a.archived);
+  const others = m.account.filter((a) => canEdit(a) && a.id !== pv.account && !a.archived);
   const catsFor = (t) => (t === "income" ? categories(m, "income") : categories(m, "expense")).map((c) => c.name);
   const rows = pv.rows.map((r) => ({ ...r, keep: r.status === "new", link: r.status === "match", origCat: r.cat, origType: r.type, remember: false }));
   let filter = "all", shown = PAGE;

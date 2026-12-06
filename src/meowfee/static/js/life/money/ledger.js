@@ -35,8 +35,8 @@ function query(m, filters) {
 const rowEl = (m, r, onChange) => {
   const item = m.expense.find((x) => x.id === r.id);
   const emoji = !r.icon && item ? catInfo(m, item.cat).emoji : null;
-  const canEdit = item && (mine(item) || !item.private) && !r.pending;
-  return h(canEdit ? "button.ledger-row" : "div.ledger-row", canEdit ? { type: "button", onclick: () => transactionSheet(m, { tx: item, onDone: onChange }) } : {},
+  const canOpen = item && (mine(item) || !item.private) && !r.pending;   // the partner's open read-only
+  return h(canOpen ? "button.ledger-row" : "div.ledger-row", canOpen ? { type: "button", onclick: () => transactionSheet(m, { tx: item, onDone: onChange }) } : {},
     h("span.ledger-badge.t-" + r.tone, r.icon ? kicon(r.icon) : h("span.k-emoji", emoji || "")),
     h("span.ledger-text", h("b", r.title), r.sub ? h("small", r.sub) : null, r.pending ? h("small.muted", "Saving when you're back online") : null),
     h("b.ledger-amt.t-" + r.tone, { "data-sensitive": "" }, r.amount));

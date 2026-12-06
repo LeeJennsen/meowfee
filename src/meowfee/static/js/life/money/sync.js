@@ -92,7 +92,7 @@ export async function autoSync(m, state, draw, ctx) {
   if (await reconcileReported(m)) { toast("Wallet balances updated from your bank alerts"); }
   const [st, perms] = await Promise.all([autoStatus(), services.device.permissions.available() ? services.device.permissions.state() : null]);
   const turnOn = async () => { try { await post("/api/capture/link", { account: null }); toast("Auto-Sync is on"); draw(); } catch (e) { fail(e); } };
-  const wallets = m.account.filter((a) => !a.archived && WALLET_KINDS.includes(a.type));
+  const wallets = m.account.filter((a) => canEdit(a) && !a.archived && WALLET_KINDS.includes(a.type));
 
   // ── 1. Android notifications ──
   watchReturn(draw);

@@ -306,3 +306,87 @@ def test_auto_sync_setup_cards(app):
     assert page.locator("#view").get_by_label("App that sends TNG eWallet's alerts").input_value() == "tng"
     assert page.locator("#view").get_by_label("Auto-update TNG eWallet's balance").is_checked()
     assert page.problems == []
+
+
+def _link_partner(server, account):
+    """A partner, Lee, linked to this space, with a bank, an e-wallet and a visible lunch of their own."""
+    import uuid
+
+    import httpx
+
+    c = httpx.Client(base_url=server, headers={"x-meowfee": "1"}, timeout=10)
+    r = c.post("/api/register", json={"username": "e2ep" + uuid.uuid4().hex[:10], "password": "tulip-garden-42",
+                                      "display_name": "Lee", "accept_terms": True})  # fmt: skip
+    assert r.status_code == 200, r.text
+    got = account["client"].post("/api/couple/code").json()
+    code = got.get("code") or got.get("invite_code") or (got.get("couple") or {}).get("invite_code")
+    assert c.post("/api/couple/join", json={"code": code}).status_code == 200
+    mk = lambda kind, data: c.post(f"/api/items/{kind}", json=data).raise_for_status().json()  # noqa: E731
+    rhb = mk("account", {"name": "Lee RHB", "type": "bank", "opening": 500, "private": False})
+    mk("account", {"name": "Lee Boost", "type": "ewallet", "opening": 50, "private": False})
+    mk(
+        "expense",
+        {
+            "type": "expense",
+            "amount": 9,
+            "title": "Lee lunch",
+            "cat": "Food",
+            "account": rhb["id"],
+            "split": "mine",
+        },
+    )
+    return c
+
+
+@pytest.mark.parametrize("viewport", ["mobile", "desktop"])
+def test_partner_money_is_view_only_and_never_in_my_pickers(app, server, account, viewport):
+    partner = _link_partner(server, account)
+    page = app(viewport, hash="#/finance")
+    theirs = ("Lee RHB", "Lee Boost")
+    # Add Expense / Income / Transfer: only my wallets, never Lee's
+    open_sheet(page)
+    for kind in ("Expense", "Income", "Transfer"):
+        page.locator(
+            f".tx-sheet button:has-text('{kind}'), .tx-sheet [role=radio]:has-text('{kind}')"
+        ).first.click()
+        page.wait_for_timeout(200)
+        text = page.locator(".tx-sheet").inner_text()
+        assert "Maybank" in text and not any(n in text for n in theirs), (kind, text)
+    page.keyboard.press("Escape")
+    page.wait_for_selector(".sheet-bg", state="detached")
+
+    # Auto-Sync: only my wallets can be mapped or follow alerts
+    go(page, "#/finance/sync")
+    page.wait_for_selector("#view .sync-wallet")
+    assert page.locator("#view .sync-wallet").count() == 3
+    assert not any(n in page.locator("#view .sync-wallets").inner_text() for n in theirs)
+
+    # Wealth: Lee's account is listed (badged), opens view only; mine can import a statement
+    go(page, "#/finance/wealth")
+    page.locator("#view .k-row:has-text('Lee RHB')").first.click()
+    page.wait_for_selector(".sheet-bg.open")
+    sheet = page.locator(".sheet-bg.open").inner_text()
+    assert "View only" in sheet and "Lee's" in sheet
+    for word in ("Edit", "Import a statement", "Update the balance", "Archive"):
+        assert word not in sheet, (word, sheet)
+    page.keyboard.press("Escape")
+    page.wait_for_selector(".sheet-bg", state="detached")
+    page.locator("#view .k-row:has-text('Maybank')").first.click()
+    page.locator(".sheet-bg.open button:has-text('Import a statement')").click()
+    page.wait_for_selector(".sheet-bg.open select")
+    options = page.evaluate(
+        "[...document.querySelectorAll('.sheet-bg.open select option')].map((o) => o.textContent)"
+    )
+    assert any("Maybank" in o for o in options) and not any(n in o for o in options for n in theirs), options
+    page.keyboard.press("Escape")
+    page.wait_for_selector(".sheet-bg", state="detached")
+
+    # Activity: Lee's lunch shows, and opens read-only (no Edit, Delete or Save)
+    go(page, "#/finance/tx")
+    page.locator("#view .ledger-row:has-text('Lee lunch')").first.click()
+    page.wait_for_selector(".sheet-bg.open [data-view-only]")
+    sheet = page.locator(".sheet-bg.open")
+    assert "View only" in sheet.inner_text()
+    assert sheet.locator("button:has-text('Delete'), button:has-text('Edit'), .tx-save").count() == 0
+    assert page.problems == []
+    partner.close()

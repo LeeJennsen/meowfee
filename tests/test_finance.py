@@ -600,10 +600,13 @@ def test_partner_sets_aside_from_a_salary_recorded_for_them(pair):
     a, b = pair
     lee_acc, joint = _acc(b, "Lee DBS"), _acc(a, "Joint", joint=True)
     yday = (date.today() - timedelta(days=1)).isoformat()
+    # Recording Lee's salary straight into Lee's own account isn't Jen's to do: it's Lee's account.
+    assert a.post("/api/items/recurring", json={"title": "Lee salary", "type": "income", "earner": "partner", "amount": 4000,
+                                                "account": lee_acc, "every": "monthly", "next": yday}, headers=H).status_code == 403  # fmt: skip
     sal = a.post("/api/items/recurring", json={"title": "Lee salary", "type": "income", "earner": "partner", "amount": 4000,
-                                               "account": lee_acc, "every": "monthly", "next": yday}, headers=H).json()  # fmt: skip
-    b.post("/api/items/recurring", json={"title": "Household", "type": "transfer", "amount": 1000, "account": lee_acc,
-                                         "to_account": joint, "after": sal["id"], "next": yday}, headers=H)  # fmt: skip
+                                               "account": joint, "every": "monthly", "next": yday}, headers=H).json()  # fmt: skip
+    b.post("/api/items/recurring", json={"title": "Household", "type": "transfer", "amount": 1000, "account": joint,
+                                         "to_account": lee_acc, "after": sal["id"], "next": yday}, headers=H)  # fmt: skip
     posted = a.post("/api/finance/recurring/run", headers=H).json()["posted"]
     move = next(x for x in posted if x["title"] == "Household")
     lee_rec = next(x for x in b.get("/api/items/recurring").json() if x["title"] == "Household")
@@ -611,7 +614,7 @@ def test_partner_sets_aside_from_a_salary_recorded_for_them(pair):
     assert (
         move["user_id"] == lee_rec["user_id"] != salary["user_id"]
     )  # Lee's own transfer, Jen recorded the salary
-    assert move["account"] == lee_acc and move["to_account"] == joint
+    assert move["account"] == joint and move["to_account"] == lee_acc
 
 
 def test_received_now_posts_reminder_income_with_its_transfers(pair):
@@ -623,7 +626,14 @@ def test_received_now_posts_reminder_income_with_its_transfers(pair):
     a.post("/api/items/recurring", json={"title": "Save 10%", "type": "transfer", "amount": 1, "percent": 10, "account": acc,
                                          "to_account": save, "after": sal["id"], "next": day}, headers=H)  # fmt: skip
     assert a.post("/api/finance/recurring/run", headers=H).json()["posted"] == []  # a reminder: not automatic
-    posted = b.post(
+    # Jen's payday is view only for Lee
+    assert (
+        b.post(
+            f"/api/finance/recurring/{sal['id']}/received", json={"received_on": day}, headers=H
+        ).status_code
+        == 403
+    )
+    posted = a.post(
         f"/api/finance/recurring/{sal['id']}/received", json={"received_on": day}, headers=H
     ).json()["posted"]
     assert sorted((x["title"], x["amount"], x["date"]) for x in posted) == [
@@ -631,7 +641,7 @@ def test_received_now_posts_reminder_income_with_its_transfers(pair):
         ("Save 10%", 200, day),
     ]
     inc = next(x for x in posted if x["title"] == "Freelance")
-    assert inc["earner"] == "partner"  # Lee tapped it, but it's still Jen's income
+    assert inc.get("earner") is None  # Jen's own income
     nxt = next(x for x in a.get("/api/items/recurring").json() if x["id"] == sal["id"])["next"]
     assert nxt > day
 

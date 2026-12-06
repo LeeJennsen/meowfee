@@ -4,6 +4,7 @@
 // once, so balances, goals and debts all move on their own.
 import { h, store, money, formSheet, toast, fail, confirmBox, dayKey, dateLabel } from "../../core.js";
 import { mine } from "../common.js";
+import { partnersTx, viewRecurring } from "./viewonly.js";
 import { ACCOUNT_TYPES, isLiability, canEdit, linkPrivate, fx, currencyOptions, curOf, setAsideAmount, paydayOf, nextRun, monthlyCost,
   isAutoTransfer, earnedByMe } from "./shared.js";
 import { card, list as klist, row as krow, kicon, glyph } from "../../ui/kit.js";
@@ -26,9 +27,10 @@ const plainName = (a) => (a ? `${a.name}${a.joint ? " (ours)" : mine(a) ? "" : `
 const partnerName = () => store.partner?.display_name || "Partner";
 const accName = (a) => (a ? `${a.emoji || ACCOUNT_TYPES[a.type]?.[0] || "🏦"} ${a.name}${a.joint ? " (ours)" : mine(a) ? "" : ` (${partnerName()}'s)`}` : "an account outside Meowfee");
 
-// From: accounts I can move money out of. To: anything visible, loans and cards too.
+// From: accounts I can move money out of. To: mine and joint ones, loans and cards too
+// (never the partner's own: their accounts are view-only).
 const fromAccounts = (m) => m.account.filter((a) => canEdit(a) && !a.archived && !isLiability(a));
-const toAccounts = (m) => m.account.filter((a) => !a.archived);
+const toAccounts = (m) => m.account.filter((a) => canEdit(a) && !a.archived);
 // Incomes a transfer can follow: repeating income either of us can see.
 const incomes = (m) => m.recurring.filter((r) => r.type === "income" && r.active !== false && (mine(r) || !r.private));
 const incomeLabel = (r) => `${r.title} (${earnedByMe(r) ? "yours" : `${partnerName()}'s`}) · ${money(r.amount, r.currency || fx.base)}${r.next ? ` · next ${dateLabel(r.next)}` : ""}`;
@@ -68,6 +70,7 @@ export function setAsideCard(m) {
 
 export function setAsideForm(m, r = {}, preset = {}) {
   r = { ...preset, ...r };
+  if (partnersTx(r)) return viewRecurring(m, r);
   const from = fromAccounts(m), to = toAccounts(m), incs = incomes(m);
   if (!from.length || to.length < 2) return toast("Add the two accounts first (in Accounts): where the money comes from and where it goes");
   const goals = m.goal.filter((g) => !g.done || g.id === r.goal);

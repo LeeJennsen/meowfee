@@ -132,7 +132,7 @@ export async function commandCenter(m, state, draw, ctx) {
     h("div.row.between", h("h2.section-title", "Bills in the next 7 days"), h("button.btn.small.ghost", { type: "button", onclick: () => ctx.go("bills") }, "All")),
     h("div.cmd-strip", c.bills.map((b) => h("div.cmd-bill" + (b.overdue ? ".overdue" : ""),
       h("span.cmd-bill-t", b.title), h("small", b.when), h("b", { "data-sensitive": "" }, b.amount),
-      h("button.btn.small.ghost", { type: "button", onclick: async (e) => {
+      m.recurring.find((r) => r.id === b.id)?.user_id !== store.me?.id ? h("small.muted", "View only") : h("button.btn.small.ghost", { type: "button", onclick: async (e) => {
         e.currentTarget.disabled = true;
         const btn = e.currentTarget;
         if (!(await markPaid({ id: b.id, title: b.title, type: "expense" }, { onDone: draw }))) btn.disabled = false;

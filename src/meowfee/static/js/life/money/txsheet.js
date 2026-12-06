@@ -13,8 +13,9 @@ import { segmented } from "../../ui/primitives/segmented.js";
 import { pill } from "../../ui/primitives/pills.js";
 import { undoToast } from "../../ui/primitives/toast.js";
 import { icon, kicon } from "../../ui/primitives/icons.js";
-import { categories, fx, curOf, isLiability } from "./shared.js";
+import { categories, fx, curOf, isLiability, canEdit } from "./shared.js";
 import { transactionForm } from "./forms.js";
+import { partnersTx, viewTransaction } from "./viewonly.js";
 
 const MODES = [["expense", "Expense"], ["income", "Income"], ["transfer", "Transfer"]];
 const yesterday = () => dayKey(new Date(Date.now() - 864e5));
@@ -23,8 +24,9 @@ const yesterday = () => dayKey(new Date(Date.now() - 864e5));
  * @param {{ mode?: "expense"|"income"|"transfer", tx?: Object|null, wallet?: any, onDone?: Function }} [o]
  */
 export function transactionSheet(m, { mode = "expense", tx = null, wallet = null, onDone } = {}) {
+  if (partnersTx(tx)) return viewTransaction(m, tx);
   const order = (a) => (WALLET_TYPES.includes(a.type) ? WALLET_TYPES.indexOf(a.type) : WALLET_TYPES.length);
-  const wallets = m.account.filter((a) => !a.archived && (WALLET_TYPES.includes(a.type) || a.type === "other"))
+  const wallets = m.account.filter((a) => canEdit(a) && !a.archived && (WALLET_TYPES.includes(a.type) || a.type === "other"))
     .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
   const history = [...m.expense].sort((a, b) => (b.created_at || 0) - (a.created_at || 0)).map((x) => ({
     type: x.type || "expense", wallet: x.account, category: x.cat, note: x.title, hour: new Date((x.created_at || 0) * 1000).getHours(),
@@ -42,6 +44,8 @@ export function transactionSheet(m, { mode = "expense", tx = null, wallet = null
   };
   const currency = () => curOf(wallets.find((a) => a.id === st.wallet)) || fx.base;
   const defaults = () => smartDefaults(history, { hour: new Date().getHours(), type: st.type === "transfer" ? "expense" : st.type });
+  // a wallet chosen elsewhere (say the partner's, picked on Overview) that isn't mine to use
+  if (!tx && st.wallet != null && !wallets.some((a) => a.id === st.wallet)) st.wallet = null;
   if (!tx && st.wallet == null) st.wallet = defaults().wallet ?? wallets[0]?.id ?? null;
 
   sheet(null, (close) => {

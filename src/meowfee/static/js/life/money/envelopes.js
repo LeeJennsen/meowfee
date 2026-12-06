@@ -5,6 +5,7 @@
 // average, your money sat before you spent it.
 import { h, store, money, sheet, toast, fail, confirmBox } from "../../core.js";
 import { mine } from "../common.js";
+import { partnersThing, viewEnvelope } from "./viewonly.js";
 import {
   monthKey,
   shiftMonth,
@@ -219,6 +220,7 @@ function moveSheet(m, rows, key, toId = null) {
 }
 
 export function envelopeForm(m, e = {}, preset = {}) {
+  if (partnersThing(e)) return viewEnvelope(m, e);
   e = { ...preset, ...e };
   const used = new Set((m.envelope || []).filter((x) => x.id !== e.id).flatMap((x) => x.cats || []));
   sheet(e.id ? `Edit ${e.name}` : "New envelope", (close) => {
