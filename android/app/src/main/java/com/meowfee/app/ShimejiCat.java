@@ -50,6 +50,7 @@ final class ShimejiCat {
     private long until, hiding, lastPet;
     private int pets;
     private boolean ready;
+    private boolean rising;   // gliding up above a keyboard that just opened
     private float atX = Float.NaN, atY = Float.NaN;   // the pet in its window (dp), as the page has it
     private Runnable onStop;
     // yarn
@@ -173,6 +174,7 @@ final class ShimejiCat {
     }
 
     boolean moving() {
+        if (rising) return true;
         switch (state) {
             case "walk": case "fall": case "climb": case "cling": case "chase": case "hang": return true;
             default: return yarn != null;
@@ -216,7 +218,7 @@ final class ShimejiCat {
         int flags = typing ? lp.flags | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE : lp.flags & ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         ShimejiOverlay.Floor f = o.f;
         if (typing && "drag".equals(state)) set("fall");   // let go of a pet held when the keyboard came up
-        if (y > f.y) y = f.y;
+        if (y > f.y + 0.5f) rising = true;                    // glides up above the keys (step)
         else if (!typing && !flying()) set("fall");          // keyboard gone: back down to the real floor
         boolean changed = flags != lp.flags;
         lp.flags = flags;
@@ -307,6 +309,13 @@ final class ShimejiCat {
 
     void step(float dt, long now) {
         ShimejiOverlay.Floor f = o.f;
+        if (rising) {   // a keyboard came up under the pet: glide up onto its new floor, quickly
+            y = Math.max(f.y, y - Math.max(900, (y - f.y) * 9) * dt);
+            rising = y > f.y + 0.5f;
+            if (!rising) y = f.y;
+            place();
+            return;
+        }
         switch (state) {
             case "walk": {
                 float d = target - x;
