@@ -449,3 +449,21 @@ def test_own_transfers_too_far_apart_stay_separate(pair, client):
         url, json={"app": TNG_APP, "text": "ALI BIN ABU has transferred RM 3.00 to you."}
     ).json()
     assert other["type"] == "income"
+
+
+def test_partner_alerts_never_touch_your_account(pair):
+    """Lee's alerts can't land on, or move the balance of, Jen's own wallet."""
+    a, b = pair
+    tng = a.post(
+        "/api/items/account",
+        json={"name": "Jen TNG", "type": "ewallet", "opening": 100, "private": False, "auto_balance": True},
+        headers=H,
+    ).json()["id"]
+    alert = "You've paid RM5.00 to KEDAI MAJU. Balance RM95.00"
+    r = b.post("/api/capture/paste", json={"text": alert, "account": tng}, headers=H)
+    assert r.status_code != 200 or r.json().get("account") != tng
+    r = b.post("/api/capture/paste", json={"text": alert, "app": "my.com.tngdigital.ewallet"}, headers=H)
+    assert r.status_code != 200 or r.json().get("account") != tng
+    acc = next(x for x in a.get("/api/items/account").json() if x["id"] == tng)
+    assert not acc.get("synced_at") and acc.get("reported_balance") is None
+    assert all(x.get("account") != tng for x in b.get("/api/items/expense").json())

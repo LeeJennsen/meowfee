@@ -220,8 +220,14 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
         await _remember(link, {"source": source, "result": "ignored", "text": excerpt})
         await ctx.db.commit()
         return {"added": False, "reason": "That doesn't look like a payment or transfer"}
-    raw_accounts = await _visible_items(ctx, user, "account")
-    accounts = [_plain(a) for a in raw_accounts if a.user_id == user.id or (a.data or {}).get("joint")]
+    # Only the user's own (and joint) accounts: an alert from this phone can never
+    # land on, or update the balance of, the partner's account.
+    raw_accounts = [
+        a
+        for a in await _visible_items(ctx, user, "account")
+        if a.user_id == user.id or (a.data or {}).get("joint")
+    ]
+    accounts = [_plain(a) for a in raw_accounts]
     cfg = await _cfg(ctx, user)
     base_cur = (cfg.data or {}).get("base_currency") if cfg else None
     country = alerts_country(parsed) or inst.COUNTRY_OF_CURRENCY.get(base_cur or "")
@@ -274,8 +280,9 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
     # Typed in already (same account, same amount, within 3 days): link, don't add again.
     if acc and pv["status"] == "match" and pv.get("match"):
         x = next(i for i in expenses if i.id == pv["match"]["id"])
-        x.data = {**(x.data or {}), "capture_ref": ref}
-        x.updated_at = now
+        if x.user_id == user.id:  # the partner's own record (on a joint account) is only read, never marked
+            x.data = {**(x.data or {}), "capture_ref": ref}
+            x.updated_at = now
         _mark_synced(raw_accounts, acc_id, text, now, synced_inst)
         await _remember(link, {"source": source, "result": "linked", "text": excerpt, "id": x.id})
         await ctx.db.commit()
@@ -374,7 +381,8 @@ async def _self_transfer(ctx: Ctx, user: User, cid: int, parsed: dict[str, Any],
     for i in expenses:
         d = i.data or {}
         if (
-            not d.get("captured")
+            i.user_id != user.id  # only ever pair with the person's own half
+            or not d.get("captured")
             or d.get("type") != "transfer"
             or abs(float(d.get("amount") or 0) - money) >= 0.005
         ):

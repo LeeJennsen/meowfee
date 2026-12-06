@@ -8,7 +8,7 @@ from typing import Any
 
 from sqlalchemy import select, update
 
-from meowfee.core.errors import BadRequest, Conflict, NotFound
+from meowfee.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from meowfee.core.time import utcnow
 from meowfee.db import Item, User
 
@@ -176,6 +176,8 @@ async def receive_now(
     if snap is None or not snap[1].get("next") or snap[1].get("after") or not snap[1].get("active", True):
         raise NotFound("Nothing to record")
     _, d, stamp, author, private = snap
+    if author != user.id:  # the partner's bills and paydays are view only
+        raise Forbidden("That belongs to your partner: it's view only")
     scheduled = date.fromisoformat(d["next"])
     day = on or today
     if day > today:
@@ -184,8 +186,8 @@ async def receive_now(
         raise BadRequest(
             "That's more than two months before its payday: is it last period's? Record it as a transaction instead"
         )
-    if account is not None and account not in await _account_ids(ctx, cid, user):
-        raise BadRequest("Pick one of your accounts")
+    if account is not None and account not in await _own_account_ids(ctx, cid, user):
+        raise Forbidden("Pick one of your own (or joint) accounts")
     got = {
         **d,
         **({"amount": round(float(amount), 2)} if amount is not None else {}),
@@ -229,10 +231,10 @@ async def receive_now(
     return await _announce(ctx, user, cid, posted, [rec_id])
 
 
-async def _account_ids(ctx: Ctx, cid: int, user: User) -> set[int]:
-    """Accounts this person can see (theirs, joint, and the partner's visible ones)."""
+async def _own_account_ids(ctx: Ctx, cid: int, user: User) -> set[int]:
+    """Accounts this person may move money through: theirs and joint ones."""
     rows = await ctx.db.scalars(select(Item).where(Item.couple_id == cid, Item.kind == "account"))
-    return {r.id for r in rows if not r.private or r.user_id == user.id}
+    return {r.id for r in rows if r.user_id == user.id or (r.data or {}).get("joint")}
 
 
 async def _announce(ctx: Ctx, user: User, cid: int, posted: list[Item], changed: list[int]) -> dict[str, Any]:

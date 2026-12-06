@@ -4,7 +4,8 @@
 // the date you pick. Recording it also runs its payday auto-transfers.
 import { h, store, money, sheet, bus, toast, fail, dayKey, fromKey, daysBetween, dateLabel } from "../../core.js";
 import { mine } from "../common.js";
-import { fx, earnedByMe, isLiability, ACCOUNT_TYPES } from "./shared.js";
+import { fx, earnedByMe, isLiability, canEdit, ACCOUNT_TYPES } from "./shared.js";
+import { partnersTx, viewRecurring } from "./viewonly.js";
 import { recurringForm } from "./forms.js";
 import { kicon, glyph } from "../../ui/kit.js";
 import { loadItems, saveItem } from "../../ui/items.js";
@@ -33,6 +34,7 @@ export function paydayPrompts(m) {
 
 // Tapping a repeating income: what you can do with this period's pay.
 export function incomeActions(m, r) {
+  if (partnersTx(r)) return viewRecurring(m, r);
   const n = r.next ? daysBetween(new Date(), fromKey(r.next)) : null;
   sheet(r.title, (close) => h("div.stack",
     h("p.muted", [
@@ -50,7 +52,7 @@ export function incomeActions(m, r) {
 export function receivedSheet(m, r) {
   const cur = r.currency || fx.base;
   const transfers = m.recurring.filter((t) => t.type === "transfer" && t.after === r.id && t.active !== false && (mine(t) || !t.private));
-  const accounts = m.account.filter((a) => !a.archived && !isLiability(a));
+  const accounts = m.account.filter((a) => canEdit(a) && !a.archived && !isLiability(a));
   sheet(`${r.title} arrived`, (close) => {
     const day = h("input", { type: "date", value: today(), max: today() });
     const amount = h("input", { type: "number", min: 0, step: "any", value: r.amount ?? "", inputmode: "decimal" });

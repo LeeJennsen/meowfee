@@ -62,7 +62,7 @@ export function bills(m, state, draw, ctx) {
       : `${income ? "next payday" : "next"} ${dateLabel(r.next)}`;
     const sub = [EVERY[r.every], when, acc ? `${income ? "into" : "from"} ${acc.name}` : null, r.cat].filter(Boolean).join(" · ");
     const live = r.active !== false && n != null;
-    const action = !live ? (auto ? pill("Auto", "") : pill(income ? "Ask first" : "Reminder", "warn"))
+    const action = !mine(r) ? pill("View only", "") : !live ? (auto ? pill("Auto", "") : pill(income ? "Ask first" : "Reminder", "warn"))
       : income && !held ? h("button.btn.small" + (n > 0 ? ".ghost" : ""), { onclick: () => receivedSheet(m, r) }, n > 0 ? "Came early?" : "Arrived?")
       : !income && !auto && n <= 3 ? h("button.btn.small", { onclick: () => postNow(r) }, "Paid")
       : held ? pill("Late", "warn") : auto ? pill("Auto", "") : pill(income ? "Ask first" : "Reminder", "warn");

@@ -5,6 +5,7 @@ import { mine } from "../common.js";
 import { rulesSheet } from "./rules.js";
 import { segmented, kicon, glyph } from "../../ui/kit.js";
 import { setAsideForm } from "./setaside.js";
+import { partnersTx, partnersThing, viewTransaction, viewRecurring, viewAccount, viewGoal } from "./viewonly.js";
 import { instPicker, relinkPrompt } from "./institutions.js";
 import { countries, ruleState, suggestRelief } from "./shared.js";
 import {
@@ -41,12 +42,11 @@ const delBtn = (label, kind, id, close, msg) => h("button.btn.line.block", {
 const myAccounts = (m) => m.account.filter((a) => canEdit(a) && !a.archived);
 const accLabel = (a) => `${a.emoji || ACCOUNT_TYPES[a.type]?.[0] || ""} ${a.name}${a.joint ? " (ours)" : mine(a) ? "" : ` (${store.partner?.display_name || "partner"}'s)`}`;
 const accountOptions = (m, none = "No account") => [["", none], ...myAccounts(m).map((a) => [a.id, accLabel(a)])];
-// Income can also be paid into an account of my partner's that I can see
-// (their salary into their own bank): it raises that account's balance.
+// Income lands only in my own or joint accounts: the partner's accounts are
+// theirs alone to record into (the server refuses it too).
 const incomeAccountOptions = (m, earner = "me") => {
-  const theirs = m.account.filter((a) => !mine(a) && !a.joint && !a.archived && !isLiability(a));
   const own = myAccounts(m).filter((a) => !isLiability(a));
-  const list = earner === "partner" ? [...theirs, ...own.filter((a) => a.joint), ...own.filter((a) => !a.joint)] : [...own, ...theirs];
+  const list = earner === "partner" ? [...own.filter((a) => a.joint), ...own.filter((a) => !a.joint)] : own;
   return [["", "No account"], ...list.map((a) => [a.id, accLabel(a)])];
 };
 // "Whose income is this?": me, or my partner (recorded on their behalf).
@@ -80,6 +80,7 @@ function defaultTxCurrency(m, accountId) {
   return a ? curOf(a) : fx.base;
 }
 export function transactionForm(m, x = {}, preset = {}) {
+  if (partnersTx(x)) return viewTransaction(m, x);
   x = { ...preset, ...x };
   const type = x.type || "expense";
   const cats = categories(m, type === "income" ? "income" : "expense");
@@ -204,6 +205,7 @@ export function transactionForm(m, x = {}, preset = {}) {
 // in Investments, so nothing is counted twice. Old accounts keep their type.
 const EVERYDAY = ["bank", "cash", "ewallet", "other"];
 export function accountForm(m, a = {}) {
+  if (partnersThing(a)) return viewAccount(m, a);
   const liab = isLiability(a);
   const types = Object.entries(ACCOUNT_TYPES).filter(([k]) => EVERYDAY.includes(k) || k === a.type);
   let picker = null;
@@ -250,6 +252,7 @@ export function accountForm(m, a = {}) {
 }
 
 export function adjustBalance(m, a) {
+  if (partnersThing(a)) return viewAccount(m, a);
   const now = accountBalance(m, a);
   formSheet(`Update ${a.name}`, [
     { name: "actual", label: isLiability(a) ? "What you owe now" : "Actual balance now", type: "number", value: Math.abs(now), required: true, inputmode: "decimal",
@@ -271,6 +274,7 @@ export const GOAL_TEMPLATES = [
 ];
 
 export function goalForm(m, g = {}) {
+  if (partnersThing(g)) return viewGoal(m, g);
   sheet(g.id ? "Edit goal" : "New goal", (close) => {
     let tpl = g.template || "";
     const title = h("input", { value: g.title || "", placeholder: "What are you saving for?", required: true });
@@ -353,6 +357,7 @@ export function contributeForm(m, g) {
 
 // ── bills & subscriptions ──────────────────────────────────────────────────
 export function recurringForm(m, r = {}, preset = {}) {
+  if (partnersTx(r)) return viewRecurring(m, r);
   r = { ...preset, ...r };
   const type = r.type === "income" ? "income" : "expense";
   const cats = categories(m, type);

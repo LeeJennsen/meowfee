@@ -35,6 +35,7 @@ import {
   txDay,
 } from "./shared.js";
 import { accountForm, adjustBalance } from "./forms.js";
+import { partnersThing, viewAccount } from "./viewonly.js";
 import { assetSheet } from "./assets.js";
 import { simulate } from "./calc.js";
 import { card, list as klist, row, empty, disclosure, kicon } from "../../ui/kit.js";
@@ -200,6 +201,7 @@ function debtCard(m, d) {
 // One form for every kind of debt: what you owe now, the rate, what you pay
 // and when; the loan's original terms are optional extras.
 export function debtForm(m, a = {}, kind = null) {
+  if (partnersThing(a)) return viewAccount(m, a);
   kind ||= kindOf(a.id ? a : { loan_kind: "personal" });
   const card = isCardLike(kind), owedNow = a.id ? debtOwed(m, a) : "";
   const fields = [
