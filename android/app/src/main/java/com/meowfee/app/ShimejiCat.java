@@ -223,9 +223,7 @@ final class ShimejiCat {
         boolean changed = flags != lp.flags;
         lp.flags = flags;
         place();
-        if (changed && box.isAttachedToWindow()) try {
-            o.wm.updateViewLayout(box, lp);
-        } catch (RuntimeException ignored) {}
+        if (changed) o.relayout(box, lp);
     }
 
     /** The window follows the pet (centred above it), kept inside the screen; the pet is drawn at its spot in it. */
@@ -246,9 +244,7 @@ final class ShimejiCat {
         if (lp.x == px && lp.y == py) return;
         lp.x = px;
         lp.y = py;
-        if (box.isAttachedToWindow()) try {
-            o.wm.updateViewLayout(box, lp);
-        } catch (RuntimeException ignored) {}
+        o.relayout(box, lp);
     }
 
     // ── what to do next ──────────────────────────────────────────────────────
@@ -628,9 +624,7 @@ final class ShimejiCat {
         drop.setInterpolator(new PathInterpolator(.4f, 0f, .9f, .6f));
         drop.addUpdateListener(a -> {
             fl.y = Math.round((float) a.getAnimatedValue());
-            if (food.isAttachedToWindow()) try {
-                o.wm.updateViewLayout(food, fl);
-            } catch (RuntimeException ignored) {}
+            o.relayout(food, fl);
         });
         drop.start();
         o.h.postDelayed(() -> burst("star", 8, 0.35f, 7, fx + 12, f.y + H - 12), 650);
@@ -715,9 +709,7 @@ final class ShimejiCat {
         yl.x = Math.round(yx * o.dp);
         yl.y = Math.round((f.y + H - 30) * o.dp);
         yarn.setRotation(yrot);
-        try {
-            o.wm.updateViewLayout(yarn, yl);
-        } catch (RuntimeException ignored) {}
+        o.relayout(yarn, yl);
         if (t - y0 >= 9000) {
             o.remove(yarn);
             yarn = null;

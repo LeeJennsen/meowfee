@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+import android.util.Log;
 import android.widget.RemoteViews;
 
 import androidx.core.app.NotificationCompat;
@@ -45,15 +46,19 @@ public final class LiveNotice {
 
     /** Shows (or updates, or removes) the notification as things stand. */
     public static void post(Context c) {
-        NotificationManager nm = c.getSystemService(NotificationManager.class);
-        if (nm == null) return;
-        if (!Capture.liveOn(c) && !Capture.shimejiNotice(c)) {
-            nm.cancel(ID);
-            return;
+        try {
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            if (nm == null) return;
+            if (!Capture.liveOn(c) && !Capture.shimejiNotice(c)) {
+                nm.cancel(ID);
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+            channel(c);
+            nm.notify(ID, build(c));
+        } catch (Throwable t) {   // a notification is never worth the app
+            Log.e("LiveNotice", "notification not posted", t);
         }
-        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
-        channel(c);
-        nm.notify(ID, build(c));
     }
 
     static Notification build(Context c) {

@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.SystemClock;
+import android.util.Log;
 import android.webkit.CookieManager;
 import android.webkit.URLUtil;
 import android.webkit.WebView;
@@ -25,6 +26,7 @@ import com.getcapacitor.BridgeActivity;
  * https://localhost. Meowfee's server is {@link AppWebViewClient#backend}.
  */
 public class MainActivity extends BridgeActivity {
+    private static final String TAG = "Meowfee";
     private static boolean watching;
     /** The longest the launch screen waits for the page (a slow phone still gets in). */
     private static final long SPLASH_MAX_MS = 2500;
@@ -40,8 +42,16 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MeowfeeLivePlugin.class);
         registerPlugin(MeowfeePermsPlugin.class);
         super.onCreate(savedInstanceState);
-        MeowfeeFirebaseService.channels(this);   // alarms, calls, messages, reminders
-        watchForeground();
+        try {
+            MeowfeeFirebaseService.channels(this);   // alarms, calls, messages, reminders
+        } catch (RuntimeException e) {
+            Log.e(TAG, "notification channels", e);
+        }
+        try {
+            watchForeground();   // the screen pets: a nicety, never a reason not to open
+        } catch (RuntimeException e) {
+            Log.e(TAG, "foreground watch", e);
+        }
         overLockScreen(getIntent());
         if (bridge == null || bridge.getWebView() == null) return;   // this phone has no WebView
         WebView web = bridge.getWebView();
@@ -87,13 +97,21 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onStart(@NonNull LifecycleOwner o) {
                 MeowfeeLiveService.appVisible = true;
-                MeowfeeLiveService.pet(app, false);
+                try {
+                    MeowfeeLiveService.pet(app, false);
+                } catch (Throwable t) {
+                    Log.e(TAG, "screen pet", t);
+                }
             }
 
             @Override
             public void onStop(@NonNull LifecycleOwner o) {
                 MeowfeeLiveService.appVisible = false;
-                if (Capture.shimejiOn(app) && ShimejiOverlay.allowed(app)) MeowfeeLiveService.pet(app, true);
+                try {
+                    if (Capture.shimejiOn(app) && ShimejiOverlay.allowed(app)) MeowfeeLiveService.pet(app, true);
+                } catch (Throwable t) {
+                    Log.e(TAG, "screen pet", t);
+                }
             }
         });
     }
