@@ -3,6 +3,7 @@
 // Every other section belongs to one of them (`parent`): its tab stays lit, a ‹ crumb goes
 // back, and each tab lists its sections one tap away. Each section keeps its own URL
 // (#/finance/<key>), so Back and old links from Home, search and notifications keep working.
+import { transactionSheet } from "./txsheet.js";
 import { h, bus, store, dayKey, scope, pageScope, lazy } from "../../core.js";
 import { mine } from "../common.js";
 import {
@@ -54,7 +55,8 @@ const coach = async (m, state, draw, ctx) => (await import("./coach.js")).checki
 // Every section of Money. The five tabs first; the rest name the tab they live under.
 // Keys are the URLs (#/finance/<key>): keep them stable.
 const P = "plan", W = "wealth", S = "sync";
-let settingsOpen = null;   // set per render: the Settings "section" is a sheet
+let settingsOpen = null;
+let addOpen = false;   // #/finance/add has opened its sheet   // set per render: the Settings "section" is a sheet
 export const TABS = ["overview", "tx", P, W, S];
 export const SECTIONS = [
   { key: "overview", label: "Overview", icon: "overview", desc: "Balance, the month, budget vs. actual, what's due", render: commandCenter },
@@ -185,6 +187,11 @@ export async function money(params, state, draw) {
   const m = await loadMoney();
   // #/finance/more (the old junk drawer) lands on Auto-Sync, where its tools are listed now.
   const key = params?.[0] === "more" ? S : sectionKey(params, SECTIONS);
+  // #/finance/add (the Finance widget's "+ Log", meowfee://finance/add): Overview with the
+  // add sheet open, once per visit (redraws underneath don't open it again).
+  const adding = params?.[0] === "add";
+  if (adding && !addOpen) setTimeout(() => transactionSheet(m, { mode: "expense", onDone: draw }), 0);
+  addOpen = adding;
   state.month ||= monthKey();
   if (!state.scope) { try { state.scope = devicePrefs.getItem(VIEW_KEY) || "all"; } catch { state.scope = "all"; } }
   view.scope = state.scope;

@@ -133,10 +133,11 @@ public final class LiveNotice {
         big.setOnClickPendingIntent(R.id.b_pet, pet);
         big.setViewVisibility(R.id.b_off, live ? android.view.View.VISIBLE : android.view.View.GONE);
         big.setOnClickPendingIntent(R.id.b_off, off);
+        theme(c, small, big);
 
         return new NotificationCompat.Builder(c, CH)
             .setSmallIcon(R.drawable.ic_stat_meowfee)
-            .setColor(0xFFF0679A)
+            .setColor(MeowfeeTheme.accent(c))
             .setContentTitle(title)
             .setContentText(line)
             .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
@@ -149,6 +150,28 @@ public final class LiveNotice {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(open)
             .build();
+    }
+
+    /** Kinari or Evening Kissaten (the app's theme, not the phone's), with a holiday's accent. */
+    private static void theme(Context c, RemoteViews small, RemoteViews big) {
+        boolean dk = MeowfeeTheme.dark(c);
+        int ink = MeowfeeTheme.ink(c), muted = MeowfeeTheme.muted(c), accent = MeowfeeTheme.accent(c);
+        small.setInt(R.id.heart, "setBackgroundResource", dk ? R.drawable.notif_heart_dark : R.drawable.notif_heart_light);
+        big.setInt(R.id.nroot, "setBackgroundResource", dk ? R.drawable.notif_bg_dark : R.drawable.notif_bg_light);
+        for (int id : new int[] {R.id.dist, R.id.status}) big.setTextColor(id, ink);
+        for (int id : new int[] {R.id.me_name, R.id.them_name, R.id.days}) big.setTextColor(id, muted);
+        big.setTextColor(R.id.link, accent);
+        for (int id : new int[] {R.id.p1, R.id.p2, R.id.p3}) {
+            big.setInt(id, "setBackgroundResource", dk ? R.drawable.notif_pill_dark : R.drawable.notif_pill_light);
+            big.setTextColor(id, ink);
+        }
+        big.setInt(R.id.b_heart, "setBackgroundResource", dk ? R.drawable.notif_btn_dark : R.drawable.notif_btn_light);
+        if (MeowfeeTheme.holiday(c)) MeowfeeTheme.tint(big, R.id.b_heart, accent, false);
+        big.setTextColor(R.id.b_heart, MeowfeeTheme.onAccent(c));
+        for (int id : new int[] {R.id.b_pet, R.id.b_off}) {
+            big.setInt(id, "setBackgroundResource", dk ? R.drawable.notif_btn_soft_dark : R.drawable.notif_btn_soft_light);
+            big.setTextColor(id, ink);
+        }
     }
 
     private static final int FLAGS = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;

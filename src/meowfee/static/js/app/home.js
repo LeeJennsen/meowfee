@@ -27,6 +27,7 @@ import { devicePrefs } from "../application/prefs.js";
 import { services } from "../application/services.js";
 import { skeleton } from "../ui/primitives/states.js";
 import { navigate } from "../ui/shell/history.js";
+import { apkBanner } from "./apkupdate.js";
 
 // Sections people can hide from Home (Settings → Home screen). Saved to the account.
 export const HOME_SECTIONS = [
@@ -231,6 +232,7 @@ export async function renderHome(view) {
     const news = recentActivity(3);
     fill(view,
       hero.el,
+      apkBanner(),
       cafeSub(),
       pinnedApps(),
       show("briefing") ? (briefBox ||= briefingSlot()) : null,

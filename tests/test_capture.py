@@ -304,3 +304,148 @@ def test_capture_registration_test_alert_and_status(pair, client):
 def test_capture_hook_rejects_bad_tokens(client):
     for bad in ("short", "UPPERCASE" * 3, "a" * 41, "abc-def-ghi-jkl-mno-pqr"):
         assert client.post(f"/hooks/capture/{bad}", json={"test": True}).status_code == 404
+
+
+# ── DuitNow transfers and moves between your own wallets ─────────────────────
+TNG_APP, RYT_APP = "my.com.tngdigital.ewallet", "com.ytldigitalbank.ryt"
+
+
+def test_reads_duitnow_and_ryt_transfers():
+    out = parse(
+        "DuitNow Transfer is successful! You have successfully transferred RM 1.00 to LEE JENNSEN.",
+        app=TNG_APP,
+        today=T,
+    )
+    assert out is not None
+    assert (out["amount"], out["merchant"], out["inst"], out["transfer"]) == (
+        -1.0,
+        "LEE JENNSEN",
+        "tng",
+        True,
+    )
+    got = parse("You've received money! LEE JENNSEN has transferred RM 5.00 to you.", app=TNG_APP, today=T)
+    assert (got["amount"], got["merchant"], got["at"]) == (5.0, "LEE JENNSEN", None)
+    ryt = parse(
+        "Nice! Transfer settled! Hi LEE JENNSEN, You've sent RM5.00 to LEE JENNSEN on 19/11/2026, "
+        "12:51 PM (GMT+8) using your Main Account.",
+        app=RYT_APP,
+        today=T,
+    )
+    assert (ryt["amount"], ryt["merchant"], ryt["inst"], ryt["date"]) == (
+        -5.0,
+        "LEE JENNSEN",
+        "ryt",
+        date(2026, 11, 19),
+    )
+    assert ryt["at"].isoformat() == "2026-11-19T04:51:00+00:00"
+    # a DuitNow QR payment is still spending, not a transfer
+    qr = parse("DuitNow QR payment of RM12.00 to KEDAI ABC successful", today=T)
+    assert (qr["amount"], qr["merchant"], qr["transfer"]) == (-12.0, "KEDAI ABC", False)
+
+
+def _wallets(c):
+    c.post("/api/items/fincfg", json={"base_currency": "MYR", "own_names": ["Lee Jennsen"]}, headers=H)
+    ryt = c.post(
+        "/api/items/account", json={"name": "Ryt Main", "type": "bank", "opening": 100}, headers=H
+    ).json()
+    tng = c.post(
+        "/api/items/account",
+        json={"name": "Touch 'n Go", "type": "ewallet", "inst": "tng", "opening": 10},
+        headers=H,
+    ).json()
+    link = c.post("/api/capture/link", json={}, headers=H).json()
+    return ryt["id"], tng["id"], "/hooks/capture/" + link["token"]
+
+
+def _balance(c, acc):
+    a = next(x for x in c.get("/api/items/account").json() if x["id"] == acc)
+    b = a.get("opening", 0)
+    for x in c.get("/api/items/expense").json():
+        if x.get("account") == acc:
+            b += x["amount"] if x["type"] == "income" else -x["amount"]
+        if x["type"] == "transfer" and x.get("to_account") == acc:
+            b += x["amount"]
+    return round(b, 2)
+
+
+def test_tng_duitnow_transfer_out_is_recorded(pair, client):
+    a, _ = pair
+    ryt, tng, url = _wallets(a)
+    r = client.post(
+        url,
+        json={
+            "app": TNG_APP,
+            "title": "DuitNow Transfer is successful!",
+            "text": "You have successfully transferred RM 1.00 to LEE JENNSEN.",
+        },
+    ).json()
+    assert r["added"] is True and r["type"] == "transfer"
+    (x,) = _tx(a).values()
+    assert (x["type"], x["account"], x.get("to_account"), x["amount"]) == ("transfer", tng, None, 1.0)
+    assert _balance(a, tng) == 9.0 and _balance(a, ryt) == 100.0
+    # the source wallet shows it synced straight away
+    accs = {x["id"]: x for x in a.get("/api/items/account").json()}
+    assert accs[tng]["synced_at"]
+    events = a.get("/api/capture").json()["events"]
+    assert events[0]["result"] == "added"
+
+
+def test_own_transfer_pairs_across_banks_15_minutes_apart(pair, client):
+    a, _ = pair
+    ryt, tng, url = _wallets(a)
+    day = date.today()
+    sent = (
+        f"Nice! Transfer settled! Hi LEE JENNSEN, You've sent RM5.00 to LEE JENNSEN on "
+        f"{day.day}/{day.month}/{day.year}, 12:51 PM (GMT+8) using your Main Account."
+    )
+    first = client.post(url, json={"app": RYT_APP, "title": "Ryt Bank", "text": sent}).json()
+    assert first["added"] is True and first["type"] == "transfer"
+    (pending,) = _tx(a).values()
+    assert (pending["account"], pending.get("to_account")) == (ryt, None)
+    # Touch 'n Go's notification turns up 15 minutes later, at 1:06 PM (GMT+8)
+    from datetime import datetime, timedelta, timezone
+
+    late = datetime(day.year, day.month, day.day, 13, 6, tzinfo=timezone(timedelta(hours=8))).timestamp()
+    second = client.post(
+        url,
+        json={
+            "app": TNG_APP,
+            "title": "You've received money!",
+            "text": "LEE JENNSEN has transferred RM 5.00 to you.",
+            "when": late,
+        },
+    ).json()
+    assert second["paired"] == pending["id"]
+    tx = list(_tx(a).values())
+    assert len(tx) == 1  # one transfer: no income or spending added
+    x = tx[0]
+    assert (x["type"], x["account"], x["to_account"], x["amount"]) == ("transfer", ryt, tng, 5.0)
+    assert _balance(a, ryt) == 95.0 and _balance(a, tng) == 15.0
+    # the same alert again does not add a second one
+    again = client.post(
+        url, json={"app": TNG_APP, "text": "LEE JENNSEN has transferred RM 5.00 to you.", "when": late}
+    )
+    assert again.json()["duplicate"] is True and len(_tx(a)) == 1
+    # both wallets synced; the Ryt one found by its name keeps the bank
+    accs = {x["id"]: x for x in a.get("/api/items/account").json()}
+    assert accs[ryt]["synced_at"] and accs[tng]["synced_at"] and accs[ryt]["inst"] == "ryt"
+
+
+def test_own_transfers_too_far_apart_stay_separate(pair, client):
+    a, _ = pair
+    _ryt, tng, url = _wallets(a)
+    now = date.today()
+    from datetime import datetime, timedelta, timezone
+
+    t0 = datetime(now.year, now.month, now.day, 9, 0, tzinfo=timezone(timedelta(hours=8))).timestamp()
+    client.post(url, json={"app": RYT_APP, "text": "You've sent RM7.00 to LEE JENNSEN", "when": t0})
+    r = client.post(
+        url, json={"app": TNG_APP, "text": "LEE JENNSEN has transferred RM 7.00 to you.", "when": t0 + 3600}
+    )
+    assert r.json()["added"] is True
+    assert len(_tx(a)) == 2 and _balance(a, tng) == 17.0
+    # someone else's name is still income, not a transfer
+    other = client.post(
+        url, json={"app": TNG_APP, "text": "ALI BIN ABU has transferred RM 3.00 to you."}
+    ).json()
+    assert other["type"] == "income"

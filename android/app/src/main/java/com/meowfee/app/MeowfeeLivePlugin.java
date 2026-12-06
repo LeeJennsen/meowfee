@@ -140,6 +140,16 @@ public class MeowfeeLivePlugin extends Plugin {
         call.resolve();
     }
 
+    /** The app's theme changed (or the app started): the widgets and the live notification follow it. */
+    @PluginMethod
+    public void setTheme(PluginCall call) {
+        android.content.Context ctx = getContext().getApplicationContext();
+        MeowfeeTheme.save(ctx, call.getString("mode", "system"), call.getString("accent", ""), call.getString("holiday", ""));
+        com.meowfee.app.widgets.Widgets.redraw(ctx);
+        LiveNotice.post(ctx);
+        call.resolve();
+    }
+
     @PluginMethod
     public void status(PluginCall call) {
         JSObject r = new JSObject();

@@ -19,6 +19,7 @@ function setup(ln) {
     await ln.registerActionTypes({ types: [
       { id: "alarm", actions: [{ id: "snooze", title: "Snooze" }, { id: "stop", title: "Stop", destructive: true }] },
       { id: "med", actions: [{ id: "taken", title: "Taken" }, { id: "msnooze", title: "In 10 min" }] },
+      { id: "apk", actions: [{ id: "apk-install", title: "Download & Install Update" }] },
     ] }).catch(() => {});
     ln.addListener("localNotificationActionPerformed", ({ actionId, notification }) => onAction(actionId, notification?.extra || {}));
   })());

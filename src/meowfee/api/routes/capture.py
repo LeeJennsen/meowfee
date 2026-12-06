@@ -94,6 +94,8 @@ async def hook(token: str, request: Request, ctx: CtxDep) -> dict[str, Any]:
             "added",
             "duplicate",
             "linked",
+            "paired",
+            "type",
             "reason",
             "title",
             "amount",

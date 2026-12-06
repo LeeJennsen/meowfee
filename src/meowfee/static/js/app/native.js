@@ -9,9 +9,10 @@ import { devicePrefs } from "../application/prefs.js";
 import { screenPets } from "../fx/shimeji.js";
 import { need } from "./permissions.js";
 import { navigate } from "../ui/shell/history.js";
+import { onNewApk, installApk } from "./apkupdate.js";
 
 export function initNative() {
-  services.device.native.init({ resumePush: () => services.device.push.resumeNative(), needsNewApp: askForNewApp, petsConfig, need });
+  services.device.native.init({ resumePush: () => services.device.push.resumeNative(), needsNewApp: askForNewApp, newApp: onNewApk, petsConfig, need });
   services.device.notifications.onAction(notificationAction);
 }
 export const syncLive = () => services.device.native.syncLive(store.partner?.display_name || "");
@@ -28,6 +29,7 @@ function petsConfig() {
 
 // Buttons on the phone's own alarm and medicine notifications; a plain tap opens that page.
 function notificationAction(actionId, x) {
+  if (x.apk && x.url) return installApk(x.url);   // "Download & Install Update", or a tap on it
   if (actionId === "exact-alarms-needed") return toast("Allow “Alarms & reminders” for Meowfee, so alarms ring on the minute");
   if (actionId === "snooze" && x.alarm) return post(`/api/alarms/${x.alarm}/snooze`).then(() => toast("Snoozed")).catch(() => {});
   if (actionId === "stop") return;

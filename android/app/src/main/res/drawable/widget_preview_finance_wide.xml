@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picker's picture of Meowfee · Safe to spend (4×2) on Android < 12; 12+ draws layout/widget_finance_wide.xml itself. Generated with the layouts. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:left="0dp" android:top="0dp" android:width="250dp" android:height="130dp" android:gravity="left|top">
+        <shape><solid android:color="#F6F3EC" /><stroke android:width="1dp" android:color="#E3DDD0" /><corners android:radius="22dp" /></shape>
+    </item>
+    <item android:left="12dp" android:top="12dp" android:width="28dp" android:height="28dp" android:gravity="left|top">
+        <shape><solid android:color="#E9DCD3" /><corners android:radius="14dp" /></shape>
+    </item>
+    <item android:left="48dp" android:top="20dp" android:width="90dp" android:height="9dp" android:gravity="left|top">
+        <shape><solid android:color="#1F1B18" /><corners android:radius="4dp" /></shape>
+    </item>
+    <item android:left="202dp" android:top="18dp" android:width="36dp" android:height="14dp" android:gravity="left|top">
+        <shape><solid android:color="#E9DCD3" /><corners android:radius="7dp" /></shape>
+    </item>
+    <item android:left="12dp" android:top="48dp" android:width="71.33333333333333dp" android:height="42dp" android:gravity="left|top">
+        <shape><solid android:color="#EFECE3" /><corners android:radius="12dp" /></shape>
+    </item>
+    <item android:left="20dp" android:top="55dp" android:width="55.33333333333333dp" android:height="9dp" android:gravity="left|top">
+        <shape><solid android:color="#1F1B18" /><corners android:radius="4dp" /></shape>
+    </item>
+    <item android:left="20dp" android:top="69dp" android:width="55.33333333333333dp" android:height="5dp" android:gravity="left|top">
+        <shape><solid android:color="#9C9389" /><corners android:radius="3dp" /></shape>
+    </item>
+    <item android:left="89.33333333333333dp" android:top="48dp" android:width="71.33333333333333dp" android:height="42dp" android:gravity="left|top">
+        <shape><solid android:color="#EFECE3" /><corners android:radius="12dp" /></shape>
+    </item>
+    <item android:left="97.33333333333333dp" android:top="55dp" android:width="48dp" android:height="9dp" android:gravity="left|top">
+        <shape><solid android:color="#1F1B18" /><corners android:radius="4dp" /></shape>
+    </item>
+    <item android:left="97.33333333333333dp" android:top="69dp" android:width="55.33333333333333dp" android:height="5dp" android:gravity="left|top">
+        <shape><solid android:color="#9C9389" /><corners android:radius="3dp" /></shape>
+    </item>
+    <item android:left="97.33333333333333dp" android:top="79dp" android:width="55.33333333333333dp" android:height="4dp" android:gravity="left|top">
+        <shape><solid android:color="#E3DDD0" /><corners android:radius="2dp" /></shape>
+    </item>
+    <item android:left="97.33333333333333dp" android:top="79dp" android:width="17.706666666666663dp" android:height="4dp" android:gravity="left|top">
+        <shape><solid android:color="#7C3A2D" /><corners android:radius="2dp" /></shape>
+    </item>
+    <item android:left="166.66666666666666dp" android:top="48dp" android:width="71.33333333333333dp" android:height="42dp" android:gravity="left|top">
+        <shape><solid android:color="#EFECE3" /><corners android:radius="12dp" /></shape>
+    </item>
+    <item android:left="174.66666666666666dp" android:top="55dp" android:width="55.33333333333333dp" android:height="9dp" android:gravity="left|top">
+        <shape><solid android:color="#1F1B18" /><corners android:radius="4dp" /></shape>
+    </item>
+    <item android:left="174.66666666666666dp" android:top="69dp" android:width="55dp" android:height="5dp" android:gravity="left|top">
+        <shape><solid android:color="#9C9389" /><corners android:radius="3dp" /></shape>
+    </item>
+    <item android:left="12dp" android:top="96dp" android:width="110dp" android:height="22dp" android:gravity="left|top">
+        <shape><solid android:color="#7C3A2D" /><corners android:radius="11dp" /></shape>
+    </item>
+    <item android:left="128dp" android:top="96dp" android:width="110dp" android:height="22dp" android:gravity="left|top">
+        <shape><solid android:color="#E9DCD3" /><corners android:radius="11dp" /></shape>
+    </item>
+</layer-list>

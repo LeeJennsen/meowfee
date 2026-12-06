@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Evening Kissaten (dark, tokens.css). -->
 <resources>
-    <color name="widget_card">#241B1F</color>
-    <color name="widget_pill">#33272C</color>
-    <color name="widget_accent">#F27BA7</color>
-    <color name="widget_ink">#F5E9EE</color>
-    <color name="widget_muted">#B9A3AB</color>
-    <color name="widget_stroke">#3E2F35</color>
-    <color name="widget_badge">#4A2A36</color>
-    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_card">#181512</color>
+    <color name="widget_pill">#221E1A</color>
+    <color name="widget_accent">#C08C7E</color>
+    <color name="widget_ink">#F3EFE6</color>
+    <color name="widget_muted">#A89F94</color>
+    <color name="widget_stroke">#36302A</color>
+    <color name="widget_badge">#3A2C27</color>
+    <color name="widget_on_accent">#181512</color>
 </resources>

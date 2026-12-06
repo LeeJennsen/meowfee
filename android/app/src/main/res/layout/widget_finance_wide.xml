@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Meowfee · Safe to spend (4×2). Generated with the others: same ids in every widget (BaseWidget
+     themes them: Kinari light / Evening Kissaten dark / holiday accent). The sample text is
+     the widget picker's preview on Android 12+ (android:previewLayout). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    style="@style/WidgetCard">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView android:id="@+id/icon" style="@style/WidgetIcon" android:text="💰" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="8dp"
+            android:layout_marginRight="6dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView android:id="@+id/title" style="@style/WidgetTitle" android:text="Safe to spend" />
+            <TextView android:id="@+id/sub" style="@style/WidgetSub" android:text="" android:visibility="gone" />
+        </LinearLayout>
+        <TextView android:id="@+id/badge" style="@style/WidgetBadge" android:text="32%" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/empty"
+            style="@style/WidgetSub"
+            android:gravity="center"
+            android:text="Open Meowfee to sign in"
+            android:textSize="13sp"
+            android:visibility="gone" />
+        <LinearLayout
+            android:id="@+id/rows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <LinearLayout android:id="@+id/p1" style="@style/WidgetPill">
+                <TextView android:id="@+id/v1" style="@style/WidgetValue" android:textSize="18sp" android:text="RM 41.20" />
+                <TextView android:id="@+id/k1" style="@style/WidgetLabel" android:text="safe to spend today" />
+                <ProgressBar android:id="@+id/bar1" style="@style/WidgetBar" android:max="100" android:progress="0" android:visibility="gone" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/p2" style="@style/WidgetPill" android:layout_marginLeft="6dp">
+                <TextView android:id="@+id/v2" style="@style/WidgetValue" android:textSize="15sp" android:text="RM 860" />
+                <TextView android:id="@+id/k2" style="@style/WidgetLabel" android:text="spent this month" />
+                <ProgressBar android:id="@+id/bar2" style="@style/WidgetBar" android:max="100" android:progress="32" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/p3" style="@style/WidgetPill" android:layout_marginLeft="6dp">
+                <TextView android:id="@+id/v3" style="@style/WidgetValue" android:textSize="15sp" android:text="RM 1,240" />
+                <TextView android:id="@+id/k3" style="@style/WidgetLabel" android:text="budget left" />
+                <ProgressBar android:id="@+id/bar3" style="@style/WidgetBar" android:max="100" android:progress="0" android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+        <TextView android:id="@+id/btn1" style="@style/WidgetBtn" android:text="+ Log" />
+        <TextView android:id="@+id/btn2" style="@style/WidgetBtnSoft" android:layout_marginLeft="6dp" android:text="Activity" />
+    </LinearLayout>
+</LinearLayout>

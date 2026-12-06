@@ -22,12 +22,12 @@ import { importSheet } from "./import.js";
 
 // The apps alerts come from, as the institutions they map to (finance/institutions.json ids).
 export const ALERT_APPS = [
-  ["mae", "Maybank MAE"], ["maybank", "Maybank2u"], ["cimb", "CIMB OCTO"], ["tng", "TNG eWallet"], ["grabpay", "GrabPay"],
+  ["mae", "Maybank MAE"], ["maybank", "Maybank2u"], ["cimb", "CIMB OCTO"], ["tng", "TNG eWallet"], ["ryt", "Ryt Bank"], ["grabpay", "GrabPay"],
   ["duitnow", "DuitNow"], ["publicbank", "Public Bank"], ["rhb", "RHB"], ["hongleong", "HLB"], ["ambank", "AmBank"],
   ["boost", "Boost"], ["shopeepay", "ShopeePay"],
 ];
 const WALLET_KINDS = ["bank", "ewallet", "card", "cash"];
-const RESULT = { added: "Added", linked: "Matched", duplicate: "Already added", ignored: "Not a payment", confirm: "Email confirmation", test: "Test alert ✓" };
+const RESULT = { added: "Added", linked: "Matched", paired: "Own transfer paired", duplicate: "Already added", ignored: "Not a payment", confirm: "Email confirmation", test: "Test alert ✓" };
 const SOURCE = { notification: "Phone", email: "Email", wallet: "Apple Pay", paste: "Pasted", link: "Link", phone: "This phone", web: "This page" };
 const isAndroid = /Android/i.test(navigator.userAgent);
 // One wallet change at a time: two quick saves (app, then balance switch) must not race.
@@ -42,6 +42,19 @@ function watchReturn(draw) {
   const again = () => { if (redraw && document.visibilityState === "visible" && location.hash.startsWith("#/finance/sync")) redraw(); };
   services.device.native.onResume?.(again);
   document.addEventListener("visibilitychange", again);
+}
+// Your name as banks print it: a DuitNow transfer to or from it is a move between your own
+// wallets (one transfer, paired across both banks' alerts), never income or spending.
+function ownNames(m) {
+  const input = h("input.no-i18n", { value: (cfgOf(m).own_names || []).join(", "), maxlength: 200, autocomplete: "name",
+    "aria-label": "Your name as banks show it", placeholder: "e.g. LEE JENNSEN" });
+  const save = async () => {
+    const names = input.value.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 5);
+    try { await saveCfg(m, { own_names: names }); toast(names.length ? "Own transfers will pair up" : "Saved"); } catch (er) { fail(er); }
+  };
+  input.addEventListener("change", save);
+  return h("label.field.sync-own-names", h("span", "Your name as banks show it"), input,
+    h("small.muted", "Transfers between your own wallets (say Ryt Bank → TNG) become one transfer, even when one bank's alert arrives late."));
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Waits (up to 20 s) for the server to see a test alert sent at `sent` (seconds). */
@@ -172,6 +185,7 @@ export async function autoSync(m, state, draw, ctx) {
       h("li", "Below, pick which app sends each wallet's alerts."),
       h("li", "Make a payment: it appears in Activity within seconds.")),
     wallets.length ? h("ul.sync-wallets", wallets.map(mapRow)) : h("p.muted", "Add a wallet in Wealth first."),
+    ownNames(m),
     h("h4.sync-sub", "Recent captured alerts & rules"),
     events.length ? list(events.map((e) => row({ title: e.text || "—", cls: "no-i18n",
       sub: `${SOURCE[e.source] || e.source} · ${RESULT[e.result] || e.result} · ${new Date(e.at * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}`,
