@@ -81,7 +81,7 @@ public class MeowfeeLiveService extends Service {
         if (!show && !petUp) return;
         try {
             c.startService(new Intent(c, MeowfeeLiveService.class).setAction(show ? PET_SHOW : PET_HIDE));
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             Log.w(TAG, "pet not shown", e);
         }
     }
@@ -93,7 +93,11 @@ public class MeowfeeLiveService extends Service {
         thread.start();
         bg = new Handler(thread.getLooper());
         lm = getSystemService(LocationManager.class);
-        LiveNotice.channel(this);
+        try {
+            LiveNotice.channel(this);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "no notification channel", e);
+        }
         IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_ON);
         screen.addAction(Intent.ACTION_SCREEN_OFF);
         screen.addAction(Intent.ACTION_USER_PRESENT);
@@ -130,7 +134,7 @@ public class MeowfeeLiveService extends Service {
         }
         try {
             ServiceCompat.startForeground(this, ID, LiveNotice.build(this), types);
-        } catch (RuntimeException e) {   // not allowed to start from here (Android 14/15 background rules)
+        } catch (Throwable e) {   // not allowed to start from here (Android 14/15 background rules), or a bad card
             Log.w(TAG, "can't run in the foreground", e);
             stopLive();
             return START_NOT_STICKY;
@@ -161,7 +165,11 @@ public class MeowfeeLiveService extends Service {
         bg.removeCallbacks(tickR);
         if (lm != null) lm.removeUpdates(gps);
         listening = false;
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        try {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "stopForeground", e);
+        }
         LiveNotice.post(this);   // the pets' notification stays if they're on
         if (pet == null) stopSelf();
     }
@@ -169,11 +177,17 @@ public class MeowfeeLiveService extends Service {
     // ── the screen pet ───────────────────────────────────────────────────────
     private void showPet() {
         if (pet == null && Capture.shimejiOn(this) && ShimejiOverlay.allowed(this)) {
-            pet = new ShimejiOverlay(this);
-            pet.show();
-            if (isScreenOn()) pet.resume();
-            else pet.pause();
-            bg.post(petSyncR);
+            try {
+                pet = new ShimejiOverlay(this);
+                pet.show();
+                if (isScreenOn()) pet.resume();
+                else pet.pause();
+                bg.post(petSyncR);
+            } catch (Throwable t) {   // the screen pets are a nicety: never the reason the app dies
+                Log.e(TAG, "screen pet not shown", t);
+                if (pet != null) try { pet.hide(); } catch (Throwable ignored) {}
+                pet = null;
+            }
         }
         petUp = pet != null;
         if (!petUp && !running) stopSelf();
@@ -192,7 +206,11 @@ public class MeowfeeLiveService extends Service {
 
     private void hidePet() {
         bg.removeCallbacks(petSyncR);
-        if (pet != null) pet.hide();
+        if (pet != null) try {
+            pet.hide();
+        } catch (Throwable t) {
+            Log.e(TAG, "screen pet not hidden", t);
+        }
         pet = null;
         petUp = false;
         if (!running) stopSelf();

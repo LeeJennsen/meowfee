@@ -6,6 +6,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.work.Constraints;
@@ -107,13 +108,26 @@ public final class Widgets {
     }
 
     private static void draw(Context c) {
-        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        AppWidgetManager m;
+        try {
+            m = AppWidgetManager.getInstance(c);
+        } catch (Throwable t) {
+            return;
+        }
+        if (m == null) return;
         for (Class<?> k : ALL) {
-            int[] ids = m.getAppWidgetIds(new ComponentName(c, k));
+            int[] ids;
+            try {
+                ids = m.getAppWidgetIds(new ComponentName(c, k));
+            } catch (Throwable t) {
+                continue;
+            }
             if (ids.length == 0) continue;
             try {
                 m.updateAppWidget(ids, ((BaseWidget) k.getDeclaredConstructor().newInstance()).views(c));
-            } catch (ReflectiveOperationException ignored) {}
+            } catch (Throwable t) {   // a widget that can't draw must not take the app with it
+                Log.e("MeowfeeWidget", k.getSimpleName() + " not drawn", t);
+            }
         }
     }
 

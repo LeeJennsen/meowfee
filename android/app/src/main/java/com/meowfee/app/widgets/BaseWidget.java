@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.util.Log;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -149,9 +150,17 @@ abstract class BaseWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-        m.updateAppWidget(ids, views(c));
-        Widgets.schedule(c);
-        Widgets.refresh(c);
+        try {
+            m.updateAppWidget(ids, views(c));
+        } catch (Throwable t) {   // a widget that can't draw must not take the app with it
+            Log.e("MeowfeeWidget", getClass().getSimpleName() + " not drawn", t);
+        }
+        try {
+            Widgets.schedule(c);
+            Widgets.refresh(c);
+        } catch (Throwable t) {
+            Log.e("MeowfeeWidget", "refresh not scheduled", t);
+        }
     }
 
     @Override

@@ -89,7 +89,11 @@ final class ShimejiOverlay {
         ctx = c;
         wm = c.getSystemService(WindowManager.class);
         dp = c.getResources().getDisplayMetrics().density;
-        imm = c.getSystemService(InputMethodManager.class);
+        try {
+            imm = c.getSystemService(InputMethodManager.class);
+        } catch (Throwable t) {
+            imm = null;
+        }
         assets = new WebViewAssetLoader.Builder().addPathHandler("/static/", this::file).build();
     }
 
@@ -182,12 +186,12 @@ final class ShimejiOverlay {
         if (Build.VERSION.SDK_INT >= 30) {
             try {
                 bottom = wm.getCurrentWindowMetrics().getWindowInsets().getInsets(WindowInsets.Type.ime()).bottom;
-            } catch (RuntimeException ignored) {}
+            } catch (Throwable ignored) {}   // a Service context / OEM ROM may refuse: the probe still sees it
         }
         boolean accepting = false;
         try {
             accepting = imm != null && imm.isActive() && imm.isAcceptingText();
-        } catch (RuntimeException ignored) {}
+        } catch (Throwable ignored) {}
         if (bottom > 0) setIme(bottom, false);
         else if (accepting) setIme(imePx, imePx == 0);   // keep a known height; else guess
         else if (bottom == 0 && (imePx > 0 || imeGuess) && !probeSeesIme()) setIme(0, false);
@@ -309,15 +313,22 @@ final class ShimejiOverlay {
 
     /** The screen in dp, less the system bars: the floor is its bottom edge, the walls its sides. */
     Floor floor() {
-        Rect r;
+        Rect r = null;
         if (Build.VERSION.SDK_INT >= 30) {
-            android.view.WindowMetrics m = wm.getCurrentWindowMetrics();
-            android.graphics.Insets in = m.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            Rect b = m.getBounds();
-            r = new Rect(in.left, in.top, b.width() - in.right, b.height() - in.bottom);
-            f.pxW = b.width();
-            f.pxH = b.height();
-        } else {
+            // A plain Service context (no createWindowContext) or an OEM ROM can refuse window
+            // metrics: fall back to the display's real size below.
+            try {
+                android.view.WindowMetrics m = wm.getCurrentWindowMetrics();
+                android.graphics.Insets in = m.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                Rect b = m.getBounds();
+                if (b.width() > 0 && b.height() > 0) {
+                    r = new Rect(in.left, in.top, b.width() - in.right, b.height() - in.bottom);
+                    f.pxW = b.width();
+                    f.pxH = b.height();
+                }
+            } catch (Throwable ignored) {}
+        }
+        if (r == null) {
             DisplayMetrics d = new DisplayMetrics();
             wm.getDefaultDisplay().getRealMetrics(d);
             int nav = 0, id = ctx.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
@@ -396,11 +407,25 @@ final class ShimejiOverlay {
         return lp;
     }
 
+    /** Moves or re-flags an overlay window: on the main thread only, only while it is attached,
+     * and never fatal (the window can go between the check and the call). */
+    void relayout(View v, WindowManager.LayoutParams lp) {
+        if (v == null) return;
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            h.post(() -> relayout(v, lp));
+            return;
+        }
+        if (!v.isAttachedToWindow()) return;
+        try {
+            wm.updateViewLayout(v, lp);
+        } catch (Throwable ignored) {}
+    }
+
     boolean add(View v, WindowManager.LayoutParams lp) {
         try {
             wm.addView(v, lp);
             return true;
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             return false;
         }
     }
@@ -409,7 +434,7 @@ final class ShimejiOverlay {
         if (v == null) return;
         try {
             wm.removeView(v);
-        } catch (RuntimeException ignored) {}
+        } catch (Throwable ignored) {}
         if (v instanceof WebView) ((WebView) v).destroy();
     }
 
