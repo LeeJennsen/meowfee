@@ -13,6 +13,11 @@ sent it, else the account you picked. It is categorised like an imported stateme
 (your own rules first). A transaction you already typed in (same amount, within 3 days)
 is linked instead of added again, the same alert arriving twice (notification and email)
 is added once, and a statement imported later links to it rather than duplicating it.
+
+A transfer to or from the person's own name (Ryt Bank -> Touch 'n Go, say) is a move
+between their own wallets: it is kept as one `transfer`. Each side's alert is paired with
+the other side's (same amount, within 30 minutes of each other, by the time the alert
+gives or when it arrived), however late the second bank's notification shows up.
 """
 
 from __future__ import annotations
@@ -23,7 +28,7 @@ import hashlib
 import html
 import re
 import secrets
-from datetime import UTC, date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -43,6 +48,7 @@ from .people import notify_couple, require_couple
 
 PER_HOUR = 240
 KEEP_EVENTS = 15
+PAIR_WINDOW = timedelta(minutes=30)
 
 
 def _token() -> str:
@@ -181,13 +187,18 @@ async def test_alert(ctx: Ctx, user: User) -> dict[str, Any]:
     return await record_test(ctx, link, "web")
 
 
-def _mark_synced(raw_accounts: list[Item], acc_id: int, text: str, now: Any) -> None:
+def _mark_synced(
+    raw_accounts: list[Item], acc_id: int, text: str, now: Any, inst_id: str | None = None
+) -> None:
     """The account an alert landed on: when it last synced and, when the person turned on
-    "Auto-update wallet balance" for it, the balance the alert reported (the app reconciles)."""
-    raw = next((a for a in raw_accounts if a.id == acc_id), None)
+    "Auto-update wallet balance" for it, the balance the alert reported (the app reconciles).
+    An account with no bank picked yet keeps the one the alert came from."""
+    raw = next((a for a in raw_accounts if a.id == acc_id), None) if acc_id else None
     if raw is None:
         return
     data = {**(raw.data or {}), "synced_at": now.isoformat()}
+    if inst_id and not data.get("inst") and inst.get(inst_id):
+        data["inst"] = inst_id
     bal = alerts.reported_balance(text) if data.get("auto_balance") else None
     if bal is not None:
         data["reported_balance"], data["reported_at"] = bal, now.isoformat()
@@ -198,8 +209,9 @@ def _mark_synced(raw_accounts: list[Item], acc_id: int, text: str, now: Any) -> 
 # ── adding one ─────────────────────────────────────────────────────────────
 async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "", app: str = "",
                  card_name: str = "", link: CaptureLink | None = None, account: int | None = None,
-                 today: date | None = None, notify: bool = True) -> dict[str, Any]:  # fmt: skip
-    """Read one alert and add it. Never raises for an alert that isn't a transaction."""
+                 today: date | None = None, notify: bool = True, sent_at: datetime | None = None) -> dict[str, Any]:  # fmt: skip
+    """Read one alert and add it. Never raises for an alert that isn't a transaction.
+    `sent_at`: when the phone saw the notification (it may reach us much later)."""
     today = today or date.today()
     cid = require_couple(user)
     parsed = alerts.parse(text, title=title, app=app, today=today)
@@ -222,9 +234,15 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
     ref = _ref(user.id, parsed)
     expenses = await _visible_items(ctx, user, "expense")
     existing = [_plain(i) for i in expenses]
+    now = utcnow()
+    at = parsed.get("at") or sent_at or now
+    # An account found by its bank's name keeps that bank, so later alerts find it directly.
+    found_inst = (inst.of_account(acc, country) or {}).get("id") if acc and not acc.get("inst") else None
+    synced_inst = found_inst if found_inst and found_inst == parsed.get("inst") else None
     # The same alert again (the notification and the email of one purchase).
     for x in existing:
-        if x.get("capture_ref") == ref:
+        if ref in (x.get("capture_ref"), x.get("pair_ref")):
+            _mark_synced(raw_accounts, acc_id, text, now, synced_inst)
             await _remember(link, {"source": source, "result": "duplicate", "text": excerpt})
             await ctx.db.commit()
             return {"added": False, "duplicate": True, "id": x["id"], "reason": "Already added"}
@@ -235,21 +253,30 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
         signed = float(d.get("amount") or 0) * (1 if d.get("type") == "income" else -1)
         if (d.get("captured") and d.get("captured") != source and d.get("date") == parsed["date"].isoformat()
                 and abs(signed - parsed["amount"]) < 0.005 and i.created_at and _aware(i.created_at) >= soon):  # fmt: skip
+            _mark_synced(raw_accounts, acc_id, text, now, synced_inst)
             await _remember(link, {"source": source, "result": "duplicate", "text": excerpt, "id": i.id})
             await ctx.db.commit()
             return {"added": False, "duplicate": True, "id": i.id, "reason": "Already added"}
+    # Money moved between the person's own wallets: one transfer, both sides paired.
+    if (
+        acc
+        and parsed.get("transfer")
+        and alerts.is_own_name(parsed["merchant"], _own_names(user, cfg, raw_accounts))
+    ):
+        return await _self_transfer(ctx, user, cid, parsed, acc, accounts, raw_accounts, expenses, ref, at,
+                                    text=text, excerpt=excerpt, source=source, link=link, why=why, cur=base_cur,
+                                    inst_id=synced_inst, notify=notify)  # fmt: skip
     desc = parsed["merchant"] or excerpt
     rules = (cfg.data or {}).get("import_rules", []) if cfg else []
     all_acc = _with_patterns(accounts, acc or {}, country)
     line = {"date": parsed["date"], "desc": desc, "amount": parsed["amount"], "balance": None}
     pv = st.preview([line], existing, acc_id, rules, all_acc)[0]
-    now = utcnow()
     # Typed in already (same account, same amount, within 3 days): link, don't add again.
     if acc and pv["status"] == "match" and pv.get("match"):
         x = next(i for i in expenses if i.id == pv["match"]["id"])
         x.data = {**(x.data or {}), "capture_ref": ref}
         x.updated_at = now
-        _mark_synced(raw_accounts, acc_id, text, now)
+        _mark_synced(raw_accounts, acc_id, text, now, synced_inst)
         await _remember(link, {"source": source, "result": "linked", "text": excerpt, "id": x.id})
         await ctx.db.commit()
         return {"added": False, "linked": x.id, "reason": "Matched a transaction you already added"}
@@ -262,7 +289,7 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
     )
     doc: dict[str, Any] = {
         "type": typ, "amount": abs(amount), "title": desc[:200], "date": parsed["date"].isoformat(), "cat": pv.get("cat"),
-        "split": "mine", "capture_ref": ref, "captured": source,
+        "split": "mine", "capture_ref": ref, "captured": source, "occurred_at": _iso(at),
     }  # fmt: skip
     if cur:
         doc["currency"] = cur
@@ -290,7 +317,7 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
         link.count = (link.count or 0) + 1
         link.last_used_at = now
     await ctx.db.flush()
-    _mark_synced(raw_accounts, acc_id, text, now)
+    _mark_synced(raw_accounts, acc_id, text, now, synced_inst)
     await _remember(link, {"source": source, "result": "added", "text": excerpt, "id": item.id})
     await ctx.db.commit()
     await notify_couple(ctx, cid, {"t": "items", "kind": "expense", "by": user.id, "action": "reload"})
@@ -307,6 +334,106 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
 
 def _aware(t: Any) -> Any:
     return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def _iso(t: datetime) -> str:
+    return _aware(t).astimezone(UTC).isoformat(timespec="seconds")
+
+
+def _moved_at(i: Item) -> datetime | None:
+    """When a captured transaction happened: the time its alert gave, else when it arrived."""
+    raw = (i.data or {}).get("occurred_at")
+    if raw:
+        try:
+            return _aware(datetime.fromisoformat(raw))
+        except ValueError:
+            pass
+    return _aware(i.created_at) if i.created_at else None
+
+
+def _own_names(user: User, cfg: Item | None, raw_accounts: list[Item]) -> list[str]:
+    """The names a bank might print for the person: their name, the names they listed in
+    finance settings, and the holder names on their own wallets."""
+    prof = user.profile or {}
+    names = [user.display_name or "", *(str(prof.get(k) or "") for k in ("full_name", "legal_name"))]
+    names += [str(n) for n in ((cfg.data or {}).get("own_names") or [] if cfg else [])]
+    names += [str((a.data or {}).get("holder") or "") for a in raw_accounts if a.user_id == user.id]
+    return [n for n in names if n.strip()]
+
+
+async def _self_transfer(ctx: Ctx, user: User, cid: int, parsed: dict[str, Any], acc: dict[str, Any],
+                         accounts: list[dict[str, Any]], raw_accounts: list[Item], expenses: list[Item], ref: str,
+                         at: datetime, *, text: str, excerpt: str, source: str, link: CaptureLink | None, why: str,
+                         cur: str | None, inst_id: str | None, notify: bool) -> dict[str, Any]:  # fmt: skip
+    """One side of a move between the person's own wallets. If the other side's alert is
+    already here (same amount, within 30 minutes), the two become one transfer; else this
+    side is kept as a transfer of its own, waiting for the other."""
+    amount, acc_id, now = parsed["amount"], acc["id"], utcnow()
+    out = amount < 0
+    money = abs(amount)
+    for i in expenses:
+        d = i.data or {}
+        if (
+            not d.get("captured")
+            or d.get("type") != "transfer"
+            or abs(float(d.get("amount") or 0) - money) >= 0.005
+        ):
+            continue
+        t = _moved_at(i)
+        if t is None or abs(t - _aware(at)) > PAIR_WINDOW:
+            continue
+        # The other side: money in somewhere else when this is money out, and the reverse.
+        waiting = d.get("to_account") if out else d.get("account")
+        if not waiting or waiting == acc_id or (d.get("account") if out else d.get("to_account")):
+            continue
+        pair = {
+            **d,
+            ("account" if out else "to_account"): acc_id,
+            "pair_ref": ref,
+            "occurred_at": _iso(min(t, _aware(at))),
+        }
+        i.data = _check(ctx, "expense", pair)
+        i.updated_at = now
+        _mark_synced(raw_accounts, acc_id, text, now, inst_id)
+        if link is not None:
+            link.count, link.last_used_at = (link.count or 0) + 1, now
+        await _remember(link, {"source": source, "result": "paired", "text": excerpt, "id": i.id})
+        await ctx.db.commit()
+        await notify_couple(ctx, cid, {"t": "items", "kind": "expense", "by": user.id, "action": "reload"})
+        names = {a["id"]: a["name"] for a in accounts}
+        route = f"{names.get(pair.get('account'), '?')} → {names.get(pair.get('to_account'), '?')}"
+        c = pair.get("currency") or cur
+        if notify:
+            await push.notify_self(ctx, user, f"Moved {c + ' ' if c else ''}{money:,.2f}", route, url="/#/finance/tx",
+                                   tag=f"capture-{i.id}")  # fmt: skip
+        return {"added": False, "paired": i.id, "id": i.id, "type": "transfer", "amount": money, "currency": c,
+                "title": pair.get("title"), "account": pair.get("account"), "to_account": pair.get("to_account"),
+                "account_name": acc["name"], "why": why, "date": pair.get("date")}  # fmt: skip
+    c = parsed["currency"] or acc.get("currency") or cur
+    doc: dict[str, Any] = {
+        "type": "transfer", "amount": money, "title": f"Transfer · {parsed['merchant']}"[:200],
+        "date": parsed["date"].isoformat(), "cat": "Transfer", "split": "mine", "capture_ref": ref, "captured": source,
+        "occurred_at": _iso(at), ("account" if out else "to_account"): acc_id,
+    }  # fmt: skip
+    if c:
+        doc["currency"] = c
+    private = bool(acc.get("private") and not acc.get("joint"))
+    item = Item(couple_id=cid, user_id=user.id, kind="expense", private=private, data=_check(ctx, "expense", doc),
+                created_at=now, updated_at=now)  # fmt: skip
+    ctx.db.add(item)
+    if link is not None:
+        link.count, link.last_used_at = (link.count or 0) + 1, now
+    await ctx.db.flush()
+    _mark_synced(raw_accounts, acc_id, text, now, inst_id)
+    await _remember(link, {"source": source, "result": "added", "text": excerpt, "id": item.id})
+    await ctx.db.commit()
+    await notify_couple(ctx, cid, {"t": "items", "kind": "expense", "by": user.id, "action": "reload"})
+    if notify:
+        await push.notify_self(ctx, user, f"Moved {c + ' ' if c else ''}{money:,.2f}",
+                               f"{'From' if out else 'Into'} {acc['name']} · your own transfer", url="/#/finance/tx",
+                               tag=f"capture-{item.id}")  # fmt: skip
+    return {"added": True, "id": item.id, "type": "transfer", "amount": money, "currency": c, "title": doc["title"],
+            "cat": "Transfer", "account": acc_id, "account_name": acc["name"], "why": why, "date": doc["date"]}  # fmt: skip
 
 
 def alerts_country(parsed: dict[str, Any]) -> str | None:
@@ -350,7 +477,17 @@ async def hook(ctx: Ctx, token: str, body: dict[str, Any]) -> dict[str, Any]:
     if not text.strip():
         raise BadRequest("Send the alert's text")
     return await ingest(ctx, user, text, title=str(body.get("title") or "")[:200], app=str(body.get("app") or "")[:100],
-                        card_name=card, source=source or ("notification" if body.get("app") else "link"), link=link)  # fmt: skip
+                        card_name=card, source=source or ("notification" if body.get("app") else "link"), link=link,
+                        sent_at=_sent_at(body.get("when")))  # fmt: skip
+
+
+def _sent_at(when: Any) -> datetime | None:
+    """The phone's time for the notification (seconds), when it is a believable one."""
+    try:
+        t = datetime.fromtimestamp(float(when), UTC)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+    return t if abs(t - _aware(utcnow())) < timedelta(days=3) else None
 
 
 def _mail_text(raw: bytes) -> tuple[str, str, str]:

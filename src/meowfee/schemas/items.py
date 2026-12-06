@@ -74,6 +74,8 @@ class Expense(_Doc):
     earner: Literal["me", "partner"] | None = None
     import_ref: Annotated[str, Field(max_length=40)] | None = None  # the statement line it came from
     capture_ref: Annotated[str, Field(max_length=40)] | None = None  # the bank alert it came from
+    pair_ref: Annotated[str, Field(max_length=40)] | None = None  # the other side's alert (own transfers)
+    occurred_at: Annotated[str, Field(max_length=40)] | None = None  # ISO time the alert says it happened
     captured: Annotated[str, Field(max_length=20)] | None = (
         None  # added automatically: notification, email, wallet…
     )
@@ -120,6 +122,8 @@ class Account(_Doc):
     joint: bool = False  # shared / joint: both partners' ("ours")
     # Last 4 digits of the cards on this account, so card alerts land here.
     cards: Annotated[list[Annotated[str, Field(pattern=r"^\d{4}$")]], Field(max_length=8)] = []
+    # The name the bank prints for this account's holder, so transfers to it read as your own.
+    holder: Annotated[str, Field(max_length=60)] = ""
 
 
 class Goal(_Doc):
@@ -290,6 +294,8 @@ class FinanceSettings(_Doc):
     fx_markup: Annotated[float, Field(ge=0, le=0.2)] = 0.02  # typical card FX mark-up on foreign spending
     fee_watch: Annotated[list[str], Field(max_length=100)] = []
     rules: Annotated[dict[str, Any], Field(max_length=10)] = {}  # {country: {year: overrides}}
+    # Your names as banks print them: transfers to or from them are moves between your own wallets.
+    own_names: Annotated[list[Annotated[str, Field(max_length=60)]], Field(max_length=5)] = []
 
 
 class Holding(_Doc):
