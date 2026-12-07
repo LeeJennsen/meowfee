@@ -71,7 +71,7 @@ bus.on("api:stale", () => { changes++; cache.clear(); });
 
 /** Call the server. opts: method, body | raw+type(+label), quiet, signal (cancels: rejects with
  * an AbortError, which fail() ignores), ttl (GET only, see above), fresh (skip sharing/cache),
- * swr (GET only): answer at once with the last answer if there is one, ask again in the
+ * headers (extra request headers), swr (GET only): answer at once with the last answer if there is one, ask again in the
  * background, and if the new answer differs call onFresh(data) (a main tab drawing in 0 ms). */
 export async function api(path, opts = {}) {
   if (opts.swr && !opts.method) {
@@ -85,7 +85,7 @@ export async function api(path, opts = {}) {
     }
     opts = { ...opts, keep: true };
   }
-  const init = { method: opts.method || "GET", headers: { "x-meowfee": "1" }, credentials: CREDENTIALS };
+  const init = { method: opts.method || "GET", headers: { ...(opts.headers || {}), "x-meowfee": "1" }, credentials: CREDENTIALS };
   if (opts.raw) { init.body = opts.raw; init.headers["content-type"] = opts.type; }
   else if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers["content-type"] = "application/json"; }
   const mine = opts.signal;

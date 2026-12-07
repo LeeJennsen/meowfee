@@ -54,6 +54,12 @@ async def stop_capture(ctx: CtxDep, user: UserDep) -> dict[str, Any]:
     return {"on": False}
 
 
+@router.delete("/api/capture/alerts")
+async def clear_alerts(request: Request, ctx: CtxDep, user: UserDep) -> dict[str, Any]:
+    """Empty the captured-alert log (the transactions it added stay)."""
+    return await capture.clear_events(ctx, user, _base(request))
+
+
 @router.post("/api/capture/paste")
 async def paste(body: PasteIn, ctx: CtxDep, user: UserDep) -> dict[str, Any]:
     if body.dry:

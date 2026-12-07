@@ -178,6 +178,8 @@ async def import_preview(
         cols if isinstance(cols, dict) else None,
         _phone_today(today, ctx.settings.tz_offset_hours),
         table[:40] or None,
+        # A PDF's password rides in a header, never the URL (URLs end up in logs).
+        (request.headers.get("x-pdf-password") or "")[:128] or None,
     )
 
 

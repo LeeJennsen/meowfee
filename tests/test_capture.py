@@ -559,3 +559,107 @@ def test_tng_transfer_pairs_with_rytbank_app_incoming(pair, client):
     (x,) = _tx(a).values()
     assert (x["type"], x["account"], x["to_account"], x["amount"]) == ("transfer", tng, ryt, 5.0)
     assert _balance(a, tng) == 5.0 and _balance(a, ryt) == 105.0
+
+
+# ── Maybank → Ryt Bank: the money lands where it went, never negative ─────────────────
+MAE_APP = "com.maybank2u.life"
+FUNDS_IN = "You’ve just received RM 3,060.73 in your account ending ***6382"
+TO_RYT = "You've transferred RM 3,060.00 to LEE JENNSEN's Ryt Bank account ending ****6751"
+
+
+def test_parse_keeps_the_other_sides_digits_apart():
+    r = parse(TO_RYT, title="Transfer", app=MAE_APP, today=T)
+    assert (r["amount"], r["card"], r["other_card"], r["transfer"]) == (-3060.0, None, "6751", True)
+    r = parse(FUNDS_IN, title="Funds Received", app=MAE_APP, today=T)
+    assert (r["amount"], r["card"], r["other_card"]) == (3060.73, "6382", None)
+
+
+def _maybank_ryt(c, *, ryt_cards=(), names=("Lee Jennsen",)):
+    c.post("/api/items/fincfg", json={"base_currency": "MYR", "own_names": list(names)}, headers=H)
+    acc = lambda body: c.post("/api/items/account", json=body, headers=H).json()["id"]  # noqa: E731
+    # A plain "Maybank" account: the Maybank app's alerts say "MAE", the account says Maybank.
+    mbb = acc({"name": "Maybank Savings", "type": "bank", "inst": "maybank", "opening": 100})
+    ryt = acc(
+        {"name": "Ryt Bank", "type": "bank", "inst": "ryt", "opening": 212.35, "cards": list(ryt_cards)}
+    )
+    tng = acc({"name": "Touch 'n Go", "type": "ewallet", "inst": "tng", "opening": 10})
+    link = c.post("/api/capture/link", json={"account": tng}, headers=H).json()  # usual account: TNG
+    return mbb, ryt, tng, "/hooks/capture/" + link["token"]
+
+
+def test_maybank_funds_received_then_transfer_to_ryt(pair, client):
+    a, _ = pair
+    mbb, ryt, tng, url = _maybank_ryt(a)
+    got = client.post(url, json={"app": MAE_APP, "title": "Funds Received", "text": FUNDS_IN}).json()
+    assert got["added"] is True and got["account_name"] == "Maybank Savings"  # not the usual account (TNG)
+    (x,) = _tx(a).values()
+    assert (x["type"], x["account"], x["amount"]) == ("income", mbb, 3060.73)
+    assert len(x["date"]) == 10 and date.fromisoformat(x["date"])  # a plain local YYYY-MM-DD
+    assert _balance(a, mbb) == 3160.73
+
+    out = client.post(url, json={"app": MAE_APP, "title": "Transfer", "text": TO_RYT}).json()
+    assert out["added"] is True and out["type"] == "transfer"
+    (t,) = [y for y in _tx(a).values() if y["type"] == "transfer"]
+    # Out of Maybank, into Ryt: the "ending 6751" is Ryt's, not the account it left from.
+    assert (t["account"], t["to_account"], t["amount"]) == (mbb, ryt, 3060.0)
+    assert _balance(a, mbb) == 100.73  # +RM0.73 on what it had
+    assert _balance(a, ryt) == 3272.35  # +RM3,060.00 on what it had: never −RM2,847.65
+    assert _balance(a, tng) == 10.0
+
+    # Ryt's own "received" alert for the same money: the same transfer, nothing added.
+    again = client.post(
+        url, json={"app": RYT_APP, "text": "You've received RM 3,060.00 from LEE JENNSEN"}
+    ).json()
+    assert again.get("paired") == t["id"] and len(_tx(a)) == 2
+    assert _balance(a, mbb) == 100.73 and _balance(a, ryt) == 3272.35
+
+
+def test_transfer_to_own_account_found_by_its_digits(pair, client):
+    a, _ = pair
+    # No own names set: the destination's digits alone say it's the person's own account.
+    mbb, ryt, _tng, url = _maybank_ryt(a, ryt_cards=["6751"], names=())
+    client.post(url, json={"app": MAE_APP, "title": "Transfer", "text": TO_RYT})
+    (t,) = _tx(a).values()
+    assert (t["type"], t["account"], t["to_account"]) == ("transfer", mbb, ryt)
+    assert _balance(a, mbb) == -2960.0 and _balance(a, ryt) == 3272.35
+
+
+def test_alert_day_is_the_local_day_not_utc():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from meowfee.services.capture import local_today
+
+    ctx = SimpleNamespace(settings=SimpleNamespace(tz_offset_hours=8))
+    # 6 Dec, 8:30 pm UTC is already 7 Dec, 4:30 am in Kuala Lumpur
+    assert local_today(ctx, datetime(2026, 12, 6, 20, 30, tzinfo=UTC)) == date(2026, 12, 7)
+    assert local_today(ctx, datetime(2026, 12, 6, 15, 59, tzinfo=UTC)) == date(2026, 12, 6)
+
+
+# ── the captured-alert log stays small ───────────────────────────────────────
+def test_alert_log_keeps_30_days_and_at_most_100():
+    import asyncio
+    from types import SimpleNamespace
+
+    from meowfee.core.time import utcnow
+    from meowfee.services.capture import KEEP_EVENTS, _remember
+
+    now = utcnow().timestamp()
+    old = [{"result": "added", "text": f"old {i}", "at": now - 31 * 86400} for i in range(5)]
+    recent = [{"result": "added", "text": f"recent {i}", "at": now - i * 60} for i in range(150)]
+    link = SimpleNamespace(recent={"events": recent + old, "tested_at": 123})
+    asyncio.run(_remember(link, {"result": "added", "text": "newest"}))
+    ev = link.recent["events"]
+    assert len(ev) == KEEP_EVENTS == 100 and ev[0]["text"] == "newest"
+    assert not any(e["text"].startswith("old") for e in ev)
+    assert link.recent["tested_at"] == 123  # the rest is kept
+
+
+def test_clear_the_alert_log(pair, client):
+    a, _ = pair
+    _ryt, _tng, url = _wallets(a)
+    client.post(url, json={"app": TNG_APP, "text": "You have paid RM 4.00 to KOPI KAT"})
+    assert a.get("/api/capture").json()["events"]
+    r = a.delete("/api/capture/alerts", headers=H)
+    assert r.status_code == 200 and r.json()["events"] == [] and r.json()["on"] is True
+    assert len(_tx(a)) == 1  # the transaction it added stays

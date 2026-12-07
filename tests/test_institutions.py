@@ -98,8 +98,8 @@ def test_import_offers_the_missing_go_plus_account_then_makes_transfers(pair):
         len(a.get("/api/items/expense").json()) == 5
     )  # 4 from the wallet + GO+'s earnings; the cash-in once
     # Importing either table again adds nothing.
-    assert _preview(a, tng)["counts"] == {"new": 0, "match": 0, "imported": 4}
-    assert _preview(a, go)["counts"] == {"new": 0, "match": 0, "imported": 2}
+    assert _preview(a, tng)["counts"] == {"new": 0, "match": 0, "imported": 4, "covered": 0}
+    assert _preview(a, go)["counts"] == {"new": 0, "match": 0, "imported": 2, "covered": 0}
 
 
 def test_account_added_after_the_import_links_what_was_imported(pair):

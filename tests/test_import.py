@@ -260,7 +260,7 @@ def test_preview_and_commit_endpoints(pair):
     )
     assert p.status_code == 200, p.text
     pv = p.json()
-    assert pv["counts"] == {"new": 4, "match": 1, "imported": 0}
+    assert pv["counts"] == {"new": 4, "match": 1, "imported": 0, "covered": 0}
     tnb = next(x for x in pv["rows"] if "TNB" in x["desc"])
     assert tnb["status"] == "match" and tnb["match"]["id"] == typed["id"]
     reload_ = next(x for x in pv["rows"] if "TOUCH" in x["desc"])
