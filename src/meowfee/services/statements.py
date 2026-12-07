@@ -41,14 +41,23 @@ class StatementError(ValueError):
     pass
 
 
+class PasswordRequired(StatementError):
+    """The PDF really needs a password (an empty one didn't open it): ask for it."""
+
+    def __init__(self, message: str, *, wrong: bool = False) -> None:
+        super().__init__(message)
+        self.wrong = wrong
+
+
 # ── reading files ──────────────────────────────────────────────────────────
-def read(data: bytes, name: str) -> tuple[list[str], list[list[str]]]:
-    """(header, rows) as text. PDFs come back already as Date/Description/Amount/Balance."""
+def read(data: bytes, name: str, password: str | None = None) -> tuple[list[str], list[list[str]]]:
+    """(header, rows) as text. PDFs come back already as Date/Description/Amount/Balance.
+    `password`: for a PDF that needs one to open (most don't, even when "encrypted")."""
     if len(data) > MAX_BYTES:
         raise StatementError("The file is larger than 5 MB")
     low = (name or "").lower()
     if low.endswith(".pdf") or data[:5] == b"%PDF-":
-        return _pdf(data)
+        return _pdf(data, password)
     if low.endswith((".xlsx", ".xlsm")) or data[:2] == b"PK":
         return _table(_xlsx(data))
     if low.endswith(".xls"):
@@ -192,29 +201,88 @@ TNG_CODE_RE = [
 ]
 
 
+# A time printed after the date ("06 Dec 2026 12:51 PM DuitNow…", Ryt Bank's Date/Time column).
+LEAD_TIME = re.compile(r"^\s*\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?)?(?=\s|$)")
+
+
 def _clean_desc(text: str) -> str:
+    text = LEAD_TIME.sub("", text)
     text = re.sub(r"([a-z])((?:[A-Z]{2,4})?\d{6,})", r"\1 \2", text)  # "EarningsMMF2025112", "Wallet2025…"
     out = " ".join(w for w in text.split() if not REF_TOKEN.match(w))
     for pat, label in TNG_CODE_RE:
         out = pat.sub(label + " ", out)
+    out = re.sub(r"\s+(?:ref(?:erence)?|no)\.?\s*[:#]?\s*$", "", out, flags=re.I)  # its number was taken out
     return re.sub(r"\s+", " ", out).strip() or text.strip()
 
 
-def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
+def _unlock(reader: Any, password: str | None) -> None:
+    """Open an encrypted PDF. Many bank statements (Ryt / YTL Digital Bank, Maybank…) are
+    "encrypted" with an empty user password: they open without asking, so an empty one is
+    always tried first. Only when that fails is a password needed."""
+    from pypdf.errors import DependencyError
+
+    for pw in dict.fromkeys(["", *([password] if password else [])]):
+        try:
+            if reader.decrypt(pw):
+                return
+        except DependencyError as e:
+            raise StatementError("This PDF's encryption can't be read on this server") from e
+        except Exception:  # noqa: S112 (a damaged encryption dictionary: try the next one)
+            continue
+    if password:
+        raise PasswordRequired("That password didn't open the PDF: check it and try again", wrong=True)
+    raise PasswordRequired("This PDF needs a password to open: enter it to import the statement")
+
+
+def _pdf(data: bytes, password: str | None = None) -> tuple[list[str], list[list[str]]]:
     from pypdf import PdfReader
 
     try:
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
-            raise StatementError(
-                "This PDF is password-protected: open it and save or print it as a new PDF without a password, then import that"
-            )
+            _unlock(reader, password)
         lines = [ln for page in reader.pages for ln in (page.extract_text() or "").splitlines()]
     except StatementError:
         raise
     except Exception as e:
         raise StatementError("Couldn't read this PDF") from e
+    return _pdf_rows(lines)
+
+
+# A heading row with separate money-in and money-out columns (Ryt Bank: "Date/Time
+# Description/Reference Money In (RM) Money Out (RM) Balance (RM)"; Maybank: "Debit Credit").
+IN_HEAD = re.compile(r"\b(money\s+in|credit|deposits?|kredit|masuk|simpanan)\b", re.I)
+OUT_HEAD = re.compile(r"\b(money\s+out|debit|withdrawals?|debet|keluar|pengeluaran)\b", re.I)
+# An empty money-in / money-out cell printed as a dash, between two amounts: "3,060.00 - 3,272.35".
+# Also one before the last two amounts: "GRAB*RIDE - 25.00 3,234.85" (nothing came in).
+DASH_CELL = re.compile(
+    r"(?<=\d\.\d\d)\s+[-–—](?=\s+(?:RM\s?)?\d)"
+    r"|\s+[-–—](?=\s+(?:RM\s?)?\d[\d,]*\.\d\d\s+(?:RM\s?)?-?\d[\d,]*\.\d\d\s*$)"
+)
+
+
+def _in_out_order(ln: str) -> str | None:
+    """ "in_out" / "out_in" for a heading row naming both columns (and a balance), else None."""
+    i, o = IN_HEAD.search(ln), OUT_HEAD.search(ln)
+    if not (i and o and re.search(r"\b(balance|baki|saldo)\b", ln, re.I)) or not re.search(
+        r"\b(date|tarikh)", ln, re.I
+    ):
+        return None
+    return "in_out" if i.start() < o.start() else "out_in"
+
+
+def _in_minus_out(amounts: list[str], order: str) -> str:
+    """Money in and money out cells (one of them empty or 0.00) -> one signed amount."""
+    a, b = (money(x) or 0.0 for x in amounts[-3:-1])
+    cin, cout = (a, b) if order == "in_out" else (b, a)
+    v = abs(cin) - abs(cout)
+    return f"{'+' if v >= 0 else '-'}{abs(v):.2f}"
+
+
+def _pdf_rows(lines: list[str]) -> tuple[list[str], list[list[str]]]:
+    """A PDF's text lines -> rows of Date/Description/Amount/Balance(/Table)."""
     rows: list[list[str]] = []
+    order: str | None = None  # separate money in / out columns, in this order
     pending: list[str] | None = None  # the last complete row (its description may continue)
     partial: list[str] | None = None  # a dated line whose amounts are on the next line
     # Some statements hold more than one table, each with its own balance (Touch 'n Go:
@@ -226,6 +294,8 @@ def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
             continue
         if (partial is not None or pending is not None) and (ln.isdigit() or REF_TOKEN.match(ln)):
             continue  # a piece of a reference number wrapped onto its own line ("941", "16")
+        if o := _in_out_order(ln):
+            order = o
         if head := TABLE_HEAD.match(ln):
             name = head.group(2)
             section = "" if name.lower() in ("running", "available", "closing", "ledger", "date") else name
@@ -233,6 +303,8 @@ def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
             continue
         m = DATE_START.match(ln)
         rest = ln[m.end() :] if m else ln
+        if order:
+            rest = DASH_CELL.sub(" 0.00", rest)
         tail = AMOUNTS_END.search(" " + rest)
         if m or partial is not None:
             if tail:
@@ -240,6 +312,8 @@ def _pdf(data: bytes) -> tuple[list[str], list[list[str]]]:
                 desc = (" " + rest)[: tail.start()].strip()
                 when, desc = (m.group(1), desc) if m else (partial[0], f"{partial[1]} {desc}".strip())
                 amount, balance = (amounts[-2], amounts[-1]) if len(amounts) >= 2 else (amounts[0], "")
+                if order and len(amounts) >= 3:
+                    amount = _in_minus_out(amounts, order)
                 pending, partial = [when, desc, amount, balance, section], None
                 rows.append(pending)
                 continue
@@ -430,6 +504,20 @@ FAILED = re.compile(
     r"^\s*(FAIL(ED|URE)?|UNSUCCESSFUL|CANCELL?ED|DECLINED|REJECTED|EXPIRED|VOID(ED)?)\b", re.I
 )
 STATUS_LEAD = re.compile(r"^(SUCCESS(FUL)?|COMPLETED?|PENDING|PROCESSING)\b\s*", re.I)
+# A statement's summary lines, never transactions: opening / closing balance (a balance to
+# check against) and totals (Touch 'n Go's "Total Reload", Ryt's "Total Money In"…).
+BALANCE_LINE = re.compile(
+    r"^\W*(?:(?:opening|closing|beginning|ending|starting|previous|brought forward|carried forward)\s+balance|"
+    r"balance\s+(?:b/?f|c/?f|brought forward|carried forward|as at)|(?:b/?f|c/?f)\b|"
+    r"baki\s+(?:awal|akhir|pembukaan|penutup|dibawa)|saldo\s+(?:awal|akhir))",
+    re.I,
+)
+TOTAL_LINE = re.compile(
+    r"^\W*(?:sub\s*)?(?:total|jumlah)\s+(?:amount\s+)?(?:of\s+)?(?:cash\s*in|cash\s*out|reloads?|top\s*ups?|spend(?:ing)?|"
+    r"money\s+(?:in|out)|debits?|credits?|deposits?|withdrawals?|payments?|transactions?|incoming|outgoing|transfers?(?:\s+(?:in|out))?|"
+    r"in|out|keluar|masuk|pengeluaran|simpanan|debit|kredit|earnings?|interest)\b|^\W*(?:grand\s+)?total\s*:?\s*$",
+    re.I,
+)
 # Which way money went, from the words on the line (Touch 'n Go's transaction types and
 # common bank wording). Checked in order; the first match wins.
 DIRECTION: list[tuple[re.Pattern[str], int]] = [
@@ -551,6 +639,18 @@ def normalise(
             skipped += 1  # a failed payment never moved any money
             continue
         desc = (STATUS_LEAD.sub("", desc) if not status else desc)[:200] or "(no description)"
+        labels = [desc, str(col(r, "sign")).strip() if mapping.get("sign") is not None else ""]
+        is_balance = any(BALANCE_LINE.match(t) for t in labels if t)
+        if is_balance or any(TOTAL_LINE.match(t) for t in labels if t):
+            # "Opening Balance 300.00" is where the money stood, not RM300 coming in.
+            bal = money(col(r, "balance")) if mapping.get("balance") is not None else None
+            if bal is None and is_balance:
+                raws = [col(r, k) for k in ("amount", "credit", "debit") if mapping.get(k) is not None]
+                bal = next((v for v in map(money, raws) if v is not None), None)
+            if bal is not None and is_balance:
+                anchors.append({"i": idx, "date": d, "amount": None, "balance": bal, "known": True})
+            skipped += 1
+            continue
         known, raw_neg = False, False
         if mapping.get("debit") is not None or mapping.get("credit") is not None:
             dr, cr = money(col(r, "debit")), money(col(r, "credit"))
@@ -742,6 +842,7 @@ DEFAULT_RULES: list[tuple[str, str, str | None]] = [
     (r"REFUND|REVERSAL|CASHBACK|RETURN", "Refund", "income"),
 ]
 TRANSFER_WORDS = re.compile(
+    r"\bSWEEP|GO\s*\+\s*CASH|CASH ?(?:IN|OUT)\b.*GO\s*\+|"
     r"TRANSFER|TRF|\bIBG\b|IBFT|DUITNOW|INSTANT TRANSFER|FUND TRANSFER|RELOAD|TOP ?UP|TOPUP|FPX|JOMPAY|PAYMENT TO|PAY TO|E-?WALLET|TNG|TOUCH ?N ?GO|BOOST|SHOPEEPAY|SETEL|BIGPAY",
     re.I,
 )
@@ -822,6 +923,10 @@ def suggest(
                     "to_account": a["id"],
                     "why": f"looks like a transfer {'to' if amount < 0 else 'from'} {a.get('name')}",
                 }
+    if GO_PLUS.search(up) and (TRANSFER_WORDS.search(up) or re.search(r"\bCASH\b|\bRELOAD\b", up)):
+        # Money between the Touch 'n Go wallet and GO+ is neither earned nor spent.
+        return {"type": "income" if amount > 0 else "expense", "cat": "Transfer",
+                "why": "money moved between the wallet and GO+ (add a GO+ account to make it a transfer)"}  # fmt: skip
     if is_person_transfer(up):
         return {
             "type": "income" if amount > 0 else "expense",
@@ -863,9 +968,26 @@ def effect(x: dict[str, Any], account_id: int) -> float | None:
     return a if t == "income" else -a
 
 
+def anchor(existing: list[dict[str, Any]], account: dict[str, Any]) -> date | None:
+    """The last day the account's balance was set to what the bank said (a balance
+    adjustment, or an alert balance it already agreed with). Lines up to then are already
+    counted in that balance: adding them again would shift it (the "+RM300" drift)."""
+    days = [str(x.get("date") or "")[:10] for x in existing
+            if x.get("account") == account.get("id") and "adjustment" in (x.get("tags") or [])]  # fmt: skip
+    days.append(str(account.get("reconciled_at") or "")[:10])
+    best = None
+    for d in days:
+        try:
+            best = max(best or date.min, date.fromisoformat(d))
+        except ValueError:
+            continue
+    return best
+
+
 def preview(items: list[dict[str, Any]], existing: list[dict[str, Any]], account_id: int, rules: list[dict[str, Any]],
-            accounts: list[dict[str, Any]]) -> list[dict[str, Any]]:  # fmt: skip
-    """Each line with its reference, suggestion and any duplicate it matches."""
+            accounts: list[dict[str, Any]], anchored: date | None = None) -> list[dict[str, Any]]:  # fmt: skip
+    """Each line with its reference, suggestion and any duplicate it matches. With `anchored`
+    (see anchor()), new lines on or before that day are "covered": shown, not added by default."""
     imported = {r for x in existing for r in (x.get("import_ref"), x.get("import_ref_to")) if r}
     # Transactions a line can match (each once): typed in by hand on this account, or a
     # transfer imported from the other account's statement (the wallet's "eWallet Cash Out"
@@ -914,7 +1036,8 @@ def preview(items: list[dict[str, Any]], existing: list[dict[str, Any]], account
         s = suggest(it["desc"], it["amount"], rules, accounts, account_id)
         out.append({
             "ref": r, "date": it["date"].isoformat(), "desc": it["desc"], "amount": it["amount"], "balance": it["balance"],
-            "status": "imported" if r in imported else "match" if match else "new", "uncertain": bool(it.get("uncertain")),
+            "status": "imported" if r in imported else "match" if match else "covered" if anchored and it["date"] <= anchored else "new",
+            "uncertain": bool(it.get("uncertain")),
             "match": {"id": match["id"], "title": match["title"], "date": match["date"].isoformat()} if match else None,
             **s,
         })  # fmt: skip

@@ -47,10 +47,10 @@ async def _cfg(ctx: Ctx, user: User) -> Item | None:
 
 
 async def preview(ctx: Ctx, user: User, account_id: int, data: bytes, name: str, mapping: dict[str, Any] | None,
-                  today: date | None = None, table: str | None = None) -> dict[str, Any]:  # fmt: skip
+                  today: date | None = None, table: str | None = None, password: str | None = None) -> dict[str, Any]:  # fmt: skip
     acc, accounts = await _account(ctx, user, account_id)
     try:
-        header, rows = st.read(data, name)
+        header, rows = st.read(data, name, password)
         all_rows = rows
         tables = st.tables(header, rows)
         table, rows = st.pick_table(header, rows, table, {**(acc.data or {})})
@@ -61,6 +61,8 @@ async def preview(ctx: Ctx, user: User, account_id: int, data: bytes, name: str,
             if k in guessed
         }
         norm = st.normalise(header, rows, use, today)
+    except st.PasswordRequired as e:
+        raise BadRequest(str(e), field="password") from e  # the app asks for it, then reads again
     except st.StatementError as e:
         raise BadRequest(str(e)) from e
     existing = [_plain(i) for i in await _visible_items(ctx, user, "expense")]
@@ -68,13 +70,15 @@ async def preview(ctx: Ctx, user: User, account_id: int, data: bytes, name: str,
     rules = (cfg.data or {}).get("import_rules", []) if cfg else []
     country = _country(acc, cfg)
     accounts = _with_patterns(accounts, _plain(acc), country)
-    lines = st.preview(norm["items"], existing, account_id, rules, accounts)
+    anchored = st.anchor(existing, _plain(acc))
+    lines = st.preview(norm["items"], existing, account_id, rules, accounts, anchored)
     missing = _missing(lines, header, all_rows, tables, table, _plain(acc), accounts, country, today)
     return {
         "account": account_id, "currency": (acc.data or {}).get("currency"), "header": header, "mapping": use, "guessed": guessed,
         "sample": rows[:5], "rows": lines, "skipped": norm["skipped"], "signs_from_balance": norm["signs_from_balance"],
         "signs_unknown": norm["signs_unknown"], "unsure": norm["unsure"], "tables": tables, "table": table, "missing": missing, "closing_balance": norm["closing_balance"],
-        "counts": {s: sum(1 for x in lines if x["status"] == s) for s in ("new", "match", "imported")},
+        "anchor": anchored.isoformat() if anchored else None,
+        "counts": {s: sum(1 for x in lines if x["status"] == s) for s in ("new", "match", "imported", "covered")},
     }  # fmt: skip
 
 

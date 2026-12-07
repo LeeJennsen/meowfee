@@ -50,6 +50,10 @@ export const tests = {
     assert.equal(R.reconcileDue({ auto_balance: true, reported_at: "2026-12-05T10:00", reconciled_at: "2026-12-04T10:00" }), true);
     assert.equal(R.reconcileDue({ auto_balance: true, reported_at: "2026-12-05T10:00", reconciled_at: "2026-12-05T10:00" }), false);
     assert.equal(R.reconcileDue({ auto_balance: false, reported_at: "2026-12-05T10:00" }), false);
+    // A statement that ended before the balance was last set to the bank's: never adjust to it.
+    assert.equal(R.closingSuperseded("2026-12-03", "2026-11-30"), true);
+    assert.equal(R.closingSuperseded("2026-12-03", "2026-12-03"), false);
+    assert.equal(R.closingSuperseded(null, "2026-12-05"), false);
   },
 };
 const { balanceSyncAdjustment } = await js("application/finance/balanceSync.js");

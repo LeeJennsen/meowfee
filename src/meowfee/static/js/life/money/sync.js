@@ -7,9 +7,9 @@
 // alerts report. Recent alerts sit underneath, each one tap from a categorising rule.
 // Also: the "Auto-Sync" status pill for Overview and Wealth, and the reconciler that applies a
 // reported balance (an adjustment, like a statement's closing balance does).
-import { h, toast, fail, dayKey, money, sheet } from "../../core.js";
+import { h, toast, fail, dayKey, money, sheet, confirmBox } from "../../core.js";
 import { services } from "../../application/services.js";
-import { post } from "../../application/remote.js";
+import { post, del } from "../../application/remote.js";
 import { isNative, BACKEND } from "../../core/native.js";
 import { captureStage, testArrived } from "../../application/finance/capture.js";
 import { balanceSyncAdjustment, reconcileDue } from "../../application/finance/balanceSync.js";
@@ -58,6 +58,7 @@ function ownNames(m) {
   return h("label.field.sync-own-names", h("span", "Your name as banks show it"), input,
     h("small.muted", "Transfers between your own wallets (say Ryt Bank → TNG) become one transfer, even when one bank's alert arrives late."));
 }
+const LOG_PAGE = 15;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Waits (up to 20 s) for the server to see a test alert sent at `sent` (seconds). */
 async function waitForTest(sent) {
@@ -156,7 +157,8 @@ export async function autoSync(m, state, draw, ctx) {
       sel,
       h("label.row.sync-follow", h("span.switch", follow, h("span")), h("small", "Auto-update wallet balance")));
   };
-  const events = (st?.events || []).slice(0, 8);
+  // The server keeps the last 30 days (at most 100): show the newest 15, more on request.
+  const allEvents = st?.events || [];
   const cats = categories(m, "expense").map((c) => c.name);
   const ruleFor = (e) => {
     const guess = (e.text || "").replace(/^.*?\b(?:at|to|ke|di)\s+/i, "").split(/[.,·\n]/)[0].trim().slice(0, 40);
@@ -174,6 +176,23 @@ export async function autoSync(m, state, draw, ctx) {
         }, { kind: "", small: false, block: true }));
     });
   };
+  const eventRow = (e) => row({ title: e.text || "—", cls: "no-i18n",
+    sub: `${SOURCE[e.source] || e.source} · ${RESULT[e.result] || e.result} · ${new Date(e.at * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}`,
+    tone: e.result === "added" ? "in" : null,
+    trailing: e.result === "test" ? null : h("button.btn.small.ghost", { type: "button", onclick: (ev) => { ev.stopPropagation(); ruleFor(e); } }, "Rule") });
+  const eventLog = h("div.sync-log");
+  const showLog = (n) => {
+    const older = allEvents.length - n;
+    eventLog.replaceChildren(
+      allEvents.length ? list(allEvents.slice(0, n).map(eventRow))
+        : h("p.muted", st?.on ? "No alerts yet. They show here as they arrive." : "Turn on Auto-Sync and alerts show here."),
+      older > 0 ? button(`Show more (${older} older)`, () => showLog(n + LOG_PAGE), { kind: "ghost", small: false, block: true }) : null);
+  };
+  showLog(LOG_PAGE);
+  async function clearLog() {
+    if (!(await confirmBox(`Clear all ${allEvents.length} captured alerts from the log? The transactions they added stay.`, { ok: "Clear log", danger: true }))) return;
+    try { await del("/api/capture/alerts"); toast("Alert log cleared (the transactions stay)"); draw(); } catch (e) { fail(e); }
+  }
   const method1 = card({ title: "1 · Live notification capture", icon: "bell", cls: "sync-card sync-notify" },
     h("div.row.between.sync-head", status, st?.on ? h("small.muted", `${st.count || 0} added`) : null),
     h("p.muted", "Real time: each payment notification from your bank or e-wallet app becomes a transaction on the right wallet. Chats and codes are never read."),
@@ -188,12 +207,9 @@ export async function autoSync(m, state, draw, ctx) {
       h("li", "Make a payment: it appears in Activity within seconds.")),
     wallets.length ? h("ul.sync-wallets", wallets.map(mapRow)) : h("p.muted", "Add a wallet in Wealth first."),
     ownNames(m),
-    h("h4.sync-sub", "Recent captured alerts & rules"),
-    events.length ? list(events.map((e) => row({ title: e.text || "—", cls: "no-i18n",
-      sub: `${SOURCE[e.source] || e.source} · ${RESULT[e.result] || e.result} · ${new Date(e.at * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}`,
-      tone: e.result === "added" ? "in" : null,
-      trailing: e.result === "test" ? null : h("button.btn.small.ghost", { type: "button", onclick: (ev) => { ev.stopPropagation(); ruleFor(e); } }, "Rule") })))
-      : h("p.muted", st?.on ? "No alerts yet. They show here as they arrive." : "Turn on Auto-Sync and alerts show here."));
+    h("div.row.between.sync-log-h", h("h4.sync-sub", "Recent captured alerts & rules"),
+      allEvents.length ? button("Clear log", clearLog, { icon: "trash", aria: "Clear the captured alerts log" }) : null),
+    eventLog);
 
   // ── 2. Email forwarding ──
   const method2 = card({ title: "2 · Email alert forwarding", icon: "envelope", cls: "sync-card sync-email" },

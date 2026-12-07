@@ -346,7 +346,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=settings.native_origin_list,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["content-type", "x-meowfee", "x-file-name", "x-request-id", "range"],
+        allow_headers=["content-type", "x-meowfee", "x-file-name", "x-request-id", "range", "x-pdf-password"],
         expose_headers=["content-disposition", "content-length", "x-request-id", "retry-after"],
         max_age=600,
     )

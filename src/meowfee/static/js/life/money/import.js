@@ -9,6 +9,7 @@ import { logo, relinkPrompt } from "./institutions.js";
 import { categories, canEdit, isLiability, accountBalance, curOf, linkPrivate, loadMoney } from "./shared.js";
 import { addItem, loadItems } from "../../ui/items.js";
 import { api } from "../../application/remote.js";
+import { closingSuperseded } from "../../application/finance/balanceSync.js";
 
 const ROLES = [["date", "Date"], ["desc", "Description"], ["desc2", "More description"], ["amount", "Amount (+/−)"], ["debit", "Money out (debit)"], ["credit", "Money in (credit)"], ["balance", "Balance"], ["sign", "DR / CR or type column"], ["status", "Status (failed lines skipped)"]];
 const TYPES = [["expense", "Spending"], ["income", "Income"], ["transfer", "Transfer"]];
@@ -28,7 +29,7 @@ export function importSheet(m, accountId = null, { dropped = null } = {}) {
       ...accounts.map((a) => h("option", { value: a.id, selected: a.id === preset }, accName(a)))]);
     const file = h("input", { type: "file", accept: ".csv,.txt,.xlsx,.xlsm,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     const box = h("div.stack");
-    let bytes = null, fname = "", mapping = null, table = "";
+    let bytes = null, fname = "", mapping = null, table = "", password = "";
     const read = async () => {
       if (!bytes) return;
       if (!accSel.value) { box.replaceChildren(h("p.warn-text", "Pick the account this statement is for.")); accSel.focus(); return; }
@@ -37,16 +38,19 @@ export function importSheet(m, accountId = null, { dropped = null } = {}) {
         const q = new URLSearchParams({ account: accSel.value, name: fname, today: new Date().toLocaleDateString("en-CA") });
         if (mapping) q.set("mapping", JSON.stringify(mapping));
         if (table) q.set("table", table);
-        const pv = await api(`/api/finance/import/preview?${q}`, { method: "POST", raw: bytes, type: "application/octet-stream", label: fname || "Statement" });
+        const pv = await api(`/api/finance/import/preview?${q}`, { method: "POST", raw: bytes, type: "application/octet-stream", label: fname || "Statement",
+          headers: password ? { "x-pdf-password": password } : undefined });
         mapping = pv.mapping; table = pv.table || "";
         box.replaceChildren(review(m, pv, close, (newMap) => { mapping = newMap; read(); }, (t) => { table = t; read(); }, read));
-      } catch (e) { box.replaceChildren(h("p.warn-text", e.message), h("small.muted", "Tip: from your bank's website, download the transaction history as CSV or Excel; PDF e-statements work too unless they're scanned images.")); }
+      } catch (e) {
+        if (e.field === "password") return box.replaceChildren(askPassword(e.message, (pw) => { password = pw; read(); }));
+        box.replaceChildren(h("p.warn-text", e.message), h("small.muted", "Tip: from your bank's website, download the transaction history as CSV or Excel; PDF e-statements work too unless they're scanned images.")); }
     };
     file.addEventListener("change", async () => {
       const f = file.files?.[0];
       if (!f) return;
       if (f.size > 5 * 1024 * 1024) return toast("The file is larger than 5 MB");
-      bytes = await f.arrayBuffer(); fname = f.name; mapping = null; table = "";
+      bytes = await f.arrayBuffer(); fname = f.name; mapping = null; table = ""; password = "";
       read();
     });
     if (dropped) {
@@ -61,10 +65,19 @@ export function importSheet(m, accountId = null, { dropped = null } = {}) {
           h("li", "Maybank2u, CIMB Clicks, RHB, Public Bank and most banks: on the website, open the account's transaction history and download it (CSV or Excel if offered), or download the monthly e-statement PDF."),
           h("li", "Ryt Bank and other digital banks: download the monthly statement (PDF) in the app, and send it to yourself."),
           h("li", "Touch 'n Go eWallet: request the transaction history (statement) in the app; it arrives as a file you can save."),
-          h("li", "Password-protected PDFs: open it once and save or print a copy without the password."),
+          h("li", "Password-protected PDFs: Meowfee asks for the password (often your IC number or date of birth) and only uses it to open the file."),
           h("li", "Nothing is sent anywhere but your own Meowfee server."))),
       box);
   });
+}
+
+// A PDF that needs its password: ask, then read it again. The password is sent only with this file.
+function askPassword(message, retry) {
+  const input = h("input", { type: "password", autocomplete: "off", placeholder: "PDF password" });
+  const go = () => { if (input.value) retry(input.value); };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  setTimeout(() => input.focus(), 0);
+  return h("div.stack", h("p.warn-text", message), h("label.field", h("span", "Password"), input), h("button.btn.block", { onclick: go }, "Open the statement"));
 }
 
 // The preview: what will be added, linked or skipped, each line editable.
@@ -72,7 +85,10 @@ function review(m, pv, close, remap, retable, reread) {
   const acc = m.account.find((a) => a.id === pv.account), cur = pv.currency || curOf(acc);
   const others = m.account.filter((a) => canEdit(a) && a.id !== pv.account && !a.archived);
   const catsFor = (t) => (t === "income" ? categories(m, "income") : categories(m, "expense")).map((c) => c.name);
-  const rows = pv.rows.map((r) => ({ ...r, keep: r.status === "new", link: r.status === "match", origCat: r.cat, origType: r.type, remember: false }));
+  // "covered": on or before the day the balance was last set to the bank's (pv.anchor), so
+  // already counted in it. Shown as new but not ticked: adding it would shift the balance.
+  const rows = pv.rows.map((r) => ({ ...r, covered: r.status === "covered", status: r.status === "covered" ? "new" : r.status,
+    keep: r.status === "new", link: r.status === "match", origCat: r.cat, origType: r.type, remember: false }));
   let filter = "all", shown = PAGE;
   const list = h("ul.list.import-rows"), counts = h("small.muted"), go = h("button.btn.block");
   const needsCat = (r) => r.keep && r.type !== "transfer" && !r.cat;
@@ -108,6 +124,7 @@ function review(m, pv, close, remap, retable, reread) {
     if (r.cat && !catsFor(r.type).includes(r.cat)) r.cat = null; // a suggested category you don't use
     const note = r.status === "match" ? h("small.match-note", `Already in meowfee: “${r.match.title || "transaction"}” (${dateLabel(r.match.date)}). Ticked = link them, so it isn't counted twice. `,
       h("button.linkish", { onclick: () => { r.status = "new"; r.link = false; r.keep = true; draw(); } }, "It's a different one: add it"))
+      : r.covered ? h("small.muted", `Before your balance was set on ${dateLabel(pv.anchor)}, so already counted in it. Tick to add it anyway.`)
       : r.uncertain ? h("small.warn-text", "Check: couldn't tell if this was money in or out.") : r.why ? h("small.muted", r.why) : null;
     return h("li.imp-row" + (r.status === "match" ? ".match" : ""),
       keep,
@@ -126,7 +143,7 @@ function review(m, pv, close, remap, retable, reread) {
   const refresh = () => {
     const add = rows.filter((r) => r.status === "new" && r.keep).length, link = rows.filter((r) => r.status === "match" && r.link).length;
     const missing = rows.filter(needsCat).length, noTo = rows.filter((r) => r.keep && r.type === "transfer" && !r.to_account).length;
-    counts.textContent = `${pv.rows.length} lines: ${pv.counts.new} new, ${pv.counts.match} already in Meowfee, ${pv.counts.imported} imported before${pv.skipped ? `, ${pv.skipped} other line${pv.skipped > 1 ? "s" : ""} skipped (headings, opening balance…)` : ""}.`
+    counts.textContent = `${pv.rows.length} lines: ${pv.counts.new} new, ${pv.counts.match} already in Meowfee, ${pv.counts.imported} imported before${pv.counts.covered ? `, ${pv.counts.covered} already in your balance (before ${dateLabel(pv.anchor)})` : ""}${pv.skipped ? `, ${pv.skipped} other line${pv.skipped > 1 ? "s" : ""} skipped (headings, opening balance…)` : ""}.`
       + (missing ? ` ${missing} without a category will go under Other.` : "");
     go.textContent = add + link ? `Add ${add}${link ? ` and link ${link}` : ""}` : "Nothing to add";
     go.disabled = !(add + link) || noTo > 0;
@@ -218,6 +235,9 @@ function review(m, pv, close, remap, retable, reread) {
 function balanceCheck(acc, pv) {
   const cb = pv.closing_balance;
   if (!cb || !acc) return;
+  // The balance was set to the bank's after this statement ended: adjusting to this older
+  // closing balance would move today's balance away from the bank's again.
+  if (closingSuperseded(pv.anchor, cb.date)) return;
   setTimeout(async () => {
     const m = await loadMoney(true);
     const a = m.account.find((x) => x.id === acc.id) || acc;

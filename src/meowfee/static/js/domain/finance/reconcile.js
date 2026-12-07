@@ -14,3 +14,13 @@ export function balanceAdjustment(bookCents, reportedCents, { liability = false 
 export function reconcileDue({ auto_balance, reported_at, reconciled_at } = {}) {
   return !!auto_balance && !!reported_at && (!reconciled_at || reported_at > reconciled_at);
 }
+
+/**
+ * Whether a statement's closing balance is too old to adjust to: the wallet's balance was
+ * already set to the bank's later on (`anchorDay`, a later balance adjustment). An adjustment
+ * dated `closingDay` would shift every balance after it, the set one included.
+ * Days are "YYYY-MM-DD" strings.
+ */
+export function closingSuperseded(anchorDay, closingDay) {
+  return !!anchorDay && !!closingDay && anchorDay > closingDay;
+}

@@ -47,7 +47,8 @@ from .items import _check
 from .people import notify_couple, require_couple
 
 PER_HOUR = 240
-KEEP_EVENTS = 15
+KEEP_EVENTS = 100  # the alert log keeps the newest 100…
+KEEP_DAYS = 30  # …from the last 30 days
 PAIR_WINDOW = timedelta(minutes=30)
 
 
@@ -138,8 +139,16 @@ def _pick_account(parsed: dict[str, Any], card_name: str, accounts: list[dict[st
         if len(hit) == 1:
             return hit[0], f"“{card_name}”"
     want = parsed.get("inst")
-    found = {x["id"] for x in inst.find(words, country)}
-    for key in ([want] if want else []) + sorted(found):
+    # A bank named only as the other side ("… to LEE's Ryt Bank account") is where the money
+    # went, not the account the alert is about.
+    who = (parsed.get("merchant") or "").upper()
+    found = {x["id"] for x in inst.find(words.replace(who, " ") if who else words, country)}
+    # The app's own bank, then its family (the Maybank app says MAE, the account says
+    # Maybank), then banks the alert names.
+    keys = ([want] if want else []) + _family([want] if want else [])
+    keys += [k for k in sorted(found) if k not in keys]
+    keys += [k for k in _family(keys) if k not in keys]
+    for key in keys:
         hit = [a for a in usable if (i := inst.of_account(a, country)) and i["id"] == key]
         if len(hit) > 1 and parsed.get("card"):
             hit = [a for a in hit if a.get("type") == "card"] or hit
@@ -147,6 +156,42 @@ def _pick_account(parsed: dict[str, Any], card_name: str, accounts: list[dict[st
             return hit[0], (inst.get(key) or {}).get("name", key)
     acc = next((a for a in usable if a["id"] == default), None)
     return acc, "your usual account" if acc else ""
+
+
+def _family(keys: list[str]) -> list[str]:
+    """Institutions related to these: a pot's parent bank (MAE -> Maybank), a bank's pots."""
+    out: list[str] = []
+    for k in keys:
+        parent = (inst.get(k) or {}).get("parent")
+        out += [parent] if parent else []
+        out += [x["id"] for x in inst.all_() if x.get("parent") in (k, parent) and x["id"] != k]
+    return list(dict.fromkeys(out))
+
+
+def _other_account(parsed: dict[str, Any], acc: dict[str, Any], accounts: list[dict[str, Any]],
+                   country: str | None) -> dict[str, Any] | None:  # fmt: skip
+    """The person's own account at the other end of a transfer: by the digits the alert gives
+    for the other side, else the bank the other side names ("… to LEE's Ryt Bank account")."""
+    usable = [a for a in accounts if not a.get("archived") and a["id"] != acc["id"]]
+    if parsed.get("other_card"):
+        hit = [a for a in usable if parsed["other_card"] in (a.get("cards") or [])]
+        if len(hit) == 1:
+            return hit[0]
+    mine = (inst.of_account(acc, country) or {}).get("id")
+    for x in inst.find(parsed.get("merchant") or "", country):
+        if x["id"] == mine:
+            continue
+        hit = [a for a in usable if (i := inst.of_account(a, country)) and i["id"] == x["id"]]
+        if len(hit) == 1:
+            return hit[0]
+    return None
+
+
+def local_today(ctx: Ctx, at: datetime | None = None) -> date:
+    """The day it is (or was, at `at`) where the person is: never the server's UTC date,
+    which is yesterday until 8 am in Malaysia."""
+    t = _aware(at) if at else _aware(utcnow())
+    return (t.astimezone(UTC) + timedelta(hours=ctx.settings.tz_offset_hours)).date()
 
 
 def _ref(user_id: int, parsed: dict[str, Any]) -> str:
@@ -158,9 +203,22 @@ def _ref(user_id: int, parsed: dict[str, Any]) -> str:
 async def _remember(link: CaptureLink | None, event: dict[str, Any]) -> None:
     if link is None:
         return
-    ev = [{**event, "at": utcnow().timestamp()}, *(link.recent or {}).get("events", [])]
+    now = utcnow().timestamp()
+    ev = [{**event, "at": now}, *(link.recent or {}).get("events", [])]
+    # Never grows without end: only the last 30 days, at most the newest 100.
+    ev = [e for e in ev if float(e.get("at") or 0) >= now - KEEP_DAYS * 86400][:KEEP_EVENTS]
     # Keep the other things kept here (test and phone times): only the events list changes.
-    link.recent = {**(link.recent or {}), "events": ev[:KEEP_EVENTS]}
+    link.recent = {**(link.recent or {}), "events": ev}
+
+
+async def clear_events(ctx: Ctx, user: User, base_url: str) -> dict[str, Any]:
+    """DELETE /api/capture/alerts: empty the captured-alert log (the transactions stay)."""
+    link = await link_of(ctx, user)
+    if link is None:
+        raise NotFound("Turn on automatic transactions first")
+    link.recent = {**(link.recent or {}), "events": []}
+    await ctx.db.commit()
+    return _out(ctx, link, base_url)
 
 
 TEST_SOURCES = {"phone", "web", "link"}
@@ -212,7 +270,7 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
                  today: date | None = None, notify: bool = True, sent_at: datetime | None = None) -> dict[str, Any]:  # fmt: skip
     """Read one alert and add it. Never raises for an alert that isn't a transaction.
     `sent_at`: when the phone saw the notification (it may reach us much later)."""
-    today = today or date.today()
+    today = today or local_today(ctx, sent_at)
     cid = require_couple(user)
     parsed = alerts.parse(text, title=title, app=app, today=today)
     excerpt = re.sub(r"\s+", " ", f"{title} {text}" if title and title not in text else text).strip()[:140]
@@ -266,14 +324,16 @@ async def ingest(ctx: Ctx, user: User, text: str, *, source: str, title: str = "
     # Money moved between the person's own wallets: one transfer, both sides paired.
     # Money in from your own name ("You've received RM5.00 from LEE JENNSEN") is one too,
     # even when the bank doesn't say "transfer".
+    other = _other_account(parsed, acc, accounts, country) if acc else None
+    own_card = bool(other and parsed.get("other_card") and parsed["other_card"] in (other.get("cards") or []))
     if (
         acc
         and (parsed.get("transfer") or parsed["amount"] > 0)
-        and alerts.is_own_name(parsed["merchant"], _own_names(user, cfg, raw_accounts))
+        and (own_card or alerts.is_own_name(parsed["merchant"], _own_names(user, cfg, raw_accounts)))
     ):
         return await _self_transfer(ctx, user, cid, parsed, acc, accounts, raw_accounts, expenses, ref, at,
                                     text=text, excerpt=excerpt, source=source, link=link, why=why, cur=base_cur,
-                                    inst_id=synced_inst, notify=notify)  # fmt: skip
+                                    inst_id=synced_inst, notify=notify, other=other)  # fmt: skip
     desc = parsed["merchant"] or excerpt
     rules = (cfg.data or {}).get("import_rules", []) if cfg else []
     all_acc = _with_patterns(accounts, acc or {}, country)
@@ -373,10 +433,15 @@ def _own_names(user: User, cfg: Item | None, raw_accounts: list[Item]) -> list[s
 async def _self_transfer(ctx: Ctx, user: User, cid: int, parsed: dict[str, Any], acc: dict[str, Any],
                          accounts: list[dict[str, Any]], raw_accounts: list[Item], expenses: list[Item], ref: str,
                          at: datetime, *, text: str, excerpt: str, source: str, link: CaptureLink | None, why: str,
-                         cur: str | None, inst_id: str | None, notify: bool) -> dict[str, Any]:  # fmt: skip
+                         cur: str | None, inst_id: str | None, notify: bool,
+                         other: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
     """One side of a move between the person's own wallets. If the other side's alert is
     already here (same amount, within 30 minutes), the two become one transfer; else this
-    side is kept as a transfer of its own, waiting for the other."""
+    side is kept as a transfer, with the other side's account when the alert names it
+    (`other`), or waiting for the other side's alert.
+
+    Money out always leaves `account` and arrives in `to_account`: the account this alert
+    is about is the one side, never the other (its digits are the other side's)."""
     amount, acc_id, now = parsed["amount"], acc["id"], utcnow()
     out = amount < 0
     money = abs(amount)
@@ -392,6 +457,22 @@ async def _self_transfer(ctx: Ctx, user: User, cid: int, parsed: dict[str, Any],
         t = _moved_at(i)
         if t is None or abs(t - _aware(at)) > PAIR_WINDOW:
             continue
+        # Already complete from the other side's alert, which named this account: this alert
+        # is the same money arriving (or leaving), not a second transfer.
+        if (
+            (d.get("account") if out else d.get("to_account")) == acc_id
+            and not d.get("pair_ref")
+            and d.get("account")
+            and d.get("to_account")
+        ):
+            i.data = _check(ctx, "expense", {**d, "pair_ref": ref})
+            i.updated_at = now
+            _mark_synced(raw_accounts, acc_id, text, now, inst_id)
+            await _remember(link, {"source": source, "result": "paired", "text": excerpt, "id": i.id})
+            await ctx.db.commit()
+            return {"added": False, "paired": i.id, "id": i.id, "type": "transfer", "amount": money,
+                    "currency": d.get("currency") or cur, "title": d.get("title"), "account": d.get("account"),
+                    "to_account": d.get("to_account"), "account_name": acc["name"], "why": why, "date": d.get("date")}  # fmt: skip
         # The other side: money in somewhere else when this is money out, and the reverse.
         waiting = d.get("to_account") if out else d.get("account")
         if not waiting or waiting == acc_id or (d.get("account") if out else d.get("to_account")):
@@ -425,9 +506,13 @@ async def _self_transfer(ctx: Ctx, user: User, cid: int, parsed: dict[str, Any],
         "date": parsed["date"].isoformat(), "cat": "Transfer", "split": "mine", "capture_ref": ref, "captured": source,
         "occurred_at": _iso(at), ("account" if out else "to_account"): acc_id,
     }  # fmt: skip
+    if other is not None:
+        doc["to_account" if out else "account"] = other["id"]
     if c:
         doc["currency"] = c
     private = bool(acc.get("private") and not acc.get("joint"))
+    if other is not None:
+        private = private and bool(other.get("private")) and not other.get("joint")
     item = Item(couple_id=cid, user_id=user.id, kind="expense", private=private, data=_check(ctx, "expense", doc),
                 created_at=now, updated_at=now)  # fmt: skip
     ctx.db.add(item)
@@ -439,11 +524,18 @@ async def _self_transfer(ctx: Ctx, user: User, cid: int, parsed: dict[str, Any],
     await ctx.db.commit()
     await notify_couple(ctx, cid, {"t": "items", "kind": "expense", "by": user.id, "action": "reload"})
     if notify:
+        route = (
+            f"{acc['name']} → {other['name']}"
+            if other and out
+            else f"{other['name']} → {acc['name']}"
+            if other
+            else ""
+        )
         await push.notify_self(ctx, user, f"Moved {c + ' ' if c else ''}{money:,.2f}",
-                               f"{'From' if out else 'Into'} {acc['name']} · your own transfer", url="/#/finance/tx",
+                               route or f"{'From' if out else 'Into'} {acc['name']} · your own transfer", url="/#/finance/tx",
                                tag=f"capture-{item.id}")  # fmt: skip
     return {"added": True, "id": item.id, "type": "transfer", "amount": money, "currency": c, "title": doc["title"],
-            "cat": "Transfer", "account": acc_id, "account_name": acc["name"], "why": why, "date": doc["date"]}  # fmt: skip
+            "cat": "Transfer", "account": acc_id, "to_account": doc.get("to_account"), "account_name": acc["name"], "why": why, "date": doc["date"]}  # fmt: skip
 
 
 def alerts_country(parsed: dict[str, Any]) -> str | None:

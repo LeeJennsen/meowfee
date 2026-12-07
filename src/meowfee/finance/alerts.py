@@ -325,6 +325,36 @@ def is_own_name(who: str, names: list[str]) -> bool:
     return False
 
 
+# "to / from <someone>" just before a card or account number: it is that someone's.
+# "to your account", "from your card" are the person's own, and so is a "From:" label
+# (the card that paid, in DBS-style alerts).
+COUNTERPARTY = re.compile(
+    r"\b(?:(?:to|ke|kepada)\s*:|(?:to|ke|kepada|into|from|dari|daripada)\b(?!\s*:))"
+    r"(?P<own>\s+(?:your|you|anda|kamu|akaun anda|rekening anda)\b)?",
+    re.I,
+)
+
+
+def _cards(body: str) -> tuple[str | None, str | None]:
+    """(the alert's own account or card digits, the other side's)."""
+    own = other = None
+    for m in CARD.finditer(body):
+        digits = m.group("d") or m.group("d2") or m.group("d3")
+        before = body[max(0, m.start() - 80) : m.start()]
+        last = None
+        for p in COUNTERPARTY.finditer(before):
+            last = p
+        if (
+            last is not None
+            and not last.group("own")
+            and not re.search(r"\b(your|anda|kamu)\b", before[last.end() :], re.I)
+        ):
+            other = other or digits
+        else:
+            own = own or digits
+    return own, other
+
+
 def parse(text: str, *, title: str = "", app: str = "", today: date | None = None) -> dict[str, Any] | None:
     """The transaction in an alert: signed amount (negative = money out), currency, who,
     card's last 4 digits, the bank or wallet, and the date. None if it isn't one."""
@@ -377,13 +407,16 @@ def parse(text: str, *, title: str = "", app: str = "", today: date | None = Non
         sign = 1  # in the wallet's own app, a reload is money coming in
     if not sign:
         return None
-    card = next((m.group("d") or m.group("d2") or m.group("d3") for m in CARD.finditer(body)), None)
+    card, other_card = _cards(body)
     day = when(body, today)
     return {
         "amount": round(sign * amount, 2),
         "currency": cur,
         "merchant": merchant(body),
         "card": card,
+        # The other side's digits ("transferred … to LEE's Ryt Bank account ending 6751"):
+        # where the money went (or came from), never the account the alert is about.
+        "other_card": other_card,
         "inst": inst,
         "date": day,
         "at": occurred(body, day),
